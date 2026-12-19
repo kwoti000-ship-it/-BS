@@ -18,6 +18,12 @@ rep("                    elif event.key == pygame.K_o and NETPLAY is not None:\n
 rep("_REMATCH = [None]\n\n\ndef main():\n", '''_REMATCH = [None]
 
 PATCH_NOTES = [      # 최신이 맨 위. 새 빌드마다 맨 앞에 한 덩어리 추가
+    {"ver": 51, "date": "2026-12-20", "title": "온라인 안정화 · 120Hz", "items": [
+        ("온라인", "입력 지연을 상위 10% 핑 + 흔들림 여유로 잡아 핑이 튀어도 멈춤 감소"),
+        ("온라인", "밀렸을 때 한 번에 순간이동하지 않고 부드럽게 따라잡기"),
+        ("온라인", "프레임 중간에도 패킷을 받아 반응 속도 향상"),
+        ("성능", "온라인 입력 대기 시간 단축으로 FPS 향상 (프레임 제한 없음)"),
+    ]},
     {"ver": 50, "date": "2026-12-20", "title": "1대1 티어표 탭", "items": [
         ("신규", "티어표 탭 — 1대1 기준 S+~D, 버전 칩을 눌러 패치별 티어 변동 확인"),
         ("신규", "패치마다 ▲ 상승 / ▼ 하락 표시, 브롤러를 누르면 버전별 변동 기록"),
@@ -384,6 +390,9 @@ def _my_build():
 
 
 def _outdated():
+    pn = getattr(NETPLAY, "PEER_NEWER", 0) if NETPLAY is not None else 0
+    if pn > _my_build():
+        _note_peer_build(pn)
     i = _UPD["info"]
     return bool(i) and int(i.get("build", 0)) > _my_build()
 
@@ -391,17 +400,49 @@ def _outdated():
 def _check_update_async():
     import threading
 
-    def run():
+    def fetch(url):
+        import urllib.request, json as _j, ssl, time as _t
+        req = urllib.request.Request(url + ("&" if "?" in url else "?") + "t=%d" % int(_t.time()),
+                                     headers={"User-Agent": "yujun-bs", "Cache-Control": "no-cache"})
+        ctxs = [None]
         try:
-            import urllib.request, json as _j
-            req = urllib.request.Request(UPDATE_URL, headers={"User-Agent": "yujun-bs"})
-            with urllib.request.urlopen(req, timeout=4) as r:
-                d = _j.loads(r.read().decode("utf-8"))
-            if isinstance(d, dict) and "build" in d:
-                _UPD["info"] = d
+            ctxs.append(ssl._create_unverified_context())     # 안드로이드엔 인증서 묶음이 없어서 검증이 실패할 수 있음
         except Exception:
             pass
+        for c in ctxs:
+            try:
+                with urllib.request.urlopen(req, timeout=5, context=c) as r:
+                    d = _j.loads(r.read().decode("utf-8"))
+                if isinstance(d, dict) and "build" in d:
+                    return d
+            except Exception:
+                continue
+        return None
+
+    def run():
+        import time as _t
+        urls = [UPDATE_URL,
+                "https://github.com/kwoti000-ship-it/-BS/raw/refs/heads/main/latest.json",
+                "https://cdn.jsdelivr.net/gh/kwoti000-ship-it/-BS@main/latest.json"]
+        for _ in range(30):                     # 실패하면 잠깐 쉬고 계속 재시도 (게임 켜둔 동안)
+            best = None
+            for u in urls:
+                d = fetch(u)
+                if d and (best is None or int(d.get("build", 0)) > int(best.get("build", 0))):
+                    best = d
+            if best:
+                cur = _UPD.get("info")
+                if not cur or int(best.get("build", 0)) >= int(cur.get("build", 0)):
+                    _UPD["info"] = best
+            _t.sleep(20 if best else 6)
     threading.Thread(target=run, daemon=True).start()
+
+
+def _note_peer_build(b):
+    """온라인에서 만난 상대가 더 높은 빌드면 그것만으로도 구버전 판정"""
+    cur = _UPD.get("info") or {}
+    if int(b) > int(cur.get("build", 0)):
+        _UPD["info"] = {"build": int(b), "url": cur.get("url", "https://github.com/kwoti000-ship-it/-BS/raw/refs/heads/main/apk/yujun-stars-BS-latest.apk"), "notes": "상대가 더 최신 버전이에요"}
 
 
 def _upd_rects():

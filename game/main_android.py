@@ -128,6 +128,43 @@ if False and (_prev_stage or _prev_py or _prev_native) and "exit ok" not in _pre
 elif not (_prev_stage or _prev_py or _prev_native):
     pass
 
+def _want_120hz():
+    """안드로이드 창에 고주사율(120Hz) 요청 — 기기가 지원하면 화면이 120프레임으로 그려진다."""
+    try:
+        from jnius import autoclass, PythonJavaClass, java_method
+        act = autoclass("org.kivy.android.PythonActivity").mActivity
+        class _R(PythonJavaClass):
+            __javainterfaces__ = ["java/lang/Runnable"]
+            @java_method("()V")
+            def run(self):
+                try:
+                    win = act.getWindow()
+                    lp = win.getAttributes()
+                    best = None
+                    try:
+                        disp = act.getWindowManager().getDefaultDisplay()
+                        cur = disp.getMode()
+                        for m in disp.getSupportedModes():
+                            if m.getPhysicalWidth() == cur.getPhysicalWidth() and m.getPhysicalHeight() == cur.getPhysicalHeight():
+                                if best is None or m.getRefreshRate() > best.getRefreshRate():
+                                    best = m
+                    except Exception:
+                        pass
+                    if best is not None:
+                        lp.preferredDisplayModeId = best.getModeId()
+                        lp.preferredRefreshRate = best.getRefreshRate()
+                    else:
+                        lp.preferredRefreshRate = 120.0
+                    win.setAttributes(lp)
+                    stage("refresh req %s" % (best.getRefreshRate() if best is not None else 120))
+                except Exception as e:
+                    stage("refresh fail %r" % (e,))
+        _want_120hz._r = _R()
+        act.runOnUiThread(_want_120hz._r)
+    except Exception as e:
+        stage("120hz skip %r" % (e,))
+
+
 stage("importing pygame")
 try:
     import pygame
@@ -156,6 +193,7 @@ try:
             stage("showing prev report")
             show_report(rep)
 
+    pass
     stage("import brawl")
     import brawl
     stage("brawl imported")

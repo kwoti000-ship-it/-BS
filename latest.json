@@ -1,5 +1,5 @@
 {
- "build": 50,
+ "build": 51,
  "url": "https://github.com/kwoti000-ship-it/-BS/raw/refs/heads/main/apk/yujun-stars-BS-latest.apk",
- "notes": "1대1 티어표 탭(패치별 변동 ▲▼)"
+ "notes": "온라인 안정화(핑 튐 대응·부드러운 따라잡기) · 구버전 감지 수정"
 }

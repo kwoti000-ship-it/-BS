@@ -26,7 +26,7 @@ BROKERS = [
     ("test.mosquitto.org", 1883),
 ]
 TOPIC_ROOT = "yjbs1"
-BUILD = 50                  # 새 빌드마다 올림: 빌드 번호가 다르면 같은 방에 못 들어간다 (구버전 차단)
+BUILD = 51                  # 새 빌드마다 올림: 빌드 번호가 다르면 같은 방에 못 들어간다 (구버전 차단)
 HOST_ID = "h00000000"       # 모든 id 는 9글자 고정 (UDP 패킷 헤더/ S 메시지 목록에서 사용)
 TICK_HZ = 60
 DT = 1.0 / TICK_HZ
@@ -34,6 +34,7 @@ DT = 1.0 / TICK_HZ
 # 입력 비트
 B_UP, B_DOWN, B_LEFT, B_RIGHT, B_BLINK, B_Q, B_E = 1, 2, 4, 8, 16, 32, 64
 B_SLIDE = 128
+PEER_NEWER = 0             # 온라인에서 본 더 높은 빌드 (구버전 판정용)
 
 
 def broker_index_for_code(code):
@@ -760,6 +761,9 @@ class Session:
         elif kind == b"V" and len(body) >= 2:
             theirs = struct.unpack("<H", body[:2])[0]
             self.__dict__.setdefault("peer_build", {})[sid] = theirs
+            if theirs > BUILD:
+                global PEER_NEWER
+                PEER_NEWER = max(PEER_NEWER, theirs)
             if theirs != BUILD and self.closed_reason is None and not self.started:
                 self.closed_reason = "버전이 달라요 (내 v%d / 상대 v%d) — %s 쪽을 최신 버전으로 업데이트하세요" % (
                     BUILD, theirs, "내" if theirs > BUILD else "상대")
@@ -1001,7 +1005,7 @@ class Session:
         for g in self.guests:
             h = sorted(self.rtt_hist.get(g, []))
             if len(h) >= 6:
-                worst = max(worst, h[int(len(h) * 0.8)])       # 상위 20% 핑 기준 → 튐에도 멈춤 없이
+                worst = max(worst, h[min(len(h) - 1, int(len(h) * 0.9))] + 0.5 * max(0.0, h[min(len(h) - 1, int(len(h) * 0.9))] - h[len(h) // 2]))       # 상위 10% 핑 + 흔들림 여유 → 튐에도 멈춤 없이
         if worst <= 0:
             return
         base = delay_for_rtt(worst)
@@ -1308,11 +1312,14 @@ def run_frame(sess, world, screen, font, clock):
             pass
     steps = 0
     stalled = False
-    while sess.acc >= 1.0 and steps < 12:
+    _maxst = 2 if sess.acc < 6 else (5 if sess.acc < 20 else 12)   # 밀렸을 때 한 번에 몰아치지 않고 부드럽게 따라잡기
+    while sess.acc >= 1.0 and steps < _maxst:
+        if steps:
+            sess.pump()
         ok = sess.advance(local_bits())
         if not ok and steps == 0:
             # 입력이 아직 안 왔으면 프레임 끝까지 기다리지 말고 최대 12ms 동안 바로바로 확인 (프레임 지연 제거)
-            t_end = time.perf_counter() + 0.012
+            t_end = time.perf_counter() + 0.004
             while not ok and time.perf_counter() < t_end:
                 time.sleep(0.0005)
                 sess.pump()
