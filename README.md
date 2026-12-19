@@ -3,7 +3,7 @@
 pygame 기반 브롤스타즈풍 게임. PC는 `.py` 한 개, 안드로이드는 APK.
 
 ## 다운로드
-**최신 APK 바로받기:** https://github.com/kwoti000-ship-it/-BS/raw/main/apk/yujun-stars-BS-latest.apk
+**최신 APK 바로받기:** https://github.com/kwoti000-ship-it/-BS/raw/refs/heads/main/apk/yujun-stars-BS-latest.apk
 
 (APK는 빌드할 때마다 `apk/yujun-stars-BS-latest.apk` 로 덮어써 올라와요)
 
