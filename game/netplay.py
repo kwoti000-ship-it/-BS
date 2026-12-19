@@ -26,7 +26,7 @@ BROKERS = [
     ("test.mosquitto.org", 1883),
 ]
 TOPIC_ROOT = "yjbs1"
-BUILD = 43                  # 새 빌드마다 올림: 빌드 번호가 다르면 같은 방에 못 들어간다 (구버전 차단)
+BUILD = 44                  # 새 빌드마다 올림: 빌드 번호가 다르면 같은 방에 못 들어간다 (구버전 차단)
 HOST_ID = "h00000000"       # 모든 id 는 9글자 고정 (UDP 패킷 헤더/ S 메시지 목록에서 사용)
 TICK_HZ = 60
 DT = 1.0 / TICK_HZ
@@ -177,7 +177,7 @@ class MqttTransport:
                 import ssl
                 c.tls_set(cert_reqs=ssl.CERT_NONE)
                 c.tls_insecure_set(True)
-            c.connect_async(self.host, getattr(self, "_use_port", self.port), keepalive=15)
+            c.connect_async(self.host, getattr(self, "_use_port", self.port), keepalive=8)
             c.loop_start()
         except Exception:
             return False
@@ -710,7 +710,7 @@ class Session:
     def _tx(self, kind, body=b"", reliable=False):
         self.tr.send(kind + body, reliable)
 
-    def send_inputs(self, k, window=16):
+    def send_inputs(self, k, window=24):
         n = min(window, k + 1)
         bits = bytes(self.local.get(k - n + 1 + i, 0) for i in range(n))
         self._tx(b"I", bytes([self.epoch & 255]) + struct.pack("<IB", k, n) + bits)
@@ -1336,7 +1336,7 @@ def run_frame(sess, world, screen, font, clock):
     sess.adapt(stalled)
     if stalled:
         sess.acc = min(sess.acc, 3.0)
-        if t_now - sess.last_resend > 0.1 and sess.sent_upto >= 0:
+        if t_now - sess.last_resend > 0.05 and sess.sent_upto >= 0:
             sess.last_resend = t_now
             sess.send_inputs(sess.sent_upto, min(250, 2 * sess.D + 24))
         if sess.stall_since is None:
@@ -2542,7 +2542,7 @@ class RoomDir:
             c.on_message = on_message
             c.reconnect_delay_set(1, 5)
             try:
-                c.connect_async(host, port, keepalive=15)
+                c.connect_async(host, port, keepalive=8)
                 c.loop_start()
                 self.clients.append(c)
             except Exception:
