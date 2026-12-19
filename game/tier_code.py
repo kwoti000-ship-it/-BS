@@ -3,15 +3,16 @@ _TL_ORDER = ["S+", "S", "A", "B", "C", "D"]
 _TL_COL = {"S+": (255, 77, 109), "S": (255, 159, 67), "A": (255, 217, 61), "B": (123, 237, 159), "C": (116, 185, 255), "D": (178, 190, 195)}
 _TL_DESC = {"S+": "사기", "S": "강캐", "A": "쓸만함", "B": "무난", "C": "애매함", "D": "눈물"}
 _TL_NOW = {
-    "S+": "sans reguard gojo gojo_shibuya gundevil",
-    "S": "alphamale nebula warigari jogo saitama infinity_detector cheater soul_master makima oblivion trickster full_rage",
-    "A": "aizen hakari yuta ranger reaper mahoraga sukuna reze toji voltrix yoin ember spiderman perfect_face tokyo_madness erceus shadow yokai red_dragon_apocalypse bunnyhop shockworld charger yoru marionettist death_creator baldwin_iv villain nytrom",
-    "B": "aizo alea rewinder okinawa bruiser storm frost magma despair chunram psyker leesin inferno grabber sacrifice scout toxic grenadier artillery trapper coco denji higuruma midorini zeropang mocobomb crashno nebulloid assassin naoya",
-    "C": "mogger corrupted_toxic leesin_corrupted aoni shironi vanguard subaru sheep_eat_human medic guardian warden akani reinhard",
-    "D": "tank yoon_suk_yeol shield_counter",
+    "S+": "reguard gojo gojo_shibuya gundevil",
+    "S": "sans aizen toji alphamale nebula warigari jogo saitama infinity_detector cheater soul_master makima oblivion trickster full_rage",
+    "A": "hakari yuta ranger reaper mahoraga sukuna reze voltrix yoin ember spiderman perfect_face tokyo_madness erceus shadow yokai red_dragon_apocalypse bunnyhop shockworld charger yoru marionettist death_creator baldwin_iv villain nytrom",
+    "B": "medic yoon_suk_yeol aizo alea rewinder okinawa bruiser storm frost magma despair chunram psyker leesin inferno grabber sacrifice scout toxic grenadier artillery trapper coco denji higuruma midorini zeropang mocobomb crashno nebulloid assassin naoya",
+    "C": "mogger corrupted_toxic leesin_corrupted aoni shironi vanguard subaru sheep_eat_human guardian warden akani reinhard",
+    "D": "tank shield_counter",
 }
 # 패치마다 맨 앞에 추가: (버전, 라벨, {브롤러: 그 패치 직전 티어})  — 현재 티어(_TL_NOW)도 같이 고치면 ▲▼ 가 자동 표시됨
 _TL_DELTAS = [
+    (52, "윤석열·메딕", {"yoon_suk_yeol": "D", "medic": "C", "sans": "S+", "aizen": "A", "toji": "A", "yoin": "A"}),
     (49, "슬라이딩 확대", {"yoru": "B", "erceus": "B", "aoni": "D", "shironi": "D", "subaru": "D", "akani": "D", "reinhard": "D", "vanguard": "D", "trapper": "C"}),
     (46, "대규모 밸런스", {"bruiser": "C", "naoya": "C", "mahoraga": "B", "sukuna": "B", "reze": "B", "baldwin_iv": "B", "mogger": "D", "yoin": "B", "toji": "B", "storm": "C", "frost": "C", "medic": "D", "death_creator": "B", "grenadier": "C"}),
     (45, "밸런스 패치", {"sans": "S", "full_rage": "S+", "jogo": "A", "ranger": "B", "trickster": "A", "higuruma": "C", "scout": "C", "coco": "C", "denji": "C", "tokyo_madness": "B"}),

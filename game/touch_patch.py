@@ -970,3 +970,121 @@ rep('                        "life": 4.0,\n                        "exploded": F
 # 16) v49: 요루 악마 사망 폭발
 rep('            if m.get("hp", 0) <= 0:\n                if hasattr(self, "skill_fx"):\n                    self.skill_fx.append([m["pos"].copy(), 0.0, m.get("radius", 22.0) * 1.8, (255, 90, 40), 0.5])',
     '            if m.get("hp", 0) <= 0:\n                for _e in self.players:\n                    if _e.alive and _e.team != owner.team and (_e.pos - m["pos"]).length() < 130 + _e.radius:\n                        _e.take_damage(owner.damage * 0.6, owner)\n                if hasattr(self, "skill_fx"):\n                    self.skill_fx.append([m["pos"].copy(), 0.0, 130.0, (255, 120, 40), 0.4])\n                    self.skill_fx.append([m["pos"].copy(), 0.0, m.get("radius", 22.0) * 1.8, (255, 90, 40), 0.5])')
+
+# 17) v52
+rep("            self.sans_dodge_chance = 1.0 - 0.01 / 1.75      # 맞을 확률 1.75배 낮춤 (99% → 99.43%)\n",
+    "            self.sans_dodge_chance = 0.992\n")
+rep("                infinity_radius = 60.0\n", "                infinity_radius = 54.0\n")
+rep("                    drain = 22.0 if not awakened else 6.0\n", "                    drain = 24.5 if not awakened else 6.5\n")
+# 요인 / 토우지: 원래 스킬 복구 + 기본 성능 강화
+rep('        if a in ("yoin", "toji"):\n            if not self.can_use(t):', '        if False:\n            if not self.can_use(t):')
+rep("            self.max_hp = 1555\n            self.speed = 210\n            self.damage = 52\n", "            self.max_hp = 1700\n            self.speed = 215\n            self.damage = 62\n")
+rep("            self.max_hp = 880\n            self.speed = 196\n            self.damage = 145\n", "            self.max_hp = 1000\n            self.speed = 200\n            self.damage = 170\n")
+# 메딕 오버힐: Q 힐이 최대 체력을 넘으면 보호막으로 (최대 35%)
+rep("                amount = target.max_hp * 0.55\n                before = target.hp\n",
+    "                amount = target.max_hp * 0.55\n                _ov = max(0.0, target.hp + amount - target.max_hp)\n"
+    "                if _ov > 0:\n                    target.shield = min(target.max_hp * 0.35, getattr(target, 'shield', 0.0) + _ov)\n"
+    "                    world.damage_texts.append([target.pos.copy() + vec2(0, -30), '오버힐 +%d' % int(_ov), (180, 255, 220), 0.9])\n"
+    "                before = target.hp\n")
+# 마키마 · 메딕 머신건 해제 (take_damage 앞)
+rep("    def take_damage(self, dmg, attacker):\n",
+    "    def take_damage(self, dmg, attacker):\n"
+    "        if dmg > 0 and attacker is not None and attacker is not self and getattr(attacker, 'team', None) != self.team:\n"
+    "            if self.archetype == 'medic' and getattr(self, 'medic_mg', False):\n"
+    "                self.medic_mg = False\n                self.world.damage_texts.append([self.pos.copy(), '머신건 해제', (200, 200, 200), 0.7])\n"
+    "            if self.archetype == 'makima' and self.world.time >= getattr(self, '_mk_push_t', 0.0):\n"
+    "                self._mk_push_t = self.world.time + 0.45\n"
+    "                for _e in self.world.players:\n"
+    "                    if _e.alive and _e.team != self.team and (_e.pos - self.pos).length() < 230:\n"
+    "                        _k = _e.pos - self.pos\n                        _k = _k.normalize() if _k.length_squared() > 0 else vec2(1, 0)\n"
+    "                        _e.knockback_dir = _k\n                        _e.knockback_speed = 900.0\n                        _e.knockback_until = self.world.time + 0.32\n"
+    "                self.world.skill_fx.append([self.pos.copy(), 0.0, 230.0, (255, 80, 90), 0.3])\n", 1)
+# 아이젠: 평타 적중 10% 경화수월 + 오브 / 계엄군 방패병 탄환 막기
+rep("                _oa2 = getattr(self.owner, 'archetype', None)\n",
+    "                _oa2 = getattr(self.owner, 'archetype', None)\n"
+    "                if getattr(p, 'yoon_shield', False):\n"
+    "                    self.alive = False\n                    p.take_damage(self.damage * 0.15, self.owner)\n"
+    "                    if hasattr(p.world, 'skill_fx'):\n                        p.world.skill_fx.append([self.pos.copy(), 0.0, 20.0, (200, 200, 220), 0.15])\n"
+    "                    return\n"
+    "                if _oa2 == 'aizen' and random.random() < 0.10 and getattr(self.owner, 'world', None) is not None:\n"
+    "                    _wa = self.owner.world\n"
+    "                    p.take_damage(self.owner.damage * 1.6, self.owner)\n"
+    "                    _wa.damage_texts.append([p.pos.copy() + vec2(0, -24), '경화수월', (190, 150, 255), 1.0])\n"
+    "                    _wa.skill_fx.append([p.pos.copy(), 0.0, 80.0, (180, 140, 255), 0.4])\n"
+    "                    _op = p.pos + vec2(random.uniform(-90, 90), random.uniform(-90, 90))\n"
+    "                    if not _wa.grid.blocked(int(_op.x // TILE), int(_op.y // TILE)):\n"
+    "                        _wa.powerups.append([_op, random.choice(['speed', 'firespeed', 'heal', 'damage', 'shield'])])\n")
+# 메딕 머신건 (fire 래퍼)
+rep("        if _ok and self.next_fire != _nf:\n            if self.archetype == 'vanguard'",
+    "        if _ok and self.next_fire != _nf and self.archetype == 'medic' and getattr(self, 'medic_mg', False):\n"
+    "            self.next_fire = t + 0.045\n"
+    "            for _b in self.world.bullets[_nb0:]:\n                _b.damage *= 0.42\n                _b.color_override = (255, 240, 120)\n"
+    "            self.world.skill_fx.append([self.pos + aim_dir.normalize() * 26, 0.0, 14.0, (255, 250, 170), 0.08])\n"
+    "        if _ok and self.next_fire != _nf:\n            if self.archetype == 'vanguard'")
+# 메딕 머신건 충전 / 계엄군 수명 (플레이어 틱)
+rep("    def _bs_tick(self, dt):\n        w = self.world\n",
+    "    def _bs_tick(self, dt):\n        w = self.world\n"
+    "        if getattr(self, 'yoon_exp', 0.0) and w.time >= self.yoon_exp:\n            self.hp = 0\n            self.alive = False\n            w.skill_fx.append([self.pos.copy(), 0.0, 40.0, (120, 140, 120), 0.3])\n            return\n"
+    "        if self.archetype == 'medic':\n"
+    "            _idle = w.time - getattr(self, '_bs_hit_t', 0.0)\n"
+    "            if not getattr(self, 'medic_mg', False) and _idle >= 15.0:\n"
+    "                self.medic_mg = True\n"
+    "                w.damage_texts.append([self.pos.copy() + vec2(0, -40), '머신건 장전!!', (255, 235, 90), 1.4])\n"
+    "                w.skill_fx.append([self.pos.copy(), 0.0, 120.0, (255, 230, 90), 0.5])\n"
+    "            if getattr(self, 'medic_mg', False):\n"
+    "                for _k in range(3):\n"
+    "                    _an = w.time * 9.0 + _k * 2.094\n"
+    "                    w.skill_fx.append([self.pos + vec2(math.cos(_an), math.sin(_an)) * (self.radius + 14), 0.0, 7.0, (255, 235, 90), 0.06])\n"
+    "            elif _idle > 3.0 and int(w.time * 4) % 2 == 0:\n"
+    "                _fr = min(1.0, _idle / 15.0)\n"
+    "                w.skill_fx.append([self.pos.copy(), 0.0, self.radius + 6 + 18 * _fr, (120, 255, 180), 0.05])\n")
+# 풀레이지 무적 표시 (월드 장판 틱 시작)
+rep("        now = self.time\n        for z in list(zs):\n",
+    "        now = self.time\n"
+    "        for _p in self.players:\n"
+    "            if _p.alive and _p.archetype == 'full_rage' and now < getattr(_p, 'full_rage_hidden_invincible_until', 0.0):\n"
+    "                self.skill_fx.append([_p.pos.copy(), 0.0, _p.radius + 16 + 6 * math.sin(now * 30), (255, 255, 120), 0.06])\n"
+    "                if int(now * 10) % 3 == 0:\n                    self.damage_texts.append([_p.pos.copy() + vec2(0, -34), '무적', (255, 255, 140), 0.12])\n"
+    "            if _p.alive and now < getattr(_p, 'yoon_jail_until', 0.0):\n"
+    "                _p.frozen_until = max(getattr(_p, 'frozen_until', 0.0), now + 0.05)\n"
+    "                _p.vel = vec2(0, 0)\n"
+    "                for _k in range(4):\n"
+    "                    _o = vec2(-_p.radius - 6 + _k * (_p.radius * 2 + 12) / 3.0, 0)\n"
+    "                    self.skill_fx.append([_p.pos + _o, 0.0, 5.0, (160, 160, 170), 0.06])\n"
+    "        for z in list(zs):\n")
+# 윤석열 계엄: 브롤러형 계엄군 소환 + 주변 원 감옥
+rep('        self._use_internal_orig(user, t, bullets, aim_dir)\n        if a == "medic" and mode == "e":\n',
+    '        _r0 = self.ready_at\n'
+    '        self._use_internal_orig(user, t, bullets, aim_dir)\n'
+    '        if a == "yoon_suk_yeol" and mode == "e" and self.ready_at != _r0:\n'
+    '            self._yoon_martial(user)\n'
+    '        if a == "medic" and mode == "e":\n')
+rep("    def _bs_dash_slash(self, user, d, length, mult, slow, col, txt):\n",
+    "    def _yoon_martial(self, user):\n"
+    "        w = user.world\n        now = w.time\n"
+    "        w.yoon_soldiers = [s for s in getattr(w, 'yoon_soldiers', []) if s.get('owner') is not user]\n"
+    "        for p in list(w.players):\n"
+    "            if getattr(p, 'yoon_owner', None) is user:\n                p.alive = False\n"
+    "        specs = [('tank', '방패 계엄군', 0), ('tank', '방패 계엄군', 1), ('scout', '정찰 계엄군', 2), ('scout', '정찰 계엄군', 3)]\n"
+    "        for base, nm, i in specs:\n"
+    "            ang = i * 1.5708 + 0.785\n"
+    "            sp = user.pos + vec2(math.cos(ang), math.sin(ang)) * 70\n"
+    "            if w.grid.blocked(int(sp.x // TILE), int(sp.y // TILE)):\n                sp = user.pos.copy()\n"
+    "            m = Player(w, nm, user.team, sp, base, is_human=False)\n"
+    "            if base == 'tank':\n                m.max_hp = m.hp = 900\n                m.damage = user.damage * 0.35\n                m.speed = int(m.speed * 0.9)\n                m.yoon_shield = True\n"
+    "            else:\n                m.max_hp = m.hp = 420\n                m.damage = user.damage * 0.55\n                m.speed = int(m.speed * 1.2)\n"
+    "            m.control = 'ai'\n            m.ai_mode = 'aggressive'\n            m.archetype = 'zeropang_summon'\n"
+    "            m.yoon_owner = user\n            m.yoon_exp = now + 16.0\n"
+    "            w.players.append(m)\n"
+    "        R = 260.0\n"
+    "        for e in w.players:\n"
+    "            if e.alive and e.team != user.team and (e.pos - user.pos).length() < R + e.radius:\n"
+    "                e.yoon_jail_until = now + 4.5\n"
+    "                w.damage_texts.append([e.pos.copy() + vec2(0, -30), '감옥!', (220, 220, 230), 1.2])\n"
+    "        for k in range(28):\n"
+    "            an = math.tau * k / 28.0\n"
+    "            w.skill_fx.append([user.pos + vec2(math.cos(an), math.sin(an)) * R, 0.0, 16.0, (200, 40, 40), 0.9])\n"
+    "        w.skill_fx.append([user.pos.copy(), 0.0, R, (255, 60, 60), 0.6])\n"
+    "\n"
+    "    def _bs_dash_slash(self, user, d, length, mult, slow, col, txt):\n")
+rep("    def can_use(self, t):\n", "    def ready(self, t):\n        return self.can_use(t)\n\n    def can_use(self, t):\n", 1)
