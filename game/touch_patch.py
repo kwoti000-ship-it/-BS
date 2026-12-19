@@ -473,3 +473,20 @@ i = src.index("    def draw_hud(self):")
 src = src[:i] + _SUB_FN + src[i:]
 rep("        try:\n            import netplay as _npp\n            _npp.local_pin_frame(self, self.screen)\n",
     "        try:\n            self.draw_subtitles()\n        except Exception:\n            pass\n        try:\n            import netplay as _npp\n            _npp.local_pin_frame(self, self.screen)\n")
+
+
+# 8) 온라인 전용 모드 + 듀얼 하이스트
+rep('            duel_mode = random.choice(["gemgrab", "knockout", "hotzone"])',
+    '            duel_mode = random.choice(["gemgrab", "knockout", "hotzone", "heist"])')
+rep('            mode = ("competitive" if online_sess.comp else "duel") if online_sess.n == 2 else "online3p"',
+    '            mode = ("competitive" if online_sess.comp == 1 else "duel") if online_sess.n == 2 else "online3p"')
+rep("            competitive_lineups = (team0_selected, team1_selected)\n",
+    "            if online_sess is not None and getattr(online_sess, 'comp', 0) == 5:\n                team1_selected = list(team0_selected)      # 미러전\n            competitive_lineups = (team0_selected, team1_selected)\n")
+rep("        online_sess = None\n        if mode == \"online_duel\":\n",
+    "        online_sess = None\n        if NETPLAY is not None:\n            NETPLAY.ONLINE_MOD[0] = 0\n        if mode == \"online_duel\":\n")
+rep("            mode = (\"competitive\" if online_sess.comp == 1 else \"duel\") if online_sess.n == 2 else \"online3p\"\n",
+    "            mode = (\"competitive\" if online_sess.comp == 1 else \"duel\") if online_sess.n == 2 else \"online3p\"\n            NETPLAY.ONLINE_MOD[0] = online_sess.comp if online_sess.n == 2 else 0\n")
+rep("        self.last_real_dt = dt\n        dt *= getattr(self, \"time_scale\", 1.0)\n        self.time += dt\n",
+    "        self.last_real_dt = dt\n        dt *= getattr(self, \"time_scale\", 1.0)\n        self.time += dt\n        if NETPLAY is not None and NETPLAY.ONLINE_MOD[0] >= 2:\n            NETPLAY.mod_apply(self)\n")
+rep("    def take_damage(self, dmg, attacker):\n        if self.archetype != \"death_creator\"",
+    "    def take_damage(self, dmg, attacker):\n        _md = getattr(self.world, 'mod_dmg', 1.0)\n        if _md != 1.0 and attacker is not None and attacker is not self:\n            dmg = dmg * _md\n        if self.archetype != \"death_creator\"")

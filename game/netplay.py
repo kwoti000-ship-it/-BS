@@ -1419,6 +1419,36 @@ try:
 except Exception:
     pass
 _PIN_IN_NET = [False]
+
+# 방 모드 (2번부터는 온라인 전용)
+ROOM_MODES = [
+    ("1대1 랜덤", "랜덤 브롤러 3명 · 랜덤 모드 · 평지 맵"),
+    ("경쟁전", "경쟁전: 룰렛 → 밴 3 → 픽 3:3 → 로드아웃"),
+    ("원샷", "온라인 전용 · 모든 공격 대미지 4배! 한두 방이면 끝"),
+    ("탱크전", "온라인 전용 · 모두 체력 3배, 길고 묵직한 싸움"),
+    ("스피드", "온라인 전용 · 이동속도 1.6배, 정신없이 빠름"),
+    ("미러전", "온라인 전용 · 양팀이 똑같은 브롤러 3명"),
+    ("난투", "온라인 전용 · 대미지 1.6배 + 속도 1.25배 + 체력 0.7배"),
+]
+ONLINE_MOD = [0]
+_MODS = {2: (4.0, 1.0, 1.0), 3: (1.0, 3.0, 1.0), 4: (1.0, 1.0, 1.6), 5: (1.0, 1.0, 1.0), 6: (1.6, 0.7, 1.25)}   # (대미지, 체력, 속도)
+
+
+def mod_apply(world):
+    """온라인 전용 모드 배율을 새로 나온 브롤러에게 적용 (양쪽 기기 같은 틱에 같은 결과)."""
+    m = _MODS.get(ONLINE_MOD[0])
+    if not m:
+        return
+    world.mod_dmg = m[0]
+    for p in world.players:
+        if getattr(p, "_mod_on", False) or p.archetype in ("heist_safe",):
+            continue
+        p._mod_on = True
+        if m[1] != 1.0:
+            p.max_hp = p.max_hp * m[1]
+            p.hp = p.hp * m[1]
+        if m[2] != 1.0 and getattr(p, "speed", 0):
+            p.speed = p.speed * m[2]
 _PIN_UI = {"open": False}
 _PIN_BTN = [None]
 
@@ -2711,8 +2741,8 @@ def lobby(screen, font, sess_in=None):
                 L["k" + k] = pygame.Rect(x0 + c * (kw + gap), y0 + r * (kh + gap), kw, kh)
         elif state == "room" and sess is not None:
             if sess.host:
-                L["mode1"] = pygame.Rect(150, 500, 380, 120)
-                L["mode2"] = pygame.Rect(550, 500, 380, 120)
+                for _mi in range(len(ROOM_MODES)):
+                    L["mode%d" % (_mi + 1)] = pygame.Rect(150 + (_mi % 4) * 200, 480 + (_mi // 4) * 92, 190, 82)
                 L["title"] = pygame.Rect(700, 250, 230, 80)
                 if sess.guests:
                     L["kick"] = pygame.Rect(1610, 303, 200, 70)
@@ -2848,15 +2878,15 @@ def lobby(screen, font, sess_in=None):
                     sess.m_dirty = True
                 elif sess.got_m:
                     sess.my_ready = not sess.my_ready
-            elif sess.host and mkey in ("mode1", "mode2"):
-                nm = 0 if mkey == "mode1" else 1
+            elif sess.host and mkey and mkey.startswith("mode") and mkey[4:].isdigit():
+                nm = int(mkey[4:]) - 1
                 if nm != sess.comp:
                     sess.comp = nm
                     sess.ver += 1
                     sess.host_ready = False
                     sess.guest_ready.clear()
                     sess.m_dirty = True
-                    ui.toast("모드: " + ("경쟁전 (픽/밴)" if nm else "1대1 랜덤"), (70, 150, 255))
+                    ui.toast("모드: %s — %s" % ROOM_MODES[nm], (70, 150, 255))
             elif sess.host and mkey == "title":
                 title_buf = sess.title
                 try:
@@ -2952,7 +2982,7 @@ def lobby(screen, font, sess_in=None):
                 full = d.get("n", 1) >= d.get("x", 2)
                 rr = ui.button(st, r, "", "enter:" + code, (44, 58, 130) if not full else (46, 48, 64), enabled=not full)
                 ui.text(st, _clip(_dy.font(44), d.get("t", "방"), 820), (rr.x + 36, rr.y + 10), 44)
-                mt = "경쟁전" if d.get("m") else "1대1 랜덤"
+                mt = ROOM_MODES[d.get("m", 0)][0] if 0 <= d.get("m", 0) < len(ROOM_MODES) else "?"
                 ui.text(st, "%s · %d/%d명 · 코드 %s" % (mt, d.get("n", 1), d.get("x", 2), code), (rr.x + 36, rr.y + 62), 28, (190, 210, 255), bold=False)
                 ui.badge(st, (rr.right - 130, rr.centery), "입장" if not full else "가득 참", (50, 170, 90) if not full else (150, 70, 70))
             ui.button(st, L["join"], "방 코드로 참가", "join", (50, 60, 120), size=34)
@@ -2975,14 +3005,13 @@ def lobby(screen, font, sess_in=None):
             if sess.rounds:
                 ui.text(st, "%d판 끝! 같은 방으로 돌아왔어요" % sess.rounds, (150, 360), 30, (120, 230, 160), bold=False)
             ui.text(st, "게임 모드" if host else "게임 모드 (방장이 정해요)", (150, 440), 30, (150, 175, 225), bold=False)
-            if host:
-                for k, lab, active in (("mode1", "1대1 랜덤", sess.comp == 0), ("mode2", "경쟁전 (픽/밴)", sess.comp == 1)):
-                    ui.button(st, L[k], lab, k, (60, 150, 90) if active else (38, 44, 84), size=36)
-            else:
-                for i, (lab, active) in enumerate((("1대1 랜덤", sess.comp == 0), ("경쟁전 (픽/밴)", sess.comp == 1))):
-                    r = pygame.Rect(150 + i * 400, 500, 380, 120)
-                    ui.button(st, r, lab, "m%d" % i, (60, 150, 90) if active else (30, 34, 58), enabled=False, size=36)
-            ui.text(st, "경쟁전: 룰렛 → 밴 3 → 픽 3:3 → 로드아웃", (150, 640), 26, (140, 160, 205), bold=False)
+            for i, (lab, _ds) in enumerate(ROOM_MODES):
+                r = pygame.Rect(150 + (i % 4) * 200, 480 + (i // 4) * 92, 190, 82)
+                active = sess.comp == i
+                col = ((60, 150, 90) if i < 2 else (150, 80, 190)) if active else ((38, 44, 84) if host else (30, 34, 58))
+                ui.button(st, r, lab, "mode%d" % (i + 1) if host else "m%d" % i, col, enabled=host, size=28)
+            _cm = ROOM_MODES[sess.comp] if 0 <= sess.comp < len(ROOM_MODES) else ROOM_MODES[0]
+            ui.text(st, _cm[1], (150, 666), 24, (200, 170, 255) if sess.comp >= 2 else (140, 160, 205), bold=False)
             # 플레이어 칸
             g_ready = (host and sess.guests and all(sess.guest_ready.get(g) for g in sess.guests)) if host else sess.my_ready
             rows = [("P1 (방장)", True, sess.host_ready, (90, 170, 255)),
