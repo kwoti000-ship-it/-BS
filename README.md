@@ -3,7 +3,9 @@
 pygame 기반 브롤스타즈풍 게임. PC는 `.py` 한 개, 안드로이드는 APK.
 
 ## 다운로드
-최신 APK: [Releases](https://github.com/kwoti000-ship-it/-BS/releases/latest)
+**최신 APK 바로받기:** https://github.com/kwoti000-ship-it/-BS/raw/main/apk/yujun-stars-BS-latest.apk
+
+(APK는 빌드할 때마다 `apk/yujun-stars-BS-latest.apk` 로 덮어써 올라와요)
 
 ## 구조
 - `game/brawl_orig.py` — 원본 게임 (패치 전)
@@ -27,5 +29,5 @@ cd probe && bash ../tools/buildloop.sh .
 
 ## 새 버전 낼 때
 1. `game/netplay.py`의 `BUILD` 올리기, `game/extra_patch.py`의 `PATCH_NOTES` 맨 위에 항목 추가
-2. APK 빌드 후 Releases에 `yujun-stars-BS-vNN.apk` 업로드
+2. APK 빌드 후 `apk/yujun-stars-BS-latest.apk` 로 교체해서 커밋
 3. `latest.json`의 `build` 를 같은 번호로 수정 → 구버전 실행 시 업데이트 팝업
