@@ -3,7 +3,7 @@ os.environ.update(SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy')
 import pygame; pygame.init(); screen=pygame.display.set_mode((1980,1080)); font=pygame.font.Font(None,24)
 import brawl as B
 vec2=B.vec2
-names=["hitman"]
+names=["assassin","psyker","aizo","chunram","despair","hitman"]
 orig=B.Player._bs_tick
 def chk(self,dt):
     try: orig(self,dt)

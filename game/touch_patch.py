@@ -1431,3 +1431,58 @@ for _k in list(BRAWLER_KO_NAME):
 
 ARCHETYPE_ROLE = {
 """)
+
+# 25) 암살자 은신 · 사이커/아이조 투사체 잡아 던지기 · 춘람/절망 평타 콤보
+rep("                _oa2 = getattr(self.owner, 'archetype', None)\n",
+    "                _oa2 = getattr(self.owner, 'archetype', None)\n"
+    "                if _oa2 == 'assassin' and getattr(self.owner, 'world', None) is not None and p.team != self.owner.team:\n"
+    "                    self.owner.bs_stealth_until = self.owner.world.time + 0.9\n")
+rep('        if self.archetype == "hitman" and self.alive and self.world.time < getattr(self, "hm_stealth_until", 0.0):\n',
+    '        if self.alive and (self.world.time < getattr(self, "bs_stealth_until", 0.0) or (self.archetype == "hitman" and self.world.time < getattr(self, "hm_stealth_until", 0.0))):\n')
+rep("            self._bs_zone_tick(dt)\n            for b in list(self.bullets):\n",
+    "            self._bs_zone_tick(dt)\n"
+    "            for b in list(self.bullets):\n"
+    "                _cb = getattr(b, 'caught_by', None)\n"
+    "                if _cb is not None:\n"
+    "                    b.life += dt\n"
+    "                    if not _cb.alive:\n                        b.alive = False\n                        continue\n"
+    "                    _an = self.time * 12.0\n                    b.pos = _cb.pos + vec2(math.cos(_an), math.sin(_an)) * (_cb.radius + 16)\n                    b.vel = vec2(0, 0)\n"
+    "                    if self.time >= b.catch_t:\n"
+    "                        _en = [e for e in self.players if e.alive and e.team != _cb.team]\n"
+    "                        _tg = min(_en, key=lambda e: (e.pos - _cb.pos).length_squared()) if _en else None\n"
+    "                        _dv = (_tg.pos - b.pos) if _tg is not None else vec2(1, 0)\n"
+    "                        _dv = _dv.normalize() if _dv.length_squared() > 0 else vec2(1, 0)\n"
+    "                        b.vel = _dv * 950\n                        b.damage *= 1.3\n                        b.caught_by = None\n                        b.hit_targets = set()\n                        b.origin = b.pos.copy()\n"
+    "                        self.skill_fx.append([b.pos.copy(), 0.0, 30.0, (200, 140, 255), 0.25])\n"
+    "                        self.damage_texts.append([_cb.pos.copy() + vec2(0, -30), '되던지기!', (210, 160, 255), 0.7])\n"
+    "                    continue\n"
+    "                if b.alive and getattr(b, 'owner', None) is not None:\n"
+    "                    for _ps in self.players:\n"
+    "                        if _ps.alive and _ps.archetype in ('psyker', 'aizo') and _ps.team != b.owner.team and self.time >= getattr(_ps, '_catch_cd', 0.0) and (b.pos - _ps.pos).length() < _ps.radius + 70:\n"
+    "                            _ps._catch_cd = self.time + 1.3\n"
+    "                            b.caught_by = _ps\n                            b.catch_t = self.time + 0.35\n                            b.owner = _ps\n"
+    "                            self.skill_fx.append([b.pos.copy(), 0.0, 26.0, (180, 120, 255), 0.2])\n"
+    "                            break\n"
+    "                    if getattr(b, 'caught_by', None) is not None:\n                        continue\n")
+rep("            self._bs_hit_t = self.world.time\n",
+    "            self._bs_hit_t = self.world.time\n"
+    "            _aa = getattr(attacker, 'archetype', None)\n"
+    "            if _aa in ('chunram', 'despair') and self.world.time - getattr(attacker, '_cb_last', 0.0) > 0.18:\n"
+    "                attacker._cb_last = self.world.time\n"
+    "                if self.world.time - getattr(attacker, '_cb_first', 0.0) > 2.5:\n                    attacker._cb_n = 0\n"
+    "                attacker._cb_n = getattr(attacker, '_cb_n', 0) + 1\n"
+    "                if attacker._cb_n == 1:\n                    attacker._cb_first = self.world.time\n"
+    "                if attacker._cb_n >= 3:\n"
+    "                    attacker._cb_n = 0\n"
+    "                    if _aa == 'chunram':\n"
+    "                        dmg *= 1.9\n"
+    "                        _k = self.pos - attacker.pos\n"
+    "                        if _k.length_squared() > 0:\n                            self.knockback_dir = _k.normalize()\n                            self.knockback_speed = 700.0\n                            self.knockback_until = self.world.time + 0.25\n"
+    "                        self.world.damage_texts.append([self.pos.copy() + vec2(0, -30), '삼연격!', (120, 220, 255), 0.8])\n"
+    "                        self.world.skill_fx.append([self.pos.copy(), 0.0, 60.0, (120, 220, 255), 0.3])\n"
+    "                    else:\n"
+    "                        dmg *= 1.5\n"
+    "                        self.slow_until = max(getattr(self, 'slow_until', 0.0), self.world.time + 1.8)\n"
+    "                        attacker.hp = min(attacker.max_hp, attacker.hp + dmg * 0.5)\n"
+    "                        self.world.damage_texts.append([self.pos.copy() + vec2(0, -30), '절망의 일격', (160, 80, 200), 0.8])\n"
+    "                        self.world.skill_fx.append([self.pos.copy(), 0.0, 60.0, (110, 40, 160), 0.35])\n")
