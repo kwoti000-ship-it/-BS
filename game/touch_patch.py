@@ -250,7 +250,7 @@ _DT_NEW = """    def draw_damage_texts(self):
                 k = ("#", tuple(col)) if num else (txt, tuple(col))
                 m = merged.get(k)
                 if m is None:
-                    m = merged[k] = {"txt": txt, "col": col, "life": life, "n": 0, "sum": 0, "num": num, "opts": opts, "pos": e[0]}
+                    m = merged[k] = {"txt": txt, "col": col, "life": life, "n": 0, "sum": 0, "num": num, "opts": opts, "pos": e[0], "new": life}
                     order.append(k)
                 m["n"] += 1
                 if num:
@@ -258,6 +258,7 @@ _DT_NEW = """    def draw_damage_texts(self):
                         m["sum"] += abs(int(float(txt)))
                     except ValueError:
                         pass
+                m["new"] = max(m["new"], life)
                 if life > m["life"]:
                     m["life"] = life
                     m["pos"] = e[0]
@@ -274,16 +275,18 @@ _DT_NEW = """    def draw_damage_texts(self):
                 bordered = m["opts"].get("border", False)
                 if m["num"]:
                     val = m["sum"]
-                    text = "-%d" % val if m["n"] == 1 else "-%d ×%d" % (val, m["n"])
-                    fsize, sat, vv = self._damage_text_metrics(min(val, self._DMG_MAX_VAL), res_scale)
-                    col = self._adjust_damage_color(m["col"], sat, vv)
+                    text = "%d" % val                      # 합계 숫자 하나로
+                    tt = min(1.0, val / 1500.0)
+                    fsize = int((34 + 30 * tt) * res_scale)
+                    _h = (255, 255 - int(150 * tt), 90 - int(60 * tt))   # 작으면 노랑 → 크면 주황·빨강
+                    col = _h if tuple(m["col"])[:3] in ((255, 80, 80), (255, 60, 60), (255, 100, 100)) or True else m["col"]
                 else:
                     text = m["txt"] if m["n"] == 1 else "%s ×%d" % (m["txt"], m["n"])
-                    fsize = int((28 if bordered else 24) * res_scale)
+                    fsize = int((34 if bordered else 30) * res_scale)
                     col = m["col"]
-                pop = 1.0 + 0.3 * max(0.0, (life - 0.75) / 0.25)       # 처음 등장할 때만 살짝 커짐
-                fsize = int(fsize * pop / max(0.75, zoom ** 0.5))        # 줌이 커도 글씨가 과하게 커지지 않게
-                fsize = max(12, min(64, fsize // 2 * 2))
+                pop = 1.0 + 0.55 * max(0.0, (m["new"] - 0.8) / 0.2)    # 새로 맞을 때마다 펑 커짐
+                fsize = int(fsize * pop / max(1.0, zoom ** 0.25))
+                fsize = max(26, min(96, fsize // 3 * 3))
                 key = (text, tuple(col), fsize, bordered)
                 srf = cache.get(key)
                 if srf is None:
@@ -304,7 +307,8 @@ _DT_NEW = """    def draw_damage_texts(self):
                                 srf.blit(ink, (ox + dx, oy + dy))
                     srf.blit(main, (ox, oy))
                     cache[key] = srf
-                x = m["pos"].x + math.sin(life * 8.0 + idx) * 2.0
+                shake = 4.0 * max(0.0, (m["new"] - 0.85) / 0.15) if m["num"] else 0.0
+                x = m["pos"].x + math.sin(self.time * 60.0 + idx) * shake
                 y = m["pos"].y - 40 - stack - (1.0 - min(1.0, g_life)) * 26 - srf.get_height() / 2
                 stack += srf.get_height() * 0.82 / max(1.0, zoom)
                 w2, h2 = srf.get_width() / 2, srf.get_height() / 2
