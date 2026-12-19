@@ -739,7 +739,10 @@ class Session:
                     self.guest_ready[sid] = bool(body[0]) and body[1] == (self.ver & 255)
         elif kind == b"M" and not self.host and not self.started:
             if len(body) >= 4:
-                comp, ver, hr, ng = body[0], body[1], body[2], body[3]
+                comp, ver, hr, ng = body[0] & 15, body[1], body[2], body[3]
+                if body[0] >> 4 >= 2:
+                    self.n = body[0] >> 4
+                self.n_guests = ng
                 if ver != self.ver or comp != self.comp:
                     self.my_ready = False
                 self.comp, self.ver, self.host_ready = comp, ver, bool(hr)
@@ -775,7 +778,7 @@ class Session:
             if body and body[0] < len(PINS):
                 self.pins.append((who, body[0], time.time()))
                 self.pins = self.pins[-12:]
-        elif kind in (b"B", b"L", b"K"):
+        elif kind in (b"B", b"L", b"K", b"b"):
             self.extra.append((kind, body))
         elif kind == b"S" and not self.host and not self.started:
             seed, d, n = struct.unpack("<IBB", body[:6])
@@ -909,7 +912,7 @@ class Session:
                     self.m_dirty = True
             if not self.go and now - self.last_m > 1.0 or self.m_dirty:
                 self.last_m = now
-                body = bytes([self.comp, self.ver & 255, 1 if self.host_ready else 0, len(self.guests)]) + self.title.encode("utf-8")[:60]
+                body = bytes([(self.comp & 15) | (self.n << 4), self.ver & 255, 1 if self.host_ready else 0, len(self.guests)]) + self.title.encode("utf-8")[:60]
                 self._tx(b"M", body, self.m_dirty)
                 self.m_dirty = False
             if not self.go and self.host_ready and len(self.guests) >= self.n - 1 and \
@@ -1201,6 +1204,12 @@ def _rating_msg(_rt):
 def step_world(sess, world):
     """세션이 허락한 만큼 한 틱 시뮬레이션."""
     bl = sess.bits_for_tick()
+    if TEAM_N[0]:
+        _b = []
+        for _t in (0, 1):
+            _o = slot_owner(world, _t)
+            _b.append(bl[_o] if _o is not None and _o < len(bl) else 0)
+        bl = _b
     orig = pygame.key.get_pressed
     pygame.key.get_pressed = lambda: keys_from_bits(world, bl)
     try:
@@ -1230,7 +1239,7 @@ def run_frame(sess, world, screen, font, clock):
     sess.acc += elapsed * TICK_HZ
 
     if getattr(world, "cam_control", None) is None:
-        world.cam_control = ("wasd", "arrows", "gvbn")[min(sess.pid or 0, 2)]
+        world.cam_control = _pctl(sess.pid)
     for ev in pygame.event.get():
         if ev.type == pygame.QUIT or (ev.type == pygame.KEYDOWN and ev.key in (pygame.K_ESCAPE, pygame.K_BACKSPACE)):
             _fr = _forfeit(sess, world, True)
@@ -1362,6 +1371,24 @@ def run_frame(sess, world, screen, font, clock):
             pass
     draw_pins(sess, world, screen)
     draw_pin_ui(sess, screen)
+    if TEAM_N[0]:
+        try:
+            _mt = (sess.pid or 0) % 2
+            _o = slot_owner(world, _mt)
+            if _o == sess.pid:
+                _bt, _bc = "내 차례! 조종 중", (120, 235, 150)
+            elif _o is None:
+                _bt, _bc = "AI 팀원이 조종 중 · 관전", (200, 200, 230)
+            else:
+                _bt, _bc = "팀원 P%d 조종 중 · 관전" % (_o + 1), (170, 200, 255)
+            _f = _pin_font(30)
+            _tx = _f.render(_bt, True, _bc)
+            _bg = pygame.Surface((_tx.get_width() + 40, _tx.get_height() + 12), pygame.SRCALPHA)
+            pygame.draw.rect(_bg, (8, 10, 24, 170), _bg.get_rect(), border_radius=14)
+            _bg.blit(_tx, (20, 6))
+            screen.blit(_bg, (screen.get_width() // 2 - _bg.get_width() // 2, 70))
+        except Exception:
+            pass
     _res = getattr(sess, "result", None)
     if world.state == "match_over" and _res and not _res.get("skip"):
         try:
@@ -1401,7 +1428,7 @@ def _forfeit(sess, world, i_left, screen=None):
 
 
 def _my_fighter(sess, world):
-    ctrl = ("wasd", "arrows", "gvbn")[min(sess.pid or 0, 2)]
+    ctrl = _pctl(sess.pid)
     best = None
     for p in getattr(world, "players", []):
         if getattr(p, "control", None) == ctrl and getattr(p, "alive", False):
@@ -1425,12 +1452,56 @@ ROOM_MODES = [
     ("1대1 랜덤", "랜덤 브롤러 3명 · 랜덤 모드 · 평지 맵"),
     ("경쟁전", "경쟁전: 룰렛 → 밴 3 → 픽 3:3 → 로드아웃"),
     ("원샷", "온라인 전용 · 모든 공격 대미지 4배! 한두 방이면 끝"),
-    ("탱크전", "온라인 전용 · 모두 체력 3배, 길고 묵직한 싸움"),
-    ("스피드", "온라인 전용 · 이동속도 1.6배, 정신없이 빠름"),
-    ("미러전", "온라인 전용 · 양팀이 똑같은 브롤러 3명"),
-    ("난투", "온라인 전용 · 대미지 1.6배 + 속도 1.25배 + 체력 0.7배"),
 ]
 ONLINE_MOD = [0]
+TEAM_N = [0]          # 3명 이상 온라인 팀전이면 인원수 (0 = 아님)
+
+
+def team_members(n):
+    """pid 짝수 = 블루팀, 홀수 = 레드팀. 인원이 모자란 팀은 None(AI) 으로 채워 인원을 맞춤."""
+    m = [[p for p in range(n) if p % 2 == 0], [p for p in range(n) if p % 2 == 1]]
+    k = max(len(m[0]), len(m[1]))
+    for t in (0, 1):
+        while len(m[t]) < k:
+            m[t].append(None)
+    return m
+
+
+def _active(world, team):
+    for p in getattr(world, "players", []):
+        if p.team == team and p.alive and getattr(p, "is_human", False) and p.archetype != "heist_safe":
+            return p
+    return None
+
+
+def slot_owner(world, team, n=None):
+    """팀의 지금 출전 브롤러를 조종하는 pid (None = AI)"""
+    n = n or TEAM_N[0]
+    mem = team_members(n)[team]
+    p = _active(world, team)
+    if p is None:
+        return mem[0]
+    try:
+        lu = world.competitive_data["lineups"][team]
+        si = list(lu).index(p.archetype)
+    except Exception:
+        si = 0
+    return mem[si % len(mem)]
+
+
+def team_flags(world):
+    if not TEAM_N[0]:
+        return
+    for t in (0, 1):
+        p = _active(world, t)
+        if p is not None:
+            p.net_ai = slot_owner(world, t) is None
+
+
+def _pctl(pid):
+    if TEAM_N[0]:
+        return ("wasd", "arrows")[(pid or 0) % 2]
+    return ("wasd", "arrows", "gvbn")[min(pid or 0, 2)]
 _MODS = {2: (4.0, 1.0, 1.0), 3: (1.0, 3.0, 1.0), 4: (1.0, 1.0, 1.6), 5: (1.0, 1.0, 1.0), 6: (1.6, 0.7, 1.25)}   # (대미지, 체력, 속도)
 
 
@@ -2193,7 +2264,7 @@ def draw_pins(sess, world, screen):
     now = time.time()
     sess.pins = [p for p in sess.pins if now - p[2] < 2.7]
     for pid, i, ts in sess.pins:
-        ctrl = ("wasd", "arrows", "gvbn")[min(pid, 2)]
+        ctrl = _pctl(pid)
         for p in getattr(world, "players", []):
             if getattr(p, "control", None) == ctrl and getattr(p, "alive", False):
                 sx, sy, z = _w2s(world, p.pos.x, p.pos.y)
@@ -2525,7 +2596,10 @@ COMP = None          # brawl.py 의 픽밴 화면이 이 객체를 보고 온라
 class CompNet:
     def __init__(self, sess):
         self.s = sess
-        self.my_team = 0 if sess.host else 1
+        self.multi = sess.n >= 3
+        self.my_team = (sess.pid or 0) % 2 if self.multi else (0 if sess.host else 1)
+        self.reqs = []
+        self.rseen = set()
         self.seq = 0
         self.seen = set()
         self.picks = []
@@ -2537,6 +2611,12 @@ class CompNet:
         self.s.pump()
         ex, self.s.extra = self.s.extra, []
         for kind, body in ex:
+            if kind == b"b" and len(body) >= 3 and self.s.host:
+                k = (body[0], body[1])
+                if k not in self.rseen:
+                    self.rseen.add(k)
+                    self.reqs.append((body[0] % 2, body[2:].decode("utf-8", "ignore")))
+                continue
             if kind == b"B" and len(body) >= 2:
                 if body[0] not in self.seen:
                     self.seen.add(body[0])
@@ -2562,6 +2642,13 @@ class CompNet:
         return False
 
     def send_pick(self, arch):
+        """False 를 돌려주면 (팀전 참가자) 로컬 적용 안 함 — 방장이 확정해서 다시 보내줌"""
+        if self.multi and not self.s.host:
+            self.seq = (self.seq + 1) & 255
+            pl = bytes([self.s.pid or 0, self.seq]) + arch.encode("utf-8")
+            self.s._tx(b"b", pl, True)
+            self.s.__dict__.setdefault("resend", []).append((time.time() + 0.3, b"b", pl))
+            return False
         self.seq = (self.seq + 1) & 255
         self.s._tx(b"B", bytes([self.seq]) + arch.encode("utf-8"), True)
 
@@ -2569,6 +2656,21 @@ class CompNet:
         self._drain()
         out, self.picks = self.picks, []
         return out
+
+    def pop_requests(self):
+        """(방장) 팀원들의 픽 요청 (team, arch) — 그 팀 차례에 먼저 온 것만 확정"""
+        out, self.reqs = self.reqs, []
+        return out
+
+    @staticmethod
+    def team_turn(phase, cur, team):
+        if phase == 0:
+            return team == 0
+        if phase == 1:
+            return team == 1
+        if phase == 3:
+            return cur == team
+        return False
 
     def keepalive(self):
         now = time.time()
@@ -2743,6 +2845,8 @@ def lobby(screen, font, sess_in=None):
             if sess.host:
                 for _mi in range(len(ROOM_MODES)):
                     L["mode%d" % (_mi + 1)] = pygame.Rect(150 + (_mi % 4) * 200, 480 + (_mi // 4) * 92, 190, 82)
+                L["nminus"] = pygame.Rect(150, 580, 90, 72)
+                L["nplus"] = pygame.Rect(450, 580, 90, 72)
                 L["title"] = pygame.Rect(700, 250, 230, 80)
                 if sess.guests:
                     L["kick"] = pygame.Rect(1610, 303, 200, 70)
@@ -2887,6 +2991,15 @@ def lobby(screen, font, sess_in=None):
                     sess.guest_ready.clear()
                     sess.m_dirty = True
                     ui.toast("모드: %s — %s" % ROOM_MODES[nm], (70, 150, 255))
+            elif sess.host and mkey in ("nminus", "nplus"):
+                nn = max(2, min(6, sess.n + (1 if mkey == "nplus" else -1)))
+                nn = max(nn, len(sess.guests) + 1)
+                if nn != sess.n:
+                    sess.n = nn
+                    sess.ver += 1
+                    sess.host_ready = False
+                    sess.guest_ready.clear()
+                    sess.m_dirty = True
             elif sess.host and mkey == "title":
                 title_buf = sess.title
                 try:
@@ -3012,23 +3125,47 @@ def lobby(screen, font, sess_in=None):
                 ui.button(st, r, lab, "mode%d" % (i + 1) if host else "m%d" % i, col, enabled=host, size=28)
             _cm = ROOM_MODES[sess.comp] if 0 <= sess.comp < len(ROOM_MODES) else ROOM_MODES[0]
             ui.text(st, _cm[1], (150, 666), 24, (200, 170, 255) if sess.comp >= 2 else (140, 160, 205), bold=False)
+            _tm = team_members(sess.n)
+            _tl = "%d명 · %d대%d" % (sess.n, len(_tm[0]), len(_tm[1]))
+            if None in _tm[0] + _tm[1]:
+                _tl += " (AI 1)"
+            if host:
+                ui.button(st, L["nminus"], "◀", "nminus", (46, 60, 130), size=34, enabled=sess.n > max(2, len(sess.guests) + 1))
+                ui.button(st, L["nplus"], "▶", "nplus", (46, 60, 130), size=34, enabled=sess.n < 6)
+                ui.text(st, _tl, (345, 600), 30, (255, 230, 150), center=True)
+            else:
+                ui.text(st, "인원 " + _tl, (150, 600), 30, (255, 230, 150))
             # 플레이어 칸
             g_ready = (host and sess.guests and all(sess.guest_ready.get(g) for g in sess.guests)) if host else sess.my_ready
-            rows = [("P1 (방장)", True, sess.host_ready, (90, 170, 255)),
-                    ("P2 (참가자)", (len(sess.guests) > 0) if host else True, bool(g_ready), (255, 120, 120))]
-            for i, (nm, here, rd, ccol) in enumerate(rows):
-                r = pygame.Rect(1040, 180 + i * 110, 800, 96)
+            _ng = len(sess.guests) if host else getattr(sess, "n_guests", 1)
+            rows = []
+            _mem = team_members(sess.n)
+            for _t in (0, 1):
+                for _j, _p in enumerate(_mem[_t]):
+                    ccol = (90, 170, 255) if _t == 0 else (255, 120, 120)
+                    if _p is None:
+                        rows.append(("AI", True, True, (150, 150, 170), _t, _j))
+                    elif _p == 0:
+                        rows.append(("P1 방장", True, sess.host_ready, ccol, _t, _j))
+                    else:
+                        _here = _p <= _ng
+                        _rd = (sess.guest_ready.get(sess.guests[_p - 1]) if host and _p - 1 < len(sess.guests) else (sess.my_ready if not host else False))
+                        rows.append(("P%d" % (_p + 1), _here, bool(_rd), ccol, _t, _j))
+            _cols = max(len(_mem[0]), 1)
+            _cw = (800 - (_cols - 1) * 10) // _cols
+            for i, (nm, here, rd, ccol, _t, _j) in enumerate(rows):
+                r = pygame.Rect(1040 + _j * (_cw + 10), 180 + _t * 110, _cw, 96)
                 pygame.draw.rect(st, (14, 18, 40, 220), r, border_radius=18)
                 pygame.draw.rect(st, ccol if here else (70, 76, 110), r, 3, border_radius=18)
                 pulse = 0.5 + 0.5 * math.sin(t_now * 3 + i)
                 pygame.draw.circle(st, ccol if here else (60, 64, 92), (r.x + 60, r.centery), 34 + (int(4 * pulse) if rd else 0))
-                ui.text(st, nm[:2], (r.x + 60, r.centery - 20), 34, (20, 20, 30), center=True, shadow=False)
-                ui.text(st, nm, (r.x + 120, r.y + 10), 34)
+                ui.text(st, nm[:2], (r.x + 60, r.centery - 20), 30, (20, 20, 30), center=True, shadow=False)
+                ui.text(st, nm, (r.x + 110, r.y + 10), 30)
                 if not here:
                     dots = "." * (1 + int(t_now * 2) % 3)
-                    ui.text(st, "기다리는 중" + dots, (r.x + 120, r.y + 54), 26, (170, 175, 200), bold=False)
-                else:
-                    ui.badge(st, (r.x + 190, r.y + 72), "준비 완료" if rd else "대기 중", (50, 170, 90) if rd else (110, 100, 60))
+                    ui.text(st, "대기" + dots, (r.x + 110, r.y + 54), 24, (170, 175, 200), bold=False)
+                elif nm != "AI":
+                    ui.badge(st, (r.x + 170, r.y + 72), "준비" if rd else "대기", (50, 170, 90) if rd else (110, 100, 60))
             # ---- 채팅 ----
             ui.text(st, "채팅", (1040, 398), 26, (150, 175, 225), bold=False)
             logr = pygame.Rect(1030, 426, 810, 122)

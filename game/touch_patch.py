@@ -481,7 +481,7 @@ rep('            duel_mode = random.choice(["gemgrab", "knockout", "hotzone"])',
 rep('            mode = ("competitive" if online_sess.comp else "duel") if online_sess.n == 2 else "online3p"',
     '            mode = ("competitive" if online_sess.comp == 1 else "duel") if online_sess.n == 2 else "online3p"')
 rep("            competitive_lineups = (team0_selected, team1_selected)\n",
-    "            if online_sess is not None and getattr(online_sess, 'comp', 0) == 5:\n                team1_selected = list(team0_selected)      # 미러전\n            competitive_lineups = (team0_selected, team1_selected)\n")
+    "            competitive_lineups = (team0_selected, team1_selected)\n")
 rep("        online_sess = None\n        if mode == \"online_duel\":\n",
     "        online_sess = None\n        if NETPLAY is not None:\n            NETPLAY.ONLINE_MOD[0] = 0\n        if mode == \"online_duel\":\n")
 rep("            mode = (\"competitive\" if online_sess.comp == 1 else \"duel\") if online_sess.n == 2 else \"online3p\"\n",
@@ -490,3 +490,24 @@ rep("        self.last_real_dt = dt\n        dt *= getattr(self, \"time_scale\",
     "        self.last_real_dt = dt\n        dt *= getattr(self, \"time_scale\", 1.0)\n        self.time += dt\n        if NETPLAY is not None and NETPLAY.ONLINE_MOD[0] >= 2:\n            NETPLAY.mod_apply(self)\n")
 rep("    def take_damage(self, dmg, attacker):\n        if self.archetype != \"death_creator\"",
     "    def take_damage(self, dmg, attacker):\n        _md = getattr(self.world, 'mod_dmg', 1.0)\n        if _md != 1.0 and attacker is not None and attacker is not self:\n            dmg = dmg * _md\n        if self.archetype != \"death_creator\"")
+
+
+# 9) 온라인 팀전 (3~6명, 릴레이 분담)
+rep('            mode = ("competitive" if online_sess.comp == 1 else "duel") if online_sess.n == 2 else "online3p"\n            NETPLAY.ONLINE_MOD[0] = online_sess.comp if online_sess.n == 2 else 0\n',
+    '            mode = "competitive" if online_sess.comp == 1 else "duel"\n            NETPLAY.ONLINE_MOD[0] = online_sess.comp\n            NETPLAY.TEAM_N[0] = online_sess.n if online_sess.n >= 3 else 0\n')
+rep("        if NETPLAY is not None:\n            NETPLAY.ONLINE_MOD[0] = 0\n",
+    "        if NETPLAY is not None:\n            NETPLAY.ONLINE_MOD[0] = 0\n            NETPLAY.TEAM_N[0] = 0\n")
+rep("        if NETPLAY is not None and NETPLAY.ONLINE_MOD[0] >= 2:\n            NETPLAY.mod_apply(self)\n",
+    "        if NETPLAY is not None and NETPLAY.ONLINE_MOD[0] >= 2:\n            NETPLAY.mod_apply(self)\n        if NETPLAY is not None and NETPLAY.TEAM_N[0]:\n            NETPLAY.team_flags(self)\n")
+rep("            if not (p.is_human and p in self.humans):\n                p.update_ai(dt)\n",
+    "            if not (p.is_human and p in self.humans) or getattr(p, 'net_ai', False):\n                p.update_ai(dt)\n")
+rep("        if not self.alive or self.is_human:\n",
+    "        if not self.alive or (self.is_human and not getattr(self, 'net_ai', False)):\n")
+rep("            h.respawn_if_needed()\n            if not h.alive:\n                continue\n",
+    "            h.respawn_if_needed()\n            if not h.alive or getattr(h, 'net_ai', False):\n                continue\n")
+rep("            if _cn is not None and not _remote:\n                _cn.send_pick(arch)\n",
+    "            if _cn is not None and not _remote:\n                if _cn.send_pick(arch) is False:\n                    temp_select_idx = None\n                    return\n")
+rep("            for _ra in _cn.pop_picks():\n",
+    "            if _cn.s.host and getattr(_cn, 'multi', False):\n                for _tm, _rq in _cn.pop_requests():\n                    if _cn.team_turn(phase, current_picker, _tm) and _rq in archetypes and _rq not in (p1_bans + p2_bans + p1_picks + p2_picks):\n                        _cn.send_pick(_rq)\n                        _cn.picks.append(_rq)\n            for _ra in _cn.pop_picks():\n")
+rep("            competitive_loadouts = {_t: [random_loadout_for_brawler(_a) for _a in competitive_lineups[_t]] for _t in (0, 1)}\n            if competitive_loadouts is not None and online_sess is not None:\n",
+    "            if online_sess is not None and online_sess.n >= 3:\n                random.seed(online_sess.seed ^ 0x7171)\n            competitive_loadouts = {_t: [random_loadout_for_brawler(_a) for _a in competitive_lineups[_t]] for _t in (0, 1)}\n            if competitive_loadouts is not None and online_sess is not None and online_sess.n == 2:\n")
