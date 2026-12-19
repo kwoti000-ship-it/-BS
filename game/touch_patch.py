@@ -240,6 +240,72 @@ _DT_NEW = """    def draw_damage_texts(self):
                     break
             else:
                 groups.append({"pos": pos, "items": [e]})
+        # 대미지 숫자: 짧은 간격으로 계속 들어오는 딜은 한 숫자에 계속 더해짐 (1+1=2)
+        import time as _tm3
+        nowc = _tm3.time()
+        combos = self.__dict__.setdefault("_combos", [])
+        seen = self.__dict__.setdefault("_dmg_seen", set())
+        cur_ids = set()
+        for e in lst:
+            if not self._is_damage_num(e[1]):
+                continue
+            cur_ids.add(id(e))
+            if id(e) in seen:
+                continue
+            try:
+                v = abs(int(float(e[1])))
+            except ValueError:
+                continue
+            best = None
+            for c in combos:
+                if nowc - c["last"] < 0.7 and (c["pos"] - e[0]).length_squared() < 120 * 120:
+                    best = c
+                    break
+            if best is None:
+                best = {"pos": e[0].copy(), "total": 0, "last": nowc, "t0": nowc, "hit": nowc}
+                combos.append(best)
+            best["total"] += v
+            best["last"] = nowc
+            best["hit"] = nowc
+            best["pos"] = best["pos"] * 0.7 + e[0] * 0.3
+        self._dmg_seen = seen & cur_ids | cur_ids
+        combos[:] = [c for c in combos if nowc - c["last"] < 1.1][-12:]
+        for c in combos:
+            since = nowc - c["last"]
+            val = c["total"]
+            tt = min(1.0, val / 1500.0)
+            fsize = int((36 + 30 * tt) * res_scale)
+            pop = 1.0 + 0.45 * max(0.0, 1 - (nowc - c["hit"]) / 0.12)
+            fsize = int(fsize * pop / max(1.0, zoom ** 0.25))
+            fsize = max(28, min(100, fsize // 3 * 3))
+            col = (255, 255 - int(150 * tt), 90 - int(60 * tt))
+            key = ("%d" % val, col, fsize, False)
+            srf = cache.get(key)
+            if srf is None:
+                f = self.get_font(fsize, True)
+                main = f.render(key[0], True, col); ink = f.render(key[0], True, (10, 8, 16))
+                th = max(2, fsize // 11)
+                srf = pygame.Surface((main.get_width() + th * 2 + 6, main.get_height() + th * 2 + 6), pygame.SRCALPHA)
+                for dx in range(-th, th + 1):
+                    for dy in range(-th, th + 1):
+                        if dx * dx + dy * dy <= th * th + 1 and (dx or dy):
+                            srf.blit(ink, (th + 3 + dx, th + 3 + dy))
+                srf.blit(main, (th + 3, th + 3))
+                cache[key] = srf
+            a = 255 if since < 0.75 else int(255 * max(0.0, 1 - (since - 0.75) / 0.35))
+            s2 = srf
+            if zoom > 1.05:
+                s2 = pygame.transform.scale(srf, (max(2, int(srf.get_width() / zoom)), max(2, int(srf.get_height() / zoom))))
+            if a < 255:
+                s2 = s2.copy() if s2 is srf else s2
+                s2.set_alpha(a)
+            sh = 4.0 * max(0.0, 1 - (nowc - c["hit"]) / 0.1)
+            x = c["pos"].x + math.sin(nowc * 70) * sh
+            y = c["pos"].y - 52 - since * 30
+            w2, h2 = s2.get_width() / 2, s2.get_height() / 2
+            x = max(cr.x + w2 + 6, min(cr.right - w2 - 6, x))
+            y = max(cr.y + h2 + 6, min(cr.bottom - h2 - 6, y))
+            self.screen.blit(s2, (int(x - w2), int(y - h2)))
         for g in groups:
             merged = {}
             order = []
@@ -268,7 +334,6 @@ _DT_NEW = """    def draw_damage_texts(self):
             for k in order:
                 m = merged[k]
                 if m["num"]:
-                    items.append(m)
                     continue
                 sd = subs.get(m["txt"])
                 if sd is None:
