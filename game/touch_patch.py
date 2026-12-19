@@ -1300,3 +1300,106 @@ rep("                if world.state in ('match_over', 'round_over') and not geta
     "                    screen.blit(_ss, (WIDTH // 2 - _ss.get_width() // 2, HEIGHT // 2 - 70))\n")
 rep("                    _rb = pygame.Rect(WIDTH // 2 - 330, HEIGHT - 190, 310, 96)\n                    _mb = pygame.Rect(WIDTH // 2 + 20, HEIGHT - 190, 310, 96)\n",
     "                    _rb = pygame.Rect(WIDTH // 2 - 330, HEIGHT // 2 + 40, 310, 100)\n                    _mb = pygame.Rect(WIDTH // 2 + 20, HEIGHT // 2 + 40, 310, 100)\n")
+
+# 23) 신규 브롤러: 히트맨
+rep('    "shield_counter",\n    "death_creator",\n]\nBRAWLER_SKILL_NAMES', '    "shield_counter",\n    "death_creator",\n    "hitman",\n]\nBRAWLER_SKILL_NAMES')
+rep('    "death_creator": {"Q": "해골 군단 소환"', '    "hitman": {"Q": "헤드샷", "E": "잠입", "DASH": "회피 구르기"},\n    "death_creator": {"Q": "해골 군단 소환"')
+rep('    "death_creator": "죽음의 창시자 (Death Creator)",', '    "death_creator": "죽음의 창시자 (Death Creator)",\n    "hitman": "히트맨 (Hitman)",')
+rep('    "death_creator": "special",\n', '    "death_creator": "special",\n    "hitman": "assassin",\n')
+rep('    "death_creator": "marksman",\n', '    "death_creator": "marksman",\n    "hitman": "marksman",\n')
+rep('    "death_creator": (1100, 150, 0.65, 520, 165),', '    "death_creator": (1100, 150, 0.65, 520, 165),\n    "hitman": (1050, 160, 0.75, 700, 200),')
+rep('        elif self.archetype == "death_creator":\n            self.radius = 22\n',
+    '        elif self.archetype == "hitman":\n            self.max_hp = 1050\n            self.speed = 200\n            self.damage = 160\n            self.fire_rate = 0.75\n            self.range = 700\n            self.bullet_speed = 1400\n'
+    '        elif self.archetype == "death_creator":\n            self.radius = 22\n')
+rep('        if self.archetype == "death_creator":\n            self.skill_q = Skill(13.0)',
+    '        if self.archetype == "hitman":\n            self.skill_q = Skill(7.5)\n            self.skill_q.mode = "q"\n            self.skill_e = Skill(12.0)\n            self.skill_e.mode = "e"\n            self.skill = self.skill_q\n'
+    '        if self.archetype == "death_creator":\n            self.skill_q = Skill(13.0)')
+# 스킬
+rep("        if False:\n            if not self.can_use(t):",
+    "        if a == 'hitman':\n"
+    "            if not self.can_use(t):\n                return\n"
+    "            self.ready_at = t + self.cooldown\n"
+    "            d = aim_dir.normalize() if aim_dir.length_squared() > 0 else vec2(1, 0)\n"
+    "            if mode == 'q':\n"
+    "                user.hm_aim_until = w.time + 0.45\n                user.hm_aim_dir = d\n"
+    "                w.damage_texts.append([user.pos.copy() + vec2(0, -34), '조준...', (255, 90, 90), 0.5])\n"
+    "            else:\n"
+    "                user.hm_stealth_until = w.time + 3.0\n                user.hm_ambush = True\n"
+    "                user.speed_boost_until = max(getattr(user, 'speed_boost_until', 0.0), w.time + 3.0)\n"
+    "                w.skill_fx.append([user.pos.copy(), 0.0, 70.0, (120, 120, 140), 0.4])\n"
+    "                w.damage_texts.append([user.pos.copy() + vec2(0, -34), '잠입', (170, 170, 190), 0.7])\n"
+    "            return\n"
+    "        if False:\n            if not self.can_use(t):")
+# 틱: 계약 표적 · 3점사 · 헤드샷 발사
+rep("        self._bs_skipmove = False\n",
+    "        self._bs_skipmove = False\n"
+    "        if self.archetype == 'hitman':\n            self._hm_tick(dt)\n")
+rep("    def slide(self, t, dirv):\n",
+    "    def _hm_tick(self, dt):\n"
+    "        w = self.world\n        now = w.time\n"
+    "        mk = getattr(self, 'hm_mark', None)\n"
+    "        if mk is not None and not mk.alive:\n"
+    "            self.hm_mark = None\n"
+    "            if getattr(self, 'skill_q', None) is not None:\n                self.skill_q.ready_at = now\n"
+    "            w.damage_texts.append([self.pos.copy() + vec2(0, -40), '계약 완료! 헤드샷 초기화', (255, 220, 120), 1.1])\n"
+    "        if now >= getattr(self, '_hm_pick_t', 0.0):\n"
+    "            self._hm_pick_t = now + 1.0\n"
+    "            en = [e for e in w.players if e.alive and e.team != self.team and not getattr(e, 'yoon_role', None) and e.archetype not in ('heist_safe', 'sandbag', 'bruiser_turret', 'zeropang_summon')]\n"
+    "            if en and (mk is None or not mk.alive):\n                self.hm_mark = min(en, key=lambda e: (e.hp / max(1.0, e.max_hp), (e.pos - self.pos).length()))\n"
+    "        mk = getattr(self, 'hm_mark', None)\n"
+    "        if mk is not None and mk.alive and int(now * 30) % 3 == 0:\n"
+    "            w.skill_fx.append([mk.pos + vec2(0, -mk.radius - 26), 0.0, 9.0, (255, 60, 60), 0.12])\n"
+    "        q = getattr(self, 'hm_burst', None)\n"
+    "        if q:\n"
+    "            while q and now >= q[0][0]:\n"
+    "                _t0, d0 = q.pop(0)\n"
+    "                b = Bullet(self, self.pos + d0 * (self.radius + 10), d0 * self.bullet_speed, self.damage * 0.45 * (2.0 if getattr(self, '_hm_amb_now', False) else 1.0), radius=4, max_dist=self.range)\n"
+    "                b.color_override = (255, 235, 160)\n                w.bullets.append(b)\n"
+    "        au = getattr(self, 'hm_aim_until', 0.0)\n"
+    "        if au:\n"
+    "            d = self.hm_aim_dir\n"
+    "            for k in range(1, 9):\n                w.skill_fx.append([self.pos + d * (k * 110), 0.0, 3.0, (255, 60, 60), 0.05])\n"
+    "            if now >= au:\n"
+    "                self.hm_aim_until = 0.0\n"
+    "                b = Bullet(self, self.pos + d * (self.radius + 12), d * 2100, self.damage * 3.2, radius=7, max_dist=1150, pierce=True)\n"
+    "                b.color_override = (255, 70, 70)\n                b.hm_headshot = True\n                w.bullets.append(b)\n"
+    "                w.skill_fx.append([self.pos + d * 30, 0.0, 34.0, (255, 220, 150), 0.25])\n"
+    "                w.damage_texts.append([self.pos.copy() + vec2(0, -34), '헤드샷!', (255, 80, 80), 0.8])\n"
+    "        if now >= getattr(self, 'hm_stealth_until', 0.0):\n            self.hm_ambush = False\n"
+    "\n"
+    "    def slide(self, t, dirv):\n")
+# 평타: 3점사 (첫 발 즉시 + 2발 예약), 잠입 중 첫 공격 2배
+rep("        if _ok and self.next_fire != _nf and getattr(self, 'yoon_role', None):\n",
+    "        if _ok and self.next_fire != _nf and self.archetype == 'hitman':\n"
+    "            for _b in self.world.bullets[_nb0:]:\n                _b.alive = False\n"
+    "            _d = aim_dir.normalize()\n"
+    "            self._hm_amb_now = bool(getattr(self, 'hm_ambush', False))\n"
+    "            if self._hm_amb_now:\n                self.hm_ambush = False\n                self.hm_stealth_until = 0.0\n                self.world.damage_texts.append([self.pos.copy() + vec2(0, -34), '기습!', (255, 230, 120), 0.7])\n"
+    "            self.hm_burst = [(self.world.time + 0.0, _d), (self.world.time + 0.07, _d), (self.world.time + 0.14, _d)]\n"
+    "            self._aim_d = _d\n"
+    "        if _ok and self.next_fire != _nf and getattr(self, 'yoon_role', None):\n")
+# 계약 표적 추가 피해
+rep("            self._bs_hit_t = self.world.time\n",
+    "            self._bs_hit_t = self.world.time\n"
+    "            if getattr(attacker, 'archetype', None) == 'hitman' and getattr(attacker, 'hm_mark', None) is self:\n"
+    "                dmg *= 1.35\n")
+# 외형: 정장 · 중절모 · 빨간 넥타이, 잠입 중엔 흐릿하게
+rep('    def draw(self, surf):\n        self._draw_orig(surf)\n',
+    '    def draw(self, surf):\n'
+    '        if self.archetype == "hitman" and self.alive and self.world.time < getattr(self, "hm_stealth_until", 0.0):\n'
+    '            _s = pygame.Surface((int(self.radius * 2 + 12),) * 2, pygame.SRCALPHA)\n'
+    '            pygame.draw.circle(_s, (200, 200, 220, 60), (_s.get_width() // 2,) * 2, int(self.radius + 4), 2)\n'
+    '            surf.blit(_s, (self.pos.x - _s.get_width() / 2, self.pos.y - _s.get_height() / 2))\n'
+    '            return\n'
+    '        self._draw_orig(surf)\n'
+    '        if self.alive and self.archetype == "hitman":\n'
+    '            x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)\n'
+    '            pygame.draw.circle(surf, (30, 30, 36), (x, y), r)\n'
+    '            pygame.draw.polygon(surf, (240, 240, 240), [(x - 5, y - 2), (x + 5, y - 2), (x, y + r - 3)])\n'
+    '            pygame.draw.polygon(surf, (200, 30, 40), [(x - 2, y + 1), (x + 2, y + 1), (x + 3, y + r - 6), (x, y + r - 2), (x - 3, y + r - 6)])\n'
+    '            pygame.draw.circle(surf, (14, 14, 18), (x, y), r, 2)\n'
+    '            pygame.draw.ellipse(surf, (18, 18, 22), (x - r - 6, y - r - 2, 2 * r + 12, 10))\n'
+    '            pygame.draw.rect(surf, (18, 18, 22), (x - r + 4, y - r - 14, 2 * r - 8, 14), border_radius=4)\n'
+    '            pygame.draw.rect(surf, (170, 30, 40), (x - r + 4, y - r - 5, 2 * r - 8, 4))\n'
+    '            a = getattr(self, "_aim_d", vec2(1, 0))\n'
+    '            pygame.draw.line(surf, (60, 60, 70), (x, y), (x + int(a.x * (r + 12)), y + int(a.y * (r + 12))), 4)\n')

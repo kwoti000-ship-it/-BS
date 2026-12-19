@@ -5,13 +5,14 @@ _TL_DESC = {"S+": "사기", "S": "강캐", "A": "쓸만함", "B": "무난", "C":
 _TL_NOW = {
     "S+": "reguard gojo gojo_shibuya gundevil",
     "S": "sans aizen toji alphamale nebula warigari jogo saitama infinity_detector cheater soul_master makima oblivion trickster full_rage",
-    "A": "hakari yuta ranger reaper mahoraga sukuna reze voltrix yoin ember spiderman perfect_face tokyo_madness erceus shadow yokai red_dragon_apocalypse bunnyhop shockworld charger yoru marionettist death_creator baldwin_iv villain nytrom",
+    "A": "hitman hakari yuta ranger reaper mahoraga sukuna reze voltrix yoin ember spiderman perfect_face tokyo_madness erceus shadow yokai red_dragon_apocalypse bunnyhop shockworld charger yoru marionettist death_creator baldwin_iv villain nytrom",
     "B": "medic yoon_suk_yeol aizo alea rewinder okinawa bruiser storm frost magma despair chunram psyker leesin inferno grabber sacrifice scout toxic grenadier artillery trapper coco denji higuruma midorini zeropang mocobomb crashno nebulloid assassin naoya",
     "C": "mogger corrupted_toxic leesin_corrupted aoni shironi vanguard subaru sheep_eat_human guardian warden akani reinhard",
     "D": "tank shield_counter",
 }
 # 패치마다 맨 앞에 추가: (버전, 라벨, {브롤러: 그 패치 직전 티어})  — 현재 티어(_TL_NOW)도 같이 고치면 ▲▼ 가 자동 표시됨
 _TL_DELTAS = [   # 티어가 실제로 바뀐 버전만 기록 (변동 없는 버전은 넣지 않음)
+    (54, "신규 히트맨", {"hitman": None}),
     (52, "윤석열·메딕", {"yoon_suk_yeol": "D", "medic": "C", "sans": "S+", "aizen": "A", "toji": "A", "yoin": "A"}),
 ]
 _TL_NAMES = {"shield_counter": "무적쉴드 카운터", "inferno": "인페르노", "sheep_eat_human": "양먹인", "yoon_suk_yeol": "윤석열",
@@ -205,6 +206,8 @@ def _tier_screen(screen, font):
             hist = []
             for i in range(len(snaps) - 1, -1, -1):
                 tv = snaps[i][2].get(sel_b)
+                if tv is None:
+                    continue
                 if not hist or hist[-1][1] != tv:
                     hist.append(("v%d" % snaps[i][0], tv))
             path = "  →  ".join("%s %s" % (a, b) for a, b in hist)
