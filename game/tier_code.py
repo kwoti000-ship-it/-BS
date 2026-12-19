@@ -23,13 +23,7 @@ _TL_NAMES = {"shield_counter": "무적쉴드 카운터", "inferno": "인페르�
 
 
 def _tl_name(a):
-    if a in _TL_NAMES:
-        return _TL_NAMES[a]
-    nm = BRAWLER_KO_NAME.get(a, a)
-    for sep in (" (", " [", " - "):
-        if sep in nm:
-            nm = nm.split(sep)[0]
-    return nm if len(nm) <= 9 else nm[:8] + "…"
+    return BRAWLER_KO_NAME.get(a, a)
 
 
 def _tl_snapshots():

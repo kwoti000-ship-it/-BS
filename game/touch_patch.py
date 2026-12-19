@@ -1236,7 +1236,7 @@ rep("""                base_col = (28, 28, 36)
                     base_col = (52, 55, 66)
                 pygame.draw.rect(screen, base_col, card_rect, border_radius=18)
 """)
-rep("def _cp_name(nm, f, w, col):\n", "def _cp_name(nm, f, w, col):\n    nm = _short_name(nm)\n    s = f.render(nm, True, col)\n    if s.get_width() > w:\n        s = pygame.transform.smoothscale(s, (w, max(1, int(s.get_height() * w / s.get_width()))))\n    return s\n\n\ndef _short_name(nm):\n    for sep in (' (', ' [', ' - ', ', '):\n        if sep in nm:\n            nm = nm.split(sep)[0]\n    return nm if len(nm) <= 8 else nm[:7] + '…'\n\n\ndef _cp_name_old(nm, f, w, col):\n")
+rep("def _cp_name(nm, f, w, col):\n", "def _cp_name(nm, f, w, col):\n    nm = _short_name(nm)\n    s = f.render(nm, True, col)\n    if s.get_width() > w:\n        s = pygame.transform.smoothscale(s, (w, max(1, int(s.get_height() * w / s.get_width()))))\n    return s\n\n\ndef _short_name(nm):\n    return nm\n\n\ndef _cp_name_old(nm, f, w, col):\n")
 
 # 21) 공통 스크롤 · 모바일 리더보드 · 픽 추천 개선
 rep("def _run_leaderboard(screen, font):\n    \"\"\"글래스모피즘 단일 리더보드 실행\"\"\"\n", "def _run_leaderboard_old(screen, font):\n")
@@ -1417,3 +1417,17 @@ rep('    def draw(self, surf):\n        self._draw_orig(surf)\n',
     '            pygame.draw.rect(surf, (170, 30, 40), (x - r + 4, y - r - 5, 2 * r - 8, 4))\n'
     '            a = getattr(self, "_aim_d", vec2(1, 0))\n'
     '            pygame.draw.line(surf, (60, 60, 70), (x, y), (x + int(a.x * (r + 12)), y + int(a.y * (r + 12))), 4)\n')
+
+# 24) 공식 이름 통일: 모든 픽·검색·추천·티어표·리더보드에서 같은 이름
+rep("\nARCHETYPE_ROLE = {\n", """
+def _bs_official(nm):
+    import re as _re
+    nm = _re.sub(r"\\s*\\((?=[A-Za-z0-9])[^)]*\\)\\s*$", "", nm).strip()
+    return nm
+
+
+for _k in list(BRAWLER_KO_NAME):
+    BRAWLER_KO_NAME[_k] = _bs_official(BRAWLER_KO_NAME[_k])
+
+ARCHETYPE_ROLE = {
+""")
