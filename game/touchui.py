@@ -88,6 +88,7 @@ _joy = {"id": None, "base": JOY_HOME, "cur": JOY_HOME}
 _btn_fingers = {}      # finger_id -> button name
 _sprites = {}
 _orig_get_pressed = None
+CD = None             # {'q': (남은초, 전체초, 사용가능), 'e': ..., 'f': ...} 브롤이 매 프레임 채운다 (None=정보없음)
 
 
 _geom = {"ww": W, "wh": H, "sc": 1.0, "ox": 0.0, "oy": 0.0}
@@ -215,8 +216,23 @@ def _joy_bits():
 def _touch_bits():
     bits = _joy_bits()
     for name in set(_btn_fingers.values()):
+        if CD is not None:
+            info = CD.get(name, 0)
+            if info is None or (info != 0 and not info[2]):
+                continue                      # 쿨타임 중/없는 스킬은 눌려도 무시 (준비되면 꾹 누르고 있던 게 바로 나감)
         bits |= BUTTONS[name][3]
     return bits
+
+
+def move_dir():
+    """지금 조이스틱이 실제로 움직이는 방향 (정규화, 없으면 None)"""
+    b = _joy_bits()
+    dx = (1 if b & B_RIGHT else 0) - (1 if b & B_LEFT else 0)
+    dy = (1 if b & B_DOWN else 0) - (1 if b & B_UP else 0)
+    if dx == 0 and dy == 0:
+        return None
+    m = math.hypot(dx, dy)
+    return (dx / m, dy / m)
 
 
 def get_local_bits():
@@ -330,6 +346,13 @@ def _sprite(kind, r=0, label="", color=(255, 255, 255), size=0):
         pygame.draw.circle(s, (255, 255, 255, 170), (r + 2, r + 2), r, 4)
         t = f.render(label, True, (255, 255, 255))
         s.blit(t, (r + 2 - t.get_width() // 2, r + 2 - t.get_height() // 2))
+    elif kind == "btn_off":
+        s = pygame.Surface((r * 2 + 4, r * 2 + 4), pygame.SRCALPHA)
+        pygame.draw.circle(s, (20, 22, 34, 175), (r + 2, r + 2), r)
+        pygame.draw.circle(s, (150, 150, 165, 150), (r + 2, r + 2), r, 4)
+        if label:
+            t = f.render(label, True, (150, 150, 165))
+            s.blit(t, (r + 2 - t.get_width() // 2, r + 2 - t.get_height() // 2 - (0 if color == (90, 90, 100) else r // 2 + 14)))
     elif kind == "joy_base":
         s = pygame.Surface((JOY_R * 2 + 4, JOY_R * 2 + 4), pygame.SRCALPHA)
         pygame.draw.circle(s, (255, 255, 255, 40), (JOY_R + 2, JOY_R + 2), JOY_R)
@@ -368,9 +391,29 @@ def draw_overlay(surf, dx=0):
         kx, ky = bx + (kx - bx) * JOY_R / d, by + (ky - by) * JOY_R / d
     surf.blit(_sprite("joy_knob"), (kx - 50 + dx, ky - 50))
     active = set(_btn_fingers.values())
+    now = time.time()
     for name, (cx, cy, r, _bit, label, col) in BUTTONS.items():
-        rr = r - 6 if name in active else r
+        info = CD.get(name, 0) if CD is not None else 0
+        rr = r - 6 if (name in active and (info == 0 or (info and info[2]))) else r
+        if info is None:                                   # 이 브롤러에겐 없는 스킬
+            surf.blit(_sprite("btn_off", r, label, (90, 90, 100)), (cx - r - 2 + dx, cy - r - 2))
+            continue
+        if info != 0 and not info[2]:                      # 쿨타임 중: 어둡게 + 돌아가는 게이지 + 남은 초
+            rem, tot = info[0], max(0.1, info[1])
+            surf.blit(_sprite("btn_off", r, label, col), (cx - r - 2 + dx, cy - r - 2))
+            fr = max(0.0, min(1.0, 1.0 - rem / tot))
+            rect = pygame.Rect(cx - r + dx, cy - r, r * 2, r * 2)
+            if fr > 0.01:
+                pygame.draw.arc(surf, (255, 255, 255), rect, math.pi / 2, math.pi / 2 + fr * 2 * math.pi, 7)
+            txt = ("%.1f" % rem) if rem < 10 else str(int(rem + 0.99))
+            tf = _sysfont(None, 54 if name != "f" else 46, True)
+            ts = tf.render(txt, True, (255, 255, 255))
+            surf.blit(ts, (cx - ts.get_width() // 2 + dx, cy - ts.get_height() // 2))
+            continue
         surf.blit(_sprite("btn", rr, label, col), (cx - rr - 2 + dx, cy - rr - 2))
+        if info != 0 and name not in active:               # 준비됨: 테두리 반짝
+            pr = r + 6 + int(4 * (0.5 + 0.5 * math.sin(now * 6)))
+            pygame.draw.circle(surf, (255, 255, 255, 0) if False else (255, 255, 200), (cx + dx, cy), pr, 3)
 
 
 # ----------------------------------------------------------------------------
