@@ -1637,7 +1637,11 @@ rep("            self._bs_zone_tick(dt)\n            for b in list(self.bullets)
 rep("        self.draw_dc_top()\n        if _camT is not None:\n            self._cam_apply(_camT)\n            try:\n                self._touch_sync()\n",
     "        self.draw_dc_top()\n        if _camT is not None:\n            self._cam_apply(_camT)\n            try:\n                self._touch_sync()\n")
 rep("        try:\n            self.draw_subtitles()\n        except Exception:\n            pass\n", "        try:\n            self._bs_killcam_draw()\n        except Exception:\n            pass\n        try:\n            self.draw_subtitles()\n        except Exception:\n            pass\n")
-rep("            self._bs_hit_t = self.world.time\n", "            self._bs_hit_t = self.world.time\n            self._bs_last_attacker = attacker\n")
+rep("            self._bs_hit_t = self.world.time\n", "            self._bs_hit_t = self.world.time\n            self._bs_last_attacker = attacker\n"
+    "            if self.archetype == 'indominus' and self.world.time < getattr(self, 'in_armor_until', 0.0):\n                dmg *= 0.6\n"
+    "            if getattr(attacker, 'archetype', None) == 'indominus' and self.hp < self.max_hp * 0.5:\n"
+    "                attacker.hp = min(attacker.max_hp, attacker.hp + dmg * 0.25)\n"
+    "                attacker.speed_boost_until = max(getattr(attacker, 'speed_boost_until', 0.0), self.world.time + 0.6)\n")
 
 # ---- 신규 브롤러 등록 ----
 rep('    "death_creator",\n    "hitman",\n]\nBRAWLER_SKILL_NAMES', '    "death_creator",\n    "hitman",\n    "avantgarde",\n    "indominus",\n]\nBRAWLER_SKILL_NAMES')
@@ -1648,8 +1652,8 @@ rep('    "hitman": "assassin",\n', '    "hitman": "assassin",\n    "avantgarde":
 rep('    "hitman": "marksman",\n', '    "hitman": "marksman",\n    "avantgarde": "zone",\n    "indominus": "tank",\n')
 rep('    "hitman": (1050, 160, 0.75, 700, 200),', '    "hitman": (1050, 160, 0.75, 700, 200),\n    "avantgarde": (1150, 140, 0.6, 560, 190),\n    "indominus": (2600, 230, 0.7, 210, 185),')
 rep('        elif self.archetype == "hitman":\n            self.max_hp = 1050\n',
-    '        elif self.archetype == "avantgarde":\n            self.max_hp = 1150\n            self.speed = 190\n            self.damage = 140\n            self.fire_rate = 0.6\n            self.range = 560\n            self.bullet_speed = 620\n'
-    '        elif self.archetype == "indominus":\n            self.max_hp = 2600\n            self.speed = 185\n            self.damage = 230\n            self.fire_rate = 0.7\n            self.range = 210\n            self.bullet_speed = 900\n            self.radius = 27\n'
+    '        elif self.archetype == "avantgarde":\n            self.max_hp = 1400\n            self.speed = 195\n            self.damage = 175\n            self.fire_rate = 0.6\n            self.range = 560\n            self.bullet_speed = 620\n'
+    '        elif self.archetype == "indominus":\n            self.max_hp = 3300\n            self.speed = 195\n            self.damage = 270\n            self.fire_rate = 0.7\n            self.range = 210\n            self.bullet_speed = 900\n            self.radius = 27\n'
     '        elif self.archetype == "hitman":\n            self.max_hp = 1050\n')
 rep('        if self.archetype == "hitman":\n            self.skill_q = Skill(7.5)',
     '        if self.archetype == "avantgarde":\n            self.skill_q = Skill(8.0)\n            self.skill_q.mode = "q"\n            self.skill_e = Skill(12.0)\n            self.skill_e.mode = "e"\n            self.skill = self.skill_q\n'
@@ -1662,35 +1666,39 @@ rep("        if a == 'hitman':\n            if not self.can_use(t):\n",
     "            self.ready_at = t + self.cooldown\n"
     "            d = aim_dir.normalize() if aim_dir.length_squared() > 0 else vec2(1, 0)\n"
     "            if a == 'avantgarde' and mode == 'q':\n"
-    "                _en = [e for e in w.players if e.alive and e.team != user.team]\n"
-    "                _c = min(_en, key=lambda e: (e.pos - user.pos).length_squared()).pos.copy() if _en else user.pos + d * 300\n"
-    "                if (_c - user.pos).length() > 650:\n                    _c = user.pos + (_c - user.pos).normalize() * 650\n"
-    "                w.bs_zones.append(['canvas', _c, 150.0, user.damage * 2.6, w.time + 1.2, user])\n"
-    "                w.damage_texts.append([_c.copy() + vec2(0, -40), '캔버스!', (255, 120, 200), 0.8])\n"
+    "                _ps = [z for z in w.bs_zones if z[0] == 'paint' and z[5] is user]\n"
+    "                if not _ps:\n                    w.bs_zones.append(['paint', user.pos.copy(), 90.0, 0.0, w.time + 4.0, user, (255, 80, 120)])\n                    _ps = [w.bs_zones[-1]]\n"
+    "                _hit = {}\n"
+    "                for z in _ps:\n"
+    "                    for k, cl in enumerate(((255, 80, 120), (80, 200, 255), (255, 220, 60))):\n                        w.skill_fx.append([z[1].copy(), 0.0, 60.0 + 30 * k, cl, 0.35])\n"
+    "                    for e in w.players:\n"
+    "                        if e.alive and e.team != user.team and (e.pos - z[1]).length() < 105 + e.radius:\n                            _hit[id(e)] = (e, _hit.get(id(e), (e, 0))[1] + 1)\n"
+    "                    z[4] = 0.0\n"
+    "                for e, n in _hit.values():\n"
+    "                    e.take_damage(user.damage * (1.3 + 0.6 * (n - 1)), user)\n"
+    "                    w.damage_texts.append([e.pos.copy() + vec2(0, -30), '추상 폭발 x%d' % n, (255, 150, 220), 0.9])\n"
+    "                w.damage_texts.append([user.pos.copy() + vec2(0, -40), '전시회 개막!', (255, 200, 230), 0.9])\n"
     "            elif a == 'avantgarde':\n"
-    "                user.av_orbs_until = w.time + 5.0\n"
-    "                w.damage_texts.append([user.pos.copy() + vec2(0, -34), '추상화', (120, 220, 255), 0.8])\n"
+    "                user.av_dash_until = w.time + 0.28\n                user.av_dash_t = 0.0\n"
+    "                user.knockback_dir = d\n                user.knockback_speed = 1250.0\n                user.knockback_until = w.time + 0.28\n"
+    "                user.invulnerable_until = max(getattr(user, 'invulnerable_until', 0.0), w.time + 0.3)\n"
+    "                w.damage_texts.append([user.pos.copy() + vec2(0, -34), '붓질!', (120, 220, 255), 0.7])\n"
     "            elif mode == 'q':\n"
     "                for e in w.players:\n"
     "                    if e.alive and e.team != user.team and (e.pos - user.pos).length() < 320 + e.radius:\n"
-    "                        e.slow_until = max(getattr(e, 'slow_until', 0.0), w.time + 2.2)\n"
-    "                        e.skill_silence_until = max(getattr(e, 'skill_silence_until', 0.0), w.time + 1.0)\n"
+    "                        e.slow_until = max(getattr(e, 'slow_until', 0.0), w.time + 2.5)\n"
+    "                        e.skill_silence_until = max(getattr(e, 'skill_silence_until', 0.0), w.time + 1.5)\n"
     "                        _k = e.pos - user.pos\n"
-    "                        if _k.length_squared() > 0:\n                            e.knockback_dir = _k.normalize()\n                            e.knockback_speed = 600.0\n                            e.knockback_until = w.time + 0.25\n"
+    "                        if _k.length_squared() > 0:\n                            e.knockback_dir = _k.normalize()\n                            e.knockback_speed = 950.0\n                            e.knockback_until = w.time + 0.45\n"
     "                        e.take_damage(user.damage * 0.6, user)\n"
     "                for k in range(3):\n                    w.skill_fx.append([user.pos.copy(), 0.0, 120.0 + k * 100, (230, 230, 220), 0.4 + k * 0.1])\n"
-    "                w.damage_texts.append([user.pos.copy() + vec2(0, -44), '크아아앙!!', (255, 240, 220), 1.0])\n"
+    "                user.in_armor_until = w.time + 3.5\n"
+    "                w.damage_texts.append([user.pos.copy() + vec2(0, -44), '크아아앙!! (장갑 3.5초)', (255, 240, 220), 1.0])\n"
     "                if hasattr(w, 'shake'):\n                    w.shake.append(('indom', 8, 0.25))\n"
     "            else:\n"
-    "                _en = [e for e in w.players if e.alive and e.team != user.team and (e.pos - user.pos).length() < 520]\n"
-    "                if not _en:\n                    self.ready_at = t\n                    return\n"
-    "                tg = min(_en, key=lambda e: (e.pos - user.pos).length_squared())\n"
-    "                _k = tg.pos - user.pos\n                _k = _k.normalize() if _k.length_squared() > 0 else vec2(1, 0)\n"
-    "                user.pos = tg.pos - _k * (tg.radius + user.radius)\n"
-    "                tg.take_damage(user.damage * 2.0, user)\n"
-    "                tg.reaper_bleed_dmg = user.damage * 0.1\n                tg.reaper_bleed_until = w.time + 3.0\n                tg.reaper_bleed_owner = user\n"
-    "                w.skill_fx.append([tg.pos.copy(), 0.0, 70.0, (220, 40, 40), 0.35])\n"
-    "                w.damage_texts.append([tg.pos.copy() + vec2(0, -30), '물어뜯기!', (255, 80, 80), 0.9])\n"
+    "                user.in_charge_until = w.time + 0.38\n                user.in_charge_hit = set()\n"
+    "                user.knockback_dir = d\n                user.knockback_speed = 1350.0\n                user.knockback_until = w.time + 0.38\n"
+    "                w.damage_texts.append([user.pos.copy() + vec2(0, -40), '돌진!', (255, 120, 120), 0.7])\n"
     "            return\n"
     "        if a == 'hitman':\n            if not self.can_use(t):\n")
 # ---- 패시브 / 평타 ----
@@ -1698,6 +1706,16 @@ rep("        if self.archetype == 'hitman':\n            self._hm_tick(dt)\n",
     "        if self.archetype == 'hitman':\n            self._hm_tick(dt)\n"
     "        elif self.archetype == 'indominus':\n"
     "            _now = w.time\n"
+    "            if _now < getattr(self, 'in_charge_until', 0.0):\n"
+    "                w.skill_fx.append([self.pos.copy(), 0.0, 30.0, (255, 140, 140), 0.15])\n"
+    "                for e in w.players:\n"
+    "                    if e.alive and e.team != self.team and id(e) not in self.in_charge_hit and (e.pos - self.pos).length() < self.radius + e.radius + 12:\n"
+    "                        self.in_charge_hit.add(id(e))\n"
+    "                        e.take_damage(self.damage * 2.2, self)\n"
+    "                        e.frozen_until = max(getattr(e, 'frozen_until', 0.0), _now + 0.6)\n"
+    "                        e.reaper_bleed_dmg = self.damage * 0.12\n                        e.reaper_bleed_until = _now + 3.0\n                        e.reaper_bleed_owner = self\n"
+    "                        w.skill_fx.append([e.pos.copy(), 0.0, 80.0, (220, 40, 40), 0.35])\n"
+    "                        w.damage_texts.append([e.pos.copy() + vec2(0, -30), '물어뜯기!', (255, 80, 80), 0.9])\n"
     "            if _now - getattr(self, '_bs_hit_t', 0.0) > 3.0 and _now - getattr(self, '_in_atk_t', 0.0) > 3.0:\n"
     "                if not getattr(self, '_in_camo', False):\n                    self._in_camo = True\n                    w.damage_texts.append([self.pos.copy() + vec2(0, -40), '위장', (160, 200, 160), 0.7])\n"
     "                self.bs_stealth_until = _now + 0.1\n"
@@ -1705,7 +1723,11 @@ rep("        if self.archetype == 'hitman':\n            self._hm_tick(dt)\n",
     "            if self.hp < self.max_hp * 0.3 and not getattr(self, '_in_rage', False):\n"
     "                self._in_rage = True\n                self.speed = int(self.speed * 1.3)\n                self.damage *= 1.25\n"
     "                w.damage_texts.append([self.pos.copy() + vec2(0, -44), '광폭화!', (255, 60, 60), 1.0])\n"
-    "        elif self.archetype == 'avantgarde' and w.time < getattr(self, 'av_orbs_until', 0.0):\n"
+    "        elif self.archetype == 'avantgarde' and w.time < getattr(self, 'av_dash_until', 0.0):\n"
+    "            if w.time >= getattr(self, 'av_dash_t', 0.0):\n"
+    "                self.av_dash_t = w.time + 0.05\n"
+    "                w.bs_zones.append(['paint', self.pos.copy(), 60.0, 0.0, w.time + 4.0, self, ((255, 80, 120), (80, 200, 255), (255, 220, 60))[int(w.time * 20) % 3]])\n"
+    "        elif self.archetype == 'avantgarde' and False:\n"
     "            for k in range(3):\n"
     "                _an = w.time * 3.5 + k * 2.094\n"
     "                _op = self.pos + vec2(math.cos(_an), math.sin(_an)) * 80\n"
@@ -1718,23 +1740,35 @@ rep("        if self.archetype == 'hitman':\n            self._hm_tick(dt)\n",
 rep("        if _ok and self.next_fire != _nf and self.archetype == 'despair' and getattr(self, 'ds_ready', False):\n",
     "        if _ok and self.next_fire != _nf and self.archetype == 'indominus':\n"
     "            self._in_atk_t = self.world.time\n"
-    "            for _b in self.world.bullets[_nb0:]:\n                _b.radius = 22\n                _b.color_override = (240, 240, 230)\n                _b.max_dist = self.range\n"
+    "            _amb = getattr(self, '_in_camo', False)\n"
+    "            for _b in self.world.bullets[_nb0:]:\n                _b.radius = 24\n                _b.color_override = (240, 240, 230)\n                _b.max_dist = self.range\n                _b.in_stun = _amb\n"
+    "            if _amb:\n                self.world.damage_texts.append([self.pos.copy() + vec2(0, -40), '매복!', (200, 255, 200), 0.8])\n                self._in_camo = False\n"
     "        if _ok and self.next_fire != _nf and self.archetype == 'avantgarde':\n"
     "            self.av_n = getattr(self, 'av_n', 0) + 1\n"
     "            _cl = ((255, 80, 120), (80, 200, 255), (255, 220, 60), (160, 255, 120))[self.av_n % 4]\n"
     "            for _b in self.world.bullets[_nb0:]:\n"
     "                _b.color_override = _cl\n                _b.av_paint = True\n"
-    "                if self.av_n % 4 == 0:\n                    _b.damage *= 2.0\n                    _b.radius = 14\n                    self.world.damage_texts.append([self.pos.copy() + vec2(0, -34), '걸작!', (255, 200, 120), 0.7])\n"
+    "            if self.av_n % 4 == 0:\n"
+    "                _d0 = aim_dir.normalize()\n"
+    "                for _sg, _cl2 in ((-0.25, (255, 80, 120)), (0.25, (80, 200, 255))):\n"
+    "                    _ca, _sa = math.cos(_sg), math.sin(_sg)\n                    _nd = vec2(_d0.x * _ca - _d0.y * _sa, _d0.x * _sa + _d0.y * _ca)\n"
+    "                    _nb = Bullet(self, self.pos + _nd * 24, _nd * self.bullet_speed, self.damage * 0.9, radius=10, max_dist=self.range)\n"
+    "                    _nb.color_override = _cl2\n                    _nb.av_paint = True\n                    self.world.bullets.append(_nb)\n"
+    "                self.world.damage_texts.append([self.pos.copy() + vec2(0, -34), '걸작!', (255, 200, 120), 0.7])\n"
     "        if _ok and self.next_fire != _nf and self.archetype == 'despair' and getattr(self, 'ds_ready', False):\n")
 rep("                if _oa2 == 'nebula':\n",
+    "                if getattr(self, 'in_stun', False) and p.team != self.owner.team:\n"
+    "                    p.frozen_until = max(getattr(p, 'frozen_until', 0.0), self.owner.world.time + 0.9)\n"
     "                if getattr(self, 'av_paint', False) and getattr(self.owner, 'world', None) is not None:\n"
-    "                    self.owner.world.bs_zones.append(['paint', self.pos.copy(), 55.0, 0.0, self.owner.world.time + 2.0, self.owner, self.color_override])\n"
+    "                    self.owner.world.bs_zones.append(['paint', self.pos.copy(), 55.0, 0.0, self.owner.world.time + 4.0, self.owner, self.color_override])\n"
     "                if _oa2 == 'nebula':\n")
 rep("            elif kind == 'ghost':\n",
     "            elif kind == 'paint':\n"
     "                if int(now * 20) % 3 == 0:\n                    self.skill_fx.append([pos.copy(), 0.0, r * 0.8, z[6] if len(z) > 6 and z[6] else (255, 120, 200), 0.12])\n"
     "                for e in self.players:\n"
-    "                    if e.alive and e.team != ow.team and (e.pos - pos).length() < r + e.radius:\n                        e.slow_until = max(getattr(e, 'slow_until', 0.0), now + 0.3)\n"
+    "                    if not e.alive or (e.pos - pos).length() >= r + e.radius:\n                        continue\n"
+    "                    if e.team != ow.team:\n                        e.slow_until = max(getattr(e, 'slow_until', 0.0), now + 0.3)\n                        e.take_damage(ow.damage * 0.3 * dt, ow)\n"
+    "                    elif e is ow:\n                        e.speed_boost_until = max(getattr(e, 'speed_boost_until', 0.0), now + 0.2)\n                        e.hp = min(e.max_hp, e.hp + e.max_hp * 0.03 * dt)\n"
     "            elif kind == 'canvas':\n"
     "                _left = z[4] - now\n"
     "                self.skill_fx.append([pos.copy(), 0.0, r * (1.0 - _left / 1.2 * 0.5), (255, 120, 200), 0.06])\n"

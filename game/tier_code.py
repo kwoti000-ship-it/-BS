@@ -142,7 +142,7 @@ def _tier_screen(screen, font):
             lines = []
             line, lw = [], 0
             for a in members:
-                w = f_chip.size(_tl_name(a))[0] + 34 + (18 if prev is not None and prev.get(a) != tier else 0)
+                w = f_chip.size(_tl_name(a))[0] + 34 + ((50 if (a in prev and prev.get(a) is None) else 18) if prev is not None and prev.get(a) != tier else 0)
                 if lw + w > area_w and line:
                     lines.append(line); line, lw = [], 0
                 line.append((a, w)); lw += w + 10
@@ -163,6 +163,7 @@ def _tier_screen(screen, font):
                     for a, w in ln:
                         r = pygame.Rect(cx, y + 6 + li * 56, w, 46)
                         op = prev.get(a) if prev is not None else None
+                        _new = prev is not None and a in prev and prev.get(a) is None
                         mv = 0
                         if op is not None and op != tier:
                             mv = 1 if order_idx[tier] < order_idx[op] else -1
@@ -171,7 +172,12 @@ def _tier_screen(screen, font):
                         pygame.draw.rect(screen, (255, 255, 255) if a == sel_b else ((90, 230, 140) if mv > 0 else ((255, 110, 110) if mv < 0 else (70, 82, 150))), r, 2, border_radius=12)
                         txt = f_chip.render(_tl_name(a), True, (240, 244, 255))
                         screen.blit(txt, (r.x + 14, r.centery - txt.get_height() // 2))
-                        if mv:
+                        if _new:
+                            _nr = pygame.Rect(r.right - 52, r.y + 8, 44, r.h - 16)
+                            pygame.draw.rect(screen, (255, 196, 0), _nr, border_radius=8)
+                            _ns = f_desc.render("NEW", True, (40, 20, 0))
+                            screen.blit(_ns, (_nr.centerx - _ns.get_width() // 2, _nr.centery - _ns.get_height() // 2))
+                        elif mv:
                             bx, by = r.right - 17, r.centery
                             if mv > 0:
                                 pts = [(bx - 7, by + 6), (bx + 7, by + 6), (bx, by - 7 - int(2 * (0.5 + 0.5 * __import__("math").sin(now * 6))))]
