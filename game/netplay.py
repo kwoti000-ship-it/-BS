@@ -372,7 +372,7 @@ class MqttTransport:
                             self.usock.sendto(b"Y" + idb + b"K", p["addr"])
                         except Exception:
                             pass
-            time.sleep(0.04 if not self.p2p_all_ready() else 0.1)
+            time.sleep(0.02 if not self.p2p_all_ready() else 0.1)
 
     def p2p_pending(self):
         """상대가 있는데 아직 UDP 직접연결이 안 된 상태인가 (로비에서 연결을 잠깐 기다릴 때 사용)."""
@@ -398,13 +398,15 @@ class MqttTransport:
                 if p["addr"] is not None and now - p["last"] < 0.5:
                     try:
                         self.usock.sendto(b"Y" + idb + payload, p["addr"])
+                        if not reliable:
+                            self.usock.sendto(b"Y" + idb + payload, p["addr"])     # 같은 패킷을 한 번 더 (무작위 유실 대비)
                     except Exception:
                         pass
                 else:
                     all_fresh = False
             if all_fresh and not reliable:
                 self._rl = getattr(self, "_rl", 0) + 1
-                if self._rl % 6:          # P2P가 건강하면 6번에 1번만 릴레이로도 보내 (P2P가 조용히 죽어도 끊기지 않게)
+                if self._rl % 4:          # P2P가 건강하면 6번에 1번만 릴레이로도 보내 (P2P가 조용히 죽어도 끊기지 않게)
                     return
         if self.client is None:
             return
@@ -494,7 +496,7 @@ def make_loopback_pair(latency=0.0, loss=0.0):
 def delay_for_rtt(rtt_ms):
     """왕복 지연(ms) -> 입력 지연(틱). 편도 지연 + 여유."""
     import math
-    return max(2, min(80, int(math.ceil((rtt_ms / 2.0 + 4.0) / (1000.0 / TICK_HZ)))))
+    return max(2, min(80, int(math.ceil((rtt_ms / 2.0 + 2.0) / (1000.0 / TICK_HZ)))))
 
 
 class Session:
@@ -988,7 +990,7 @@ class Session:
             if not self.stall_marks or now - self.stall_marks[-1] > 0.8:
                 self.stall_marks.append(now)
         self.stall_marks = [x for x in self.stall_marks if now - x < 6.0]
-        if not self.host or not self.started or self.pendD is not None or now - self.last_adapt < 0.5:
+        if not self.host or not self.started or self.pendD is not None or now - self.last_adapt < 0.3:
             return
         self.last_adapt = now
         worst = 0.0
@@ -1005,7 +1007,7 @@ class Session:
         tgt = max(2, min(60, tgt))
         recent_stall = any(now - x < 2.5 for x in self.stall_marks)
         up = tgt > self.D and (now - self.last_dchg > 2.5)
-        down = tgt <= self.D - 2 and (now - self.last_dchg > 2.0) and not recent_stall
+        down = tgt <= self.D - 2 and (now - self.last_dchg > 1.5) and not recent_stall
         if up or down:
             self.last_dchg = now
             T = self.tick + 150
@@ -1669,17 +1671,17 @@ def draw_matchup(sess, world, screen, t, total):
                 nm, rt_, idt = "나", my_rt, my_id
             else:
                 nm, rt_, idt = "상대", opp_rt, ("#%04X" % opp_id if opp_id is not None else "")
-            nf = _pin_font(max(22, int(ch * 0.11)))
-            tf = _pin_font(max(18, int(ch * 0.085)))
+            nf = _pin_font(max(20, int(ch * 0.095)))
+            tf = _pin_font(max(16, int(ch * 0.075)))
             ntxt = nf.render("%s %s" % (nm, idt), True, (255, 255, 255))
-            cs.blit(ntxt, (24, int(ch * 0.79)))
+            cs.blit(ntxt, (24, int(ch * 0.765)))
             if rt_ is not None:
                 lab = _rt.tier_label(rt_)
                 tcol = _rt.TIERS[_rt.tier_of(rt_)][2]
                 ttxt = tf.render("%s · %d" % (lab, rt_), True, tcol)
             else:
                 ttxt = tf.render("티어 확인 중", True, (170, 175, 200))
-            cs.blit(ttxt, (24, int(ch * 0.79) + ntxt.get_height() - 2))
+            cs.blit(ttxt, (24, ch - ttxt.get_height() - 10))
             if is_me:
                 pygame.draw.polygon(cs, (*c_hi, 255), [(0, 0), (cw // 2, 0), (cw // 2 - 20, 8), (0, 8)])
             cs.set_alpha(int(255 * min(1.0, a * 1.6)))
