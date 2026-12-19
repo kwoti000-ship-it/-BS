@@ -1486,3 +1486,19 @@ rep("            self._bs_hit_t = self.world.time\n",
     "                        attacker.hp = min(attacker.max_hp, attacker.hp + dmg * 0.5)\n"
     "                        self.world.damage_texts.append([self.pos.copy() + vec2(0, -30), '절망의 일격', (160, 80, 200), 0.8])\n"
     "                        self.world.skill_fx.append([self.pos.copy(), 0.0, 60.0, (110, 40, 160), 0.35])\n")
+
+# 26) 강제 업데이트: '나중에' 없음, 다운로드 → 기본 브라우저로 공식 사이트
+rep("def _open_release():\n    url = (_UPD[\"info\"] or {}).get(\"url\") or RELEASE_URL\n",
+    "def _open_release():\n    url = 'https://yujunstars.edgeone.dev/'\n"
+    "    try:\n        import ctypes as _ct\n        _l = _ct.CDLL('libSDL2.so') if TOUCHUI.ANDROID else None\n"
+    "        if _l is not None:\n            _l.SDL_OpenURL.argtypes = [_ct.c_char_p]\n            if _l.SDL_OpenURL(url.encode()) == 0:\n                return\n"
+    "    except Exception:\n        pass\n"
+    "    try:\n        import pygame as _pg\n        if hasattr(_pg, 'system') and hasattr(_pg.system, 'open_url'):\n            _pg.system.open_url(url)\n    except Exception:\n        pass\n")
+rep('    if not _outdated() or _UPD["dismissed"]:\n        return\n    import time as _t\n', '    if not _outdated():\n        return\n    import time as _t\n')
+rep('    ui.button(screen, b1, "다운로드", "upd_dl", (60, 150, 110), size=38)\n    ui.button(screen, b2, "나중에", "upd_later", (90, 90, 110), size=38)\n',
+    '    _bd = pygame.Rect(p.x + 60, b1.y, p.w - 120, b1.h)\n    ui.button(screen, _bd, "업데이트 다운로드", "upd_dl", (49, 130, 246), size=40)\n')
+rep('    if _outdated() and not _UPD["dismissed"]:\n        _p, _b1, _b2 = _upd_rects()\n        if _b1.collidepoint(pos):\n            _open_release()\n        elif _b2.collidepoint(pos):\n            _UPD["dismissed"] = True\n',
+    '    if _outdated():\n        _p, _b1, _b2 = _upd_rects()\n        if pygame.Rect(_p.x + 60, _b1.y, _p.w - 120, _b1.h).collidepoint(pos):\n            _open_release()\n')
+rep("                if event.type == pygame.MOUSEBUTTONDOWN and getattr(event, 'button', 1) == 1:\n                    _lk = _lobby_hit(event.pos)\n",
+    "                if event.type == pygame.KEYDOWN and _outdated() and event.key not in (pygame.K_ESCAPE, -1):\n                    continue\n"
+    "                if event.type == pygame.MOUSEBUTTONDOWN and getattr(event, 'button', 1) == 1:\n                    _lk = _lobby_hit(event.pos)\n")

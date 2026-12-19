@@ -518,7 +518,7 @@ def _draw_update_popup(screen, ui):
     k = min(1.0, (_t.time() - _UPD["shown_t"]) * 4.0)
     k = 1 - (1 - k) ** 3
     ov = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
-    ov.fill((0, 0, 0, int(170 * k)))
+    ov.fill((10, 10, 14, int(238 * k)))
     screen.blit(ov, (0, 0))
     p, b1, b2 = _upd_rects()
     p = p.move(0, int((1 - k) * 60))
@@ -527,7 +527,7 @@ def _draw_update_popup(screen, ui):
     i = _UPD["info"]
     ui.text(screen, "새 버전이 나왔어요!", (p.centerx, p.y + 40), 54, (255, 220, 120), center=True)
     ui.text(screen, "내 버전 v%d  →  최신 v%d" % (_my_build(), int(i.get("build", 0))), (p.centerx, p.y + 130), 40, (235, 240, 255), center=True)
-    ui.text(screen, "구버전은 온라인 방에 들어갈 수 없어요. 업데이트해 주세요", (p.centerx, p.y + 200), 28, (170, 190, 235), center=True, bold=False)
+    ui.text(screen, "최신 버전으로 업데이트해야 계속 플레이할 수 있어요", (p.centerx, p.y + 200), 28, (170, 190, 235), center=True, bold=False)
     if i.get("notes"):
         ui.text(screen, str(i["notes"])[:40], (p.centerx, p.y + 250), 28, (150, 175, 225), center=True, bold=False)
     ui.button(screen, b1, "다운로드", "upd_dl", (60, 150, 110), size=38)
