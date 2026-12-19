@@ -1,5 +1,5 @@
 {
- "build": 47,
+ "build": 48,
  "url": "https://github.com/kwoti000-ship-it/-BS/raw/refs/heads/main/apk/yujun-stars-BS-latest.apk",
- "notes": "슬라이딩 수정(이동방향으로 일자로 미끄러짐) · 그레네이더 수류탄 사거리 제한 제거"
+ "notes": "슬라이딩 버튼이 안 눌리던 문제 수정"
 }

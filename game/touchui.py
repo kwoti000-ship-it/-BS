@@ -268,6 +268,7 @@ def get_local_bits():
         if k[K.K_f]: bits |= B_BLINK
         if k[K.K_q]: bits |= B_Q
         if k[K.K_e]: bits |= B_E
+        if k[K.K_x]: bits |= B_SLIDE
     except Exception:
         pass
     return bits
@@ -295,6 +296,7 @@ def _virtual_p1_keys():
     if bits & B_BLINK: s.add(K.K_f)
     if bits & B_Q: s.add(K.K_q)
     if bits & B_E: s.add(K.K_e)
+    if bits & B_SLIDE: s.add(K.K_x)
     return s
 
 
