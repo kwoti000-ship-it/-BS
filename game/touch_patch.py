@@ -80,19 +80,19 @@ rep("    def _draw_markers(self):\n",
         r = self._cam_rect
         sx = (me.pos.x - r.x) * Z
         sy = (me.pos.y - r.y) * Z
-        base = me.radius * Z + 26
+        base = me.radius * Z + 20
         now = self.time
         ang = math.atan2(d[1], d[0])
         ca, sa = math.cos(ang), math.sin(ang)
-        for i in range(3):                    # 점점 커지는 갈매기 3개 (살짝 흐르는 애니메이션)
+        for i in range(1):                    # 작은 갈매기 하나
             ph = (now * 3.2 - i * 0.33) % 1.0
-            dist = base + i * 20 + 4 * math.sin(now * 8)
-            sz = 9 + i * 3
+            dist = base + 2 * math.sin(now * 6)
+            sz = 6
             cx, cy = sx + ca * dist, sy + sa * dist
             tip = (cx + ca * sz, cy + sa * sz)
             b1 = (cx - ca * sz * 0.5 - sa * sz, cy - sa * sz * 0.5 + ca * sz)
             b2 = (cx - ca * sz * 0.5 + sa * sz, cy - sa * sz * 0.5 - ca * sz)
-            al = int(130 + 100 * (1.0 - ph) * (i + 1) / 3)
+            al = 150
             sfc = pygame.Surface((int(sz * 3) + 8, int(sz * 3) + 8), pygame.SRCALPHA)
             o = (sz * 1.5 + 4 - cx, sz * 1.5 + 4 - cy)
             pts = [(tip[0] + o[0], tip[1] + o[1]), (b1[0] + o[0], b1[1] + o[1]), (cx + o[0] - ca * sz * 0.1, cy + o[1] - sa * sz * 0.1), (b2[0] + o[0], b2[1] + o[1])]
@@ -105,3 +105,108 @@ rep("    def _draw_markers(self):\n",
 ''')
 rep("            try:\n                self._draw_markers()\n            except Exception:\n                pass\n",
     "            try:\n                self._touch_sync()\n                self._draw_markers()\n                self._draw_move_arrow()\n            except Exception:\n                pass\n")
+
+
+# 5) 오브(파워업 구슬): 한국어 이름 + 크고 선명한 구슬 + 먹은 효과 표시
+rep('return (90, 220, 255), "SPD"', 'return (90, 220, 255), "속도"')
+rep('return (255, 240, 120), "AS"', 'return (255, 240, 120), "공속"')
+rep('return (120, 255, 150), "HEAL"', 'return (120, 255, 150), "회복"')
+rep('return (255, 150, 120), "DMG"', 'return (255, 150, 120), "공격"')
+rep('return (180, 100, 255), "HC"', 'return (180, 100, 255), "하이퍼"')
+rep('return (200, 200, 255), "SH"', 'return (200, 200, 255), "쉴드"')
+rep('return (255, 200, 100), "CD"', 'return (255, 200, 100), "쿨초기"')
+rep('return (200, 60, 90), "LS"', 'return (200, 60, 90), "흡혈"')
+rep('return (255, 80, 200), "CR"', 'return (255, 80, 200), "치명"')
+rep('return (120, 180, 255), "RG"', 'return (120, 180, 255), "사거리"')
+rep('return (160, 255, 120), "RN"', 'return (160, 255, 120), "재생"')
+rep('        if hasattr(self, "damage_texts"):\n            self.damage_texts.append([player.pos.copy(), label, col, 1.0])\n        if hasattr(self, "skill_fx"):\n            self.skill_fx.append([pos.copy(), 0.0, 45.0, col, 0.35])',
+    '        if hasattr(self, "skill_fx"):\n            self.skill_fx.append([pos.copy(), 0.0, 45.0, col, 0.35])')
+
+_ORB_NEW = '''    _ORB_CACHE = {}
+
+    def _orb_surface(self, kind):
+        c = World._ORB_CACHE.get(kind)
+        if c is not None:
+            return c
+        col, label = self.get_powerup_style(kind)
+        R = 20
+        S = 4                                   # 4배로 그려서 줄이면 테두리가 매끈함
+        big = pygame.Surface(((R * 2 + 12) * S, (R * 2 + 12) * S), pygame.SRCALPHA)
+        c0 = (R + 6) * S
+        pygame.draw.circle(big, (0, 0, 0, 120), (c0 + 2 * S, c0 + 3 * S), R * S)
+        pygame.draw.circle(big, (255, 255, 255, 255), (c0, c0), R * S)
+        dark = tuple(int(v * 0.45) for v in col)
+        pygame.draw.circle(big, (*dark, 255), (c0, c0), (R - 2) * S)
+        steps = 14
+        for k in range(steps):                  # 안쪽으로 갈수록 밝아지는 구 느낌
+            f = k / (steps - 1.0)
+            rr = int((R - 3) * S * (1.0 - f * 0.78))
+            cc = tuple(min(255, int(dark[i] + (col[i] - dark[i]) * min(1.0, f * 1.4) + (255 - col[i]) * max(0.0, f - 0.7) * 0.9)) for i in range(3))
+            pygame.draw.circle(big, (*cc, 255), (c0 - int(f * 4 * S), c0 - int(f * 5 * S)), max(1, rr))
+        pygame.draw.circle(big, (255, 255, 255, 235), (c0 - 7 * S, c0 - 9 * S), 3 * S)
+        pygame.draw.circle(big, (255, 255, 255, 120), (c0 - 3 * S, c0 - 11 * S), 2 * S)
+        surf = pygame.transform.smoothscale(big, (R * 2 + 12, R * 2 + 12))
+        f = self.get_font(12 if len(label) <= 2 else 10, True)
+        tx = f.render(label, True, (255, 255, 255))
+        sh = f.render(label, True, (10, 10, 20))
+        cx, cy = (R * 2 + 12) // 2, (R * 2 + 12) // 2 + 2
+        for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+            surf.blit(sh, (cx - sh.get_width() // 2 + dx, cy - sh.get_height() // 2 + dy))
+        surf.blit(tx, (cx - tx.get_width() // 2, cy - tx.get_height() // 2))
+        World._ORB_CACHE[kind] = surf
+        return surf
+
+    def draw_powerups(self):
+        for pos, kind in self.powerups:
+            col, label = self.get_powerup_style(kind)
+            y_off = math.sin(self.time * 3.0 + pos.x * 0.01) * 5.0
+            cx, cy = int(pos.x), int(pos.y + y_off)
+            ph = (self.time * 1.3 + pos.x * 0.003) % 1.0          # 퍼져나가는 링
+            rr = int(22 + 18 * ph)
+            ring = self.get_cached_surface(rr * 2 + 6, rr * 2 + 6)
+            pygame.draw.circle(ring, (*col, int(150 * (1.0 - ph))), (rr + 3, rr + 3), rr, 3)
+            self.screen.blit(ring, (cx - rr - 3, cy - rr - 3))
+            orb = self._orb_surface(kind)
+            self.screen.blit(orb, (cx - orb.get_width() // 2, cy - orb.get_height() // 2))
+            for k in range(2):                                      # 공전하는 반짝이
+                a0 = self.time * 2.4 + k * math.pi
+                sx, sy = cx + math.cos(a0) * 27, cy + math.sin(a0) * 11
+                pygame.draw.circle(self.screen, (255, 255, 255), (int(sx), int(sy)), 2)
+
+    _BUFFS = (("speed_boost_until", "속도", (90, 220, 255)), ("attack_boost_until", "공속", (255, 240, 120)),
+              ("damage_boost_until", "공격", (255, 150, 120)), ("shield_until", "쉴드", (200, 200, 255)),
+              ("lifesteal_until", "흡혈", (220, 70, 100)), ("crit_until", "치명", (255, 80, 200)),
+              ("range_until", "사거리", (120, 180, 255)), ("regen_until", "재생", (160, 255, 120)),
+              ("hyper_charge_until", "하이퍼", (180, 100, 255)))
+
+    def _draw_buffs(self, p):
+        # 먹은 오브 효과를 캐릭터 발밑에 이름+남은 시간으로 표시
+        items = []
+        for attr, nm, col in self._BUFFS:
+            rem = getattr(p, attr, 0.0) - self.time
+            if attr == "hyper_charge_until" and not getattr(p, "hyper_charge_active", False):
+                continue
+            if 0.0 < rem <= 20.0:
+                items.append((nm, col, rem))
+        if not items:
+            return
+        f = self.get_font(11, True)
+        w = 40
+        x0 = int(p.pos.x - len(items) * w / 2.0)
+        y = int(p.pos.y + p.radius + 30)
+        for i, (nm, col, rem) in enumerate(items[:5]):
+            r = pygame.Rect(x0 + i * w, y, w - 3, 14)
+            pygame.draw.rect(self.screen, (10, 12, 24), r, border_radius=6)
+            fr = max(0.0, min(1.0, rem / 10.0))
+            pygame.draw.rect(self.screen, col, (r.x + 1, r.y + 1, max(2, int((r.w - 2) * fr)), r.h - 2), border_radius=5)
+            tx = f.render(nm, True, (255, 255, 255))
+            sh = f.render(nm, True, (0, 0, 0))
+            self.screen.blit(sh, (r.centerx - tx.get_width() // 2 + 1, r.centery - tx.get_height() // 2 + 1))
+            self.screen.blit(tx, (r.centerx - tx.get_width() // 2, r.centery - tx.get_height() // 2))
+
+'''
+_a = src.index("    def draw_powerups(self):\n")
+_b = src.index("    def draw_players(self):\n")
+src = src[:_a] + _ORB_NEW + src[_b:]
+rep("            if not hide:\n                p.draw(self.screen)\n",
+    "            if not hide:\n                p.draw(self.screen)\n                try:\n                    self._draw_buffs(p)\n                except Exception:\n                    pass\n")
