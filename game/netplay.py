@@ -33,6 +33,7 @@ DT = 1.0 / TICK_HZ
 
 # 입력 비트
 B_UP, B_DOWN, B_LEFT, B_RIGHT, B_BLINK, B_Q, B_E = 1, 2, 4, 8, 16, 32, 64
+B_SLIDE = 128
 
 
 def broker_index_for_code(code):
@@ -1178,6 +1179,7 @@ def keys_from_bits(world, bits_list):
         if bits & B_BLINK: s.add(cfg.get("blink", dflt[0]))
         if bits & B_Q: s.add(cfg.get("skill_q", dflt[1]))
         if bits & B_E: s.add(cfg.get("skill_e", dflt[2]))
+        if bits & B_SLIDE: s.add({"p1": K.K_x, "p2": K.K_RSHIFT, "p3": K.K_o}[name])
     return _VKeys(s)
 
 

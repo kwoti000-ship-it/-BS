@@ -70,6 +70,7 @@ def _install_fonts():
 # 터치 입력 상태
 # ----------------------------------------------------------------------------
 B_UP, B_DOWN, B_LEFT, B_RIGHT, B_BLINK, B_Q, B_E = 1, 2, 4, 8, 16, 32, 64
+B_SLIDE = 128
 
 JOY_R = 130
 JOY_HOME = (300, 800)
@@ -77,6 +78,7 @@ BUTTONS = {            # name -> (cx, cy, r, bit, label, color)
     "q": (1700, 690, 92, B_Q, "Q", (90, 160, 255)),
     "e": (1500, 850, 92, B_E, "E", (255, 150, 80)),
     "f": (1770, 900, 78, B_BLINK, "F", (200, 120, 255)),
+    "s": (1300, 930, 70, B_SLIDE, "슬라이딩", (120, 230, 170)),
 }
 TOP_BTNS = {           # name -> (rect, label, key)
     "esc": (pygame.Rect(W - 200, 56, 84, 66), "ESC", pygame.K_ESCAPE),
@@ -182,6 +184,8 @@ def _finger(e):
                     return
             return
         for name, (cx, cy, r, bit, _l, _c) in BUTTONS.items():
+            if name == "s" and not (CD and CD.get("s")):
+                continue
             if (x - cx) ** 2 + (y - cy) ** 2 <= (r + 28) ** 2:
                 _btn_fingers[fid] = name
                 return
@@ -355,7 +359,7 @@ def _sprite(kind, r=0, label="", color=(255, 255, 255), size=0):
     s = _sprites.get(key)
     if s is not None:
         return s
-    f = _sysfont(None, 44 if kind != "top" else 30)
+    f = _sysfont(None, (44 if len(label) <= 2 else 28) if kind != "top" else 30)
     if kind == "btn":
         s = pygame.Surface((r * 2 + 4, r * 2 + 4), pygame.SRCALPHA)
         pygame.draw.circle(s, color + (95,), (r + 2, r + 2), r)
@@ -410,6 +414,8 @@ def draw_overlay(surf, dx=0):
     now = time.time()
     for name, (cx, cy, r, _bit, label, col) in BUTTONS.items():
         info = CD.get(name, 0) if CD is not None else 0
+        if name == "s" and not info:
+            continue
         rr = r - 6 if (name in active and (info == 0 or (info and info[2]))) else r
         if info is None:                                   # 이 브롤러에겐 없는 스킬
             surf.blit(_sprite("btn_off", r, label, (90, 90, 100)), (cx - r - 2 + dx, cy - r - 2))

@@ -606,3 +606,264 @@ rep("    def take_damage(self, dmg, attacker):\n        _md = getattr(self.world
 rep("            if getattr(self.world, \"is_training\", False) and self.archetype == \"sandbag\" and actual_dmg > 0:\n",
     "            if attacker is not None and attacker is not self and hasattr(attacker, 'damage_dealt'):\n                attacker.damage_dealt += actual_dmg\n"
     "            if getattr(self.world, \"is_training\", False) and self.archetype == \"sandbag\" and actual_dmg > 0:\n")
+
+# 12) AI 길찾기 크래시 (tgt_cell 미정의)
+rep("                    t_center = best_t or (sgx, sgy)\n                self.path = self.world.grid.find_path((sgx, sgy), t_center)\n",
+    "                    t_center = best_t or (sgx, sgy)\n                tgt_cell = t_center\n                self.path = self.world.grid.find_path((sgx, sgy), t_center)\n")
+
+# 13) 밸런스 패치 2 (테스트 빌드)
+rep("self.damage = 234 # v45: +30%", "self.damage = 216 # +20%")
+rep('        elif self.archetype == "bruiser":\n            self.max_hp = 1000\n            self.speed = 175\n            self.damage = 130\n',
+    '        elif self.archetype == "bruiser":\n            self.max_hp = 1500\n            self.speed = 175\n            self.damage = 170\n')
+# 나오야: 급회전 정지 패널티 제거 + 투영 궤적(지나온 길에 잔상 폭발)
+rep("                        if cur_dir.dot(last_dir) < 0.2: # 약 78도 이상 급회전 시 위반",
+    "                        if False:")
+rep("                    self.naoya_frames -= 1\n",
+    "                    self.naoya_frames -= 1\n"
+    "                    _tr = getattr(self, 'naoya_trail', None)\n"
+    "                    if _tr is None or self.naoya_frames >= 23:\n                        _tr = self.naoya_trail = []\n"
+    "                    _tr.append(self.pos.copy())\n"
+    "                    if self.naoya_frames <= 0 and _tr:\n"
+    "                        _hit = set()\n"
+    "                        for _pt in _tr[::2]:\n"
+    "                            self.world.skill_fx.append([_pt.copy(), 0.0, 45.0, (255, 240, 120), 0.35])\n"
+    "                            for _e in self.world.players:\n"
+    "                                if _e.alive and _e.team != self.team and id(_e) not in _hit and (_e.pos - _pt).length() < 70 + _e.radius:\n"
+    "                                    _hit.add(id(_e))\n"
+    "                                    _e.take_damage(self.damage * 1.1, self)\n"
+    "                                    self.world.damage_texts.append([_e.pos.copy(), '투영 궤적!', (255, 240, 120), 0.9])\n"
+    "                        self.naoya_trail = []\n")
+rep("user.speed_boost_until = world.time + 1.2\n                if hasattr(world, \"damage_texts\"):\n                    world.damage_texts.append([user.pos.copy(), \"투영주법(投影呪法)\"",
+    "user.speed_boost_until = world.time + 1.2\n                user.naoya_trail = []\n                if hasattr(world, \"damage_texts\"):\n                    world.damage_texts.append([user.pos.copy(), \"투영주법(投影呪法)\"")
+rep('f"속도 위반 (-{int(actual_dmg)})"', 'f"초고속 -{int(actual_dmg)}"')
+# 레제: Q 4회 · 더 빠르고 치명적
+rep("            self.reze_q_charges = 3\n", "            self.reze_q_charges = 4\n")
+rep("                    user.reze_q_charges = 3\n", "                    user.reze_q_charges = 4\n")
+rep("                    self.ready_at = t + 0.25 # 연속 사용 간 짧은 딜레이", "                    self.ready_at = t + 0.14 # 연속 사용 간 짧은 딜레이")
+rep("                dash_speed = 1180.0\n                dash_duration = 0.26\n", "                dash_speed = 1400.0\n                dash_duration = 0.2\n")
+rep("                blast_radius = 230.0\n                dmg = user.damage * 1.3\n", "                blast_radius = 250.0\n                dmg = user.damage * 1.65\n")
+rep('        if self.archetype == "reze":\n            self.skill_q = Skill(7.8)', '        if self.archetype == "reze":\n            self.skill_q = Skill(6.6)')
+# 볼드윈: 평타 범위 강화
+rep('(125.0 if self.archetype == "baldwin_iv"', '(170.0 if self.archetype == "baldwin_iv"')
+# 토우지 근접 사거리
+rep('(28.0 if self.archetype == "toji"', '(48.0 if self.archetype == "toji"')
+
+# 탄환 적중 보너스: 레제(출혈·시한폭탄·피흡), 스톰(방어막)
+rep("                if getattr(self, 'trickster_focus', False) and self.owner.alive:\n",
+    "                _oa2 = getattr(self.owner, 'archetype', None)\n"
+    "                _w2 = getattr(self.owner, 'world', None)\n"
+    "                if _oa2 == 'reze' and _w2 is not None:\n"
+    "                    p.reaper_bleed_dmg = self.owner.damage * 0.05\n                    p.reaper_bleed_until = _w2.time + 3.0\n                    p.reaper_bleed_owner = self.owner\n"
+    "                    if getattr(p, 'rz_tb_until', 0.0) < _w2.time:\n                        p.rz_tb_until = _w2.time + 1.6\n                        p.rz_tb_owner = self.owner\n"
+    "                    self.owner.hp = min(self.owner.max_hp, self.owner.hp + self.damage * 0.18)\n"
+    "                elif _oa2 == 'storm' and _w2 is not None:\n"
+    "                    self.owner.shield = min(self.owner.max_hp * 0.3, getattr(self.owner, 'shield', 0.0) + self.owner.max_hp * 0.04)\n"
+    "                if getattr(self, 'trickster_focus', False) and self.owner.alive:\n")
+
+# 월드 틱: 특수 장판(프로스트 · 메딕 오브) + 모거 분열 + 프로스트 평타 장판
+rep("            for b in list(self.bullets):\n                _ow = getattr(b, 'owner', None)\n                _oa = getattr(_ow, 'archetype', None)\n",
+    "            self._bs_zone_tick(dt)\n"
+    "            for b in list(self.bullets):\n                _ow = getattr(b, 'owner', None)\n                _oa = getattr(_ow, 'archetype', None)\n"
+    "                if _oa == 'mogger' and b.alive and not getattr(b, 'mg_split', False) and (b.pos - b.origin).length() > 150:\n"
+    "                    b.mg_split = True\n"
+    "                    _sp = b.vel.length()\n                    if _sp > 1:\n"
+    "                        _bd = b.vel.normalize()\n"
+    "                        for _sg in (-0.42, 0.42):\n"
+    "                            _ca, _sa = math.cos(_sg), math.sin(_sg)\n"
+    "                            _nd = vec2(_bd.x * _ca - _bd.y * _sa, _bd.x * _sa + _bd.y * _ca)\n"
+    "                            _nb = Bullet(_ow, b.pos.copy(), _nd * _sp, b.damage * 0.55, radius=max(5, b.radius - 2), max_dist=_ow.range * 0.6)\n"
+    "                            _nb.mg_split = True\n                            _nb.color_override = (200, 150, 90)\n"
+    "                            self.bullets.append(_nb)\n"
+    "                if _oa == 'frost' and not b.alive and not getattr(b, 'fr_zone', False) and not getattr(b, 'is_zone_src', False):\n"
+    "                    b.fr_zone = True\n"
+    "                    self.bs_zones.append(['frost', b.pos.copy(), 85.0, _ow.damage * 0.28, self.time + 2.4, _ow])\n")
+rep("class Player:\n",
+    "class Player:\n"
+    "    def _bs_tick(self, dt):\n"
+    "        w = self.world\n"
+    "        now = w.time\n"
+    "        a = self.archetype\n"
+    "        if a == 'baldwin_iv' and self.vel.length_squared() > 400:\n"
+    "            if now >= getattr(self, '_bw_trail_t', 0.0):\n"
+    "                self._bw_trail_t = now + 0.11\n"
+    "                w.hazards.append([self.pos.copy(), 30.0, self.damage * 0.55, self.team, 1.5, (255, 215, 90), 0])\n"
+    "        tb = getattr(self, 'rz_tb_until', 0.0)\n"
+    "        if tb and now >= tb:\n"
+    "            self.rz_tb_until = 0.0\n"
+    "            _o = getattr(self, 'rz_tb_owner', None)\n"
+    "            if _o is not None:\n"
+    "                for _e in w.players:\n"
+    "                    if _e.alive and _e.team != _o.team and (_e.pos - self.pos).length() < 110 + _e.radius:\n"
+    "                        _e.take_damage(_o.damage * 1.2, _o)\n"
+    "                w.skill_fx.append([self.pos.copy(), 0.0, 110.0, (255, 120, 40), 0.4])\n"
+    "                w.damage_texts.append([self.pos.copy(), '시한폭탄!', (255, 150, 60), 0.8])\n"
+    "        if a == 'bruiser' and not getattr(self, 'is_human', True) and not getattr(self, 'net_ai', False) is False:\n"
+    "            pass\n"
+    "        if a == 'bruiser' and (not getattr(self, 'is_human', False) or getattr(self, 'net_ai', False)) and now >= getattr(self, 'slide_ready', 0.0):\n"
+    "            _en = [e for e in w.players if e.alive and e.team != self.team and (e.pos - self.pos).length() < 330]\n"
+    "            if _en:\n"
+    "                _t = min(_en, key=lambda e: (e.pos - self.pos).length_squared())\n"
+    "                self.slide(now, _t.pos - self.pos)\n"
+    "\n"
+    "    def slide(self, t, dirv):\n"
+    "        if self.archetype != 'bruiser' or not self.alive or t < getattr(self, 'slide_ready', 0.0):\n"
+    "            return\n"
+    "        if dirv is None or dirv.length_squared() < 1:\n"
+    "            dirv = self.vel if self.vel.length_squared() > 1 else vec2(1, 0)\n"
+    "        d = dirv.normalize()\n"
+    "        w = self.world\n"
+    "        self.slide_ready = t + 3.6\n"
+    "        self.knockback_dir = d\n        self.knockback_speed = 760.0\n        self.knockback_until = t + 0.34\n"
+    "        self.invulnerable_until = max(getattr(self, 'invulnerable_until', 0.0), t + 0.1)\n"
+    "        for e in w.players:\n"
+    "            if not e.alive or e.team == self.team:\n                continue\n"
+    "            rel = e.pos - self.pos\n            al = rel.dot(d)\n"
+    "            if 0 <= al <= 280 and abs(rel.dot(vec2(-d.y, d.x))) < 46 + e.radius:\n"
+    "                e.take_damage(self.damage * 1.1, self)\n"
+    "                e.slow_until = max(getattr(e, 'slow_until', 0.0), t + 1.4)\n"
+    "                e.vel += d * 200\n"
+    "                w.damage_texts.append([e.pos.copy(), '슬라이딩!', (255, 200, 120), 0.8])\n"
+    "        for i in range(4):\n"
+    "            w.skill_fx.append([self.pos + d * (60 * i), 0.0, 40.0 - i * 5, (255, 190, 110), 0.3])\n"
+    "\n"
+    "    def fire(self, t, aim_dir):\n"
+    "        _ok = self.can_fire(t) and aim_dir.length_squared() > 0\n"
+    "        _nf = self.next_fire\n"
+    "        self._fire_orig(t, aim_dir)\n"
+    "        if not _ok or self.next_fire == _nf and self.archetype not in ('mahoraga', 'sukuna'):\n"
+    "            return\n"
+    "        a = self.archetype\n        w = self.world\n        d = aim_dir.normalize()\n"
+    "        if a in ('mahoraga', 'sukuna') and t >= getattr(self, '_sl_next', 0.0):\n"
+    "            self._sl_next = t + (0.5 if a == 'mahoraga' else 0.45)\n"
+    "            _b = Bullet(self, self.pos + d * 30, d * 950, self.damage * (1.6 if a == 'mahoraga' else 0.9), radius=15, life=0.5, pierce=True, max_dist=460)\n"
+    "            _b.color_override = (255, 60, 70)\n            w.bullets.append(_b)\n"
+    "            w.skill_fx.append([self.pos + d * 50, 0.0, 26.0, (255, 90, 90), 0.2])\n"
+    "        elif a == 'toji':\n"
+    "            for e in w.players:\n"
+    "                if not e.alive or e.team == self.team:\n                    continue\n"
+    "                rel = e.pos - self.pos\n"
+    "                if 0 < rel.length() < 150 + e.radius and rel.normalize().dot(d) > 0.35:\n"
+    "                    e.take_damage(self.damage * 0.45, self)\n"
+    "                    e.slow_until = max(getattr(e, 'slow_until', 0.0), t + 1.6)\n"
+    "            w.skill_fx.append([self.pos + d * 70, 0.0, 70.0, (220, 220, 255), 0.22])\n"
+    "\n"
+    "    def fire_unused(self):\n        pass\n\n")
+rep("    def fire(self, t, aim_dir):\n        if not self.can_fire(t):\n",
+    "    def _fire_orig(self, t, aim_dir):\n        if not self.can_fire(t):\n")
+rep("    def move(self, dt, grid, input_vec):\n        if not self.alive:\n            return\n",
+    "    def move(self, dt, grid, input_vec):\n        if not self.alive:\n            return\n        try:\n            self._bs_tick(dt)\n        except Exception:\n            pass\n")
+# 월드 장판 틱
+rep("class World:\n",
+    "class World:\n"
+    "    def _bs_zone_tick(self, dt):\n"
+    "        zs = getattr(self, 'bs_zones', None)\n"
+    "        if zs is None:\n            zs = self.bs_zones = []\n"
+    "        now = self.time\n"
+    "        for z in list(zs):\n"
+    "            if now >= z[4]:\n                zs.remove(z)\n                continue\n"
+    "            kind, pos, r, v, _u, ow = z[:6]\n"
+    "            if kind == 'frost':\n"
+    "                if int(now * 30) % 6 == 0:\n                    self.skill_fx.append([pos.copy(), 0.0, r * 0.9, (170, 230, 255), 0.18])\n"
+    "                for e in self.players:\n"
+    "                    if e.alive and e.team != ow.team and (e.pos - pos).length() < r + e.radius:\n"
+    "                        e.take_damage(v * dt, ow)\n"
+    "                        e.slow_until = max(getattr(e, 'slow_until', 0.0), now + 0.5)\n"
+    "            elif kind == 'medic':\n"
+    "                for m in self.players:\n"
+    "                    if not (m.alive and m.team == ow.team and (m.pos - pos).length() < r):\n                        continue\n"
+    "                    for k in range(3):\n"
+    "                        ang = now * 4.0 + k * 2.094 + id(m) % 7\n"
+    "                        self.skill_fx.append([m.pos + vec2(math.cos(ang), math.sin(ang)) * 46, 0.0, 9.0, (130, 255, 190), 0.1])\n"
+    "                    nx = getattr(m, '_md_orb_t', 0.0)\n"
+    "                    if now >= nx:\n"
+    "                        m._md_orb_t = now + 0.6\n"
+    "                        m.hp = min(m.max_hp, m.hp + m.max_hp * 0.012)\n"
+    "                        _en = [e for e in self.players if e.alive and e.team != ow.team and (e.pos - m.pos).length() < 220]\n"
+    "                        if _en:\n"
+    "                            _t = min(_en, key=lambda e: (e.pos - m.pos).length_squared())\n"
+    "                            _t.take_damage(ow.damage * 0.4, ow)\n"
+    "                            self.skill_fx.append([_t.pos.copy(), 0.0, 28.0, (130, 255, 190), 0.2])\n"
+    "\n")
+
+# 스킬 리메이크: 요인 / 토우지 / 메딕 장판 오브
+rep("    def _use_internal(self, user, t, bullets, aim_dir):\n        mode = getattr(self, \"mode\", \"q\")\n",
+'''    def _use_internal(self, user, t, bullets, aim_dir):
+        a = user.archetype
+        mode = getattr(self, "mode", "q")
+        w = user.world
+        if a in ("yoin", "toji"):
+            if not self.can_use(t):
+                return
+            self.ready_at = t + self.cooldown
+            d = aim_dir.normalize() if aim_dir.length_squared() > 0 else (user.vel.normalize() if user.vel.length_squared() > 1 else vec2(1, 0))
+            if a == "yoin" and mode == "q":
+                self._bs_dash_slash(user, d, 300.0, 1.7, 1.2, (150, 150, 190), "그림자 베기!")
+            elif a == "yoin":
+                for off in (-0.28, 0.0, 0.28):
+                    ca, sa = math.cos(off), math.sin(off)
+                    nd = vec2(d.x * ca - d.y * sa, d.x * sa + d.y * ca)
+                    b = Bullet(user, user.pos + nd * 24, nd * 820, user.damage * 1.1, radius=13, life=1.1, pierce=True)
+                    b.color_override = (60, 60, 80)
+                    bullets.append(b)
+                w.damage_texts.append([user.pos.copy(), "그림자 난사!", (170, 170, 200), 0.8])
+            elif mode == "q":
+                self._bs_dash_slash(user, d, 320.0, 1.5, 2.0, (230, 230, 255), "사냥 돌진!")
+            else:
+                en = [e for e in w.players if e.alive and e.team != user.team]
+                if not en:
+                    self.ready_at = t
+                    return
+                tg = min(en, key=lambda e: (e.hp, (e.pos - user.pos).length()))
+                rel = tg.pos - user.pos
+                dn = rel.normalize() if rel.length_squared() > 0 else vec2(1, 0)
+                user.pos = tg.pos + dn * (tg.radius + user.radius - 2.0)
+                for i in range(4):
+                    tg.take_damage(user.damage * 0.7, user)
+                    w.skill_fx.append([tg.pos + vec2(random.uniform(-26, 26), random.uniform(-26, 26)), 0.0, 38.0, (255, 240, 150), 0.25 + 0.05 * i])
+                tg.slow_until = max(getattr(tg, "slow_until", 0.0), t + 1.8)
+                w.damage_texts.append([tg.pos.copy(), "초고속 난도질!", (255, 230, 120), 1.0])
+            return
+        self._use_internal_orig(user, t, bullets, aim_dir)
+        if a == "medic" and mode == "e":
+            if not hasattr(w, "bs_zones"):
+                w.bs_zones = []
+            w.bs_zones.append(["medic", user.pos.copy(), 260.0, 0.0, w.time + 5.5, user])
+
+    def _bs_dash_slash(self, user, d, length, mult, slow, col, txt):
+        w = user.world
+        t = w.time
+        start = user.pos.copy()
+        for e in w.players:
+            if not e.alive or e.team == user.team:
+                continue
+            rel = e.pos - start
+            al = rel.dot(d)
+            if -20 <= al <= length + 30 and abs(rel.dot(vec2(-d.y, d.x))) < 52 + e.radius:
+                e.take_damage(user.damage * mult, user)
+                e.slow_until = max(getattr(e, "slow_until", 0.0), t + slow)
+                w.damage_texts.append([e.pos.copy(), txt, col, 0.9])
+        user.knockback_dir = d
+        user.knockback_speed = length / 0.22
+        user.knockback_until = t + 0.22
+        user.invulnerable_until = max(getattr(user, "invulnerable_until", 0.0), t + 0.15)
+        for i in range(5):
+            w.skill_fx.append([start + d * (length * i / 4.0), 0.0, 38.0, col, 0.3])
+
+    def _use_internal_orig(self, user, t, bullets, aim_dir):
+        mode = getattr(self, "mode", "q")
+''')
+
+# 슬라이딩 키/버튼
+rep("            h.move(dt, self.grid, mv)\n            if blink_key is not None and keys[blink_key]:\n                h.blink(self.time)\n",
+    "            h.move(dt, self.grid, mv)\n            if blink_key is not None and keys[blink_key]:\n                h.blink(self.time)\n"
+    "            _sk = {'wasd': pygame.K_x, 'arrows': pygame.K_RSHIFT, 'gvbn': pygame.K_o}.get(getattr(h, 'control', None))\n"
+    "            if _sk is not None and h.archetype == 'bruiser' and keys[_sk]:\n                h.slide(self.time, mv)\n")
+rep("        rem = max(0.0, getattr(me, \"blink_ready_at\", 0.0) - t)\n        tot = max(rem,",
+    "        if me.archetype == 'bruiser':\n            _r = max(0.0, getattr(me, 'slide_ready', 0.0) - t)\n            cd['s'] = (_r, 3.6, _r <= 0.0)\n        else:\n            cd['s'] = None\n"
+    "        rem = max(0.0, getattr(me, \"blink_ready_at\", 0.0) - t)\n        tot = max(rem,")
+rep("(255, 70, 0), 0])\n                if not b.alive:\n                    self.bullets.remove(b)\n",
+    "(255, 70, 0), 0])\n"
+    "                if not b.alive and _oa == 'frost' and not getattr(b, 'fr_zone', False):\n"
+    "                    b.fr_zone = True\n"
+    "                    self.bs_zones.append(['frost', b.pos.copy(), 85.0, _ow.damage * 0.28, self.time + 2.4, _ow])\n"
+    "                if not b.alive:\n                    self.bullets.remove(b)\n")
