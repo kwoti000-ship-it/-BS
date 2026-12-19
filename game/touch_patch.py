@@ -1197,7 +1197,7 @@ rep('    ui.title(screen, "BS 유준스타즈", (WIDTH // 2, 56), 84)\n    ui.te
     '    ui.text(screen, "유준스타즈", (_x0, 40 + int((1 - _e) * 20)), 76, (255, 255, 255), shadow=False)\n'
     '    ui.text(screen, "오늘은 뭐 하고 놀까요?", (_x0, 158), 30, (139, 149, 161), bold=False, shadow=False)\n')
 rep("        ui.button(screen, r, lab, str(k), col, size=44, sub=sub)\n",
-    "        ui.card(screen, r, lab, str(k), col, sub=sub, idx=_MENU_CARDS.index((k, lab, sub, col)) if (k, lab, sub, col) in _MENU_CARDS else 0)\n")
+    "        ui.card(screen, r, lab, str(k), col, sub=sub, idx=_MENU_CARDS.index((k, lab, sub, col)) if (k, lab, sub, col) in _MENU_CARDS else 0, icon={'온라인 1대1': 'online', '경쟁전': 'trophy', '1대1 듀얼': 'swords', '기본 3v3': 'team', '연습 모드': 'target', '1대1 연습장': 'dumbbell', '3인용': 'three', '훈련장': 'sandbag', '리더보드': 'chart', '2P 토글': 'pad', '설정': 'gear', '패치노트': 'doc', '내 전적': 'card', '티어표': 'tier'}.get(lab))\n")
 rep('hint = hint_f.render("再클릭 = 확定", True, (255, 220, 90))\n                        if hint.get_width() > cell_w - 10:\n                            hint = hint_f.render("再클릭", True, (255, 220, 90))',
     'hint = hint_f.render("한 번 더 누르면 확정", True, (255, 255, 255))\n                        if hint.get_width() > cell_w - 10:\n                            hint = hint_f.render("한 번 더!", True, (255, 255, 255))')
 rep("""                base_col = (28, 28, 36)

@@ -42,6 +42,70 @@ def _glow(radius, color):
     return s
 
 
+# ---- 메뉴 아이콘 (직접 그린 벡터 아이콘, 흰색) ----
+def _ic(surf, name, r, t=0.0):
+    W_ = (255, 255, 255)
+    cx, cy, s = r.centerx, r.centery, r.w / 64.0
+    P = lambda x, y: (cx + x * s, cy + y * s)
+    L = lambda a, b, w=5: pygame.draw.line(surf, W_, P(*a), P(*b), max(2, int(w * s)))
+    C = lambda x, y, rr, w=0: pygame.draw.circle(surf, W_, P(x, y), max(1, int(rr * s)), max(0, int(w * s)) if w else 0)
+    if name == "online":                       # 지구본
+        C(0, 0, 20, 4); pygame.draw.ellipse(surf, W_, pygame.Rect(cx - 9 * s, cy - 20 * s, 18 * s, 40 * s), max(2, int(3 * s))); L((-20, 0), (20, 0), 3)
+        pygame.draw.circle(surf, (0, 230, 120), P(14, -14), int(6 * s))
+    elif name == "trophy":                     # 트로피
+        pygame.draw.polygon(surf, W_, [P(-14, -18), P(14, -18), P(10, 2), P(-10, 2)])
+        pygame.draw.arc(surf, W_, pygame.Rect(cx - 22 * s, cy - 16 * s, 14 * s, 14 * s), 1.6, 4.7, max(2, int(4 * s)))
+        pygame.draw.arc(surf, W_, pygame.Rect(cx + 8 * s, cy - 16 * s, 14 * s, 14 * s), -1.6, 1.6, max(2, int(4 * s)))
+        L((0, 2), (0, 12), 5); pygame.draw.rect(surf, W_, pygame.Rect(cx - 11 * s, cy + 12 * s, 22 * s, 6 * s), border_radius=2)
+    elif name == "swords":                     # 엇갈린 칼
+        for sg in (-1, 1):
+            L((-17 * sg, -17), (13 * sg, 13), 5); L((7 * sg, 17), (17 * sg, 7), 4)
+    elif name == "team":                       # 사람 셋
+        for x, k in ((-16, 0.8), (16, 0.8), (0, 1.0)):
+            C(x, -8 * k, 7 * k); pygame.draw.ellipse(surf, W_, pygame.Rect(cx + (x - 11 * k) * s, cy + 2 * s, 22 * k * s, 16 * k * s))
+    elif name == "target":                     # 과녁
+        C(0, 0, 20, 4); C(0, 0, 11, 4); C(0, 0, 4)
+    elif name == "dumbbell":                   # 덤벨
+        L((-14, 0), (14, 0), 5)
+        for x in (-18, 18):
+            pygame.draw.rect(surf, W_, pygame.Rect(cx + (x - 4) * s, cy - 13 * s, 8 * s, 26 * s), border_radius=3)
+    elif name == "three":                      # 삼각 대결
+        for a in range(3):
+            ang = -1.5708 + a * 2.094
+            C(math.cos(ang) * 14, math.sin(ang) * 14, 7)
+        pygame.draw.polygon(surf, W_, [P(0, -14), P(12, 7), P(-12, 7)], max(2, int(3 * s)))
+    elif name == "sandbag":                    # 샌드백
+        L((0, -22), (0, -14), 3); pygame.draw.rect(surf, W_, pygame.Rect(cx - 11 * s, cy - 14 * s, 22 * s, 34 * s), border_radius=int(9 * s))
+    elif name == "chart":                      # 막대 그래프
+        for i, hh in enumerate((14, 24, 34)):
+            pygame.draw.rect(surf, W_, pygame.Rect(cx + (-18 + i * 13) * s, cy + (17 - hh) * s, 9 * s, hh * s), border_radius=2)
+    elif name == "pad":                        # 게임패드
+        pygame.draw.rect(surf, W_, pygame.Rect(cx - 22 * s, cy - 11 * s, 44 * s, 22 * s), border_radius=int(11 * s))
+        bg = (0, 0, 0, 0)
+        pygame.draw.line(surf, (40, 40, 60), P(-14, 0), P(-6, 0), max(2, int(3 * s))); pygame.draw.line(surf, (40, 40, 60), P(-10, -4), P(-10, 4), max(2, int(3 * s)))
+        pygame.draw.circle(surf, (40, 40, 60), P(9, -2), max(1, int(2.5 * s))); pygame.draw.circle(surf, (40, 40, 60), P(15, 3), max(1, int(2.5 * s)))
+    elif name == "gear":                       # 톱니
+        for k in range(8):
+            a = k * 0.785 + t * 0.6
+            L((math.cos(a) * 12, math.sin(a) * 12), (math.cos(a) * 21, math.sin(a) * 21), 6)
+        C(0, 0, 14); pygame.draw.circle(surf, (0, 0, 0, 0), P(0, 0), 0)
+    elif name == "doc":                        # 문서
+        pygame.draw.rect(surf, W_, pygame.Rect(cx - 14 * s, cy - 19 * s, 28 * s, 38 * s), max(2, int(4 * s)), border_radius=4)
+        for y in (-8, 0, 8):
+            L((-8, y), (8, y), 3)
+    elif name == "card":                       # 플레이어 카드
+        pygame.draw.rect(surf, W_, pygame.Rect(cx - 20 * s, cy - 14 * s, 40 * s, 28 * s), max(2, int(4 * s)), border_radius=5)
+        C(-8, -2, 5); L((3, -4), (13, -4), 3); L((3, 4), (11, 4), 3)
+    elif name == "tier":                       # 계단 + 별
+        for i in range(3):
+            pygame.draw.rect(surf, W_, pygame.Rect(cx + (-20 + i * 14) * s, cy + (6 - i * 9) * s, 13 * s, (14 + i * 9) * s), border_radius=2)
+        star = [P(math.cos(-1.5708 + k * 0.6283) * (7 if k % 2 == 0 else 3) + 14, math.sin(-1.5708 + k * 0.6283) * (7 if k % 2 == 0 else 3) - 18) for k in range(10)]
+        pygame.draw.polygon(surf, (255, 230, 120), star)
+    else:
+        return False
+    return True
+
+
 class DynUI:
     def __init__(self, W, H, palette=None):
         self.W, self.H = W, H
@@ -213,7 +277,7 @@ class DynUI:
             surf.blit(st, (r.centerx - st.get_width() // 2, r.centery + size // 2 - 2))
         return r
 
-    def card(self, surf, rect, label, key, accent=(49, 130, 246), sub=None, idx=0):
+    def card(self, surf, rect, label, key, accent=(49, 130, 246), sub=None, idx=0, icon=None):
         """토스 스타일 카드: 아이콘 칩 + 큰 제목 + 회색 설명, 스프링 눌림, 차례로 떠오르는 등장."""
         rect = pygame.Rect(rect)
         h = self._h(key, rect)
@@ -234,12 +298,14 @@ class DynUI:
         surf.blit(sh, (r.x - 12, r.y - 8))
         bg = (int(38 + 12 * h), int(40 + 12 * h), int(49 + 14 * h))
         pygame.draw.rect(surf, bg, r, border_radius=26)
-        isz = min(64, r.h - 40)
+        isz = min(78, r.h - 40)
         ic = pygame.Rect(r.x + 22, r.y + 22, isz, isz)
         pygame.draw.rect(surf, accent, ic, border_radius=18)
-        f_i = font(int(isz * 0.5))
-        it = f_i.render(label[:1], True, (255, 255, 255))
-        surf.blit(it, (ic.centerx - it.get_width() // 2, ic.centery - it.get_height() // 2))
+        bob = int(math.sin((now - self.t0) * 2.0 + idx) * 2 * (0.4 + h))
+        if not (icon and _ic(surf, icon, ic.move(0, bob).inflate(-6, -6), now - self.t0)):
+            f_i = font(int(isz * 0.5))
+            it = f_i.render(label[:1], True, (255, 255, 255))
+            surf.blit(it, (ic.centerx - it.get_width() // 2, ic.centery - it.get_height() // 2))
         f = font(38)
         t = f.render(label, True, (255, 255, 255))
         if t.get_width() > r.w - 44:
