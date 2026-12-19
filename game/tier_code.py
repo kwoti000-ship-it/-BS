@@ -11,13 +11,8 @@ _TL_NOW = {
     "D": "tank shield_counter",
 }
 # 패치마다 맨 앞에 추가: (버전, 라벨, {브롤러: 그 패치 직전 티어})  — 현재 티어(_TL_NOW)도 같이 고치면 ▲▼ 가 자동 표시됨
-_TL_DELTAS = [
-    (54, "UI·티어 개편", {}),
-    (53, "토스 UI", {}),
+_TL_DELTAS = [   # 티어가 실제로 바뀐 버전만 기록 (변동 없는 버전은 넣지 않음)
     (52, "윤석열·메딕", {"yoon_suk_yeol": "D", "medic": "C", "sans": "S+", "aizen": "A", "toji": "A", "yoin": "A"}),
-    (49, "슬라이딩 확대", {"yoru": "B", "erceus": "B", "aoni": "D", "shironi": "D", "subaru": "D", "akani": "D", "reinhard": "D", "vanguard": "D", "trapper": "C"}),
-    (46, "대규모 밸런스", {"bruiser": "C", "naoya": "C", "mahoraga": "B", "sukuna": "B", "reze": "B", "baldwin_iv": "B", "mogger": "D", "yoin": "B", "toji": "B", "storm": "C", "frost": "C", "medic": "D", "death_creator": "B", "grenadier": "C"}),
-    (45, "밸런스 패치", {"sans": "S", "full_rage": "S+", "jogo": "A", "ranger": "B", "trickster": "A", "higuruma": "C", "scout": "C", "coco": "C", "denji": "C", "tokyo_madness": "B"}),
 ]
 _TL_NAMES = {"shield_counter": "무적쉴드 카운터", "inferno": "인페르노", "sheep_eat_human": "양먹인", "yoon_suk_yeol": "윤석열",
              "reinhard": "라인하르트", "mahoraga": "마허라", "subaru": "스바루", "shockworld": "SHOCK", "red_dragon_apocalypse": "붉은 용",
@@ -48,8 +43,8 @@ def _tl_snapshots():
     for i, (ver, label, old) in enumerate(_TL_DELTAS):
         prev = dict(cur)
         prev.update(old)
-        nxt_ver = _TL_DELTAS[i + 1][0] if i + 1 < len(_TL_DELTAS) else 43
-        snaps.append((nxt_ver, _TL_DELTAS[i + 1][1] if i + 1 < len(_TL_DELTAS) else "패치 전 기준", prev))
+        nxt_ver = _TL_DELTAS[i + 1][0] if i + 1 < len(_TL_DELTAS) else 50
+        snaps.append((nxt_ver, _TL_DELTAS[i + 1][1] if i + 1 < len(_TL_DELTAS) else "티어표 첫 기록", prev))
         cur = prev
     return snaps          # 최신 -> 과거
 
