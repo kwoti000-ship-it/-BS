@@ -210,3 +210,5 @@ _b = src.index("    def draw_players(self):\n")
 src = src[:_a] + _ORB_NEW + src[_b:]
 rep("            if not hide:\n                p.draw(self.screen)\n",
     "            if not hide:\n                p.draw(self.screen)\n                try:\n                    self._draw_buffs(p)\n                except Exception:\n                    pass\n")
+rep("        self.draw_dc_top()\n        if _camT is not None:\n",
+    "        self.draw_dc_top()\n        try:\n            import netplay as _npp\n            _npp.local_pin_frame(self, self.screen)\n        except Exception:\n            pass\n        if _camT is not None:\n")
