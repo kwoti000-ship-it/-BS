@@ -50,13 +50,16 @@ class DynUI:
         self.hov = {}                 # key -> 0..1 (호버)
         self.prs = {}                 # key -> 눌림 애니 시작 시각
         self.toasts = []              # (text, color, t0)
-        cols = palette or [(70, 110, 255), (160, 80, 255), (40, 200, 190), (255, 110, 150)]
+        cols = palette or [(49, 130, 246), (49, 90, 200), (60, 110, 230), (49, 130, 246)]
         self.glows = [(_glow(300, c).convert_alpha(), i) for i, c in enumerate(cols[:3])]
         self.spot = _glow(210, (255, 255, 255)).convert_alpha()
         self.spot.set_alpha(70)
         import random as _r
         rr = _r.Random(7)
-        self.parts = [[rr.random(), rr.random(), rr.uniform(0.02, 0.07), rr.uniform(1.5, 4.5), rr.random() * 6.28, rr.choice(cols)] for _ in range(46)]
+        self.parts = []
+        self.glows = self.glows[:1]
+        for g, _i in self.glows:
+            g.set_alpha(110)
         self._dot = {}
         self.first = {}               # key -> 처음 보인 시각 (등장 애니)
         self._tc = {}                 # 텍스트 렌더 캐시
@@ -66,7 +69,7 @@ class DynUI:
         bg = pygame.Surface((W, H))
         for y in range(H):
             k = y / H
-            pygame.draw.line(bg, (int(10 + 14 * k), int(13 + 12 * k), int(30 + 22 * k)), (0, y), (W, y))
+            pygame.draw.line(bg, (int(23 + 4 * k), int(23 + 4 * k), int(28 + 6 * k)), (0, y), (W, y))
         self.bg_s = bg
         self.stage = None
         self._mouse = (-1, -1)
@@ -106,24 +109,16 @@ class DynUI:
             spr.set_alpha(int(255 * tw))
             screen.blit(spr, (x - spr.get_width() / 2, y - spr.get_height() / 2))
         # 마우스(손가락) 따라다니는 스포트라이트
-        if mx > 2 or my > 2:
+        if False:
             screen.blit(self.spot, (mx - self.spot.get_width() / 2, my - self.spot.get_height() / 2))
 
     def title(self, surf, s, center, size=84, col=(255, 220, 120)):
-        """글자마다 물결치며 반짝이는 타이틀."""
-        t = time.time() - self.t0
-        f = font(size)
-        ws = [f.size(c)[0] for c in s]
-        x = center[0] - sum(ws) // 2
-        for i, c in enumerate(s):
-            w = math.sin(t * 2.6 - i * 0.55)
-            y = center[1] + int(w * size * 0.07)
-            k = 0.5 + 0.5 * math.sin(t * 1.4 - i * 0.4)
-            cc = tuple(min(255, int(v + 35 * k)) for v in col)
-            sh = f.render(c, True, (0, 0, 0))
-            surf.blit(sh, (x + 3, y + 4))
-            surf.blit(f.render(c, True, cc), (x, y))
-            x += ws[i]
+        """토스 스타일: 굵은 흰 글씨가 부드럽게 떠오름."""
+        e = ease_out((time.time() - self.state_t0) / 0.35)
+        f = font(int(size * 0.82))
+        t = f.render(s, True, (255, 255, 255))
+        t.set_alpha(int(255 * e))
+        surf.blit(t, (center[0] - t.get_width() // 2, center[1] + int((1 - e) * 18)))
 
     # ----- 화면 전환 -----
     def enter(self):
@@ -171,12 +166,12 @@ class DynUI:
         if self.state_t0 > f0:
             self.first[key] = f0 = self.state_t0
         rect = rect.copy()
-        rect.y += int((1 - min(1.0, ap)) * 46 + math.sin(now * 1.6 + (abs(hash(key)) % 7)) * 2.5 * (1 - 0.6 * h))
+        rect.y += int((1 - min(1.0, ap)) * 30)
         pt = time.time() - self.prs.get(key, -9)
         pulse = 0.0
         if pt < 0.28:
-            pulse = math.sin(pt / 0.28 * math.pi) * 0.06
-        grow = int(rect.w * (0.035 * h - pulse) / 2), int(rect.h * (0.07 * h - pulse) / 2)
+            pulse = math.sin(pt / 0.28 * math.pi) * 0.07
+        grow = int(rect.w * (0.02 * h - pulse) / 2), int(rect.h * (0.04 * h - pulse) / 2)
         r = rect.inflate(grow[0] * 2, grow[1] * 2)
         if ap < 1.0:
             r = r.inflate(int(-r.w * 0.18 * (1 - ap)), int(-r.h * 0.18 * (1 - ap)))
@@ -185,13 +180,9 @@ class DynUI:
         bd = border or tuple(min(255, c + 90) for c in base)
         if not enabled:
             bd = (70, 74, 100)
-        sh = pygame.Rect(r.x + 4, r.y + 8, r.w, r.h)
-        pygame.draw.rect(surf, (0, 0, 0, 90), sh, border_radius=22)
-        pygame.draw.rect(surf, lit, r, border_radius=22)
-        top = pygame.Rect(r.x + 3, r.y + 3, r.w - 6, r.h // 2)
-        pygame.draw.rect(surf, tuple(min(255, c + 18) for c in lit), top, border_top_left_radius=19, border_top_right_radius=19)
-        pygame.draw.rect(surf, bd, r, 3, border_radius=22)
-        if enabled:       # 지나가는 빛줄기
+        _rad = min(28, r.h // 2)
+        pygame.draw.rect(surf, lit, r, border_radius=_rad)
+        if False:       # 지나가는 빛줄기
             sp = ((now * 0.45 + (abs(hash(key)) % 9) * 0.37) % 2.4) - 0.7
             if -0.2 < sp < 1.2 or h > 0.05:
                 sx = r.x + int((sp if h < 0.05 else (now * 1.6) % 1.4 - 0.2) * r.w)
@@ -220,7 +211,7 @@ class DynUI:
             surf.blit(st, (r.centerx - st.get_width() // 2, r.centery + size // 2 - 2))
         return r
 
-    def panel(self, surf, rect, col=(24, 30, 62, 215), border=(110, 130, 210)):
+    def panel(self, surf, rect, col=(32, 33, 40, 240), border=(32, 33, 40)):
         rect = pygame.Rect(rect)
         k = (rect.size, tuple(col), tuple(border))
         s = self._pc.get(k)
@@ -228,8 +219,7 @@ class DynUI:
             if len(self._pc) > 24:
                 self._pc.clear()
             s = pygame.Surface(rect.size, pygame.SRCALPHA)
-            pygame.draw.rect(s, col, s.get_rect(), border_radius=22)
-            pygame.draw.rect(s, (*border, 255), s.get_rect(), 2, border_radius=22)
+            pygame.draw.rect(s, (32, 33, 40, 240), s.get_rect(), border_radius=28)
             self._pc[k] = s
         surf.blit(s, rect.topleft)
 

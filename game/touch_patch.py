@@ -1139,8 +1139,8 @@ rep("        if getattr(self, 'yoon_exp', 0.0) and w.time >= self.yoon_exp:\n",
     "            _fd = _fd.normalize() if _fd.length_squared() > 1 else vec2(1, 0)\n"
     "            if _t is not None:\n                _ad = _t.pos - self.pos\n                if _ad.length_squared() > 1:\n                    self._aim_d = _ad.normalize()\n"
     "            _sd = vec2(-_fd.y, _fd.x)\n"
-    "            if _role == 'shield':\n                _goal = _o.pos + _fd * 52 + _sd * (26 if self.yoon_idx % 2 == 0 else -26)\n"
-    "            elif _role == 'escort':\n                _goal = _o.pos + _sd * (34 if self.yoon_idx % 2 == 0 else -34) - _fd * 6\n"
+    "            if _role == 'shield':\n                _goal = _o.pos + _fd * 105 + _sd * (48 if self.yoon_idx % 2 == 0 else -48)\n"
+    "            elif _role == 'escort':\n                _goal = _o.pos + _sd * (78 if self.yoon_idx % 2 == 0 else -78) - _fd * 20\n"
     "            else:\n                _goal = None\n"
     "            if _goal is not None:\n"
     "                _dv = _goal - self.pos\n                _dl = _dv.length()\n"
@@ -1169,5 +1169,23 @@ rep("        if _ok and self.next_fire != _nf and self.archetype == 'medic' and 
 rep("            self._bs_hit_t = self.world.time\n",
     "            self._bs_hit_t = self.world.time\n"
     "            if self.archetype == 'yoon_suk_yeol':\n"
-    "                _gd = [m for m in self.world.players if m.alive and getattr(m, 'yoon_owner', None) is self and getattr(m, 'yoon_role', None) == 'escort' and (m.pos - self.pos).length() < 110]\n"
+    "                _gd = [m for m in self.world.players if m.alive and getattr(m, 'yoon_owner', None) is self and getattr(m, 'yoon_role', None) == 'escort' and (m.pos - self.pos).length() < 140]\n"
     "                if _gd:\n                    _gd[0].take_damage(dmg * 0.5, attacker)\n                    dmg *= 0.5\n")
+
+# 19) v53: 다시 플레이 버튼 (모바일) · 선택 화면 · 빠른 시작
+rep("                screen.fill((0,0,0))\n                world.draw()\n                pygame.display.flip()\n            \n            TOUCHUI.in_match = False\n",
+    "                screen.fill((0,0,0))\n                world.draw()\n"
+    "                if world.state in ('match_over', 'round_over') and not getattr(world, 'is_duel_mode', False):\n"
+    "                    _rb = pygame.Rect(WIDTH // 2 - 330, HEIGHT - 190, 310, 96)\n                    _mb = pygame.Rect(WIDTH // 2 + 20, HEIGHT - 190, 310, 96)\n"
+    "                    _ui = _ui_for_screen()\n                    _ui.update_mouse()\n"
+    "                    _ui.button(screen, _rb, '다시 플레이' if world.state == 'match_over' else '다음 라운드', 'rp_again', (49, 130, 246), size=38)\n"
+    "                    _ui.button(screen, _mb, '메뉴로', 'rp_menu', (52, 54, 66), size=38)\n"
+    "                    for _ev in pygame.event.get(pygame.MOUSEBUTTONDOWN):\n"
+    "                        if _rb.collidepoint(_ev.pos):\n                            pygame.event.post(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_r, mod=0, unicode='r', scancode=0))\n"
+    "                        elif _mb.collidepoint(_ev.pos):\n                            pygame.event.post(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE, mod=0, unicode='', scancode=0))\n"
+    "                pygame.display.flip()\n            \n            TOUCHUI.in_match = False\n")
+rep("def select_practice_pair(screen, font):\n", open("/home/claude/bsapk/game/picker_code.py", encoding="utf-8").read())
+rep("def select_training_brawler(screen, font):\n    clock = pygame.time.Clock()", "def _select_training_old(screen, font):\n    clock = pygame.time.Clock()")
+rep("            if online_sess is None:\n                _loading_screen(screen, [(\"전장 준비\", lambda: None), (\"브롤러 소환\", lambda: None)], 0.7)\n", "")
+rep("    _loading_screen(screen, [(\"글꼴 준비\", _warm_fonts), (\"화면 효과 준비\", _warm_ui), (\"온라인 모듈 준비\", _warm_net), (\"거의 다 됐어요\", lambda: None)], 1.6)\n",
+    "    _warm_ui()\n    import threading as _th0\n    _th0.Thread(target=_warm_net, daemon=True).start()\n")
