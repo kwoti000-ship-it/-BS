@@ -511,3 +511,19 @@ rep("            for _ra in _cn.pop_picks():\n",
     "            if _cn.s.host and getattr(_cn, 'multi', False):\n                for _tm, _rq in _cn.pop_requests():\n                    if _cn.team_turn(phase, current_picker, _tm) and _rq in archetypes and _rq not in (p1_bans + p2_bans + p1_picks + p2_picks):\n                        _cn.send_pick(_rq)\n                        _cn.picks.append(_rq)\n            for _ra in _cn.pop_picks():\n")
 rep("            competitive_loadouts = {_t: [random_loadout_for_brawler(_a) for _a in competitive_lineups[_t]] for _t in (0, 1)}\n            if competitive_loadouts is not None and online_sess is not None:\n",
     "            if online_sess is not None and online_sess.n >= 3:\n                random.seed(online_sess.seed ^ 0x7171)\n            competitive_loadouts = {_t: [random_loadout_for_brawler(_a) for _a in competitive_lineups[_t]] for _t in (0, 1)}\n            if competitive_loadouts is not None and online_sess is not None and online_sess.n == 2:\n")
+
+
+# 10) 독가스 체력비례 · 화면 흔들림/섬광 완화 · HUD 숫자 정리 · 자막 위치
+rep("                if d > self.gas_radius:\n                    p.take_damage(90*dt, None)\n",
+    "                if d > self.gas_radius:\n                    p.take_damage(max(60.0, p.max_hp * 0.08) * dt, None)      # 최대 체력의 8%/초\n")
+rep("    def trigger_shake(self, magnitude=12, duration=0.25):\n        self.screen_shake_until = max(self.screen_shake_until, self.time + max(0.0, duration))\n        self.screen_shake_mag = max(self.screen_shake_mag, int(magnitude))\n",
+    "    def trigger_shake(self, magnitude=12, duration=0.25):\n        magnitude = min(9.0, magnitude * 0.45)                     # 흔들림 약하게\n        duration = min(0.3, duration)\n        if self.time - getattr(self, '_last_shake_t', -9) < 0.4 and magnitude <= self.screen_shake_mag:\n            return                                                    # 너무 자주 흔들지 않기\n        self._last_shake_t = self.time\n        self.screen_shake_until = max(self.screen_shake_until, self.time + max(0.0, duration))\n        self.screen_shake_mag = max(self.screen_shake_mag, int(magnitude))\n")
+rep("    def trigger_flash(self, color=(255,255,255), duration=0.15):\n        self.screen_flash_until = max(self.screen_flash_until, self.time + max(0.0, duration))\n",
+    "    def trigger_flash(self, color=(255,255,255), duration=0.15):\n        if self.time - getattr(self, '_last_flash_t', -9) < 0.6:\n            return                                                    # 깜빡임 연속 방지\n        self._last_flash_t = self.time\n        duration = min(0.12, duration)\n        self.screen_flash_until = max(self.screen_flash_until, self.time + max(0.0, duration))\n")
+rep("            flash_a = int(min(180, 240 * max(0.0, ft / 0.25)))\n",
+    "            flash_a = int(min(70, 140 * max(0.0, ft / 0.25)))\n")
+rep('        if gas_info > 0:\n            g_str = f"자기장: {gas_info:.1f}s"\n',
+    '        if 0 < gas_info < 600:\n            g_str = f"자기장 {int(gas_info)}초"\n')
+rep('            hp_str = f"{int(p.hp)} / {p.max_hp}"', '            hp_str = f"{int(p.hp)} / {int(p.max_hp)}"')
+rep("        base_y = H_ - int(H_ * 0.13)\n", "        base_y = int(H_ * 0.2)\n")
+rep("            y = base_y - row * (srf.get_height() + 6) + int((1 - ent) * 24)\n", "            y = base_y + row * (srf.get_height() + 6) - int((1 - ent) * 24)\n")

@@ -177,6 +177,16 @@ _LOAD_TIPS = [
 ]
 
 
+_LF = {}
+
+
+def _ui_font_big(sz):
+    f = _LF.get(sz)
+    if f is None:
+        f = _LF[sz] = pygame.font.SysFont("malgungothic", sz, bold=True)
+    return f
+
+
 def _loading_screen(screen, steps, min_time=1.5):
     """steps: [(라벨, 함수)] — 실제 준비 작업을 하나씩 하면서 진행 바를 부드럽게 채운다."""
     import time as _t
@@ -186,7 +196,7 @@ def _loading_screen(screen, steps, min_time=1.5):
     prog, i, n = 0.0, 0, max(1, len(steps))
     cx, cy = WIDTH // 2, HEIGHT // 2 - 20
     bw = 640
-    bar = pygame.Rect(cx - bw // 2, cy + 130, bw, 26)
+    bar = pygame.Rect(cx - bw // 2, cy + 178, bw, 26)
     tip0 = random.randrange(len(_LOAD_TIPS))
     label = steps[0][0] if steps else ""
     last = t0
@@ -206,17 +216,45 @@ def _loading_screen(screen, steps, min_time=1.5):
         goal = min(i / n, now / min_time)
         prog += (goal - prog) * min(1.0, dt * 9.0)
         ui.background(screen)
-        ui.title(screen, "BS 유준스타즈", (cx, cy - 190), 84)
-        # 궤도 로더: 꼬리가 줄어드는 점 12개 + 은은한 링
-        pygame.draw.circle(screen, (40, 52, 100), (cx, cy), 64, 2)
-        for k in range(12):
-            ang = now * 4.2 - k * 0.34
-            rr = 64 + 6 * math.sin(now * 3 + k)
-            r = max(2, int(11 - k * 0.75))
-            c = (int(110 + 12 * (12 - k)), int(150 + 8 * (12 - k)), 255)
-            pygame.draw.circle(screen, c, (int(cx + math.cos(ang) * rr), int(cy + math.sin(ang) * rr)), r)
+        # 떠오르는 별가루
+        for k in range(46):
+            sp = 0.3 + (k * 37 % 100) / 100.0
+            px = (k * 263 + int(math.sin(now * 0.7 + k) * 30)) % WIDTH
+            py = HEIGHT - ((now * 90 * sp + k * 151) % (HEIGHT + 40))
+            al = 90 + int(120 * (0.5 + 0.5 * math.sin(now * 3 + k)))
+            pygame.draw.circle(screen, (min(255, 120 + k * 3), 170, 255), (int(px), int(py)), 1 + k % 3)
+        # 로고: 글자마다 물결 + 광채
+        _lt = "BS 유준스타즈"
+        _lf = _ui_font_big(92)
+        _ws = [_lf.render(ch, True, (255, 236, 150)) for ch in _lt]
+        _tw = sum(w.get_width() for w in _ws)
+        _x = cx - _tw // 2
+        for _k, _w in enumerate(_ws):
+            _yy = cy - 230 + int(10 * math.sin(now * 4 - _k * 0.5))
+            _gl = _lf.render(_lt[_k], True, (255, 150, 60))
+            for _dx, _dy in ((-3, 0), (3, 0), (0, -3), (0, 4)):
+                screen.blit(_gl, (_x + _dx, _yy + _dy))
+            screen.blit(_w, (_x, _yy))
+            _x += _w.get_width()
+        # 내 티어 엠블럼 + 이중 회전 링
+        try:
+            import rating as _rt
+            _ti = _rt.tier_of(_rt.my_rating())
+            _col = _rt.tier_color(_ti, now)
+        except Exception:
+            _rt, _ti, _col = None, 0, (120, 160, 255)
+        for _q, (_rad, _sp, _n) in enumerate(((92, 1.6, 3), (110, -1.1, 5))):
+            for _k in range(_n):
+                _a0 = now * _sp + _k * 2 * math.pi / _n
+                _rc = pygame.Rect(cx - _rad, cy - _rad, _rad * 2, _rad * 2)
+                pygame.draw.arc(screen, _col if _q == 0 else (120, 160, 255), _rc, _a0, _a0 + 0.9, 5 - _q * 2)
+        if _rt is not None:
+            try:
+                _rt.draw_emblem(screen, cx, cy - 6, int(58 + 4 * math.sin(now * 3)), _ti, now)
+            except Exception:
+                pass
         pct = int(prog * 100)
-        ui.text(screen, "%d%%" % pct, (cx, cy - 20), 44, (255, 255, 255), center=True)
+        ui.text(screen, "%d%%" % pct, (cx, cy + 122), 38, (255, 255, 255), center=True)
         # 진행 바 + 흐르는 빛
         pygame.draw.rect(screen, (24, 30, 62), bar, border_radius=13)
         fw = int(bar.w * prog)
