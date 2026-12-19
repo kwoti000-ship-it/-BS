@@ -1567,3 +1567,211 @@ rep("    def _bs_zone_tick(self, dt):\n",
     "            s.blit(g, (x - c, y - c))\n"
     "\n"
     "    def _bs_zone_tick(self, dt):\n")
+
+# 28) 네뷸라 거리 감쇠 · 킬캠 · 신규 아방가르드 / 인도미누스 렉스
+rep("                _oa2 = getattr(self.owner, 'archetype', None)\n",
+    "                _oa2 = getattr(self.owner, 'archetype', None)\n"
+    "                if _oa2 == 'nebula':\n"
+    "                    if not hasattr(self, '_nb_base'):\n                        self._nb_base = self.damage\n"
+    "                    self.damage = self._nb_base * max(0.45, 1.0 - (self.pos - self.origin).length() / 1300.0)\n")
+# 킬캠: 마지막 3초를 가볍게 기록 (시뮬레이션에 영향 없음) → 내가 죽으면 화면 위쪽 작은 창에 슬로모션 재생
+rep("    def _bs_zone_tick(self, dt):\n",
+    "    def _bs_kc_record(self):\n"
+    "        buf = getattr(self, '_kc_buf', None)\n"
+    "        if buf is None:\n            buf = self._kc_buf = []\n"
+    "        buf.append((self.time, [(p.pos.x, p.pos.y, p.team, p.radius, p.alive, id(p)) for p in self.players], [(b.pos.x, b.pos.y, getattr(b.owner, 'team', 0)) for b in self.bullets[:160]]))\n"
+    "        if len(buf) > 200:\n            del buf[:len(buf) - 200]\n"
+    "        me = self._find_me() if hasattr(self, '_find_me') else None\n"
+    "        if me is None:\n"
+    "            for p in self.players:\n                if getattr(p, 'control', None) == 'wasd':\n                    me = p\n"
+    "        prev = getattr(self, '_kc_me', None)\n"
+    "        if prev is not None and not prev.alive and getattr(self, '_kc_prev_alive', False) and not getattr(self, 'is_training', False):\n"
+    "            killer = getattr(prev, '_bs_last_attacker', None)\n"
+    "            self._kc = {'frames': list(buf), 't0': None, 'me': id(prev), 'killer': id(killer) if killer is not None else None,\n"
+    "                        'kname': BRAWLER_KO_NAME.get(getattr(killer, 'archetype', ''), '')}\n"
+    "        if prev is not None:\n            self._kc_prev_alive = prev.alive\n"
+    "        if me is not None and me.alive and me is not prev:\n            self._kc_me = me\n            self._kc_prev_alive = True\n"
+    "\n"
+    "    def _bs_killcam_draw(self):\n"
+    "        kc = getattr(self, '_kc', None)\n"
+    "        if not kc or not kc['frames']:\n            return\n"
+    "        import time as _t\n"
+    "        if kc['t0'] is None:\n            kc['t0'] = _t.time()\n"
+    "        el = _t.time() - kc['t0']\n"
+    "        fr = kc['frames']\n"
+    "        span = fr[-1][0] - fr[0][0]\n"
+    "        dur = max(1.0, span * 2.0)\n"
+    "        if el > dur + 0.8:\n            self._kc = None\n            return\n"
+    "        tt = fr[0][0] + min(span, el * 0.5)\n"
+    "        f = fr[-1]\n"
+    "        for x in fr:\n"
+    "            if x[0] >= tt:\n                f = x\n                break\n"
+    "        W2, H2 = 560, 330\n"
+    "        box = pygame.Rect(WIDTH // 2 - W2 // 2, 90, W2, H2)\n"
+    "        a = min(1.0, el * 4.0, (dur + 0.8 - el) * 4.0)\n"
+    "        s = pygame.Surface((W2, H2), pygame.SRCALPHA)\n"
+    "        pygame.draw.rect(s, (20, 21, 27, int(235 * a)), s.get_rect(), border_radius=24)\n"
+    "        kp = None\n"
+    "        for (x, y, tm, r, al, pid) in f[1]:\n"
+    "            if pid == kc['killer']:\n                kp = (x, y)\n"
+    "        cx, cy = kp if kp else (WIDTH / 2, HEIGHT / 2)\n"
+    "        sc = 0.3\n"
+    "        def tr(x, y):\n            return int(W2 / 2 + (x - cx) * sc), int(H2 / 2 + 12 + (y - cy) * sc)\n"
+    "        for (x, y, tm) in f[2]:\n"
+    "            pygame.draw.circle(s, (255, 230, 150) if tm == 1 else (150, 210, 255), tr(x, y), 3)\n"
+    "        for (x, y, tm, r, al, pid) in f[1]:\n"
+    "            if not al:\n                continue\n"
+    "            col = (49, 130, 246) if tm == 0 else ((240, 82, 82) if tm == 1 else (0, 196, 113))\n"
+    "            pygame.draw.circle(s, col, tr(x, y), max(4, int(r * sc)))\n"
+    "            if pid == kc['me']:\n                pygame.draw.circle(s, (255, 255, 255), tr(x, y), max(6, int(r * sc)) + 3, 2)\n"
+    "            if pid == kc['killer']:\n                pygame.draw.circle(s, (255, 200, 60), tr(x, y), max(6, int(r * sc)) + 4, 3)\n"
+    "        f1 = _ui_font_big(26)\n"
+    "        s.blit(f1.render('킬캠 · ' + (kc['kname'] or '상대'), True, (255, 255, 255)), (22, 14))\n"
+    "        s.blit(pygame.font.SysFont('malgungothic', 20).render('슬로모션 x0.5', True, (139, 149, 161)), (W2 - 150, 18))\n"
+    "        s.set_alpha(int(255 * a))\n"
+    "        self.screen.blit(s, box.topleft)\n"
+    "\n"
+    "    def _bs_zone_tick(self, dt):\n")
+rep("            self._bs_zone_tick(dt)\n            for b in list(self.bullets):\n                _gt",
+    "            self._bs_zone_tick(dt)\n            try:\n                self._bs_kc_record()\n            except Exception:\n                pass\n            for b in list(self.bullets):\n                _gt")
+rep("        self.draw_dc_top()\n        if _camT is not None:\n            self._cam_apply(_camT)\n            try:\n                self._touch_sync()\n",
+    "        self.draw_dc_top()\n        if _camT is not None:\n            self._cam_apply(_camT)\n            try:\n                self._touch_sync()\n")
+rep("        try:\n            self.draw_subtitles()\n        except Exception:\n            pass\n", "        try:\n            self._bs_killcam_draw()\n        except Exception:\n            pass\n        try:\n            self.draw_subtitles()\n        except Exception:\n            pass\n")
+rep("            self._bs_hit_t = self.world.time\n", "            self._bs_hit_t = self.world.time\n            self._bs_last_attacker = attacker\n")
+
+# ---- 신규 브롤러 등록 ----
+rep('    "death_creator",\n    "hitman",\n]\nBRAWLER_SKILL_NAMES', '    "death_creator",\n    "hitman",\n    "avantgarde",\n    "indominus",\n]\nBRAWLER_SKILL_NAMES')
+rep('    "hitman": {"Q": "헤드샷", "E": "잠입", "DASH": "회피 구르기"},',
+    '    "hitman": {"Q": "헤드샷", "E": "잠입", "DASH": "회피 구르기"},\n    "avantgarde": {"Q": "캔버스", "E": "추상화", "DASH": "붓놀림"},\n    "indominus": {"Q": "포효", "E": "돌진 물기", "DASH": "도약"},')
+rep('    "hitman": "히트맨 (Hitman)",', '    "hitman": "히트맨 (Hitman)",\n    "avantgarde": "아방가르드",\n    "indominus": "인도미누스 렉스",')
+rep('    "hitman": "assassin",\n', '    "hitman": "assassin",\n    "avantgarde": "controller",\n    "indominus": "fighter",\n')
+rep('    "hitman": "marksman",\n', '    "hitman": "marksman",\n    "avantgarde": "zone",\n    "indominus": "tank",\n')
+rep('    "hitman": (1050, 160, 0.75, 700, 200),', '    "hitman": (1050, 160, 0.75, 700, 200),\n    "avantgarde": (1150, 140, 0.6, 560, 190),\n    "indominus": (2600, 230, 0.7, 210, 185),')
+rep('        elif self.archetype == "hitman":\n            self.max_hp = 1050\n',
+    '        elif self.archetype == "avantgarde":\n            self.max_hp = 1150\n            self.speed = 190\n            self.damage = 140\n            self.fire_rate = 0.6\n            self.range = 560\n            self.bullet_speed = 620\n'
+    '        elif self.archetype == "indominus":\n            self.max_hp = 2600\n            self.speed = 185\n            self.damage = 230\n            self.fire_rate = 0.7\n            self.range = 210\n            self.bullet_speed = 900\n            self.radius = 27\n'
+    '        elif self.archetype == "hitman":\n            self.max_hp = 1050\n')
+rep('        if self.archetype == "hitman":\n            self.skill_q = Skill(7.5)',
+    '        if self.archetype == "avantgarde":\n            self.skill_q = Skill(8.0)\n            self.skill_q.mode = "q"\n            self.skill_e = Skill(12.0)\n            self.skill_e.mode = "e"\n            self.skill = self.skill_q\n'
+    '        if self.archetype == "indominus":\n            self.skill_q = Skill(10.0)\n            self.skill_q.mode = "q"\n            self.skill_e = Skill(7.0)\n            self.skill_e.mode = "e"\n            self.skill = self.skill_q\n'
+    '        if self.archetype == "hitman":\n            self.skill_q = Skill(7.5)')
+# ---- 스킬 ----
+rep("        if a == 'hitman':\n            if not self.can_use(t):\n",
+    "        if a in ('avantgarde', 'indominus'):\n"
+    "            if not self.can_use(t):\n                return\n"
+    "            self.ready_at = t + self.cooldown\n"
+    "            d = aim_dir.normalize() if aim_dir.length_squared() > 0 else vec2(1, 0)\n"
+    "            if a == 'avantgarde' and mode == 'q':\n"
+    "                _en = [e for e in w.players if e.alive and e.team != user.team]\n"
+    "                _c = min(_en, key=lambda e: (e.pos - user.pos).length_squared()).pos.copy() if _en else user.pos + d * 300\n"
+    "                if (_c - user.pos).length() > 650:\n                    _c = user.pos + (_c - user.pos).normalize() * 650\n"
+    "                w.bs_zones.append(['canvas', _c, 150.0, user.damage * 2.6, w.time + 1.2, user])\n"
+    "                w.damage_texts.append([_c.copy() + vec2(0, -40), '캔버스!', (255, 120, 200), 0.8])\n"
+    "            elif a == 'avantgarde':\n"
+    "                user.av_orbs_until = w.time + 5.0\n"
+    "                w.damage_texts.append([user.pos.copy() + vec2(0, -34), '추상화', (120, 220, 255), 0.8])\n"
+    "            elif mode == 'q':\n"
+    "                for e in w.players:\n"
+    "                    if e.alive and e.team != user.team and (e.pos - user.pos).length() < 320 + e.radius:\n"
+    "                        e.slow_until = max(getattr(e, 'slow_until', 0.0), w.time + 2.2)\n"
+    "                        e.skill_silence_until = max(getattr(e, 'skill_silence_until', 0.0), w.time + 1.0)\n"
+    "                        _k = e.pos - user.pos\n"
+    "                        if _k.length_squared() > 0:\n                            e.knockback_dir = _k.normalize()\n                            e.knockback_speed = 600.0\n                            e.knockback_until = w.time + 0.25\n"
+    "                        e.take_damage(user.damage * 0.6, user)\n"
+    "                for k in range(3):\n                    w.skill_fx.append([user.pos.copy(), 0.0, 120.0 + k * 100, (230, 230, 220), 0.4 + k * 0.1])\n"
+    "                w.damage_texts.append([user.pos.copy() + vec2(0, -44), '크아아앙!!', (255, 240, 220), 1.0])\n"
+    "                if hasattr(w, 'shake'):\n                    w.shake.append(('indom', 8, 0.25))\n"
+    "            else:\n"
+    "                _en = [e for e in w.players if e.alive and e.team != user.team and (e.pos - user.pos).length() < 520]\n"
+    "                if not _en:\n                    self.ready_at = t\n                    return\n"
+    "                tg = min(_en, key=lambda e: (e.pos - user.pos).length_squared())\n"
+    "                _k = tg.pos - user.pos\n                _k = _k.normalize() if _k.length_squared() > 0 else vec2(1, 0)\n"
+    "                user.pos = tg.pos - _k * (tg.radius + user.radius)\n"
+    "                tg.take_damage(user.damage * 2.0, user)\n"
+    "                tg.reaper_bleed_dmg = user.damage * 0.1\n                tg.reaper_bleed_until = w.time + 3.0\n                tg.reaper_bleed_owner = user\n"
+    "                w.skill_fx.append([tg.pos.copy(), 0.0, 70.0, (220, 40, 40), 0.35])\n"
+    "                w.damage_texts.append([tg.pos.copy() + vec2(0, -30), '물어뜯기!', (255, 80, 80), 0.9])\n"
+    "            return\n"
+    "        if a == 'hitman':\n            if not self.can_use(t):\n")
+# ---- 패시브 / 평타 ----
+rep("        if self.archetype == 'hitman':\n            self._hm_tick(dt)\n",
+    "        if self.archetype == 'hitman':\n            self._hm_tick(dt)\n"
+    "        elif self.archetype == 'indominus':\n"
+    "            _now = w.time\n"
+    "            if _now - getattr(self, '_bs_hit_t', 0.0) > 3.0 and _now - getattr(self, '_in_atk_t', 0.0) > 3.0:\n"
+    "                if not getattr(self, '_in_camo', False):\n                    self._in_camo = True\n                    w.damage_texts.append([self.pos.copy() + vec2(0, -40), '위장', (160, 200, 160), 0.7])\n"
+    "                self.bs_stealth_until = _now + 0.1\n"
+    "            else:\n                self._in_camo = False\n"
+    "            if self.hp < self.max_hp * 0.3 and not getattr(self, '_in_rage', False):\n"
+    "                self._in_rage = True\n                self.speed = int(self.speed * 1.3)\n                self.damage *= 1.25\n"
+    "                w.damage_texts.append([self.pos.copy() + vec2(0, -44), '광폭화!', (255, 60, 60), 1.0])\n"
+    "        elif self.archetype == 'avantgarde' and w.time < getattr(self, 'av_orbs_until', 0.0):\n"
+    "            for k in range(3):\n"
+    "                _an = w.time * 3.5 + k * 2.094\n"
+    "                _op = self.pos + vec2(math.cos(_an), math.sin(_an)) * 80\n"
+    "                _cl = ((255, 80, 120), (80, 200, 255), (255, 220, 60))[k]\n"
+    "                w.skill_fx.append([_op, 0.0, 14.0, _cl, 0.06])\n"
+    "                for e in w.players:\n"
+    "                    if e.alive and e.team != self.team and (e.pos - _op).length() < e.radius + 16 and w.time >= getattr(e, '_av_hit_t', 0.0):\n"
+    "                        e._av_hit_t = w.time + 0.4\n                        e.take_damage(self.damage * 0.5, self)\n"
+    "                        if k == 1:\n                            e.slow_until = max(getattr(e, 'slow_until', 0.0), w.time + 0.8)\n")
+rep("        if _ok and self.next_fire != _nf and self.archetype == 'despair' and getattr(self, 'ds_ready', False):\n",
+    "        if _ok and self.next_fire != _nf and self.archetype == 'indominus':\n"
+    "            self._in_atk_t = self.world.time\n"
+    "            for _b in self.world.bullets[_nb0:]:\n                _b.radius = 22\n                _b.color_override = (240, 240, 230)\n                _b.max_dist = self.range\n"
+    "        if _ok and self.next_fire != _nf and self.archetype == 'avantgarde':\n"
+    "            self.av_n = getattr(self, 'av_n', 0) + 1\n"
+    "            _cl = ((255, 80, 120), (80, 200, 255), (255, 220, 60), (160, 255, 120))[self.av_n % 4]\n"
+    "            for _b in self.world.bullets[_nb0:]:\n"
+    "                _b.color_override = _cl\n                _b.av_paint = True\n"
+    "                if self.av_n % 4 == 0:\n                    _b.damage *= 2.0\n                    _b.radius = 14\n                    self.world.damage_texts.append([self.pos.copy() + vec2(0, -34), '걸작!', (255, 200, 120), 0.7])\n"
+    "        if _ok and self.next_fire != _nf and self.archetype == 'despair' and getattr(self, 'ds_ready', False):\n")
+rep("                if _oa2 == 'nebula':\n",
+    "                if getattr(self, 'av_paint', False) and getattr(self.owner, 'world', None) is not None:\n"
+    "                    self.owner.world.bs_zones.append(['paint', self.pos.copy(), 55.0, 0.0, self.owner.world.time + 2.0, self.owner, self.color_override])\n"
+    "                if _oa2 == 'nebula':\n")
+rep("            elif kind == 'ghost':\n",
+    "            elif kind == 'paint':\n"
+    "                if int(now * 20) % 3 == 0:\n                    self.skill_fx.append([pos.copy(), 0.0, r * 0.8, z[6] if len(z) > 6 and z[6] else (255, 120, 200), 0.12])\n"
+    "                for e in self.players:\n"
+    "                    if e.alive and e.team != ow.team and (e.pos - pos).length() < r + e.radius:\n                        e.slow_until = max(getattr(e, 'slow_until', 0.0), now + 0.3)\n"
+    "            elif kind == 'canvas':\n"
+    "                _left = z[4] - now\n"
+    "                self.skill_fx.append([pos.copy(), 0.0, r * (1.0 - _left / 1.2 * 0.5), (255, 120, 200), 0.06])\n"
+    "                if _left <= dt * 1.5:\n"
+    "                    for e in self.players:\n"
+    "                        if e.alive and e.team != ow.team and (e.pos - pos).length() < r + e.radius:\n                            e.take_damage(v, ow)\n"
+    "                    for k, cl in enumerate(((255, 80, 120), (80, 200, 255), (255, 220, 60))):\n                        self.skill_fx.append([pos.copy(), 0.0, r * (0.6 + 0.3 * k), cl, 0.4])\n"
+    "                    self.damage_texts.append([pos.copy(), '작품 완성!', (255, 200, 230), 0.9])\n"
+    "                    z[4] = 0.0\n"
+    "            elif kind == 'ghost':\n")
+# ---- 외형 ----
+rep('        if self.alive and self.archetype == "hitman":\n            x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)\n',
+    '        if self.alive and self.archetype == "indominus":\n'
+    '            x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)\n'
+    '            a = getattr(self, "_aim_d", None) or (self.vel.normalize() if self.vel.length_squared() > 1 else vec2(1, 0))\n'
+    '            px, py = -a.y, a.x\n'
+    '            pygame.draw.circle(surf, (220, 222, 215), (x, y), r)\n'
+    '            for k in range(-2, 3):\n'
+    '                bx, by = x - a.x * (k * 7), y - a.y * (k * 7)\n'
+    '                pygame.draw.polygon(surf, (150, 150, 145), [(bx + px * r * 0.2, by + py * r * 0.2), (bx - px * r * 0.2, by - py * r * 0.2), (bx - a.x * 4 + px * 0, by - a.y * 4)])\n'
+    '            hx, hy = x + a.x * r * 0.9, y + a.y * r * 0.9\n'
+    '            pygame.draw.circle(surf, (200, 202, 195), (int(hx), int(hy)), int(r * 0.62))\n'
+    '            pygame.draw.circle(surf, (230, 30, 30), (int(hx + px * 6 + a.x * 6), int(hy + py * 6 + a.y * 6)), 3)\n'
+    '            pygame.draw.circle(surf, (230, 30, 30), (int(hx - px * 6 + a.x * 6), int(hy - py * 6 + a.y * 6)), 3)\n'
+    '            for k in (-1, 0, 1):\n'
+    '                tx, ty = hx + a.x * r * 0.55 + px * k * 5, hy + a.y * r * 0.55 + py * k * 5\n'
+    '                pygame.draw.line(surf, (255, 255, 255), (tx, ty), (tx + a.x * 5, ty + a.y * 5), 2)\n'
+    '            pygame.draw.circle(surf, (60, 60, 60), (x, y), r, 2)\n'
+    '            if getattr(self, "_in_rage", False):\n                pygame.draw.circle(surf, (255, 60, 60), (x, y), r + 5, 2)\n'
+    '        if self.alive and self.archetype == "avantgarde":\n'
+    '            x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)\n'
+    '            for k, cl in enumerate(((255, 80, 120), (80, 200, 255), (255, 220, 60), (160, 255, 120))):\n'
+    '                pygame.draw.arc(surf, cl, (x - r, y - r, 2 * r, 2 * r), k * 1.5708, (k + 1) * 1.5708, r)\n'
+    '            pygame.draw.circle(surf, (30, 30, 30), (x, y), r, 2)\n'
+    '            pygame.draw.ellipse(surf, (40, 40, 48), (x - r, y - r - 8, 2 * r, 14))\n'
+    '            pygame.draw.circle(surf, (40, 40, 48), (x + r // 3, y - r - 8), 4)\n'
+    '        if self.alive and self.archetype == "hitman":\n            x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)\n')
+rep("        if _ok and self.next_fire != _nf and self.archetype == 'indominus':\n            self._in_atk_t = self.world.time\n",
+    "        if _ok and self.next_fire != _nf and self.archetype in ('indominus', 'avantgarde'):\n            self._aim_d = aim_dir.normalize()\n"
+    "        if _ok and self.next_fire != _nf and self.archetype == 'indominus':\n            self._in_atk_t = self.world.time\n")
