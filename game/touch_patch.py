@@ -990,6 +990,7 @@ rep("                amount = target.max_hp * 0.55\n                before = tar
 rep("    def take_damage(self, dmg, attacker):\n",
     "    def take_damage(self, dmg, attacker):\n"
     "        if dmg > 0 and attacker is not None and attacker is not self and getattr(attacker, 'team', None) != self.team:\n"
+    "            self._bs_hit_t = self.world.time\n"
     "            if self.archetype == 'medic' and getattr(self, 'medic_mg', False):\n"
     "                self.medic_mg = False\n                self.world.damage_texts.append([self.pos.copy(), '머신건 해제', (200, 200, 200), 0.7])\n"
     "            if self.archetype == 'makima' and self.world.time >= getattr(self, '_mk_push_t', 0.0):\n"
@@ -1088,3 +1089,85 @@ rep("    def _bs_dash_slash(self, user, d, length, mult, slow, col, txt):\n",
     "\n"
     "    def _bs_dash_slash(self, user, d, length, mult, slow, col, txt):\n")
 rep("    def can_use(self, t):\n", "    def ready(self, t):\n        return self.can_use(t)\n\n    def can_use(self, t):\n", 1)
+
+# 18) 계엄군 리워크: 소총 · 역할(방패/호위/정찰) · 외형
+rep('    def draw(self, surf):\n        if not self.alive:\n            return\n        now = self.world.time\n        base_surf = surf\n        if self.archetype == "death_creator":',
+    '    def draw(self, surf):\n        self._draw_orig(surf)\n        if self.alive and getattr(self, "yoon_role", None):\n            self._bs_draw_soldier(surf)\n\n'
+    '    def _bs_draw_soldier(self, surf):\n'
+    '        x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)\n'
+    '        role = self.yoon_role\n'
+    '        pygame.draw.circle(surf, (78, 92, 58), (x, y), r)\n'
+    '        for ox, oy, cr in ((-r // 3, -r // 4, r // 3), (r // 4, r // 5, r // 4), (-r // 5, r // 3, r // 4)):\n'
+    '            pygame.draw.circle(surf, (52, 64, 40), (x + ox, y + oy), max(2, cr))\n'
+    '        pygame.draw.circle(surf, (30, 34, 26), (x, y), r, 2)\n'
+    '        pygame.draw.ellipse(surf, (60, 72, 46), (x - r + 2, y - r - 4, 2 * r - 4, r + 2))\n'
+    '        pygame.draw.ellipse(surf, (25, 28, 22), (x - r + 2, y - r - 4, 2 * r - 4, r + 2), 2)\n'
+    '        pygame.draw.rect(surf, (230, 230, 230), (x - r + 3, y + 2, 2 * r - 6, 4))\n'
+    '        a = getattr(self, "_aim_d", vec2(1, 0))\n'
+    '        tip = (x + int(a.x * (r + 14)), y + int(a.y * (r + 14)))\n'
+    '        pygame.draw.line(surf, (20, 20, 20), (x, y), tip, 4)\n'
+    '        if role == "shield":\n'
+    '            px, py = -a.y, a.x\n'
+    '            c = (x + int(a.x * (r + 8)), y + int(a.y * (r + 8)))\n'
+    '            pygame.draw.line(surf, (170, 180, 195), (c[0] - int(px * r * 1.3), c[1] - int(py * r * 1.3)), (c[0] + int(px * r * 1.3), c[1] + int(py * r * 1.3)), 9)\n'
+    '            pygame.draw.line(surf, (230, 235, 245), (c[0] - int(px * r * 1.1), c[1] - int(py * r * 1.1)), (c[0] + int(px * r * 1.1), c[1] + int(py * r * 1.1)), 3)\n'
+    '        elif role == "escort":\n'
+    '            pygame.draw.circle(surf, (255, 60, 60), (x, y - r - 2), 4)\n'
+    '        elif role == "scout":\n'
+    '            pygame.draw.line(surf, (200, 220, 120), (x - r, y - r + 2), (x + r, y - r + 2), 2)\n\n'
+    '    def _draw_orig(self, surf):\n        if not self.alive:\n            return\n        now = self.world.time\n        base_surf = surf\n        if self.archetype == "death_creator":')
+# 소환 구성 변경
+rep("        specs = [('tank', '방패 계엄군', 0), ('tank', '방패 계엄군', 1), ('scout', '정찰 계엄군', 2), ('scout', '정찰 계엄군', 3)]\n",
+    "        specs = [('tank', '방패 계엄군', 0, 'shield'), ('tank', '방패 계엄군', 1, 'shield'), ('tank', '호위 계엄군', 2, 'escort'), ('tank', '호위 계엄군', 3, 'escort'), ('scout', '정찰 계엄군', 4, 'scout'), ('scout', '정찰 계엄군', 5, 'scout')]\n")
+rep("        for base, nm, i in specs:\n            ang = i * 1.5708 + 0.785\n",
+    "        for base, nm, i, role in specs:\n            ang = i * 1.047 + 0.5\n")
+rep("            if base == 'tank':\n                m.max_hp = m.hp = 900\n                m.damage = user.damage * 0.35\n                m.speed = int(m.speed * 0.9)\n                m.yoon_shield = True\n"
+    "            else:\n                m.max_hp = m.hp = 420\n                m.damage = user.damage * 0.55\n                m.speed = int(m.speed * 1.2)\n",
+    "            m.yoon_role = role\n            m.yoon_idx = i\n            m.fire_rate = 0.16\n            m.damage = user.damage * 0.16\n            m.range = 560\n"
+    "            if role == 'shield':\n                m.max_hp = m.hp = 1100\n                m.yoon_shield = True\n"
+    "            elif role == 'escort':\n                m.max_hp = m.hp = 800\n"
+    "            else:\n                m.max_hp = m.hp = 450\n                m.speed = int(m.speed * 1.25)\n")
+# 역할별 이동 (플레이어 틱 맨 앞)
+rep("        if getattr(self, 'yoon_exp', 0.0) and w.time >= self.yoon_exp:\n",
+    "        self._bs_skipmove = False\n"
+    "        _role = getattr(self, 'yoon_role', None)\n"
+    "        if _role and getattr(self, 'yoon_owner', None) is not None and self.yoon_owner.alive and w.time < self.yoon_exp:\n"
+    "            _o = self.yoon_owner\n"
+    "            _en = [e for e in w.players if e.alive and e.team != self.team and not getattr(e, 'yoon_role', None)]\n"
+    "            _t = min(_en, key=lambda e: (e.pos - _o.pos).length_squared()) if _en else None\n"
+    "            _fd = (_t.pos - _o.pos) if _t is not None else vec2(1, 0)\n"
+    "            _fd = _fd.normalize() if _fd.length_squared() > 1 else vec2(1, 0)\n"
+    "            if _t is not None:\n                _ad = _t.pos - self.pos\n                if _ad.length_squared() > 1:\n                    self._aim_d = _ad.normalize()\n"
+    "            _sd = vec2(-_fd.y, _fd.x)\n"
+    "            if _role == 'shield':\n                _goal = _o.pos + _fd * 52 + _sd * (26 if self.yoon_idx % 2 == 0 else -26)\n"
+    "            elif _role == 'escort':\n                _goal = _o.pos + _sd * (34 if self.yoon_idx % 2 == 0 else -34) - _fd * 6\n"
+    "            else:\n                _goal = None\n"
+    "            if _goal is not None:\n"
+    "                _dv = _goal - self.pos\n                _dl = _dv.length()\n"
+    "                if _dl > 2:\n"
+    "                    _np = self.pos + _dv / _dl * min(_dl, max(self.speed, _o.speed * 1.3) * dt)\n"
+    "                    if not w.grid.blocked(int(_np.x // TILE), int(_np.y // TILE)):\n                        self.pos = _np\n"
+    "                self.vel = vec2(0, 0)\n                self._bs_skipmove = True\n"
+    "                if _t is not None and (_t.pos - self.pos).length() < self.range:\n                    self.fire(w.time, _t.pos - self.pos)\n"
+    "            else:\n"
+    "                _st = vec2(-self._aim_d.y, self._aim_d.x) if hasattr(self, '_aim_d') else vec2(0, 1)\n"
+    "                _np = self.pos + _st * math.sin(w.time * 5.0 + self.yoon_idx * 2) * self.speed * 0.9 * dt\n"
+    "                if not w.grid.blocked(int(_np.x // TILE), int(_np.y // TILE)):\n                    self.pos = _np\n"
+    "        if getattr(self, 'yoon_exp', 0.0) and w.time >= self.yoon_exp:\n")
+rep("        if getattr(self, 'slide_until', 0.0) > self.world.time:\n            return\n",
+    "        if getattr(self, 'slide_until', 0.0) > self.world.time or getattr(self, '_bs_skipmove', False):\n            return\n")
+# 소총탄: 얇고 빠르고 약하게
+rep("        if _ok and self.next_fire != _nf and self.archetype == 'medic' and getattr(self, 'medic_mg', False):\n",
+    "        if _ok and self.next_fire != _nf and getattr(self, 'yoon_role', None):\n"
+    "            for _b in self.world.bullets[_nb0:]:\n                _b.alive = False\n"
+    "            _d = aim_dir.normalize()\n            _d = vec2(_d.x + random.uniform(-0.04, 0.04), _d.y + random.uniform(-0.04, 0.04)).normalize()\n"
+    "            _b = Bullet(self, self.pos + _d * (self.radius + 12), _d * 1250, self.damage, radius=3, max_dist=self.range)\n"
+    "            _b.color_override = (255, 230, 150)\n            self.world.bullets.append(_b)\n"
+    "            self._aim_d = _d\n"
+    "        if _ok and self.next_fire != _nf and self.archetype == 'medic' and getattr(self, 'medic_mg', False):\n")
+# 호위: 윤석열이 받는 피해의 절반을 대신 맞음
+rep("            self._bs_hit_t = self.world.time\n",
+    "            self._bs_hit_t = self.world.time\n"
+    "            if self.archetype == 'yoon_suk_yeol':\n"
+    "                _gd = [m for m in self.world.players if m.alive and getattr(m, 'yoon_owner', None) is self and getattr(m, 'yoon_role', None) == 'escort' and (m.pos - self.pos).length() < 110]\n"
+    "                if _gd:\n                    _gd[0].take_damage(dmg * 0.5, attacker)\n                    dmg *= 0.5\n")
