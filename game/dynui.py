@@ -175,7 +175,9 @@ class DynUI:
         r = rect.inflate(grow[0] * 2, grow[1] * 2)
         if ap < 1.0:
             r = r.inflate(int(-r.w * 0.18 * (1 - ap)), int(-r.h * 0.18 * (1 - ap)))
-        base = col if enabled else (44, 46, 62)
+        base = col if enabled else (44, 46, 56)
+        if enabled and sum(base) < 200:
+            base = tuple(min(255, c + 30) for c in base)
         lit = tuple(min(255, int(c + 40 * h)) for c in base)
         bd = border or tuple(min(255, c + 90) for c in base)
         if not enabled:
@@ -209,6 +211,46 @@ class DynUI:
             sf = font(max(16, size // 2 - 2), False)
             st = sf.render(sub, True, (205, 215, 245))
             surf.blit(st, (r.centerx - st.get_width() // 2, r.centery + size // 2 - 2))
+        return r
+
+    def card(self, surf, rect, label, key, accent=(49, 130, 246), sub=None, idx=0):
+        """토스 스타일 카드: 아이콘 칩 + 큰 제목 + 회색 설명, 스프링 눌림, 차례로 떠오르는 등장."""
+        rect = pygame.Rect(rect)
+        h = self._h(key, rect)
+        now = time.time()
+        e = ease_back((now - self.state_t0 - idx * 0.035) / 0.45)
+        e = max(0.0, min(1.1, e))
+        pt = now - self.prs.get(key, -9)
+        sq = 0.0
+        if pt < 0.35:
+            sq = math.sin(min(1.0, pt / 0.35) * math.pi) * 0.06 * (1 - pt / 0.35)
+        sc = (0.86 + 0.14 * min(1.0, e)) * (1 + 0.025 * h - sq)
+        r = rect.inflate(int(rect.w * (sc - 1)), int(rect.h * (sc - 1)))
+        r.y += int((1 - min(1.0, e)) * 40) - int(4 * h)
+        if e <= 0.01:
+            return r
+        sh = pygame.Surface((r.w + 24, r.h + 24), pygame.SRCALPHA)
+        pygame.draw.rect(sh, (0, 0, 0, int(60 + 50 * h)), sh.get_rect().inflate(-10, -6).move(0, 8), border_radius=30)
+        surf.blit(sh, (r.x - 12, r.y - 8))
+        bg = (int(38 + 12 * h), int(40 + 12 * h), int(49 + 14 * h))
+        pygame.draw.rect(surf, bg, r, border_radius=26)
+        isz = min(64, r.h - 40)
+        ic = pygame.Rect(r.x + 22, r.y + 22, isz, isz)
+        pygame.draw.rect(surf, accent, ic, border_radius=18)
+        f_i = font(int(isz * 0.5))
+        it = f_i.render(label[:1], True, (255, 255, 255))
+        surf.blit(it, (ic.centerx - it.get_width() // 2, ic.centery - it.get_height() // 2))
+        f = font(38)
+        t = f.render(label, True, (255, 255, 255))
+        if t.get_width() > r.w - 44:
+            t = pygame.transform.smoothscale(t, (r.w - 44, int(t.get_height() * (r.w - 44) / t.get_width())))
+        surf.blit(t, (r.x + 22, ic.bottom + 12))
+        if sub:
+            sf = font(24, False)
+            st = sf.render(sub, True, (139, 149, 161))
+            if st.get_width() > r.w - 44:
+                st = pygame.transform.smoothscale(st, (r.w - 44, int(st.get_height() * (r.w - 44) / st.get_width())))
+            surf.blit(st, (r.x + 22, ic.bottom + 12 + t.get_height() + 2))
         return r
 
     def panel(self, surf, rect, col=(32, 33, 40, 240), border=(32, 33, 40)):

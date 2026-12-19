@@ -1189,3 +1189,48 @@ rep("def select_training_brawler(screen, font):\n    clock = pygame.time.Clock()
 rep("            if online_sess is None:\n                _loading_screen(screen, [(\"전장 준비\", lambda: None), (\"브롤러 소환\", lambda: None)], 0.7)\n", "")
 rep("    _loading_screen(screen, [(\"글꼴 준비\", _warm_fonts), (\"화면 효과 준비\", _warm_ui), (\"온라인 모듈 준비\", _warm_net), (\"거의 다 됐어요\", lambda: None)], 1.6)\n",
     "    _warm_ui()\n    import threading as _th0\n    _th0.Thread(target=_warm_net, daemon=True).start()\n")
+
+# 20) v54: 메뉴 토스 카드 · 경쟁전 픽 카드 · 깨진 문자
+rep('    ui.title(screen, "BS 유준스타즈", (WIDTH // 2, 56), 84)\n    ui.text(screen, "모드를 선택하세요", (WIDTH // 2, 150), 34, (170, 190, 235), center=True, bold=False)\n',
+    '    import time as _tmm\n    _e = min(1.0, (_tmm.time() - ui.state_t0) / 0.4)\n    _e = 1 - (1 - _e) ** 3\n'
+    '    _x0 = _menu_rects()[0].x\n'
+    '    ui.text(screen, "유준스타즈", (_x0, 40 + int((1 - _e) * 20)), 76, (255, 255, 255), shadow=False)\n'
+    '    ui.text(screen, "오늘은 뭐 하고 놀까요?", (_x0, 158), 30, (139, 149, 161), bold=False, shadow=False)\n')
+rep("        ui.button(screen, r, lab, str(k), col, size=44, sub=sub)\n",
+    "        ui.card(screen, r, lab, str(k), col, sub=sub, idx=_MENU_CARDS.index((k, lab, sub, col)) if (k, lab, sub, col) in _MENU_CARDS else 0)\n")
+rep('hint = hint_f.render("再클릭 = 확定", True, (255, 220, 90))\n                        if hint.get_width() > cell_w - 10:\n                            hint = hint_f.render("再클릭", True, (255, 220, 90))',
+    'hint = hint_f.render("한 번 더 누르면 확정", True, (255, 255, 255))\n                        if hint.get_width() > cell_w - 10:\n                            hint = hint_f.render("한 번 더!", True, (255, 255, 255))')
+rep("""                base_col = (28, 28, 36)
+                border_col = (55, 55, 70)
+                if is_banned:
+                    base_col = (40, 24, 26)
+                    border_col = (140, 50, 55)
+                elif is_picked:
+                    pt = 0 if arch_name in p1_picks else 1
+                    base_col = (24, 44, 34) if pt == 0 else (46, 40, 22)
+                    border_col = (90, 190, 140) if pt == 0 else (210, 185, 85)
+                elif is_temp:
+                    pulse_bright = int(130 + math.sin(fx_pulse * 6) * 50)
+                    base_col = (50, 46, 24)
+                    border_col = (pulse_bright, 220, 100)
+                elif is_hover:
+                    base_col = (40, 40, 55)
+                    border_col = (190, 190, 210)
+
+                pygame.draw.rect(screen, base_col, card_rect, border_radius=6)
+                bw = 2 if (is_hover or is_temp or is_picked or is_banned) else 1
+                pygame.draw.rect(screen, border_col, card_rect, bw, border_radius=6)
+""", """                base_col = (38, 40, 49)
+                if is_banned:
+                    base_col = (60, 30, 34)
+                elif is_picked:
+                    pt = 0 if arch_name in p1_picks else 1
+                    base_col = (28, 70, 130) if pt == 0 else (120, 90, 30)
+                elif is_temp:
+                    base_col = (49, 130, 246)
+                    card_rect = card_rect.inflate(int(6 + 4 * math.sin(fx_pulse * 8)), int(6 + 4 * math.sin(fx_pulse * 8)))
+                elif is_hover:
+                    base_col = (52, 55, 66)
+                pygame.draw.rect(screen, base_col, card_rect, border_radius=18)
+""")
+rep("def _cp_name(nm, f, w, col):\n", "def _cp_name(nm, f, w, col):\n    nm = _short_name(nm)\n    s = f.render(nm, True, col)\n    if s.get_width() > w:\n        s = pygame.transform.smoothscale(s, (w, max(1, int(s.get_height() * w / s.get_width()))))\n    return s\n\n\ndef _short_name(nm):\n    for sep in (' (', ' [', ' - ', ', '):\n        if sep in nm:\n            nm = nm.split(sep)[0]\n    return nm if len(nm) <= 8 else nm[:7] + '…'\n\n\ndef _cp_name_old(nm, f, w, col):\n")

@@ -90,7 +90,10 @@ def _bs_pick(screen, title, sub="", exclude=()):
             if picked == a:
                 s = 1.0 + 0.08 * math.sin(min(1.0, (_t.time() - pick_t) / 0.22) * math.pi)
                 rr = rr.inflate(int(rr.w * (s - 1)), int(rr.h * (s - 1)))
-            pygame.draw.rect(screen, (49, 130, 246) if picked == a else (38, 40, 49), rr, border_radius=22)
+            _hv = rr.collidepoint(ui._mouse)
+            pygame.draw.rect(screen, (49, 130, 246) if picked == a else ((52, 55, 66) if _hv else (38, 40, 49)), rr, border_radius=22)
+            _rc = {'rng': (49, 130, 246), 'mel': (240, 82, 82), 'sup': (0, 196, 113)}[_PK_ROLE.get(ARCHETYPE_ROLE.get(a, ''), 'rng')]
+            pygame.draw.circle(screen, _rc if picked != a else (255, 255, 255), (rr.right - 26, rr.y + 26), 7)
             nm = _tl_name(a)
             ts = f_nm.render(nm, True, (255, 255, 255))
             if ts.get_width() > rr.w - 24:

@@ -42,6 +42,28 @@ _font_cache = {}
 FONT_BLACK = os.path.join(HERE, "assets", "kfont_black.otf")
 
 
+_GLYPH_FIX = {"⌫": "←", "◈": "◆", "☄": "★", "⚪": "○", "👑": "♛", "💠": "◆", "💢": "※",
+              "🔴": "●", "🔵": "●", "🟠": "●", "🟡": "●", "🟢": "●"}
+
+
+def _fixtxt(t):
+    if not isinstance(t, str):
+        return t
+    if any(ord(c) > 0x2E7F and not (0xAC00 <= ord(c) <= 0xD7A3 or 0x3000 <= ord(c) <= 0x9FFF or 0xFF00 <= ord(c) <= 0xFFEF) for c in t):
+        t = "".join(_GLYPH_FIX.get(c, c if ord(c) < 0x1F000 else "") for c in t)
+    elif any(c in _GLYPH_FIX for c in t):
+        t = "".join(_GLYPH_FIX.get(c, c) for c in t)
+    return t
+
+
+class _KFont(pygame.font.Font):
+    def render(self, text, *a, **k):
+        return pygame.font.Font.render(self, _fixtxt(text), *a, **k)
+
+    def size(self, text):
+        return pygame.font.Font.size(self, _fixtxt(text))
+
+
 def _sysfont(name=None, size=20, bold=False, italic=False):
     key = (int(size), bool(bold))
     f = _font_cache.get(key)
@@ -49,12 +71,12 @@ def _sysfont(name=None, size=20, bold=False, italic=False):
         f = None
         if bold and os.path.exists(FONT_BLACK):
             try:
-                f = pygame.font.Font(FONT_BLACK, key[0])      # 굵은 글씨는 두꺼운 Black 폰트 (게임 느낌·가독성)
+                f = _KFont(FONT_BLACK, key[0])      # 굵은 글씨는 두꺼운 Black 폰트 (게임 느낌·가독성)
             except Exception:
                 f = None
         if f is None:
             try:
-                f = pygame.font.Font(FONT_PATH, key[0])
+                f = _KFont(FONT_PATH, key[0])
             except Exception:
                 f = pygame.font.Font(None, key[0])
         _font_cache[key] = f
