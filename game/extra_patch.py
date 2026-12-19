@@ -18,6 +18,10 @@ rep("                    elif event.key == pygame.K_o and NETPLAY is not None:\n
 rep("_REMATCH = [None]\n\n\ndef main():\n", '''_REMATCH = [None]
 
 PATCH_NOTES = [      # 최신이 맨 위. 새 빌드마다 맨 앞에 한 덩어리 추가
+    {"ver": 50, "date": "2026-12-20", "title": "1대1 티어표 탭", "items": [
+        ("신규", "티어표 탭 — 1대1 기준 S+~D, 버전 칩을 눌러 패치별 티어 변동 확인"),
+        ("신규", "패치마다 ▲ 상승 / ▼ 하락 표시, 브롤러를 누르면 버전별 변동 기록"),
+    ]},
     {"ver": 49, "date": "2026-12-20", "title": "슬라이딩 확대 · 서브 스킬", "items": [
         ("신규", "슬라이딩 — 샤이닝 가디언(지나간 길에 방어막 장판) · 레인하르트(끝에 방패 밀치기) · 아카니(이동만) · 스바루(공속·이속 버프) · 시로니(슬라이딩 중 회피) · 아오니(출혈) · 스쿠나(끝에 참격 2발)"),
         ("신규", "트래퍼 — 슬라이딩하며 함정 3개 설치 / 뱅가드 — 슬라이딩 직후 첫 평타 강화"),
@@ -657,3 +661,11 @@ rep("def select_competitive_lineups(", '''def _cp_name(nm, f, w, col):
 
 def select_competitive_lineups(''')
 
+
+
+# v50: 1대1 티어표 탭
+rep("_MENU_UI = [None]\n", open("/home/claude/bsapk/game/tier_code.py", encoding="utf-8").read() + "_MENU_UI = [None]\n")
+rep('    (pygame.K_t, "내 전적", "티어 · 플레이어 카드", (150, 110, 230)),\n]',
+    '    (pygame.K_t, "내 전적", "티어 · 플레이어 카드", (150, 110, 230)),\n    (pygame.K_y, "티어표", "1대1 · 패치별 변동", (230, 150, 60)),\n]')
+rep("                    elif event.key == pygame.K_t:\n                        import rating as _rt\n                        _rt.stats_screen(screen)\n",
+    "                    elif event.key == pygame.K_t:\n                        import rating as _rt\n                        _rt.stats_screen(screen)\n                    elif event.key == pygame.K_y:\n                        _tier_screen(screen, font)\n")
