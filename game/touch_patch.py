@@ -884,3 +884,8 @@ rep("                for sp in (-0.30, -0.15, 0.0, 0.15, 0.30):\n               
     "                for sp in (-0.45, -0.32, -0.19, -0.06, 0.06, 0.19, 0.32, 0.45):\n                    d_sp = vec2(dirn.x * math.cos(sp)")
 rep('"수류탄 5발 투척!"', '"수류탄 8발 투척!"')
 rep("            self.grenadier_q_bounces = 4              # 바운스 횟수", "            self.grenadier_q_bounces = 4              # 바운스 횟수 (3회 이상)")
+
+# 15) 수류탄: 사거리 제한 없이 마지막 바운스까지
+rep('"max_dist": getattr(user, "grenadier_q_max_range", 900.0),', '"max_dist": 1e9,')
+rep('                        "life": 4.0,\n                        "exploded": False,\n                        "origin": user.pos.copy(),\n                        "total_damage": 0.0,',
+    '                        "life": 20.0,\n                        "exploded": False,\n                        "origin": user.pos.copy(),\n                        "total_damage": 0.0,')
