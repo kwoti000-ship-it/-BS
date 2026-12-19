@@ -12,6 +12,8 @@ _TL_NOW = {
 }
 # 패치마다 맨 앞에 추가: (버전, 라벨, {브롤러: 그 패치 직전 티어})  — 현재 티어(_TL_NOW)도 같이 고치면 ▲▼ 가 자동 표시됨
 _TL_DELTAS = [
+    (54, "UI·티어 개편", {}),
+    (53, "토스 UI", {}),
     (52, "윤석열·메딕", {"yoon_suk_yeol": "D", "medic": "C", "sans": "S+", "aizen": "A", "toji": "A", "yoin": "A"}),
     (49, "슬라이딩 확대", {"yoru": "B", "erceus": "B", "aoni": "D", "shironi": "D", "subaru": "D", "akani": "D", "reinhard": "D", "vanguard": "D", "trapper": "C"}),
     (46, "대규모 밸런스", {"bruiser": "C", "naoya": "C", "mahoraga": "B", "sukuna": "B", "reze": "B", "baldwin_iv": "B", "mogger": "D", "yoin": "B", "toji": "B", "storm": "C", "frost": "C", "medic": "D", "death_creator": "B", "grenadier": "C"}),
@@ -70,7 +72,7 @@ def _tier_screen(screen, font):
     back = pygame.Rect(WIDTH // 2 - 130, HEIGHT - 100, 260, 66)
     panel = pygame.Rect(60, 250, WIDTH - 120, HEIGHT - 250 - 190)
     vrects = []
-    cw = 210
+    cw = max(120, min(210, (WIDTH - 200) // max(1, len(snaps)) - 12))
     x0 = WIDTH // 2 - (cw * len(snaps) + 12 * (len(snaps) - 1)) // 2
     for i in range(len(snaps)):
         vrects.append(pygame.Rect(x0 + i * (cw + 12), 150, cw, 54))
@@ -134,7 +136,7 @@ def _tier_screen(screen, font):
             col = (255, 220, 120) if on else (90, 105, 170)
             pygame.draw.rect(screen, (50, 62, 120) if on else (28, 34, 70), r, border_radius=16)
             pygame.draw.rect(screen, col, r, 3 if on else 2, border_radius=16)
-            ui.text(screen, labels[i], (r.centerx, r.y + 10), 28, (255, 245, 210) if on else (170, 185, 230), center=True, shadow=False)
+            ui.text(screen, labels[i], (r.centerx, r.y + 10), 28 if cw > 160 else 24, (255, 245, 210) if on else (170, 185, 230), center=True, shadow=False)
         ui.text(screen, "v%d · %s" % (snaps[sel_v][0], snaps[sel_v][1]) + ("  (▲▼는 직전 패치 대비)" if sel_v + 1 < len(snaps) else ""), (WIDTH // 2, 214), 24, (150, 175, 225), center=True, bold=False)
         ui.panel(screen, panel)
         snap = snaps[sel_v][2]

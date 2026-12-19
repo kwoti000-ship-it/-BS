@@ -1590,6 +1590,8 @@ def _tier_deco(screen, card, body, _rt, ti, tt, a):
         return
     n = len(_rt.TIERS)
     col = _rt.tier_color(ti, tt)
+    ti = int(round(ti * 26.0 / max(1, n - 1)))
+    n = 27
     k = ti / float(n - 1)                                     # 0.0 ~ 1.0
     W_, H_ = screen.get_size()
     cw, ch = card.w, card.h

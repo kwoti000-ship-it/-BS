@@ -11,34 +11,19 @@ except Exception:
 _PATH = os.path.join(_DIR, "rating.json")
 
 START = 1000
-TIERS = [  # (이름, 시작 레이팅, 색)  — 위로 갈수록 간격이 넓어지고 더 화려해진다
-    ("아이언", 0, (120, 124, 136)),
-    ("브론즈", 600, (176, 112, 70)),
-    ("실버", 800, (196, 202, 218)),
-    ("골드", 950, (255, 205, 80)),
-    ("플래티넘", 1100, (90, 220, 210)),
-    ("에메랄드", 1230, (70, 225, 125)),
-    ("사파이어", 1360, (70, 130, 255)),
-    ("루비", 1490, (235, 55, 85)),
-    ("자수정", 1620, (180, 105, 255)),
-    ("다이아", 1750, (120, 215, 255)),
-    ("블랙다이아", 1880, (95, 100, 160)),
-    ("마스터", 2010, (220, 90, 255)),
-    ("그랜드마스터", 2150, (255, 95, 120)),
-    ("챌린저", 2300, (255, 150, 60)),
-    ("레전드", 2460, (255, 85, 190)),
-    ("영웅", 2630, (255, 215, 90)),
-    ("미스틱", 2810, (110, 255, 245)),
-    ("신화", 3000, (255, 245, 160)),
-    ("초월", 3200, (245, 215, 255)),
-    ("천상", 3420, (170, 205, 255)),
-    ("성운", 3650, (210, 140, 255)),
-    ("은하", 3900, (150, 125, 255)),
-    ("우주", 4170, (110, 255, 210)),
-    ("차원", 4460, (255, 130, 230)),
-    ("특이점", 4770, (255, 255, 255)),
-    ("영원", 5100, (255, 225, 140)),
-    ("유준스타", 5500, (255, 235, 120)),
+TIERS = [  # (이름, 시작 레이팅, 색) — 12단계, 위로 갈수록 간격·장식·격이 확 달라진다
+    ("브론즈", 0, (176, 112, 70)),
+    ("실버", 700, (196, 202, 218)),
+    ("골드", 900, (255, 200, 60)),
+    ("플래티넘", 1100, (70, 220, 200)),
+    ("다이아", 1350, (90, 170, 255)),
+    ("마스터", 1650, (200, 90, 255)),
+    ("그랜드마스터", 2000, (255, 70, 100)),
+    ("챌린저", 2400, (255, 140, 40)),
+    ("레전드", 2900, (255, 85, 190)),
+    ("신화", 3500, (120, 255, 230)),
+    ("초월", 4300, (240, 220, 255)),
+    ("유준스타", 5300, (255, 230, 110)),
 ]
 _ROMAN = {1: "I", 2: "II", 3: "III"}
 
@@ -95,6 +80,11 @@ def load():
         d.setdefault("peak", d["rating"])
         d.setdefault("log", [])
         d.setdefault("best_streak", max(0, d["streak"]))
+        _np = 23 + len(TIERS)
+        d["pins"] = [x for x in d.get("pins", []) if isinstance(x, int) and 0 <= x < _np]
+        if isinstance(d.get("slots"), list):
+            d["slots"] = [x if (isinstance(x, int) and 0 <= x < _np) else None for x in d["slots"]]
+        d["best_ti"] = min(int(d.get("best_ti", 0)), len(TIERS) - 1)
         if not d.get("pid"):
             import random as _r
             d["pid"] = "%04X" % _r.randrange(65536)
@@ -106,11 +96,34 @@ def load():
 
 
 def reset():
-    """티어/전적 전부 초기화 (플레이어 ID는 유지)"""
-    d = load()
-    pid = d.get("pid")
+    """게임의 모든 저장 데이터 삭제: 티어·전적·핀·리더보드(경기 기록)·픽 설정 (되돌릴 수 없음)"""
+    import random as _r
+    for fn in ("rating.json", "pick_prefs.json", "game_stats.db", "game_stats.db-wal", "game_stats.db-shm"):
+        try:
+            os.remove(os.path.join(_DIR, fn))
+        except Exception:
+            pass
+    try:
+        open(os.path.join(_DIR, "reset.flag"), "w").close()      # 다음 실행 때 기본 기록을 다시 깔지 않게
+    except Exception:
+        pass
+    try:
+        import sys as _s
+        for _m in list(_s.modules.values()):
+            if hasattr(_m, "_ensure_schema") and hasattr(_m, "STATS_DB_PATH"):
+                try:
+                    if os.path.exists(_m.STATS_DB_PATH):
+                        os.remove(_m.STATS_DB_PATH)
+                except Exception:
+                    pass
+                _m._ensure_schema()
+                for _c in ("_DR_PERF_CACHE", "_DR_CTR_CACHE"):
+                    if isinstance(getattr(_m, _c, None), dict):
+                        getattr(_m, _c).clear()
+    except Exception:
+        pass
     nd = {"rating": START, "games": 0, "w": 0, "l": 0, "d": 0, "streak": 0, "hist": [START], "peak": START,
-          "log": [], "best_streak": 0, "pid": pid, "pins": d.get("pins", []), "best_ti": d.get("best_ti", 0)}
+          "log": [], "best_streak": 0, "pid": "%04X" % _r.randrange(65536), "pins": [], "best_ti": 0}
     save(nd)
     return nd
 
@@ -585,8 +598,10 @@ def tier_color(ti, t=0.0):
 
 def draw_emblem(screen, cx, cy, r, ti, t=0.0):
     """티어마다 색·문양이 다르고, 높을수록 장식(날개·왕관·보석·광선·후광)이 늘어나는 엠블럼."""
-    n = len(TIERS)
     col = tier_color(ti, t)
+    _mo = ti
+    ti = int(round(ti * 26.0 / max(1, len(TIERS) - 1)))      # 12단계를 장식 단계(0~26)에 넓게 펼쳐서 티어마다 격차가 확실히
+    n = 27
     dark = tuple(int(c * 0.30) for c in col)
     lite = tuple(min(255, int(c + (255 - c) * 0.6)) for c in col)
     glow = 0.5 + 0.5 * math.sin(t * 3 + ti)
@@ -633,7 +648,7 @@ def draw_emblem(screen, cx, cy, r, ti, t=0.0):
     if ti >= 5:
         pygame.draw.polygon(screen, (255, 255, 255), _hex_pts(cx, cy, r * 0.68, rot + math.pi / sides, sides), 2)
     # 가운데 문양: 티어마다 다름 (별 / 마름모 / 십자 / 번개 / 초승달 ...)
-    motif = ti % 5
+    motif = _mo % 5
     mc = (255, 255, 255)
     if motif == 0:
         pygame.draw.polygon(screen, mc, _star_pts(cx, cy, r * 0.34, r * 0.15, -math.pi / 2))
@@ -857,7 +872,7 @@ def stats_screen(screen):
         _txt(screen, "돌아가기", 36, (255, 255, 255), (pr.centerx, pr.y + 8), shadow=False)
         pygame.draw.rect(screen, (150, 50, 60), rst, border_radius=22)
         pygame.draw.rect(screen, (255, 160, 170), rst, 3, border_radius=22)
-        _txt(screen, "티어 초기화", 34, (255, 255, 255), (rst.centerx, rst.y + 9), shadow=False)
+        _txt(screen, "데이터 초기화", 32, (255, 255, 255), (rst.centerx, rst.y + 9), shadow=False)
         pygame.draw.rect(screen, (70, 60, 150), pslot, border_radius=22)
         pygame.draw.rect(screen, (190, 175, 255), pslot, 3, border_radius=22)
         _txt(screen, "핀 슬롯", 34, (255, 255, 255), (pslot.centerx, pslot.y + 9), shadow=False)
@@ -866,10 +881,10 @@ def stats_screen(screen):
             bx_ = pygame.Rect(W // 2 - 360, H // 2 - 200, 720, 380)
             pygame.draw.rect(screen, (24, 28, 56), bx_, border_radius=30)
             pygame.draw.rect(screen, (255, 120, 130), bx_, 4, border_radius=30)
-            _txt(screen, "티어를 초기화할까요?", 48, (255, 225, 120), (W // 2, bx_.y + 36))
-            _txt(screen, "점수·전적·그래프가 전부 사라지고 되돌릴 수 없어요", 26, (210, 220, 250), (W // 2, bx_.y + 120), bold=False)
+            _txt(screen, "모든 데이터를 지울까요?", 48, (255, 225, 120), (W // 2, bx_.y + 36))
+            _txt(screen, "티어·전적·핀·리더보드 기록이 전부 사라지고 되돌릴 수 없어요", 26, (210, 220, 250), (W // 2, bx_.y + 120), bold=False)
             pygame.draw.rect(screen, (170, 55, 65), yes_r, border_radius=22); pygame.draw.rect(screen, (255, 160, 170), yes_r, 3, border_radius=22)
-            _txt(screen, "초기화", 38, (255, 255, 255), (yes_r.centerx, yes_r.y + 18), shadow=False)
+            _txt(screen, "전부 삭제", 38, (255, 255, 255), (yes_r.centerx, yes_r.y + 18), shadow=False)
             pygame.draw.rect(screen, (50, 90, 150), no_r, border_radius=22); pygame.draw.rect(screen, (160, 200, 255), no_r, 3, border_radius=22)
             _txt(screen, "취소", 38, (255, 255, 255), (no_r.centerx, no_r.y + 18), shadow=False)
         pygame.display.flip()

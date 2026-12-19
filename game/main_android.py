@@ -181,7 +181,7 @@ try:
     try:
         dst = os.path.join(touchui.data_dir(), "game_stats.db")
         seed = os.path.join(HERE, "assets", "game_stats.seed.db")
-        if not os.path.exists(dst) and os.path.exists(seed):
+        if not os.path.exists(dst) and os.path.exists(seed) and not os.path.exists(os.path.join(touchui.data_dir(), "reset.flag")):
             shutil.copy(seed, dst)
     except Exception:
         pass

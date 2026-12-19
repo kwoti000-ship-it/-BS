@@ -1254,3 +1254,49 @@ for _o, _n in (('tf = pygame.font.SysFont("malgungothic", max(16, cell_h // 5))\
 rep("                hint_f = pygame.font.SysFont(\"malgungothic\", max(13, cell_h // 7))\n                            hint = hint_f.render(\"한 번 더 누르면 선택\"",
     "                hint_f = pygame.font.SysFont(\"malgungothic\", 20)\n                            hint = hint_f.render(\"한 번 더 누르면 선택\"") if False else None
 rep('hint_f = pygame.font.SysFont("malgungothic", max(13, cell_h // 7))', 'hint_f = pygame.font.SysFont("malgungothic", 20)', 2)
+
+# 22) v54: 추천 패널 · 모드 추첨 · 코인 · 키보드 버그 · 결과 화면 블러
+rep("def _draw_drafter_fairy(screen, rec, phase, picker, fx_pulse):\n", open("/home/claude/bsapk/game/ui3_code.py", encoding="utf-8").read())
+rep("def play_roulette_animation(screen, font):\n", open("/home/claude/bsapk/game/ui4_code.py", encoding="utf-8").read())
+rep("    # 브롤러 검색 (슬래시 '/' 키로 토글 / 검색바 클릭)\n    try:\n        pygame.key.start_text_input()\n",
+    "    # 브롤러 검색 (슬래시 '/' 키로 토글 / 검색바 클릭) — 모바일에서 키보드가 저절로 열리지 않게 처음엔 끔\n    try:\n        pygame.key.stop_text_input()\n")
+# 코인: 토스 스타일 (깔끔한 동전 + 결과 카드)
+rep("""            overlay_bg.fill((0, 0, 0, 180))
+            screen.blit(overlay_bg, (0, 0))
+""", """            overlay_bg.fill((23, 23, 28, 245))
+            screen.blit(overlay_bg, (0, 0))
+            try:
+                pygame.key.stop_text_input()
+            except Exception:
+                pass
+""")
+rep("""                coin_col = (100, 160, 255) if side == 0 else (255, 150, 150)""", """                coin_col = (49, 130, 246) if side == 0 else (255, 150, 60)""")
+rep("""                pygame.draw.ellipse(coin_surf, (80, 60, 20), (0, 0, max(coin_w, 1), max(coin_h, 1)))""", """                pygame.draw.ellipse(coin_surf, (255, 255, 255), (0, 0, max(coin_w, 1), max(coin_h, 1)))""")
+rep("""                clabel = cfont.render(txt, True, (30, 20, 10))""", """                clabel = cfont.render(txt, True, (255, 255, 255))""")
+rep("""                title = font.render("선픽자를 결정 중...", True, (255, 220, 120))
+                screen.blit(title, (WIDTH//2 - title.get_width()//2, cy - 180))""", """                title = _ui_font_big(56).render("누가 먼저 고를까요?", True, (255, 255, 255))
+                screen.blit(title, (WIDTH//2 - title.get_width()//2, cy - 230))""")
+rep("""                winner_col = (100, 200, 255) if first_picker == 0 else (255, 150, 150)""", """                winner_col = (49, 130, 246) if first_picker == 0 else (255, 150, 60)""")
+rep("""                pygame.draw.circle(screen, winner_col, (WIDTH//2, HEIGHT//2), int(160 * pop_scale), 6)
+                pygame.draw.circle(screen, (255, 255, 255), (WIDTH//2, HEIGHT//2), int(130 * pop_scale), 3)""", """                pygame.draw.circle(screen, winner_col, (WIDTH//2, HEIGHT//2), int(150 * pop_scale))""")
+rep("""                biglabel = bfont.render(winner_txt, True, winner_col)""", """                biglabel = bfont.render(winner_txt, True, (255, 255, 255))""")
+rep("""                subfont = pygame.font.SysFont("malgungothic", 28)
+                sub = subfont.render(f"{winner_txt} 이(가) 먼저 픽합니다!", True, (255, 255, 255))
+                screen.blit(sub, (WIDTH//2 - sub.get_width()//2, HEIGHT//2 + 130))""", """                subfont = _ui_font_big(40)
+                sub = subfont.render(f"{winner_txt}가 먼저 골라요", True, (255, 255, 255))
+                screen.blit(sub, (WIDTH//2 - sub.get_width()//2, HEIGHT//2 + 190))""")
+# 경기 끝 버튼: 뒤를 흐리게 + 결과 카드
+rep("                if world.state in ('match_over', 'round_over') and not getattr(world, 'is_duel_mode', False):\n",
+    "                if world.state in ('match_over', 'round_over') and not getattr(world, 'is_duel_mode', False):\n"
+    "                    _sm = pygame.transform.smoothscale(screen, (WIDTH // 10, HEIGHT // 10))\n"
+    "                    _sm = pygame.transform.smoothscale(_sm, (WIDTH // 5, HEIGHT // 5))\n"
+    "                    screen.blit(pygame.transform.smoothscale(_sm, (WIDTH, HEIGHT)), (0, 0))\n"
+    "                    _dm = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)\n                    _dm.fill((16, 16, 20, 150))\n                    screen.blit(_dm, (0, 0))\n"
+    "                    _mw = getattr(world, 'match_winner', None) if world.state == 'match_over' else getattr(world, 'round_winner', None)\n"
+    "                    _tt = '무승부' if _mw in (None, -1) else ('승리!' if _mw == 0 else '패배')\n"
+    "                    _ts = _ui_font_big(120).render(_tt, True, (255, 255, 255))\n"
+    "                    screen.blit(_ts, (WIDTH // 2 - _ts.get_width() // 2, HEIGHT // 2 - 220))\n"
+    "                    _ss = _ui_font_big(34).render('경기 종료' if world.state == 'match_over' else '라운드 종료', True, (176, 184, 193))\n"
+    "                    screen.blit(_ss, (WIDTH // 2 - _ss.get_width() // 2, HEIGHT // 2 - 70))\n")
+rep("                    _rb = pygame.Rect(WIDTH // 2 - 330, HEIGHT - 190, 310, 96)\n                    _mb = pygame.Rect(WIDTH // 2 + 20, HEIGHT - 190, 310, 96)\n",
+    "                    _rb = pygame.Rect(WIDTH // 2 - 330, HEIGHT // 2 + 40, 310, 100)\n                    _mb = pygame.Rect(WIDTH // 2 + 20, HEIGHT // 2 + 40, 310, 100)\n")

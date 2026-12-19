@@ -103,16 +103,10 @@ BUTTONS = {            # name -> (cx, cy, r, bit, label, color)
     "s": (1300, 930, 70, B_SLIDE, "슬라이딩", (120, 230, 170)),
 }
 TOP_BTNS = {           # name -> (rect, label, key)
-    "esc": (pygame.Rect(W - 200, 56, 84, 66), "ESC", pygame.K_ESCAPE),
-    "ok": (pygame.Rect(W - 104, 56, 84, 66), "✓", pygame.K_RETURN),
+    "esc": (pygame.Rect(W - 104, 56, 84, 66), "ESC", pygame.K_ESCAPE),
 }
 
-MENU_BTNS = {
-    "l": (pygame.Rect(W - 420, H - 100, 84, 70), "<", pygame.K_LEFT),
-    "u": (pygame.Rect(W - 326, H - 100, 84, 70), "^", pygame.K_UP),
-    "d": (pygame.Rect(W - 232, H - 100, 84, 70), "v", pygame.K_DOWN),
-    "r": (pygame.Rect(W - 138, H - 100, 84, 70), ">", pygame.K_RIGHT),
-}
+MENU_BTNS = {}
 LEFT_BTNS = {}         # (왼쪽 여백이 있을 때만) 이름 -> (rect, 라벨, 키, 누르고있기 여부)
 _hold_fingers = {}
 _swallow = [0.0]       # 버튼 터치 직후 SDL이 만드는 가짜 마우스 클릭 무시
@@ -160,11 +154,6 @@ def _shift_controls(ox):
             rect, lab, key = D[n]
             D[n] = (pygame.Rect(x, y, rect.w, rect.h), lab, key)
         put(TOP_BTNS, "esc", x0, 40)
-        put(TOP_BTNS, "ok", x0 + 88, 40)
-        put(MENU_BTNS, "u", x0 + 44, 820)
-        put(MENU_BTNS, "l", x0, 904)
-        put(MENU_BTNS, "r", x0 + 88, 904)
-        put(MENU_BTNS, "d", x0 + 44, 988)
     else:
         for D in (TOP_BTNS, MENU_BTNS):
             for n, (rect, lab, key) in list(D.items()):
