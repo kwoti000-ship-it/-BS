@@ -1809,3 +1809,232 @@ rep('        if self.alive and self.archetype == "hitman":\n            x, y, r 
 rep("        if _ok and self.next_fire != _nf and self.archetype == 'indominus':\n            self._in_atk_t = self.world.time\n",
     "        if _ok and self.next_fire != _nf and self.archetype in ('indominus', 'avantgarde'):\n            self._aim_d = aim_dir.normalize()\n"
     "        if _ok and self.next_fire != _nf and self.archetype == 'indominus':\n            self._in_atk_t = self.world.time\n")
+
+# ================= 29. 세이버 (검사 · 3연참 / 받아치기 / 일섬) =================
+rep('    "avantgarde",\n    "indominus",\n]\nBRAWLER_SKILL_NAMES', '    "avantgarde",\n    "indominus",\n    "saber",\n]\nBRAWLER_SKILL_NAMES')
+rep('    "indominus": {"Q": "포효", "E": "돌진 물기", "DASH": "도약"},', '    "indominus": {"Q": "포효", "E": "돌진 물기", "DASH": "도약"},\n    "saber": {"Q": "받아치기", "E": "일섬", "DASH": "발검"},')
+rep('    "indominus": "인도미누스 렉스",', '    "indominus": "인도미누스 렉스",\n    "saber": "세이버",')
+rep('    "indominus": "fighter",\n', '    "indominus": "fighter",\n    "saber": "fighter",\n')
+rep('    "indominus": "tank",\n', '    "indominus": "tank",\n    "saber": "assassin",\n')
+rep('    "indominus": (2600, 230, 0.7, 210, 185),', '    "indominus": (2600, 230, 0.7, 210, 185),\n    "saber": (2200, 230, 0.36, 200, 205),')
+rep('        elif self.archetype == "indominus":\n            self.max_hp = 3300\n',
+    '        elif self.archetype == "saber":\n            self.max_hp = 2200\n            self.speed = 205\n            self.damage = 230\n            self.fire_rate = 0.36\n            self.range = 200\n            self.bullet_speed = 900\n'
+    '        elif self.archetype == "indominus":\n            self.max_hp = 3300\n')
+rep('        if self.archetype == "indominus":\n            self.skill_q = Skill(10.0)',
+    '        if self.archetype == "saber":\n            self.skill_q = Skill(7.0)\n            self.skill_q.mode = "q"\n            self.skill_e = Skill(6.0)\n            self.skill_e.mode = "e"\n            self.skill = self.skill_q\n'
+    '        if self.archetype == "indominus":\n            self.skill_q = Skill(10.0)')
+# 스킬
+rep("        if a in ('avantgarde', 'indominus'):\n",
+    "        if a == 'saber':\n"
+    "            if not self.can_use(t):\n                return\n"
+    "            self.ready_at = t + self.cooldown\n"
+    "            d = aim_dir.normalize() if aim_dir.length_squared() > 0 else (getattr(user, '_aim_d', None) or vec2(1, 0))\n"
+    "            if mode == 'q':\n"
+    "                user.sb_parry_until = w.time + 0.5\n"
+    "                for k in range(2):\n                    w.skill_fx.append([user.pos.copy(), 0.0, 70.0 + k * 30, (150, 220, 255), 0.5])\n"
+    "                w.damage_texts.append([user.pos.copy() + vec2(0, -40), '받아치기!', (170, 230, 255), 0.7])\n"
+    "            else:\n"
+    "                user.sb_dash_until = w.time + 0.2\n                user.sb_dash_hit = set()\n                user._aim_d = d\n"
+    "                user.knockback_dir = d\n                user.knockback_speed = 1650.0\n                user.knockback_until = w.time + 0.2\n"
+    "                user.invulnerable_until = max(getattr(user, 'invulnerable_until', 0.0), w.time + 0.22)\n"
+    "                w.damage_texts.append([user.pos.copy() + vec2(0, -34), '일섬!', (210, 240, 255), 0.6])\n"
+    "            return\n"
+    "        if a in ('avantgarde', 'indominus'):\n")
+# 메서드
+rep("    def fire_unused(self):\n        pass\n\n", r'''    def _sb_tick(self, dt):
+        w = self.world
+        now = w.time
+        if now < getattr(self, 'sb_dash_until', 0.0):
+            w.skill_fx.append([self.pos.copy(), 0.0, 26.0, (150, 220, 255), 0.18])
+            for e in w.players:
+                if e.alive and e.team != self.team and id(e) not in self.sb_dash_hit and (e.pos - self.pos).length() < self.radius + e.radius + 18:
+                    self.sb_dash_hit.add(id(e))
+                    e.take_damage(self.damage * 1.4, self)
+                    e.slow_until = max(getattr(e, 'slow_until', 0.0), now + 1.2)
+                    w.skill_fx.append([e.pos.copy(), 0.0, 70.0, (200, 240, 255), 0.3])
+                    w.damage_texts.append([e.pos.copy() + vec2(0, -30), '베었다!', (170, 230, 255), 0.8])
+                    self.next_fire = 0.0
+                    self.sb_n = 2
+                    self.sb_t = now
+                    w.damage_texts.append([self.pos.copy() + vec2(0, -46), '마무리 준비', (255, 240, 160), 0.7])
+
+    def _sb_slash(self, t, aim_dir):
+        w = self.world
+        d = aim_dir.normalize()
+        now = w.time
+        if now - getattr(self, 'sb_t', -9.0) > 1.3:
+            self.sb_n = 0
+        n = getattr(self, 'sb_n', 0) % 3
+        self.sb_t = now
+        self._aim_d = d
+        self._sb_fx = (now, d, n)
+        if n == 2:
+            reach, cosv, mul, lunge = 250.0, 0.8, 1.7, 900.0
+            self.next_fire = t + 0.55
+        else:
+            reach, cosv, mul, lunge = 175.0, 0.45, 1.0, 560.0
+            self.next_fire = t + 0.36
+        self.knockback_dir = d
+        self.knockback_speed = lunge
+        self.knockback_until = now + 0.12
+        reach += lunge * 0.06
+        hit = 0
+        for e in w.players:
+            if not e.alive or e.team == self.team:
+                continue
+            rel = e.pos - self.pos
+            L = rel.length()
+            if L < reach + e.radius and (L < e.radius + 40 or rel.normalize().dot(d) > cosv):
+                e.take_damage(self.damage * mul, self)
+                hit += 1
+                w.skill_fx.append([e.pos.copy(), 0.0, 46.0 + n * 16, (200, 235, 255), 0.25])
+                if n == 2:
+                    e.knockback_dir = d
+                    e.knockback_speed = 700.0
+                    e.knockback_until = now + 0.18
+        if n == 2:
+            _b = Bullet(self, self.pos + d * 40, d * 1000, self.damage * 0.6, radius=20, life=0.5, pierce=True, max_dist=430)
+            _b.color_override = (120, 220, 255)
+            w.bullets.append(_b)
+            w.damage_texts.append([self.pos.copy() + vec2(0, -40), '참!', (200, 240, 255), 0.7])
+            if hasattr(w, 'shake'):
+                w.shake.append(('saber', 7, 0.18))
+        self.sb_n = (n + 1) % 3
+
+    def _sb_counter(self, atk):
+        w = self.world
+        now = w.time
+        rel = atk.pos - self.pos
+        L = rel.length()
+        dn = rel.normalize() if L > 0 else vec2(1, 0)
+        self._aim_d = dn
+        self._sb_fx = (now, dn, 2)
+        if L > self.radius + atk.radius + 30:
+            self.knockback_dir = dn
+            self.knockback_speed = min(3600.0, (L - self.radius - atk.radius) / 0.12)
+            self.knockback_until = now + 0.12
+        atk.take_damage(self.damage * 2.0, self)
+        atk.frozen_until = max(getattr(atk, 'frozen_until', 0.0), now + 0.55)
+        self.invulnerable_until = max(getattr(self, 'invulnerable_until', 0.0), now + 0.35)
+        self.next_fire = 0.0
+        self.sb_n = 2
+        self.sb_t = now
+        if self.skill_q.ready_at > now + 2.0:
+            self.skill_q.ready_at = now + 2.0
+        for k in range(3):
+            w.skill_fx.append([atk.pos.copy(), 0.0, 50.0 + k * 35, (170, 230, 255), 0.3 + k * 0.08])
+        w.damage_texts.append([self.pos.copy() + vec2(0, -46), '패링 성공!', (255, 250, 170), 1.0])
+        if hasattr(w, 'shake'):
+            w.shake.append(('saber', 10, 0.25))
+
+    def fire_unused(self):
+        pass
+
+''')
+rep("        elif self.archetype == 'indominus':\n            _now = w.time\n",
+    "        elif self.archetype == 'saber':\n            self._sb_tick(dt)\n        elif self.archetype == 'indominus':\n            _now = w.time\n")
+rep("        if _ok and self.next_fire != _nf and getattr(self, 'yoon_role', None):\n",
+    "        if _ok and self.next_fire != _nf and self.archetype == 'saber':\n"
+    "            for _b in self.world.bullets[_nb0:]:\n                _b.alive = False\n"
+    "            self._sb_slash(t, aim_dir)\n"
+    "        if _ok and self.next_fire != _nf and getattr(self, 'yoon_role', None):\n")
+rep("            self._bs_last_attacker = attacker\n",
+    "            self._bs_last_attacker = attacker\n"
+    "            if self.archetype == 'saber' and self.world.time < getattr(self, 'sb_parry_until', 0.0):\n"
+    "                if dmg >= 30:\n                    self.sb_parry_until = 0.0\n                    try:\n                        self._sb_counter(attacker)\n                    except Exception:\n                        pass\n"
+    "                return 0.0\n")
+rep('        if self.alive and self.archetype == "avantgarde":\n',
+    '        if self.alive and self.archetype == "saber":\n'
+    '            x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)\n'
+    '            _now = self.world.time\n'
+    '            a = getattr(self, "_aim_d", None) or (self.vel.normalize() if self.vel.length_squared() > 1 else vec2(1, 0))\n'
+    '            pygame.draw.line(surf, (220, 60, 70), (x - a.x * r * 0.5, y - a.y * r * 0.5), (x - a.x * r * 1.8, y - a.y * r * 1.8 + 5 * math.sin(_now * 9)), 6)\n'
+    '            pygame.draw.circle(surf, (60, 100, 190), (x, y), r)\n'
+    '            pygame.draw.circle(surf, (235, 240, 255), (x, y), int(r * 0.55))\n'
+    '            pygame.draw.line(surf, (235, 245, 255), (x + a.x * r * 0.5, y + a.y * r * 0.5), (x + a.x * (r + 40), y + a.y * (r + 40)), 4)\n'
+    '            pygame.draw.line(surf, (255, 210, 90), (x + a.x * (r + 4) - a.y * 9, y + a.y * (r + 4) + a.x * 9), (x + a.x * (r + 4) + a.y * 9, y + a.y * (r + 4) - a.x * 9), 4)\n'
+    '            pygame.draw.circle(surf, (20, 30, 60), (x, y), r, 2)\n'
+    '            _fx = getattr(self, "_sb_fx", None)\n'
+    '            if _fx and _now - _fx[0] < 0.18:\n'
+    '                _p = min(1.0, (_now - _fx[0]) / 0.12)\n'
+    '                _b0 = math.atan2(_fx[1].y, _fx[1].x)\n'
+    '                if _fx[2] == 2:\n'
+    '                    pygame.draw.line(surf, (200, 240, 255), (x, y), (x + _fx[1].x * (r + 230) * _p, y + _fx[1].y * (r + 230) * _p), 7)\n'
+    '                else:\n'
+    '                    _a0, _a1 = (_b0 - 1.1, _b0 + 1.1) if _fx[2] == 0 else (_b0 + 1.1, _b0 - 1.1)\n'
+    '                    _pts = [(x + math.cos(_a0 + (_a1 - _a0) * _p * i / 10) * (r + 75), y + math.sin(_a0 + (_a1 - _a0) * _p * i / 10) * (r + 75)) for i in range(11)]\n'
+    '                    pygame.draw.lines(surf, (200, 240, 255), False, _pts, 7)\n'
+    '            if _now < getattr(self, "sb_parry_until", 0.0):\n'
+    '                pygame.draw.circle(surf, (150, 220, 255), (x, y), r + 12 + int(3 * math.sin(_now * 40)), 3)\n'
+    '                pygame.draw.circle(surf, (255, 255, 255), (x, y), r + 20, 1)\n'
+    '        if self.alive and self.archetype == "avantgarde":\n')
+
+# ================= 30. 클로드 (맥락을 쌓는 AI 사수) =================
+rep('    "indominus",\n    "saber",\n]\nBRAWLER_SKILL_NAMES', '    "indominus",\n    "saber",\n    "claude",\n]\nBRAWLER_SKILL_NAMES')
+rep('    "saber": {"Q": "받아치기", "E": "일섬", "DASH": "발검"},', '    "saber": {"Q": "받아치기", "E": "일섬", "DASH": "발검"},\n    "claude": {"Q": "신중하게", "E": "검색", "DASH": "순간 이동"},')
+rep('    "saber": "세이버",', '    "saber": "세이버",\n    "claude": "클로드",')
+rep('    "saber": "fighter",\n', '    "saber": "fighter",\n    "claude": "marksman",\n')
+rep('    "saber": "assassin",\n', '    "saber": "assassin",\n    "claude": "marksman",\n')
+rep('    "saber": (2200, 230, 0.36, 200, 205),', '    "saber": (2200, 230, 0.36, 200, 205),\n    "claude": (1500, 150, 0.45, 600, 200),')
+rep('        elif self.archetype == "saber":\n            self.max_hp = 2200\n',
+    '        elif self.archetype == "claude":\n            self.max_hp = 1500\n            self.speed = 200\n            self.damage = 150\n            self.fire_rate = 0.45\n            self.range = 600\n            self.bullet_speed = 800\n'
+    '        elif self.archetype == "saber":\n            self.max_hp = 2200\n')
+rep('        if self.archetype == "saber":\n            self.skill_q = Skill(7.0)',
+    '        if self.archetype == "claude":\n            self.skill_q = Skill(9.0)\n            self.skill_q.mode = "q"\n            self.skill_e = Skill(6.0)\n            self.skill_e.mode = "e"\n            self.skill = self.skill_q\n'
+    '        if self.archetype == "saber":\n            self.skill_q = Skill(7.0)')
+rep("        if a == 'saber':\n            if not self.can_use(t):\n",
+    "        if a == 'claude':\n"
+    "            if not self.can_use(t):\n                return\n"
+    "            self.ready_at = t + self.cooldown\n"
+    "            d = aim_dir.normalize() if aim_dir.length_squared() > 0 else vec2(1, 0)\n"
+    "            if mode == 'q':\n"
+    "                user.cl_guard_until = w.time + 2.0\n"
+    "                user.hp = min(user.max_hp, user.hp + user.max_hp * 0.15)\n"
+    "                for k in range(2):\n                    w.skill_fx.append([user.pos.copy(), 0.0, 60.0 + k * 30, (217, 119, 87), 0.5])\n"
+    "                w.damage_texts.append([user.pos.copy() + vec2(0, -40), '신중하게 생각해볼게요', (255, 200, 170), 0.9])\n"
+    "            else:\n"
+    "                _end = user.pos + d * 720\n"
+    "                for e in w.players:\n"
+    "                    if not e.alive or e.team == user.team:\n                        continue\n"
+    "                    _rel = e.pos - user.pos\n                    _along = _rel.dot(d)\n"
+    "                    if 0 < _along < 720 and abs(_rel.x * d.y - _rel.y * d.x) < 55 + e.radius:\n"
+    "                        e.take_damage(user.damage * 1.5, user)\n"
+    "                        e.slow_until = max(getattr(e, 'slow_until', 0.0), w.time + 1.5)\n"
+    "                        e.cl_mark_until = w.time + 4.0\n"
+    "                        w.damage_texts.append([e.pos.copy() + vec2(0, -30), '출처 확인 (+15%)', (255, 210, 180), 0.9])\n"
+    "                for k in range(9):\n                    w.skill_fx.append([user.pos + d * (40 + k * 80), 0.0, 26.0, (217, 119, 87), 0.3])\n"
+    "                user.dash_cd_fix = 0\n"
+    "            return\n"
+    "        if a == 'saber':\n            if not self.can_use(t):\n")
+rep("        elif self.archetype == 'saber':\n            self._sb_tick(dt)\n",
+    "        elif self.archetype == 'claude':\n"
+    "            if w.time - getattr(self, 'cl_t', 0.0) > 4.0:\n                self.cl_ctx = 0\n"
+    "        elif self.archetype == 'saber':\n            self._sb_tick(dt)\n")
+rep("        if _ok and self.next_fire != _nf and self.archetype == 'saber':\n",
+    "        if _ok and self.next_fire != _nf and self.archetype == 'claude':\n"
+    "            for _b in self.world.bullets[_nb0:]:\n                _b.color_override = (217, 119, 87)\n"
+    "        if _ok and self.next_fire != _nf and self.archetype == 'saber':\n")
+rep("            if self.archetype == 'saber' and self.world.time < getattr(self, 'sb_parry_until', 0.0):\n",
+    "            if self.archetype == 'claude' and self.world.time < getattr(self, 'cl_guard_until', 0.0):\n                dmg *= 0.4\n"
+    "            if getattr(self, 'cl_mark_until', 0.0) > self.world.time:\n                dmg *= 1.15\n"
+    "            if getattr(attacker, 'archetype', None) == 'claude' and dmg >= 30:\n"
+    "                _st = getattr(attacker, 'cl_ctx', 0)\n"
+    "                attacker.cl_t = self.world.time\n"
+    "                if _st >= 5:\n                    dmg *= 1.8\n                    attacker.cl_ctx = 0\n"
+    "                    self.world.damage_texts.append([self.pos.copy() + vec2(0, -34), '긴 컨텍스트!', (255, 200, 150), 1.0])\n"
+    "                else:\n                    dmg *= 1.0 + 0.06 * _st\n                    attacker.cl_ctx = _st + 1\n"
+    "            if self.archetype == 'saber' and self.world.time < getattr(self, 'sb_parry_until', 0.0):\n")
+rep('        if self.alive and self.archetype == "saber":\n',
+    '        if self.alive and self.archetype == "claude":\n'
+    '            x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)\n'
+    '            _now = self.world.time\n'
+    '            pygame.draw.circle(surf, (217, 119, 87), (x, y), r)\n'
+    '            for k in range(8):\n'
+    '                _an = k * 0.7854 + 0.3\n'
+    '                pygame.draw.line(surf, (250, 235, 220), (x + math.cos(_an) * r * 0.2, y + math.sin(_an) * r * 0.2), (x + math.cos(_an) * r * 0.8, y + math.sin(_an) * r * 0.8), 3)\n'
+    '            pygame.draw.circle(surf, (90, 45, 30), (x, y), r, 2)\n'
+    '            for k in range(getattr(self, "cl_ctx", 0)):\n'
+    '                pygame.draw.circle(surf, (255, 235, 200), (x - 20 + k * 10, y - r - 12), 3)\n'
+    '            if _now < getattr(self, "cl_guard_until", 0.0):\n'
+    '                pygame.draw.circle(surf, (255, 200, 160), (x, y), r + 10, 3)\n'
+    '        if self.alive and self.archetype == "saber":\n')
