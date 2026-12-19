@@ -5,4 +5,3 @@ game/game_stats.db
 probe/bin/
 probe/.buildozer/
 probe/build.log
-*.apk
