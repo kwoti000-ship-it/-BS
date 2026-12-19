@@ -566,7 +566,7 @@ rep("                # 빌런 패시브 '안티 에임': 15% 확률로 투사체
     "                if getattr(p, 'archetype', None) == 'denji' and not getattr(self, '_dj_rolled', False) and not getattr(self, 'pierce', False):\n"
     "                    self._dj_rolled = True\n"
     "                    if random.random() < 0.25:\n"
-    "                        self.vel = self.vel * -1.0\n                        self.owner = p\n                        self.origin = self.pos.copy()\n                        self.hit_targets = set()\n"
+    "                        self.vel = self.vel * -1.0\n                        self.owner = p\n                        if getattr(p, 'archetype', None) == 'erceus':\n                            _tn = p.world.time + 3.0\n                            p.attack_boost_until = max(getattr(p, 'attack_boost_until', 0.0), _tn)\n                            p.speed_boost_until = max(getattr(p, 'speed_boost_until', 0.0), _tn)\n                        self.origin = self.pos.copy()\n                        self.hit_targets = set()\n"
     "                        _wd = getattr(p, 'world', None)\n"
     "                        if _wd is not None and hasattr(_wd, 'skill_fx'):\n                            _wd.skill_fx.append([self.pos.copy(), 0.0, 40.0, (255, 170, 60), 0.25])\n                            _wd.damage_texts.append([p.pos.copy(), '반사!', (255, 190, 80), 0.8])\n"
     "                        return\n"
@@ -713,7 +713,12 @@ rep("class Player:\n",
     "            dirv = self.vel if self.vel.length_squared() > 1 else vec2(1, 0)\n"
     "        d = dirv.normalize()\n"
     "        w = self.world\n"
-    "        self.slide_ready = t + 3.6\n"
+    "        self.slide_ready = t + (1.8 if (self.archetype == 'corrupted_toxic' and t < getattr(self, 'corrupted_aura_until', 0.0)) else 3.6)\n"
+    "        _a = self.archetype\n"
+    "        self.slide_end_done = False\n        self.slide_traps = 0\n"
+    "        if _a == 'subaru':\n            self.attack_boost_until = max(getattr(self, 'attack_boost_until', 0.0), t + 3.0)\n            self.speed_boost_until = max(getattr(self, 'speed_boost_until', 0.0), t + 3.0)\n"
+    "        if _a == 'shironi':\n            self.invulnerable_until = max(getattr(self, 'invulnerable_until', 0.0), t + 0.6)\n"
+    "        if _a == 'vanguard':\n            self.vg_next_buff = True\n"
     "        self.slide_dir = d\n        self.slide_start = t\n        self.slide_until = t + 0.55\n        self.slide_hit = set()\n"
     "        self.vel = vec2(0, 0)\n"
     "        self.invulnerable_until = max(getattr(self, 'invulnerable_until', 0.0), t + 0.12)\n"
@@ -733,6 +738,30 @@ rep("class Player:\n",
     "        self.vel = d * sp\n"
     "        if int(now * 60) % 2 == 0:\n"
     "            w.skill_fx.append([self.pos - d * 14, 0.0, 22.0, (255, 200, 130), 0.25])\n"
+    "        _a = self.archetype\n"
+    "        if _a == 'guardian' and int(now * 60) % 5 == 0:\n"
+    "            w.bs_zones.append(['gshield', self.pos.copy(), 70.0, 0.0, now + 3.0, self])\n"
+    "        if _a == 'trapper' and self.slide_traps < 3 and (now - self.slide_start) > self.slide_traps * 0.16:\n"
+    "            self.slide_traps += 1\n            w.bs_zones.append(['trap', self.pos.copy(), 55.0, self.damage * 0.9, now + 9.0, self])\n"
+    "        if _a == 'akani':\n"
+    "            if now >= self.slide_until:\n                self.vel = vec2(0, 0)\n            return\n"
+    "        if not self.slide_end_done and now + dt >= self.slide_until:\n"
+    "            self.slide_end_done = True\n"
+    "            if _a == 'reinhard':\n"
+    "                for e in w.players:\n"
+    "                    if e.alive and e.team != self.team and (e.pos - self.pos).length() < 150 + e.radius:\n"
+    "                        e.take_damage(self.damage * 0.9, self)\n"
+    "                        _k = (e.pos - self.pos)\n"
+    "                        if _k.length_squared() > 0:\n                            e.vel += _k.normalize() * 480\n"
+    "                        e.knockback_until = max(getattr(e, 'knockback_until', 0.0), now + 0.3)\n"
+    "                        e.slow_until = max(getattr(e, 'slow_until', 0.0), now + 1.2)\n"
+    "                w.skill_fx.append([self.pos + d * 40, 0.0, 150.0, (255, 230, 150), 0.35])\n"
+    "            elif _a == 'sukuna':\n"
+    "                for _sg in (-0.12, 0.12):\n"
+    "                    _ca, _sa = math.cos(_sg), math.sin(_sg)\n"
+    "                    _nd = vec2(d.x * _ca - d.y * _sa, d.x * _sa + d.y * _ca)\n"
+    "                    _b = Bullet(self, self.pos + _nd * 30, _nd * 950, self.damage * 1.5, radius=16, life=0.55, pierce=True, max_dist=520)\n"
+    "                    _b.color_override = (255, 60, 70)\n                    w.bullets.append(_b)\n"
     "        for e in w.players:\n"
     "            if not e.alive or e.team == self.team or id(e) in self.slide_hit:\n                continue\n"
     "            if (e.pos - self.pos).length() < self.radius + e.radius + 14:\n"
@@ -740,6 +769,7 @@ rep("class Player:\n",
     "                e.take_damage(self.damage * 1.1, self)\n"
     "                e.slow_until = max(getattr(e, 'slow_until', 0.0), now + 1.4)\n"
     "                e.vel += d * 220\n"
+    "                if _a == 'aoni':\n                    e.reaper_bleed_dmg = self.damage * 0.07\n                    e.reaper_bleed_until = now + 3.5\n                    e.reaper_bleed_owner = self\n"
     "                w.damage_texts.append([e.pos.copy(), '슬라이딩!', (255, 200, 120), 0.8])\n"
     "                w.skill_fx.append([e.pos.copy(), 0.0, 55.0, (255, 220, 150), 0.3])\n"
     "        if now >= self.slide_until:\n            self.vel = vec2(0, 0)\n"
@@ -747,7 +777,22 @@ rep("class Player:\n",
     "    def fire(self, t, aim_dir):\n"
     "        _ok = self.can_fire(t) and aim_dir.length_squared() > 0\n"
     "        _nf = self.next_fire\n"
+    "        _nb0 = len(self.world.bullets)\n"
     "        self._fire_orig(t, aim_dir)\n"
+    "        if _ok and self.next_fire != _nf:\n"
+    "            if self.archetype == 'vanguard' and getattr(self, 'vg_next_buff', False):\n"
+    "                self.vg_next_buff = False\n"
+    "                for _b in self.world.bullets[_nb0:]:\n                    _b.damage *= 1.7\n                    _b.radius = _b.radius * 1.3\n"
+    "            elif self.archetype == 'death_creator':\n"
+    "                _n = int((1.0 - self.hp / max(1.0, self.max_hp)) * 4.0)\n"
+    "                _d0 = aim_dir.normalize()\n"
+    "                for _i in range(_n):\n"
+    "                    _off = (0.16 * ((_i // 2) + 1)) * (1 if _i % 2 == 0 else -1)\n"
+    "                    _ca, _sa = math.cos(_off), math.sin(_off)\n"
+    "                    _nd = vec2(_d0.x * _ca - _d0.y * _sa, _d0.x * _sa + _d0.y * _ca)\n"
+    "                    _b = Bullet(self, self.pos + _nd * 26, _nd * max(300.0, getattr(self, 'bullet_speed', 400.0)), self.damage * 0.6, radius=8, max_dist=self.range)\n"
+    "                    _b.color_override = (190, 60, 200)\n                    self.world.bullets.append(_b)\n"
+    "        _ok = _ok\n"
     "        if not _ok or self.next_fire == _nf and self.archetype not in ('mahoraga', 'sukuna'):\n"
     "            return\n"
     "        a = self.archetype\n        w = self.world\n        d = aim_dir.normalize()\n"
@@ -786,6 +831,20 @@ rep("class World:\n",
     "                    if e.alive and e.team != ow.team and (e.pos - pos).length() < r + e.radius:\n"
     "                        e.take_damage(v * dt, ow)\n"
     "                        e.slow_until = max(getattr(e, 'slow_until', 0.0), now + 0.5)\n"
+    "            elif kind == 'gshield':\n"
+    "                for m in self.players:\n"
+    "                    if m.alive and m.team == ow.team and (m.pos - pos).length() < r + m.radius:\n"
+    "                        m.shield = min(m.max_hp * 0.25, getattr(m, 'shield', 0.0) + m.max_hp * 0.06 * dt)\n"
+    "                if int(now * 20) % 4 == 0:\n                    self.skill_fx.append([pos.copy(), 0.0, r * 0.6, (190, 220, 255), 0.15])\n"
+    "            elif kind == 'trap':\n"
+    "                self.skill_fx.append([pos.copy(), 0.0, 14.0, (255, 210, 90), 0.1])\n"
+    "                for e in self.players:\n"
+    "                    if e.alive and e.team != ow.team and (e.pos - pos).length() < r + e.radius:\n"
+    "                        e.take_damage(v, ow)\n"
+    "                        e.slow_until = max(getattr(e, 'slow_until', 0.0), now + 1.5)\n"
+    "                        self.skill_fx.append([pos.copy(), 0.0, 90.0, (255, 210, 90), 0.3])\n"
+    "                        self.damage_texts.append([e.pos.copy(), '함정!', (255, 220, 120), 0.8])\n"
+    "                        z[4] = 0.0\n                        break\n"
     "            elif kind == 'medic':\n"
     "                for m in self.players:\n"
     "                    if not (m.alive and m.team == ow.team and (m.pos - pos).length() < r):\n                        continue\n"
@@ -888,12 +947,12 @@ rep("(255, 70, 0), 0])\n                if not b.alive:\n                    sel
 
 # 14) v46: 슬라이딩 확대 · 에르세우스 반사 · 요루 소환수 · 수류탄 · 창시자 체력
 rep("        if self.archetype != 'bruiser' or not self.alive or t < getattr(self, 'slide_ready', 0.0):",
-    "        if self.archetype not in ('bruiser', 'vanguard', 'corrupted_toxic', 'trapper') or not self.alive or t < getattr(self, 'slide_ready', 0.0):")
+    "        if self.archetype not in ('bruiser', 'vanguard', 'corrupted_toxic', 'trapper', 'guardian', 'reinhard', 'akani', 'subaru', 'shironi', 'aoni', 'sukuna') or not self.alive or t < getattr(self, 'slide_ready', 0.0):")
 rep("        if a == 'bruiser' and (not getattr(self, 'is_human', False) or getattr(self, 'net_ai', False)) and now >= getattr(self, 'slide_ready', 0.0):",
-    "        if a in ('bruiser', 'vanguard', 'corrupted_toxic', 'trapper') and (not getattr(self, 'is_human', False) or getattr(self, 'net_ai', False)) and now >= getattr(self, 'slide_ready', 0.0):")
-rep("h.archetype == 'bruiser' and keys[_sk]", "h.archetype in ('bruiser', 'vanguard', 'corrupted_toxic', 'trapper') and keys[_sk]")
+    "        if a in ('bruiser', 'vanguard', 'corrupted_toxic', 'trapper', 'guardian', 'reinhard', 'akani', 'subaru', 'shironi', 'aoni', 'sukuna') and (not getattr(self, 'is_human', False) or getattr(self, 'net_ai', False)) and now >= getattr(self, 'slide_ready', 0.0):")
+rep("h.archetype == 'bruiser' and keys[_sk]", "h.archetype in ('bruiser', 'vanguard', 'corrupted_toxic', 'trapper', 'guardian', 'reinhard', 'akani', 'subaru', 'shironi', 'aoni', 'sukuna') and keys[_sk]")
 rep("        if me.archetype == 'bruiser':\n            _r = max(0.0, getattr(me, 'slide_ready', 0.0) - t)",
-    "        if me.archetype in ('bruiser', 'vanguard', 'corrupted_toxic', 'trapper'):\n            _r = max(0.0, getattr(me, 'slide_ready', 0.0) - t)")
+    "        if me.archetype in ('bruiser', 'vanguard', 'corrupted_toxic', 'trapper', 'guardian', 'reinhard', 'akani', 'subaru', 'shironi', 'aoni', 'sukuna'):\n            _r = max(0.0, getattr(me, 'slide_ready', 0.0) - t)")
 rep("if getattr(p, 'archetype', None) == 'denji' and not getattr(self, '_dj_rolled', False)",
     "if getattr(p, 'archetype', None) in ('denji', 'erceus') and not getattr(self, '_dj_rolled', False)")
 rep("            self.max_hp = 3200          # 머리 900 + 몸통 1500 + 꼬리 800", "            self.max_hp = 4300          # v46: 3200 -> 4300")
@@ -907,3 +966,7 @@ rep("            self.grenadier_q_bounces = 4              # 바운스 횟수", 
 rep('"max_dist": getattr(user, "grenadier_q_max_range", 900.0),', '"max_dist": 1e9,')
 rep('                        "life": 4.0,\n                        "exploded": False,\n                        "origin": user.pos.copy(),\n                        "total_damage": 0.0,',
     '                        "life": 20.0,\n                        "exploded": False,\n                        "origin": user.pos.copy(),\n                        "total_damage": 0.0,')
+
+# 16) v49: 요루 악마 사망 폭발
+rep('            if m.get("hp", 0) <= 0:\n                if hasattr(self, "skill_fx"):\n                    self.skill_fx.append([m["pos"].copy(), 0.0, m.get("radius", 22.0) * 1.8, (255, 90, 40), 0.5])',
+    '            if m.get("hp", 0) <= 0:\n                for _e in self.players:\n                    if _e.alive and _e.team != owner.team and (_e.pos - m["pos"]).length() < 130 + _e.radius:\n                        _e.take_damage(owner.damage * 0.6, owner)\n                if hasattr(self, "skill_fx"):\n                    self.skill_fx.append([m["pos"].copy(), 0.0, 130.0, (255, 120, 40), 0.4])\n                    self.skill_fx.append([m["pos"].copy(), 0.0, m.get("radius", 22.0) * 1.8, (255, 90, 40), 0.5])')
