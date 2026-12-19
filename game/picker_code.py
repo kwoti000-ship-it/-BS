@@ -16,8 +16,8 @@ def _bs_pick(screen, title, sub="", exclude=()):
     area = pygame.Rect(60, top, WIDTH - 120, HEIGHT - top - 40)
     cw = (area.w - gap * (cols - 1)) // cols
     ch = 112
-    tgt = cur = 0.0
-    drag = None
+    scr = _Scroll()
+    cur = 0.0
     picked = None
     pick_t = 0.0
     back = pygame.Rect(60, 40, 170, 70)
@@ -40,9 +40,13 @@ def _bs_pick(screen, title, sub="", exclude=()):
                 pygame.quit(); raise SystemExit
             if ev.type == pygame.KEYDOWN and ev.key == pygame.K_ESCAPE:
                 return None
-            if ev.type == pygame.MOUSEWHEEL:
-                tgt -= ev.y * 120
-            elif ev.type == pygame.MOUSEBUTTONDOWN and getattr(ev, "button", 1) == 1 and picked is None:
+            if picked is None:
+                scr.event(ev, area)
+                if scr.tap is not None:
+                    for r, a in rects:
+                        if r.collidepoint(scr.tap):
+                            picked, pick_t = a, _t.time()
+            if ev.type == pygame.MOUSEBUTTONDOWN and getattr(ev, "button", 1) == 1 and picked is None:
                 if back.collidepoint(ev.pos):
                     return None
                 if rnd.collidepoint(ev.pos):
@@ -50,24 +54,12 @@ def _bs_pick(screen, title, sub="", exclude=()):
                     continue
                 for i, r in enumerate(trect):
                     if r.collidepoint(ev.pos):
-                        tab = i; tgt = cur = 0.0; ui.enter()
-                if area.collidepoint(ev.pos):
-                    drag = [ev.pos[1], tgt, ev.pos, False]
-            elif ev.type == pygame.MOUSEMOTION and drag is not None:
-                if abs(ev.pos[1] - drag[0]) > 16:
-                    drag[3] = True
-                if drag[3]:
-                    tgt = cur = drag[1] - (ev.pos[1] - drag[0])
-            elif ev.type == pygame.MOUSEBUTTONUP:
-                if drag is not None and not drag[3] and picked is None:
-                    for r, a in rects:
-                        if r.collidepoint(drag[2]) and area.collidepoint(drag[2]):
-                            picked, pick_t = a, _t.time()
-                drag = None
+                        tab = i; scr.y = scr.v = 0.0; ui.enter()
         if picked is not None and _t.time() - pick_t > 0.22:
             return picked
-        tgt = max(0.0, min(float(maxs), tgt))
-        cur += (tgt - cur) * min(1.0, dt * 16.0)
+        scr.max = float(maxs)
+        scr.update(dt)
+        cur = scr.y
         ui.update_mouse()
         ui.background(screen)
         ui.text(screen, title, (WIDTH // 2, 48), 52, (255, 255, 255), center=True, shadow=False)

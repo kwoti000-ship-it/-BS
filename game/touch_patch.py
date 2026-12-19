@@ -1234,3 +1234,23 @@ rep("""                base_col = (28, 28, 36)
                 pygame.draw.rect(screen, base_col, card_rect, border_radius=18)
 """)
 rep("def _cp_name(nm, f, w, col):\n", "def _cp_name(nm, f, w, col):\n    nm = _short_name(nm)\n    s = f.render(nm, True, col)\n    if s.get_width() > w:\n        s = pygame.transform.smoothscale(s, (w, max(1, int(s.get_height() * w / s.get_width()))))\n    return s\n\n\ndef _short_name(nm):\n    for sep in (' (', ' [', ' - ', ', '):\n        if sep in nm:\n            nm = nm.split(sep)[0]\n    return nm if len(nm) <= 8 else nm[:7] + '…'\n\n\ndef _cp_name_old(nm, f, w, col):\n")
+
+# 21) 공통 스크롤 · 모바일 리더보드 · 픽 추천 개선
+rep("def _run_leaderboard(screen, font):\n    \"\"\"글래스모피즘 단일 리더보드 실행\"\"\"\n", "def _run_leaderboard_old(screen, font):\n")
+rep("def _dr_recommend(rec_mode, phase, bans, picks, my_picks, enemy_picks):\n", open("/home/claude/bsapk/game/ui2_code.py", encoding="utf-8").read())
+# 경쟁전 카드 글씨: 과하게 큰 글씨 → 적당히 굵게, 역할 표시
+for _o, _n in (('tf = pygame.font.SysFont("malgungothic", max(16, cell_h // 5))\n                    tdisp', 'tf = pygame.font.SysFont("malgungothic", 26)\n                    tdisp'),
+               ('tf = pygame.font.SysFont("malgungothic", max(20, cell_h // 4), bold=True)\n                        tdisp', 'tf = pygame.font.SysFont("malgungothic", 34, bold=True)\n                        tdisp'),
+               ('tf = pygame.font.SysFont("malgungothic", max(20, cell_h // 4))\n                        tdisp = _cp_name(nm, tf, cell_w - 14, name_col)\n                        screen.blit(tdisp, (card_rect.centerx - tdisp.get_width()//2, card_rect.centery - tdisp.get_height()//2))',
+                'tf = pygame.font.SysFont("malgungothic", 34, bold=True)\n                        tdisp = _cp_name(nm, tf, cell_w - 28, name_col)\n                        screen.blit(tdisp, (card_rect.x + 20, card_rect.centery - tdisp.get_height() + 4))\n'
+                '                        _rl0 = _PK_ROLE.get(ARCHETYPE_ROLE.get(arch_name, ""), "rng")\n'
+                '                        _rs0 = pygame.font.SysFont("malgungothic", 22).render({"rng": "원거리", "mel": "근접", "sup": "탱/서폿"}[_rl0], True, (139, 149, 161))\n'
+                '                        screen.blit(_rs0, (card_rect.x + 20, card_rect.centery + 10))\n'
+                '                        pygame.draw.circle(screen, {"rng": (49, 130, 246), "mel": (240, 82, 82), "sup": (0, 196, 113)}[_rl0], (card_rect.right - 22, card_rect.y + 22), 7)'),
+               ('hint = hint_f.render("임시선택", True, (170, 170, 190))\n                            screen.blit(hint, (card_rect.centerx - hint.get_width()//2, card_rect.bottom - 12))',
+                'hint = hint_f.render("한 번 더 누르면 선택", True, (176, 184, 193))\n                            screen.blit(hint, (card_rect.x + 20, card_rect.bottom - hint.get_height() - 14))'),
+               ('screen.blit(hint, (card_rect.centerx - hint.get_width()//2, card_rect.bottom - 14))', 'screen.blit(hint, (card_rect.centerx - hint.get_width()//2, card_rect.bottom - hint.get_height() - 14))')):
+    rep(_o, _n, src.count(_o) if src.count(_o) > 1 else 1)
+rep("                hint_f = pygame.font.SysFont(\"malgungothic\", max(13, cell_h // 7))\n                            hint = hint_f.render(\"한 번 더 누르면 선택\"",
+    "                hint_f = pygame.font.SysFont(\"malgungothic\", 20)\n                            hint = hint_f.render(\"한 번 더 누르면 선택\"") if False else None
+rep('hint_f = pygame.font.SysFont("malgungothic", max(13, cell_h // 7))', 'hint_f = pygame.font.SysFont("malgungothic", 20)', 2)
