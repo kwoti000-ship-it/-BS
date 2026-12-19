@@ -366,7 +366,7 @@ class MqttTransport:
                                         pass
                 else:
                     # 연결 유지(NAT 매핑)용
-                    if now - p.get("ka", 0) > 1.0:
+                    if now - p.get("ka", 0) > 0.4:
                         p["ka"] = now
                         try:
                             self.usock.sendto(b"Y" + idb + b"K", p["addr"])
@@ -395,7 +395,7 @@ class MqttTransport:
             all_fresh = True
             idb = self.my_id.encode()
             for sid, p in list(self.peers.items()):
-                if p["addr"] is not None and now - p["last"] < 0.5:
+                if p["addr"] is not None and now - p["last"] < 0.3:
                     try:
                         self.usock.sendto(b"Y" + idb + payload, p["addr"])
                         if not reliable:
@@ -997,7 +997,7 @@ class Session:
         for g in self.guests:
             h = sorted(self.rtt_hist.get(g, []))
             if len(h) >= 6:
-                worst = max(worst, h[int(len(h) * 0.5)])
+                worst = max(worst, h[int(len(h) * 0.8)])       # 상위 20% 핑 기준 → 튐에도 멈춤 없이
         if worst <= 0:
             return
         base = delay_for_rtt(worst)
@@ -1242,7 +1242,14 @@ def run_frame(sess, world, screen, font, clock):
                 except Exception:
                     pass
             return "leave"
-        pin_handle(sess, ev, screen.get_width())
+        try:
+            import touchui as _tu0
+            _ov = _tu0.OVERLAY
+        except Exception:
+            _ov = False
+        if not _ov:
+            pin_handle(sess, ev, screen.get_width())
+    _touch_taps(sess, screen.get_width())
 
     sess.pump()
     t_now = time.time()
@@ -2042,14 +2049,13 @@ def _draw_tier_pin(c, ti, k, mid, t):
     _rt.draw_emblem(c, mid, mid - int(4 * k), int((30 + ti * 0.5) * k), ti, t)
 
 
-_PIN_COLS, _PIN_ROWS = 6, 3
+_PIN_COLS, _PIN_ROWS = 7, 1
 
 
 def _owned_pins():
     try:
         import rating as _rt
-        ex, best = _rt.owned_pins()
-        return list(range(_N_BASE)) + [p for p in ex if _N_BASE <= p < _N_BASE + _N_EXTRA] + [23 + ti for ti in range(0, best + 1) if 23 + ti < len(PINS)]
+        return _rt.pin_slots()[0]
     except Exception:
         return list(range(_N_BASE))
 
@@ -2065,7 +2071,7 @@ def _pin_rects(W):
     per = _PIN_COLS * _PIN_ROWS
     pg = max(0, min(_pin_pages(owned) - 1, _PIN_UI.get("page", 0)))
     _PIN_UI["page"] = pg
-    sz, gap = 92, 8
+    sz, gap = 104, 10
     x1 = W - 270
     out = []
     for n, pid in enumerate(owned[pg * per:(pg + 1) * per]):
@@ -2088,9 +2094,6 @@ def _pin_btn_rect(W):
 
 def pin_handle(sess, ev, W):
     """True면 이 이벤트는 핀이 먹음"""
-    if ev.type == pygame.KEYDOWN and pygame.K_F1 <= ev.key < pygame.K_F1 + len(PINS):
-        sess.send_pin(ev.key - pygame.K_F1)
-        return True
     if ev.type == pygame.MOUSEBUTTONDOWN and getattr(ev, "button", 1) == 1:
         if _PIN_UI["open"]:
             for i, r in _pin_rects(W):
@@ -2222,13 +2225,6 @@ def draw_pin_ui(sess, screen):
             pygame.draw.rect(s, (150, 190, 255, int(255 * kk)) if ok else (90, 95, 120, int(255 * kk)), s.get_rect(), 3, border_radius=22)
             screen.blit(s, rr)
             draw_pin_icon(screen, i, rr.centerx, rr.centery, int(68 * (0.6 + 0.4 * kk)) if ok else 52)
-            if i < _N_BASE:
-                try:
-                    f = pygame.font.SysFont("malgungothic", 20, bold=True)
-                    t = f.render("F%d" % (i + 1), True, (200, 210, 240))
-                    screen.blit(t, (rr.x + 8, rr.y + 4))
-                except Exception:
-                    pass
         pv, nx = _pin_nav(W)
         npg = _pin_pages(_owned_pins())
         if npg > 1:
@@ -3092,6 +3088,21 @@ class _LocalPins:
 _LP = [None]
 
 
+def _touch_taps(sess, W):
+    """모바일: 어떤 손가락이든(이동 중 두 번째 손가락 포함) 탭을 핀에 전달. 터치 UI가 없으면 None."""
+    try:
+        import touchui as _tu
+        if not _tu.OVERLAY:
+            return None
+        taps = _tu.TAPS[:]
+        del _tu.TAPS[:]
+    except Exception:
+        return None
+    for pos in taps:
+        pin_handle(sess, pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=pos, button=1), W)
+    return True
+
+
 def local_pin_frame(world, screen):
     """오프라인 월드 그리기 직후 호출: 입력(마우스/터치 엣지, F1~F7) 폴링 + 말풍선/버튼 그리기"""
     if _PIN_IN_NET[0]:
@@ -3100,19 +3111,11 @@ def local_pin_frame(world, screen):
         _LP[0] = _LocalPins()
     lp = _LP[0]
     W = screen.get_width()
-    down = pygame.mouse.get_pressed()[0]
-    if down and not lp.prev_mouse:
-        ev = pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=pygame.mouse.get_pos(), button=1)
-        pin_handle(lp, ev, W)
-    lp.prev_mouse = down
-    ks = pygame.key.get_pressed()
-    for n in range(_N_BASE):
-        kk = pygame.K_F1 + n
-        if ks[kk] and kk not in lp.prev_keys:
-            lp.send_pin(n)
-        if ks[kk]:
-            lp.prev_keys.add(kk)
-        else:
-            lp.prev_keys.discard(kk)
+    if _touch_taps(lp, W) is None:
+        down = pygame.mouse.get_pressed()[0]
+        if down and not lp.prev_mouse:
+            ev = pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=pygame.mouse.get_pos(), button=1)
+            pin_handle(lp, ev, W)
+        lp.prev_mouse = down
     draw_pins(lp, world, screen)
     draw_pin_ui(lp, screen)

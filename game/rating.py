@@ -128,7 +128,100 @@ PIN_EXTRA = list(range(7, 23))      # 랜덤으로 얻는 핀 id (티어 핀 제
 
 def owned_pins():
     d = load()
-    return list(d.get("pins", [])), int(d.get("best_ti", 0))
+    return list(d.get("pins", [])), tier_of(d["rating"])
+
+
+TIER_SLOT = -1          # 슬롯 값 -1 = "현재 티어 핀"
+
+
+def pin_slots():
+    d = load()
+    sl = d.get("slots")
+    if not isinstance(sl, list) or len(sl) != 7:
+        sl = [0, 1, 2, 3, 4, 5, 6]
+    have = set(range(7)) | set(d.get("pins", []))
+    cur = 23 + tier_of(d["rating"])
+    out = []
+    for v in sl:
+        if v == TIER_SLOT or v >= 23:
+            out.append(cur)
+        elif v in have:
+            out.append(v)
+        else:
+            out.append(0)
+    return out, sl
+
+
+def set_slot(idx, val):
+    d = load()
+    sl = d.get("slots")
+    if not isinstance(sl, list) or len(sl) != 7:
+        sl = [0, 1, 2, 3, 4, 5, 6]
+    sl[idx] = val
+    d["slots"] = sl
+    save(d)
+
+
+def pin_slot_screen(screen):
+    """핀 슬롯 지정: 위 7칸 슬롯을 누르고 아래 가진 핀을 누르면 들어간다."""
+    import netplay as _np
+    W, H = screen.get_size()
+    sel = 0
+    clk = pygame.time.Clock()
+    bg = screen.copy()
+    while True:
+        cur_ti = tier_of(load()["rating"])
+        ex, _ = owned_pins()
+        owned = list(range(7)) + sorted(p for p in ex if 7 <= p < 23) + [TIER_SLOT]
+        _, raw = pin_slots()
+        shown, _r2 = pin_slots()
+        sz, gap = 130, 18
+        sx0 = W // 2 - (7 * sz + 6 * gap) // 2
+        slot_r = [pygame.Rect(sx0 + i * (sz + gap), 170, sz, sz) for i in range(7)]
+        cols = 10
+        gs, gg = 112, 14
+        gx0 = W // 2 - (cols * gs + (cols - 1) * gg) // 2
+        grid = [(pid, pygame.Rect(gx0 + (n % cols) * (gs + gg), 420 + (n // cols) * (gs + gg), gs, gs)) for n, pid in enumerate(owned)]
+        done = pygame.Rect(W // 2 - 150, H - 110, 300, 76)
+        for ev in pygame.event.get():
+            if ev.type == pygame.QUIT:
+                pygame.quit(); raise SystemExit
+            if ev.type == pygame.KEYDOWN and ev.key in (pygame.K_ESCAPE, pygame.K_RETURN):
+                return
+            if ev.type == pygame.MOUSEBUTTONDOWN and getattr(ev, "button", 1) == 1:
+                if done.collidepoint(ev.pos):
+                    return
+                for i, rc in enumerate(slot_r):
+                    if rc.collidepoint(ev.pos):
+                        sel = i
+                for pid, rc in grid:
+                    if rc.collidepoint(ev.pos):
+                        set_slot(sel, pid)
+                        sel = (sel + 1) % 7
+        t = time.time()
+        screen.blit(bg, (0, 0))
+        ov = pygame.Surface((W, H), pygame.SRCALPHA); ov.fill((6, 8, 22, 235)); screen.blit(ov, (0, 0))
+        _txt(screen, "핀 슬롯", 64, (255, 226, 130), (W // 2, 50))
+        _txt(screen, "슬롯을 고르고 아래 핀을 누르세요 · 티어 핀은 현재 티어만", 26, (180, 190, 225), (W // 2, 126), bold=False)
+        for i, rc in enumerate(slot_r):
+            on = i == sel
+            pygame.draw.rect(screen, (30, 38, 84), rc, border_radius=26)
+            pygame.draw.rect(screen, (255, 220, 120) if on else (120, 140, 200), rc, 5 if on else 3, border_radius=26)
+            _np.draw_pin_icon(screen, shown[i], rc.centerx, rc.centery, 96, t=t)
+            _txt(screen, str(i + 1), 22, (200, 210, 240), (rc.x + 18, rc.y + 6), shadow=False)
+        _txt(screen, "가진 핀 %d개" % len(owned), 28, (200, 210, 240), (W // 2, 372))
+        for pid, rc in grid:
+            used = pid in raw or (pid == TIER_SLOT and any(v == TIER_SLOT or v >= 23 for v in raw))
+            pygame.draw.rect(screen, (22, 28, 64), rc, border_radius=20)
+            pygame.draw.rect(screen, (110, 230, 160) if used else (80, 95, 150), rc, 3, border_radius=20)
+            _np.draw_pin_icon(screen, 23 + cur_ti if pid == TIER_SLOT else pid, rc.centerx, rc.centery - 6, 76, t=t)
+            nm = "현재 티어" if pid == TIER_SLOT else _np.PINS[pid]
+            _txt(screen, nm, 17, (200, 210, 240), (rc.centerx, rc.bottom - 24), bold=False, shadow=False)
+        pygame.draw.rect(screen, (60, 140, 170), done, border_radius=24)
+        pygame.draw.rect(screen, (170, 225, 245), done, 3, border_radius=24)
+        _txt(screen, "완료", 38, (255, 255, 255), (done.centerx, done.y + 14), shadow=False)
+        pygame.display.flip()
+        clk.tick(60)
 
 
 def award_pin(d):
@@ -591,6 +684,7 @@ def stats_screen(screen):
     tgt = 0.0
     back = pygame.Rect(W // 2 - 140, H - 96, 280, 66)
     rst = pygame.Rect(40, H - 96, 300, 66)
+    pslot = pygame.Rect(360, H - 96, 300, 66)
     confirm = [False]
     yes_r = pygame.Rect(W // 2 - 270, H // 2 + 20, 250, 80)
     no_r = pygame.Rect(W // 2 + 20, H // 2 + 20, 250, 80)
@@ -626,6 +720,12 @@ def stats_screen(screen):
             elif ev.type == pygame.MOUSEBUTTONDOWN and getattr(ev, "button", 1) == 1:
                 if rst.collidepoint(ev.pos):
                     confirm[0] = True
+                    continue
+                if pslot.collidepoint(ev.pos):
+                    try:
+                        pin_slot_screen(screen)
+                    except Exception:
+                        pass
                     continue
                 if back.collidepoint(ev.pos):
                     return
@@ -758,6 +858,9 @@ def stats_screen(screen):
         pygame.draw.rect(screen, (150, 50, 60), rst, border_radius=22)
         pygame.draw.rect(screen, (255, 160, 170), rst, 3, border_radius=22)
         _txt(screen, "티어 초기화", 34, (255, 255, 255), (rst.centerx, rst.y + 9), shadow=False)
+        pygame.draw.rect(screen, (70, 60, 150), pslot, border_radius=22)
+        pygame.draw.rect(screen, (190, 175, 255), pslot, 3, border_radius=22)
+        _txt(screen, "핀 슬롯", 34, (255, 255, 255), (pslot.centerx, pslot.y + 9), shadow=False)
         if confirm[0]:
             ov = pygame.Surface((W, H), pygame.SRCALPHA); ov.fill((0, 0, 0, 190)); screen.blit(ov, (0, 0))
             bx_ = pygame.Rect(W // 2 - 360, H // 2 - 200, 720, 380)

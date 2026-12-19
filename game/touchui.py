@@ -142,6 +142,9 @@ def _post_key(key):
         pygame.event.post(pygame.event.Event(t, key=key, mod=0, unicode="", scancode=0))
 
 
+TAPS = []
+
+
 def _finger(e):
     x, y = _to_logical(e)
     fid = e.finger_id
@@ -172,6 +175,9 @@ def _finger(e):
             if (x - cx) ** 2 + (y - cy) ** 2 <= (r + 28) ** 2:
                 _btn_fingers[fid] = name
                 return
+        if x >= W * 0.5 or _joy["id"] is not None:
+            TAPS.append((int(x), int(y)))         # 조이스틱·버튼이 아닌 탭 (핀 등) — 이동 중 다른 손가락도 OK
+            del TAPS[:-8]
         if x < W * 0.5 and _joy["id"] is None:
             _joy["id"] = fid
             _joy["base"] = (x, y)
