@@ -1480,12 +1480,9 @@ rep("            self._bs_hit_t = self.world.time\n",
     "                        if _k.length_squared() > 0:\n                            self.knockback_dir = _k.normalize()\n                            self.knockback_speed = 700.0\n                            self.knockback_until = self.world.time + 0.25\n"
     "                        self.world.damage_texts.append([self.pos.copy() + vec2(0, -30), '삼연격!', (120, 220, 255), 0.8])\n"
     "                        self.world.skill_fx.append([self.pos.copy(), 0.0, 60.0, (120, 220, 255), 0.3])\n"
-    "                    else:\n"
-    "                        dmg *= 1.5\n"
-    "                        self.slow_until = max(getattr(self, 'slow_until', 0.0), self.world.time + 1.8)\n"
-    "                        attacker.hp = min(attacker.max_hp, attacker.hp + dmg * 0.5)\n"
-    "                        self.world.damage_texts.append([self.pos.copy() + vec2(0, -30), '절망의 일격', (160, 80, 200), 0.8])\n"
-    "                        self.world.skill_fx.append([self.pos.copy(), 0.0, 60.0, (110, 40, 160), 0.35])\n")
+    "                    elif not getattr(attacker, 'ds_ready', False):\n"
+    "                        attacker.ds_ready = True\n"
+    "                        self.world.damage_texts.append([attacker.pos.copy() + vec2(0, -34), '절망 준비', (180, 100, 230), 0.7])\n")
 
 # 26) 강제 업데이트: '나중에' 없음, 다운로드 → 기본 브라우저로 공식 사이트
 rep("def _open_release():\n    url = (_UPD[\"info\"] or {}).get(\"url\") or RELEASE_URL\n",
@@ -1502,3 +1499,71 @@ rep('    if _outdated() and not _UPD["dismissed"]:\n        _p, _b1, _b2 = _upd_
 rep("                if event.type == pygame.MOUSEBUTTONDOWN and getattr(event, 'button', 1) == 1:\n                    _lk = _lobby_hit(event.pos)\n",
     "                if event.type == pygame.KEYDOWN and _outdated() and event.key not in (pygame.K_ESCAPE, -1):\n                    continue\n"
     "                if event.type == pygame.MOUSEBUTTONDOWN and getattr(event, 'button', 1) == 1:\n                    _lk = _lobby_hit(event.pos)\n")
+
+# 27) 절망의 일격: 보라 유령탄 (S자 · 필중 · 짧은 사거리) / 사거리 밖이면 작은 유령 소환
+rep("        if _ok and self.next_fire != _nf and self.archetype == 'hitman':\n",
+    "        if _ok and self.next_fire != _nf and self.archetype == 'despair' and getattr(self, 'ds_ready', False):\n"
+    "            self.ds_ready = False\n"
+    "            _w = self.world\n"
+    "            _en = [e for e in _w.players if e.alive and e.team != self.team and (e.pos - self.pos).length() < 400]\n"
+    "            if _en:\n"
+    "                _tg = min(_en, key=lambda e: (e.pos - self.pos).length_squared())\n"
+    "                _b = Bullet(self, self.pos.copy(), vec2(0, 0), self.damage * 1.5, radius=12, life=4.0)\n"
+    "                _b.ds_ghost = _tg\n                _b.ds_t0 = _w.time\n                _b.color_override = (170, 90, 230)\n"
+    "                _w.bullets.append(_b)\n"
+    "                _w.damage_texts.append([self.pos.copy() + vec2(0, -34), '절망의 일격', (190, 110, 240), 0.8])\n"
+    "            else:\n"
+    "                _w.bs_zones.append(['ghost', self.pos.copy(), 0.0, self.damage * 0.9, _w.time + 6.0, self])\n"
+    "                _w.damage_texts.append([self.pos.copy() + vec2(0, -34), '작은 유령', (190, 110, 240), 0.7])\n"
+    "        if _ok and self.next_fire != _nf and self.archetype == 'hitman':\n")
+rep("                _cb = getattr(b, 'caught_by', None)\n",
+    "                _gt = getattr(b, 'ds_ghost', None)\n"
+    "                if _gt is not None:\n"
+    "                    if not _gt.alive or not b.alive or self.time - b.ds_t0 > 4.0:\n                        b.alive = False\n                        self.bullets.remove(b)\n                        continue\n"
+    "                    _dv = _gt.pos - b.pos\n                    _dl = _dv.length()\n"
+    "                    if _dl < _gt.radius + 10:\n"
+    "                        _gt.take_damage(b.damage, b.owner)\n"
+    "                        _gt.slow_until = max(getattr(_gt, 'slow_until', 0.0), self.time + 1.8)\n"
+    "                        b.owner.hp = min(b.owner.max_hp, b.owner.hp + b.damage * 0.5)\n"
+    "                        self.skill_fx.append([_gt.pos.copy(), 0.0, 70.0, (160, 80, 220), 0.4])\n"
+    "                        b.alive = False\n                        self.bullets.remove(b)\n                        continue\n"
+    "                    _f = _dv / max(1.0, _dl)\n                    _sd = vec2(-_f.y, _f.x) * math.sin((self.time - b.ds_t0) * 9.0) * min(1.0, _dl / 160.0) * 1.1\n"
+    "                    _mv = (_f + _sd)\n                    _mv = _mv.normalize() if _mv.length_squared() > 0 else _f\n"
+    "                    b.pos = b.pos + _mv * 560.0 * dt\n                    b.vel = _mv * 560.0\n"
+    "                    continue\n"
+    "                _cb = getattr(b, 'caught_by', None)\n")
+rep("            elif kind == 'gshield':\n",
+    "            elif kind == 'ghost':\n"
+    "                _en = [e for e in self.players if e.alive and e.team != ow.team]\n"
+    "                if _en:\n"
+    "                    _tg = min(_en, key=lambda e: (e.pos - pos).length_squared())\n"
+    "                    _dv = _tg.pos - pos\n"
+    "                    if _dv.length() < _tg.radius + 10:\n"
+    "                        _tg.take_damage(v, ow)\n                        _tg.slow_until = max(getattr(_tg, 'slow_until', 0.0), now + 1.0)\n"
+    "                        self.skill_fx.append([pos.copy(), 0.0, 50.0, (160, 80, 220), 0.3])\n"
+    "                        z[4] = 0.0\n"
+    "                    elif _dv.length_squared() > 0:\n"
+    "                        z[1] = pos + _dv.normalize() * 230.0 * dt + vec2(0, math.sin(now * 6) * 30 * dt)\n"
+    "            elif kind == 'gshield':\n")
+rep("        self.draw_dc_fx()\n", "        self.draw_dc_fx()\n        self._bs_draw_ghosts()\n")
+rep("    def _bs_zone_tick(self, dt):\n",
+    "    def _bs_draw_ghosts(self):\n"
+    "        s = self.screen\n        t = self.time\n"
+    "        items = [(b.pos, 1.0) for b in self.bullets if getattr(b, 'ds_ghost', None) is not None and b.alive]\n"
+    "        items += [(z[1], 0.6) for z in getattr(self, 'bs_zones', []) if z[0] == 'ghost']\n"
+    "        for p, k in items:\n"
+    "            r = int(16 * k)\n            x, y = int(p.x), int(p.y + math.sin(t * 8) * 3)\n"
+    "            g = pygame.Surface((r * 4, r * 4), pygame.SRCALPHA)\n            c = r * 2\n"
+    "            pygame.draw.circle(g, (150, 70, 220, 70), (c, c), int(r * 1.6))\n"
+    "            pygame.draw.circle(g, (185, 120, 245, 235), (c, c - r // 3), r)\n"
+    "            pts = [(c - r, c - r // 3)]\n"
+    "            for i in range(7):\n                pts.append((c - r + i * r * 2 / 6.0, c + r + (4 if (i + int(t * 10)) % 2 else -2) * k))\n"
+    "            pts.append((c + r, c - r // 3))\n"
+    "            pygame.draw.polygon(g, (185, 120, 245, 235), pts)\n"
+    "            pygame.draw.circle(g, (255, 255, 255), (c - r // 3, c - r // 3), max(2, r // 4))\n"
+    "            pygame.draw.circle(g, (255, 255, 255), (c + r // 3, c - r // 3), max(2, r // 4))\n"
+    "            pygame.draw.circle(g, (40, 10, 60), (c - r // 3, c - r // 3 + 1), max(1, r // 8))\n"
+    "            pygame.draw.circle(g, (40, 10, 60), (c + r // 3, c - r // 3 + 1), max(1, r // 8))\n"
+    "            s.blit(g, (x - c, y - c))\n"
+    "\n"
+    "    def _bs_zone_tick(self, dt):\n")
