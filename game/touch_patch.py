@@ -867,3 +867,20 @@ rep("(255, 70, 0), 0])\n                if not b.alive:\n                    sel
     "                    b.fr_zone = True\n"
     "                    self.bs_zones.append(['frost', b.pos.copy(), 85.0, _ow.damage * 0.28, self.time + 2.4, _ow])\n"
     "                if not b.alive:\n                    self.bullets.remove(b)\n")
+
+# 14) v46: 슬라이딩 확대 · 에르세우스 반사 · 요루 소환수 · 수류탄 · 창시자 체력
+rep("        if self.archetype != 'bruiser' or not self.alive or t < getattr(self, 'slide_ready', 0.0):",
+    "        if self.archetype not in ('bruiser', 'vanguard', 'corrupted_toxic', 'trapper') or not self.alive or t < getattr(self, 'slide_ready', 0.0):")
+rep("        if a == 'bruiser' and (not getattr(self, 'is_human', False) or getattr(self, 'net_ai', False)) and now >= getattr(self, 'slide_ready', 0.0):",
+    "        if a in ('bruiser', 'vanguard', 'corrupted_toxic', 'trapper') and (not getattr(self, 'is_human', False) or getattr(self, 'net_ai', False)) and now >= getattr(self, 'slide_ready', 0.0):")
+rep("h.archetype == 'bruiser' and keys[_sk]", "h.archetype in ('bruiser', 'vanguard', 'corrupted_toxic', 'trapper') and keys[_sk]")
+rep("        if me.archetype == 'bruiser':\n            _r = max(0.0, getattr(me, 'slide_ready', 0.0) - t)",
+    "        if me.archetype in ('bruiser', 'vanguard', 'corrupted_toxic', 'trapper'):\n            _r = max(0.0, getattr(me, 'slide_ready', 0.0) - t)")
+rep("if getattr(p, 'archetype', None) == 'denji' and not getattr(self, '_dj_rolled', False)",
+    "if getattr(p, 'archetype', None) in ('denji', 'erceus') and not getattr(self, '_dj_rolled', False)")
+rep("            self.max_hp = 3200          # 머리 900 + 몸통 1500 + 꼬리 800", "            self.max_hp = 4300          # v46: 3200 -> 4300")
+rep('"expire_at": world.time + (13.0 if is_hyper else 10.0),', '"expire_at": world.time + (21.0 if is_hyper else 16.0),')
+rep("                for sp in (-0.30, -0.15, 0.0, 0.15, 0.30):\n                    d_sp = vec2(dirn.x * math.cos(sp)",
+    "                for sp in (-0.45, -0.32, -0.19, -0.06, 0.06, 0.19, 0.32, 0.45):\n                    d_sp = vec2(dirn.x * math.cos(sp)")
+rep('"수류탄 5발 투척!"', '"수류탄 8발 투척!"')
+rep("            self.grenadier_q_bounces = 4              # 바운스 횟수", "            self.grenadier_q_bounces = 4              # 바운스 횟수 (3회 이상)")

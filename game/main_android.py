@@ -149,7 +149,7 @@ try:
     except Exception:
         pass
 
-    if _prev_stage or _prev_py or _prev_native:
+    if False:
         rep = "[지난 실행 기록]\n마지막 단계:\n%s\n\n파이썬 에러:\n%s\n\n네이티브 크래시:\n%s" % (
             _prev_stage[-600:], _prev_py[-2500:], _prev_native[-2500:])
         if "exit ok" not in _prev_stage:
