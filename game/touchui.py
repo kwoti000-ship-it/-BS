@@ -1,0 +1,520 @@
+# -*- coding: utf-8 -*-
+"""
+안드로이드용 shim: 화면 스케일, 한글 폰트, 터치 조이스틱/스킬 버튼, 뒤로가기 키 매핑.
+brawl.py 는 PC 키보드 게임이라, 원본 코드를 거의 안 건드리고 pygame 쪽을 가로채서 터치를 키 입력처럼 보이게 한다.
+"""
+import os
+import math
+import time
+
+import pygame
+
+ANDROID = ("ANDROID_ARGUMENT" in os.environ) or ("ANDROID_PRIVATE" in os.environ)
+FORCE_TOUCH = os.environ.get("BS_TOUCH") == "1"
+OVERLAY = ANDROID or FORCE_TOUCH
+
+W, H = 1980, 1080            # brawl.py 의 논리 해상도
+HERE = os.path.dirname(os.path.abspath(__file__))
+FONT_PATH = os.path.join(HERE, "assets", "kfont.ttf")
+
+in_match = False             # brawl.py 매치 루프가 켜고 끈다 (오버레이/조이스틱 표시용)
+
+# ----------------------------------------------------------------------------
+# 저장 경로
+# ----------------------------------------------------------------------------
+def data_dir():
+    if ANDROID:
+        for k in ("ANDROID_PRIVATE", "ANDROID_ARGUMENT"):
+            v = os.environ.get(k)
+            if v and os.path.isdir(v) and os.access(v, os.W_OK):
+                return v
+    return HERE
+
+
+# ----------------------------------------------------------------------------
+# 폰트
+# ----------------------------------------------------------------------------
+_font_cache = {}
+
+
+def _sysfont(name=None, size=20, bold=False, italic=False):
+    key = int(size)
+    f = _font_cache.get(key)
+    if f is None:
+        try:
+            f = pygame.font.Font(FONT_PATH, key)
+        except Exception:
+            f = pygame.font.Font(None, key)
+        _font_cache[key] = f
+    return f
+
+
+def _install_fonts():
+    if ANDROID or os.environ.get("BS_FORCE_FONT") == "1":
+        pygame.font.SysFont = _sysfont
+
+
+# ----------------------------------------------------------------------------
+# 터치 입력 상태
+# ----------------------------------------------------------------------------
+B_UP, B_DOWN, B_LEFT, B_RIGHT, B_BLINK, B_Q, B_E = 1, 2, 4, 8, 16, 32, 64
+
+JOY_R = 130
+JOY_HOME = (300, 800)
+BUTTONS = {            # name -> (cx, cy, r, bit, label, color)
+    "q": (1700, 690, 92, B_Q, "Q", (90, 160, 255)),
+    "e": (1500, 850, 92, B_E, "E", (255, 150, 80)),
+    "f": (1770, 900, 78, B_BLINK, "F", (200, 120, 255)),
+}
+TOP_BTNS = {           # name -> (rect, label, key)
+    "esc": (pygame.Rect(W - 200, 56, 84, 66), "ESC", pygame.K_ESCAPE),
+    "ok": (pygame.Rect(W - 104, 56, 84, 66), "✓", pygame.K_RETURN),
+}
+
+MENU_BTNS = {
+    "l": (pygame.Rect(W - 420, H - 100, 84, 70), "<", pygame.K_LEFT),
+    "u": (pygame.Rect(W - 326, H - 100, 84, 70), "^", pygame.K_UP),
+    "d": (pygame.Rect(W - 232, H - 100, 84, 70), "v", pygame.K_DOWN),
+    "r": (pygame.Rect(W - 138, H - 100, 84, 70), ">", pygame.K_RIGHT),
+}
+LEFT_BTNS = {}         # (왼쪽 여백이 있을 때만) 이름 -> (rect, 라벨, 키, 누르고있기 여부)
+_hold_fingers = {}
+_swallow = [0.0]       # 버튼 터치 직후 SDL이 만드는 가짜 마우스 클릭 무시
+_drag = {"y": None, "acc": 0.0}
+
+_joy = {"id": None, "base": JOY_HOME, "cur": JOY_HOME}
+_btn_fingers = {}      # finger_id -> button name
+_sprites = {}
+_orig_get_pressed = None
+
+
+_geom = {"ww": W, "wh": H, "sc": 1.0, "ox": 0.0, "oy": 0.0}
+
+
+def _calc_geom(ww, wh):
+    sc = min(ww / float(W), wh / float(H))
+    _geom.update(ww=ww, wh=wh, sc=sc, ox=(ww - W * sc) / 2.0, oy=(wh - H * sc) / 2.0)
+
+
+def _to_logical(e):
+    g = _geom
+    return (e.x * g["ww"] - g["ox"]) / g["sc"], (e.y * g["wh"] - g["oy"]) / g["sc"]
+
+
+def _px_to_logical(x, y):
+    g = _geom
+    return int((x - g["ox"]) / g["sc"]), int((y - g["oy"]) / g["sc"])
+
+
+def _shift_controls(ox):
+    """화면이 가로로 더 길 때: 조이스틱/버튼을 양옆 여백 쪽으로 옮겨 게임 화면을 덜 가린다."""
+    global JOY_HOME
+    k = max(0, ox - 30)
+    JOY_HOME = (JOY_HOME[0] - k, JOY_HOME[1])
+    _joy["base"] = _joy["cur"] = JOY_HOME
+    for n, (cx, cy, r, bit, lab, col) in list(BUTTONS.items()):
+        BUTTONS[n] = (cx + k, cy, r, bit, lab, col)
+    if ox >= 170:
+        LEFT_BTNS["search"] = (pygame.Rect(-134, 820, 84, 66), "검색", pygame.K_SLASH, False)
+        LEFT_BTNS["map"] = (pygame.Rect(-134, 904, 84, 66), "맵", pygame.K_m, True)
+        # 오른쪽 여백(폭 ox) 안에 ESC/✓ 와 십자 방향 버튼을 모아 둔다 -> 게임 화면을 전혀 안 가림
+        x0 = W + 4
+        def put(D, n, x, y):
+            rect, lab, key = D[n]
+            D[n] = (pygame.Rect(x, y, rect.w, rect.h), lab, key)
+        put(TOP_BTNS, "esc", x0, 40)
+        put(TOP_BTNS, "ok", x0 + 88, 40)
+        put(MENU_BTNS, "u", x0 + 44, 820)
+        put(MENU_BTNS, "l", x0, 904)
+        put(MENU_BTNS, "r", x0 + 88, 904)
+        put(MENU_BTNS, "d", x0 + 44, 988)
+    else:
+        for D in (TOP_BTNS, MENU_BTNS):
+            for n, (rect, lab, key) in list(D.items()):
+                D[n] = (rect.move(k, 0), lab, key)
+
+
+def _post_key(key):
+    for t in (pygame.KEYDOWN, pygame.KEYUP):
+        pygame.event.post(pygame.event.Event(t, key=key, mod=0, unicode="", scancode=0))
+
+
+def _finger(e):
+    x, y = _to_logical(e)
+    fid = e.finger_id
+    if e.type == pygame.FINGERDOWN:
+        for name, (rect, _l, key) in TOP_BTNS.items():
+            if rect.inflate(30, 30).collidepoint(x, y):
+                _swallow[0] = time.time() + 0.3
+                _post_key(key)
+                return
+        if not in_match:
+            for name, (rect, _l, key, hold) in LEFT_BTNS.items():
+                if rect.inflate(20, 20).collidepoint(x, y):
+                    _swallow[0] = time.time() + 0.3
+                    if hold:
+                        _hold_fingers[fid] = key
+                        pygame.event.post(pygame.event.Event(pygame.KEYDOWN, key=key, mod=0, unicode="", scancode=0))
+                    else:
+                        pygame.event.post(pygame.event.Event(pygame.KEYDOWN, key=key, mod=0, unicode="/" if key == pygame.K_SLASH else "", scancode=0))
+                        pygame.event.post(pygame.event.Event(pygame.KEYUP, key=key, mod=0, unicode="", scancode=0))
+                    return
+            for name, (rect, _l, key) in MENU_BTNS.items():
+                if rect.inflate(30, 30).collidepoint(x, y):
+                    _swallow[0] = time.time() + 0.3
+                    _post_key(key)
+                    return
+            return
+        for name, (cx, cy, r, bit, _l, _c) in BUTTONS.items():
+            if (x - cx) ** 2 + (y - cy) ** 2 <= (r + 28) ** 2:
+                _btn_fingers[fid] = name
+                return
+        if x < W * 0.5 and _joy["id"] is None:
+            _joy["id"] = fid
+            _joy["base"] = (x, y)
+            _joy["cur"] = (x, y)
+    elif e.type == pygame.FINGERMOTION:
+        if fid == _joy["id"]:
+            _joy["cur"] = (x, y)
+            # 베이스가 너무 멀어지면 끌고 간다 (플로팅 조이스틱)
+            bx, by = _joy["base"]
+            d = math.hypot(x - bx, y - by)
+            if d > JOY_R * 1.6:
+                k = (d - JOY_R * 1.6) / d
+                _joy["base"] = (bx + (x - bx) * k, by + (y - by) * k)
+    elif e.type == pygame.FINGERUP:
+        hk = _hold_fingers.pop(fid, None)
+        if hk is not None:
+            pygame.event.post(pygame.event.Event(pygame.KEYUP, key=hk, mod=0, unicode="", scancode=0))
+        if fid == _joy["id"]:
+            _joy["id"] = None
+            _joy["base"] = JOY_HOME
+            _joy["cur"] = JOY_HOME
+        _btn_fingers.pop(fid, None)
+
+
+def _joy_bits():
+    if _joy["id"] is None:
+        return 0
+    bx, by = _joy["base"]
+    cx, cy = _joy["cur"]
+    dx, dy = cx - bx, cy - by
+    mag = math.hypot(dx, dy)
+    if mag < JOY_R * 0.28:
+        return 0
+    bits = 0
+    if dx > mag * 0.38: bits |= B_RIGHT
+    if dx < -mag * 0.38: bits |= B_LEFT
+    if dy > mag * 0.38: bits |= B_DOWN
+    if dy < -mag * 0.38: bits |= B_UP
+    return bits
+
+
+def _touch_bits():
+    bits = _joy_bits()
+    for name in set(_btn_fingers.values()):
+        bits |= BUTTONS[name][3]
+    return bits
+
+
+def get_local_bits():
+    """이 기기의 현재 입력(터치 + 물리 키보드)을 비트로."""
+    bits = _touch_bits() if in_match else 0
+    try:
+        k = (_orig_get_pressed or pygame.key.get_pressed)()
+        K = pygame
+        if k[K.K_w] or k[K.K_UP]: bits |= B_UP
+        if k[K.K_s] or k[K.K_DOWN]: bits |= B_DOWN
+        if k[K.K_a] or k[K.K_LEFT]: bits |= B_LEFT
+        if k[K.K_d] or k[K.K_RIGHT]: bits |= B_RIGHT
+        if k[K.K_f]: bits |= B_BLINK
+        if k[K.K_q]: bits |= B_Q
+        if k[K.K_e]: bits |= B_E
+    except Exception:
+        pass
+    return bits
+
+
+# ----------------------------------------------------------------------------
+# 키 상태 / 이벤트 가로채기
+# ----------------------------------------------------------------------------
+class _Keys:
+    def __init__(self, real, extra):
+        self.real, self.extra = real, extra
+
+    def __getitem__(self, k):
+        return k in self.extra or bool(self.real[k])
+
+
+def _virtual_p1_keys():
+    K = pygame
+    bits = _touch_bits()
+    s = set()
+    if bits & B_UP: s.add(K.K_w)
+    if bits & B_DOWN: s.add(K.K_s)
+    if bits & B_LEFT: s.add(K.K_a)
+    if bits & B_RIGHT: s.add(K.K_d)
+    if bits & B_BLINK: s.add(K.K_f)
+    if bits & B_Q: s.add(K.K_q)
+    if bits & B_E: s.add(K.K_e)
+    return s
+
+
+def _get_pressed():
+    real = _orig_get_pressed()
+    if OVERAL_ACTIVE():
+        return _Keys(real, _virtual_p1_keys())
+    if _hold_fingers:
+        return _Keys(real, set(_hold_fingers.values()))
+    return real
+
+
+def OVERAL_ACTIVE():
+    return OVERLAY and in_match
+
+
+def _filter_events(evs):
+    out = []
+    for e in evs:
+        t = e.type
+        if t in (pygame.FINGERDOWN, pygame.FINGERMOTION, pygame.FINGERUP):
+            if OVERLAY:
+                _finger(e)
+            continue
+        if OVERLAY and t in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP, pygame.MOUSEMOTION):
+            if time.time() < _swallow[0]:
+                continue
+            if not in_match:
+                if t == pygame.MOUSEBUTTONDOWN:
+                    _drag["y"], _drag["acc"] = e.pos[1], 0.0
+                elif t == pygame.MOUSEBUTTONUP:
+                    _drag["y"] = None
+                elif t == pygame.MOUSEMOTION and _drag["y"] is not None and e.buttons[0]:
+                    _drag["acc"] += e.pos[1] - _drag["y"]
+                    _drag["y"] = e.pos[1]
+                    while abs(_drag["acc"]) >= 60:
+                        st = 1 if _drag["acc"] > 0 else -1
+                        _drag["acc"] -= 60 * st
+                        out.append(pygame.event.Event(pygame.MOUSEWHEEL, x=0, y=st, flipped=False,
+                                                      precise_x=0.0, precise_y=float(st), which=0))
+        if _BAR_OX and t in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP, pygame.MOUSEMOTION):
+            d = dict(e.__dict__)
+            d["pos"] = (e.pos[0] - _BAR_OX, e.pos[1])
+            e = pygame.event.Event(t, d)
+        if _VIRT and t in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP, pygame.MOUSEMOTION):
+            d = dict(e.__dict__)
+            d["pos"] = _px_to_logical(*e.pos)
+            if "rel" in d:
+                d["rel"] = (int(e.rel[0] / _geom["sc"]), int(e.rel[1] / _geom["sc"]))
+            e = pygame.event.Event(t, d)
+        if t in (pygame.KEYDOWN, pygame.KEYUP) and getattr(e, "key", None) == getattr(pygame, "K_AC_BACK", -1):
+            e = pygame.event.Event(t, key=pygame.K_ESCAPE, mod=0, unicode="", scancode=0)
+        out.append(e)
+    return out
+
+
+# ----------------------------------------------------------------------------
+# 오버레이 그리기
+# ----------------------------------------------------------------------------
+def _sprite(kind, r=0, label="", color=(255, 255, 255), size=0):
+    key = (kind, r, label, color, size)
+    s = _sprites.get(key)
+    if s is not None:
+        return s
+    f = _sysfont(None, 44 if kind != "top" else 30)
+    if kind == "btn":
+        s = pygame.Surface((r * 2 + 4, r * 2 + 4), pygame.SRCALPHA)
+        pygame.draw.circle(s, color + (95,), (r + 2, r + 2), r)
+        pygame.draw.circle(s, (255, 255, 255, 170), (r + 2, r + 2), r, 4)
+        t = f.render(label, True, (255, 255, 255))
+        s.blit(t, (r + 2 - t.get_width() // 2, r + 2 - t.get_height() // 2))
+    elif kind == "joy_base":
+        s = pygame.Surface((JOY_R * 2 + 4, JOY_R * 2 + 4), pygame.SRCALPHA)
+        pygame.draw.circle(s, (255, 255, 255, 40), (JOY_R + 2, JOY_R + 2), JOY_R)
+        pygame.draw.circle(s, (255, 255, 255, 140), (JOY_R + 2, JOY_R + 2), JOY_R, 4)
+    elif kind == "joy_knob":
+        s = pygame.Surface((100, 100), pygame.SRCALPHA)
+        pygame.draw.circle(s, (255, 255, 255, 170), (50, 50), 48)
+        pygame.draw.circle(s, (120, 150, 255, 220), (50, 50), 48, 5)
+    elif kind == "top":
+        s = pygame.Surface((84, 66), pygame.SRCALPHA)
+        pygame.draw.rect(s, (0, 0, 0, 120), s.get_rect(), border_radius=14)
+        pygame.draw.rect(s, (255, 255, 255, 170), s.get_rect(), 3, border_radius=14)
+        t = f.render(label, True, (255, 255, 255))
+        s.blit(t, (42 - t.get_width() // 2, 33 - t.get_height() // 2))
+    _sprites[key] = s
+    return s
+
+
+def draw_overlay(surf, dx=0):
+    if surf is None:
+        return
+    for name, (rect, label, _k) in TOP_BTNS.items():
+        surf.blit(_sprite("top", label=label), (rect.x + dx, rect.y))
+    if not in_match:
+        for name, (rect, label, _k) in MENU_BTNS.items():
+            surf.blit(_sprite("top", label=label), (rect.x + dx, rect.y))
+        for name, (rect, label, _k, _h) in LEFT_BTNS.items():
+            surf.blit(_sprite("top", label=label), (rect.x + dx, rect.y))
+        return
+    bx, by = _joy["base"]
+    base = _sprite("joy_base")
+    surf.blit(base, (bx - JOY_R - 2 + dx, by - JOY_R - 2))
+    kx, ky = _joy["cur"]
+    d = math.hypot(kx - bx, ky - by)
+    if d > JOY_R:
+        kx, ky = bx + (kx - bx) * JOY_R / d, by + (ky - by) * JOY_R / d
+    surf.blit(_sprite("joy_knob"), (kx - 50 + dx, ky - 50))
+    active = set(_btn_fingers.values())
+    for name, (cx, cy, r, _bit, label, col) in BUTTONS.items():
+        rr = r - 6 if name in active else r
+        surf.blit(_sprite("btn", rr, label, col), (cx - rr - 2 + dx, cy - rr - 2))
+
+
+# ----------------------------------------------------------------------------
+# 설치
+# ----------------------------------------------------------------------------
+def install_early():
+    global _orig_get_pressed
+    _install_fonts()
+    _orig_get_pressed = pygame.key.get_pressed
+    pygame.key.get_pressed = _get_pressed
+
+    _oget, _opoll = pygame.event.get, pygame.event.poll
+
+    def get(*a, **k):
+        return _filter_events(_oget(*a, **k))
+
+    def poll():
+        while True:
+            e = _opoll()
+            if e.type == pygame.NOEVENT:
+                return e
+            r = _filter_events([e])
+            if r:
+                return r[0]
+
+    pygame.event.get = get
+    pygame.event.poll = poll
+
+    global _VIRT
+    use_virt = os.environ.get("BS_VIRT") == "1"
+    _oflip = pygame.display.flip
+
+    if not use_virt:
+        def flip():
+            if OVERLAY:
+                try:
+                    if _BAR_OX and _REAL[0] is not None:
+                        _r = _REAL[0]
+                        _r.fill((12, 16, 32), (0, 0, _BAR_OX, _r.get_height()))
+                        _r.fill((12, 16, 32), (_BAR_OX + W, 0, _r.get_width() - _BAR_OX - W, _r.get_height()))
+                        draw_overlay(_r, _BAR_OX)
+                    else:
+                        draw_overlay(pygame.display.get_surface())
+                except Exception:
+                    pass
+            _oflip()
+
+        pygame.display.flip = flip
+        if ANDROID or os.environ.get("BS_ASPECT"):
+            # GPU 스케일링(SDL 렌더러) + 기기 화면비에 맞춘 논리 해상도(검은 띠 없음).
+            # 게임은 가운데 1980x1080 서브서피스에 그리고, 양옆 여백은 배경색으로 채운다.
+            _osm = pygame.display.set_mode
+            st = {"sub": None, "real": None}
+
+            def _aspect():
+                try:
+                    if os.environ.get("BS_ASPECT"):
+                        return float(os.environ["BS_ASPECT"])
+                    pygame.display.init()
+                    dw, dh = pygame.display.get_desktop_sizes()[0]
+                    if dw > 0 and dh > 0:
+                        return max(dw, dh) / float(min(dw, dh))
+                except Exception:
+                    pass
+                return W / float(H)
+
+            def _set_mode(size=(0, 0), flags=0, *a, **k):
+                global _BAR_OX
+                vw = int(min(2600, max(W, round(H * _aspect()))))
+                vw += vw & 1
+                try:
+                    real = _osm((vw, H), pygame.SCALED | pygame.FULLSCREEN if ANDROID else pygame.SCALED, *a, **k)
+                except Exception:
+                    real = _osm((W, H), 0)
+                    vw = W
+                if vw > W:
+                    ox = (vw - W) // 2
+                    real.fill((12, 16, 32))
+                    sub = real.subsurface((ox, 0, W, H))
+                    st["real"], st["sub"] = real, sub
+                    _REAL[0] = real
+                    _BAR_OX = ox
+                    _geom.update(ww=vw, wh=H, sc=1.0, ox=float(ox), oy=0.0)
+                    if not st.get("shifted"):
+                        st["shifted"] = True
+                        _shift_controls(ox)
+                    return sub
+                st["real"], st["sub"] = real, real
+                return real
+
+            pygame.display.set_mode = _set_mode
+            _ogs = pygame.display.get_surface
+            pygame.display.get_surface = lambda: st["sub"] if st["sub"] is not None else _ogs()
+            _omp = pygame.mouse.get_pos
+            pygame.mouse.get_pos = lambda: (_omp()[0] - _BAR_OX, _omp()[1])
+        if os.environ.get("BS_PRESET") == "1":
+            pygame.display.init()
+            pygame.display.set_mode((W, H))
+        return
+
+    # ---- 가상 화면 방식: 진짜 창은 기기 해상도, 게임은 1980x1080 서피스에 그린다 ----
+    pygame.display.init()
+    try:
+        real = pygame.display.set_mode((0, 0), pygame.FULLSCREEN if ANDROID else 0) if ANDROID else pygame.display.set_mode((1280, 720))
+    except Exception:
+        real = pygame.display.set_mode((1280, 720))
+    virt = pygame.Surface((W, H)).convert()
+    _VIRT = True
+    st = {"dest": None, "size": None}
+
+    def _present():
+        rw, rh = real.get_size()
+        if st["size"] != (rw, rh):
+            _calc_geom(rw, rh)
+            g = _geom
+            dw, dh = max(1, int(W * g["sc"])), max(1, int(H * g["sc"]))
+            real.fill((0, 0, 0))
+            st["dest"] = real.subsurface(pygame.Rect(int(g["ox"]), int(g["oy"]), dw, dh))
+            st["size"] = (rw, rh)
+        if OVERLAY:
+            try:
+                draw_overlay(virt)
+            except Exception:
+                pass
+        if st["dest"].get_size() == (W, H):
+            st["dest"].blit(virt, (0, 0))
+        else:
+            pygame.transform.scale(virt, st["dest"].get_size(), st["dest"])
+        _oflip()
+
+    def set_mode(*a, **k):
+        return virt
+
+    def get_pos():
+        x, y = _omouse_pos()
+        return _px_to_logical(x, y)
+
+    _omouse_pos = pygame.mouse.get_pos
+    pygame.mouse.get_pos = get_pos
+    pygame.display.set_mode = set_mode
+    pygame.display.get_surface = lambda: virt
+    pygame.display.flip = _present
+    pygame.display.update = lambda *a, **k: _present()
+    _calc_geom(*real.get_size())
+
+
+_VIRT = False
+_BAR_OX = 0
+_REAL = [None]

@@ -1,0 +1,503 @@
+# -*- coding: utf-8 -*-
+# 패치노트 탭 / 동적 로딩 화면 / FPS (fix_patch 다음에 exec)
+
+# ---- FPS: 한 프레임에 그리는 스킬 이펙트 수 상한 (최신 것 우선) ----
+rep("    def draw_skill_fx(self):\n        for fx in self.skill_fx:\n",
+    "    def draw_skill_fx(self):\n        for fx in self.skill_fx[-26:]:\n")
+
+# ---- 메뉴 카드: 패치노트 ----
+rep('    (pygame.K_6, "설정", "점멸 키 배치", (90, 90, 110)),\n]',
+    '    (pygame.K_6, "설정", "점멸 키 배치", (90, 90, 110)),\n    (pygame.K_p, "패치노트", "최신 업데이트", (60, 140, 170)),\n]')
+rep("                    elif event.key == pygame.K_o and NETPLAY is not None:\n",
+    "                    elif event.key == pygame.K_p:\n                        _patchnotes_screen(screen, font)\n"
+    "                    elif event.key == pygame.K_o and NETPLAY is not None:\n")
+
+rep("_REMATCH = [None]\n\n\ndef main():\n", '''_REMATCH = [None]
+
+PATCH_NOTES = [      # 최신이 맨 위. 새 빌드마다 맨 앞에 한 덩어리 추가
+    {"ver": 42, "date": "2026-12-20", "title": "온라인 · 성능 · 화면 업데이트", "items": [
+        ("신규", "패치노트 탭 — 최신이 맨 위, 스크롤하면 이전 버전"),
+        ("신규", "동적 로딩 화면 (궤도 로더, 진행 바, 랜덤 팁)"),
+        ("온라인", "입력 지연을 더 낮게 시작하고, 끊기면 바로 올라가요"),
+        ("온라인", "호스트 기준 위치 보정을 초당 6번으로 늘려 동기화 안정"),
+        ("성능", "라인업 패널 · 이펙트 그리기 최적화로 FPS 향상"),
+        ("신규", "경쟁전 픽창: 정렬(출시순/유형별) + 즐겨찾기 하트 (즐겨찾기는 항상 맨 앞)"),
+        ("신규", "구버전이면 시작할 때 업데이트 팝업"),
+        ("수정", "죽음의 창시자 해골이 간헐적으로 게임을 멈추게 하던 오류"),
+    ]},
+    {"ver": 41, "date": "2026-12-20", "title": "버전 확인 · 버그 수정", "items": [
+        ("온라인", "빌드 번호가 다르면 방에 못 들어가요 (구버전 차단)"),
+        ("수정", "무적쉴드 카운터: 공격으로도 하이퍼차지가 차요"),
+        ("수정", "죽음의 창시자 머리 색이 팀 색을 따라가요"),
+        ("밸런스", "죽음의 창시자 너프"),
+    ]},
+    {"ver": 40, "date": "2026-12-19", "title": "동기화 · 모바일 화면", "items": [
+        ("온라인", "호스트 기준 상태 보정으로 동기화 어긋남 개선"),
+        ("화면", "모바일 스킬 쿨타임 · 체력바 · 라인업 카드 확대"),
+    ]},
+    {"ver": 38, "date": "2026-12-19", "title": "레이팅", "items": [
+        ("신규", "경쟁전 · 온라인 1대1 끝에 체스식 레이팅 결과 화면"),
+    ]},
+]
+_PN_COL = {"신규": (110, 220, 140), "온라인": (110, 170, 255), "성능": (255, 200, 90),
+           "수정": (255, 140, 140), "밸런스": (200, 150, 255), "화면": (120, 220, 230)}
+
+
+def _ui_for_screen():
+    import dynui as _dy
+    ui = _MENU_UI[0]
+    if ui is None or ui.W != WIDTH:
+        ui = _MENU_UI[0] = _dy.DynUI(WIDTH, HEIGHT)
+    return ui
+
+
+def _patchnotes_screen(screen, font):
+    import time as _t
+    ui = _ui_for_screen()
+    clk = pygame.time.Clock()
+    t0 = _t.time()
+    back = pygame.Rect(WIDTH // 2 - 130, HEIGHT - 110, 260, 70)
+    panel = pygame.Rect(WIDTH // 2 - 560, 170, 1120, HEIGHT - 310)
+    HEAD, ROW, GAP = 92, 62, 26
+    total = sum(HEAD + len(v["items"]) * ROW + GAP for v in PATCH_NOTES) + 20
+    view_h = panel.h - 20
+    maxs = max(0, total - view_h)
+    tgt = cur = 0.0
+    drag = None
+    while True:
+        dt = clk.tick(60) / 1000.0
+        for ev in pygame.event.get():
+            if ev.type == pygame.QUIT:
+                pygame.quit(); raise SystemExit
+            if ev.type == pygame.KEYDOWN:
+                if ev.key in (pygame.K_ESCAPE, pygame.K_RETURN, pygame.K_p):
+                    return
+                if ev.key == pygame.K_DOWN: tgt += 90
+                elif ev.key == pygame.K_UP: tgt -= 90
+                elif ev.key == pygame.K_PAGEDOWN or ev.key == pygame.K_SPACE: tgt += view_h * 0.8
+                elif ev.key == pygame.K_PAGEUP: tgt -= view_h * 0.8
+                elif ev.key == pygame.K_HOME: tgt = 0
+                elif ev.key == pygame.K_END: tgt = maxs
+            elif ev.type == pygame.MOUSEWHEEL:
+                tgt -= ev.y * 110
+            elif ev.type == pygame.MOUSEBUTTONDOWN and getattr(ev, "button", 1) in (4, 5):
+                tgt += -110 if ev.button == 4 else 110
+            elif ev.type == pygame.MOUSEBUTTONDOWN and getattr(ev, "button", 1) == 1:
+                if back.collidepoint(ev.pos):
+                    ui.press("pn_back")
+                    return
+                if panel.collidepoint(ev.pos):
+                    drag = (ev.pos[1], tgt)
+            elif ev.type == pygame.MOUSEMOTION and drag is not None:
+                tgt = drag[1] - (ev.pos[1] - drag[0])
+                cur = tgt
+            elif ev.type == pygame.MOUSEBUTTONUP:
+                drag = None
+        tgt = max(0.0, min(float(maxs), tgt))
+        cur += (tgt - cur) * min(1.0, dt * 14.0)
+        now = _t.time() - t0
+        ui.update_mouse()
+        ui.background(screen)
+        ui.title(screen, "패치노트", (WIDTH // 2, 50), 80)
+        ui.text(screen, "최신 업데이트가 맨 위예요 · 아래로 스크롤하면 이전 버전", (WIDTH // 2, 126), 26, (170, 190, 235), center=True, bold=False)
+        ui.panel(screen, panel)
+        screen.set_clip(panel.inflate(-6, -10))
+        y = panel.y + 14 - int(cur)
+        for vi, v in enumerate(PATCH_NOTES):
+            fade = max(0.0, min(1.0, (now - vi * 0.12) * 3.0))
+            if fade > 0 and y + HEAD > panel.y and y < panel.bottom:
+                tagc = (255, 220, 120) if vi == 0 else (190, 200, 230)
+                ui.text(screen, "v%d   ·   %s" % (v["ver"], v["date"]), (panel.x + 36, y + 4), 42 if vi == 0 else 36, tagc)
+                if vi == 0:
+                    nb = pygame.Rect(panel.right - 150, y + 8, 110, 40)
+                    pygame.draw.rect(screen, (60, 150, 90), nb, border_radius=12)
+                    ui.text(screen, "NEW", (nb.centerx, nb.y + 4), 28, (235, 255, 240), center=True, shadow=False)
+                ui.text(screen, v["title"], (panel.x + 36, y + 52), 28, (150, 175, 225), bold=False)
+            y += HEAD
+            for i, (tag, txt) in enumerate(v["items"]):
+                if y + ROW > panel.y and y < panel.bottom:
+                    k = max(0.0, min(1.0, (now - 0.1 - (vi * 3 + i) * 0.05) * 4.0)) if vi == 0 else 1.0
+                    k = 1 - (1 - k) ** 3
+                    if k > 0:
+                        x = panel.x + 36 + int((1 - k) * 80)
+                        col = _PN_COL.get(tag, (200, 200, 200))
+                        chip = pygame.Rect(x, y, 112, ROW - 14)
+                        pygame.draw.rect(screen, tuple(int(c * 0.35) for c in col), chip, border_radius=14)
+                        pygame.draw.rect(screen, col, chip, 2, border_radius=14)
+                        ui.text(screen, tag, (chip.centerx, chip.y + (chip.h - 30) // 2), 26, col, center=True, shadow=False)
+                        ui.text(screen, txt, (x + 134, y + (ROW - 14 - 32) // 2), 30, (235, 240, 255), shadow=False)
+                y += ROW
+            y += GAP
+        screen.set_clip(None)
+        if maxs > 0:        # 스크롤바
+            bh = max(50, int(view_h * view_h / total))
+            by = panel.y + 10 + int((view_h - bh) * (cur / maxs))
+            pygame.draw.rect(screen, (60, 72, 130), (panel.right - 14, panel.y + 10, 6, view_h), border_radius=3)
+            pygame.draw.rect(screen, (150, 175, 255), (panel.right - 14, by, 6, bh), border_radius=3)
+        ui.button(screen, back, "돌아가기", "pn_back", (60, 140, 170), size=38)
+        ui.draw_toasts(screen)
+        pygame.display.flip()
+
+
+_LOAD_TIPS = [
+    "팁: 핑이 높으면 입력 지연이 자동으로 늘어나요",
+    "팁: 하이퍼차지는 공격으로도 충전돼요",
+    "팁: 온라인 경기는 레이팅에 반영돼요",
+    "팁: 방 안에서 퀵채팅과 핀으로 팀과 소통해요",
+    "팁: 부쉬 안에 숨으면 적에게 잘 보이지 않아요",
+    "팁: 점멸 키는 설정에서 바꿀 수 있어요",
+]
+
+
+def _loading_screen(screen, steps, min_time=1.5):
+    """steps: [(라벨, 함수)] — 실제 준비 작업을 하나씩 하면서 진행 바를 부드럽게 채운다."""
+    import time as _t
+    ui = _ui_for_screen()
+    clk = pygame.time.Clock()
+    t0 = _t.time()
+    prog, i, n = 0.0, 0, max(1, len(steps))
+    cx, cy = WIDTH // 2, HEIGHT // 2 - 20
+    bw = 640
+    bar = pygame.Rect(cx - bw // 2, cy + 130, bw, 26)
+    tip0 = random.randrange(len(_LOAD_TIPS))
+    label = steps[0][0] if steps else ""
+    last = t0
+    while True:
+        dt = clk.tick(60) / 1000.0
+        for ev in pygame.event.get():
+            if ev.type == pygame.QUIT:
+                pygame.quit(); raise SystemExit
+        now = _t.time() - t0
+        if i < len(steps) and prog >= i / n - 0.02:
+            label = steps[i][0]
+            try:
+                steps[i][1]()
+            except Exception:
+                pass
+            i += 1
+        goal = min(i / n, now / min_time)
+        prog += (goal - prog) * min(1.0, dt * 9.0)
+        ui.background(screen)
+        ui.title(screen, "BS 유준스타즈", (cx, cy - 190), 84)
+        # 궤도 로더: 꼬리가 줄어드는 점 12개 + 은은한 링
+        pygame.draw.circle(screen, (40, 52, 100), (cx, cy), 64, 2)
+        for k in range(12):
+            ang = now * 4.2 - k * 0.34
+            rr = 64 + 6 * math.sin(now * 3 + k)
+            r = max(2, int(11 - k * 0.75))
+            c = (int(110 + 12 * (12 - k)), int(150 + 8 * (12 - k)), 255)
+            pygame.draw.circle(screen, c, (int(cx + math.cos(ang) * rr), int(cy + math.sin(ang) * rr)), r)
+        pct = int(prog * 100)
+        ui.text(screen, "%d%%" % pct, (cx, cy - 20), 44, (255, 255, 255), center=True)
+        # 진행 바 + 흐르는 빛
+        pygame.draw.rect(screen, (24, 30, 62), bar, border_radius=13)
+        fw = int(bar.w * prog)
+        if fw > 8:
+            fr = pygame.Rect(bar.x, bar.y, fw, bar.h)
+            pygame.draw.rect(screen, (int(90 + 40 * prog), int(150 + 90 * prog), 255), fr, border_radius=13)
+            sx = bar.x + int((now * 420) % (fw + 120)) - 60
+            sh = pygame.Rect(max(bar.x, sx), bar.y + 3, 38, bar.h - 6).clip(fr)
+            if sh.w > 0:
+                pygame.draw.rect(screen, (235, 245, 255), sh, border_radius=8)
+        pygame.draw.rect(screen, (110, 130, 210), bar, 2, border_radius=13)
+        dots = "." * (int(now * 3) % 4)
+        ui.text(screen, label + dots, (cx, bar.bottom + 18), 30, (170, 190, 235), center=True, bold=False)
+        ui.text(screen, _LOAD_TIPS[(tip0 + int(now / 1.8)) % len(_LOAD_TIPS)], (cx, HEIGHT - 120), 30, (255, 220, 140), center=True, bold=False)
+        pygame.display.flip()
+        if i >= len(steps) and now >= min_time and prog > 0.995:
+            return
+
+
+def main():
+''')
+
+# ---- 시작 로딩 화면 (실제 캐시 준비) ----
+rep("    key_config = load_key_config()\n    \n    while True:\n        TOUCHUI.in_match = False\n",
+'''    key_config = load_key_config()
+
+    def _warm_fonts():
+        for _s in (15, 18, 19, 20, 24, 26, 28, 30, 32, 34, 38, 40, 44, 60, 84):
+            _lobby_font(_s)
+
+    def _warm_ui():
+        _u = _ui_for_screen()
+        _u.update_mouse()
+
+    def _warm_net():
+        if NETPLAY is not None:
+            try:
+                NETPLAY.probe_brokers()
+            except Exception:
+                pass
+
+    _loading_screen(screen, [("글꼴 준비", _warm_fonts), ("화면 효과 준비", _warm_ui), ("온라인 모듈 준비", _warm_net), ("거의 다 됐어요", lambda: None)], 1.6)
+
+    while True:
+        TOUCHUI.in_match = False
+''')
+
+# ---- 오프라인 매치 진입 로딩 (온라인은 지연 없음) ----
+rep("            TOUCHUI.in_match = True\n            while running:\n                if online_sess is not None:\n",
+    "            TOUCHUI.in_match = True\n"
+    "            if online_sess is None:\n                _loading_screen(screen, [(\"전장 준비\", lambda: None), (\"브롤러 소환\", lambda: None)], 0.7)\n"
+    "            while running:\n                if online_sess is not None:\n")
+
+# ---- 구버전 팝업: 시작할 때 최신 빌드 번호(latest.json)를 확인 ----
+
+rep("_REMATCH = [None]\n\nPATCH_NOTES = [", '''_REMATCH = [None]
+
+
+UPDATE_URL = "https://raw.githubusercontent.com/kwoti000-ship-it/-BS/main/latest.json"
+RELEASE_URL = "https://github.com/kwoti000-ship-it/-BS/releases/latest"
+_UPD = {"info": None, "shown_t": None, "dismissed": False}
+
+
+def _my_build():
+    return getattr(NETPLAY, "BUILD", 0) if NETPLAY is not None else 0
+
+
+def _outdated():
+    i = _UPD["info"]
+    return bool(i) and int(i.get("build", 0)) > _my_build()
+
+
+def _check_update_async():
+    import threading
+
+    def run():
+        try:
+            import urllib.request, json as _j
+            req = urllib.request.Request(UPDATE_URL, headers={"User-Agent": "yujun-bs"})
+            with urllib.request.urlopen(req, timeout=4) as r:
+                d = _j.loads(r.read().decode("utf-8"))
+            if isinstance(d, dict) and "build" in d:
+                _UPD["info"] = d
+        except Exception:
+            pass
+    threading.Thread(target=run, daemon=True).start()
+
+
+def _upd_rects():
+    pw, ph = 900, 420
+    p = pygame.Rect((WIDTH - pw) // 2, (HEIGHT - ph) // 2, pw, ph)
+    return p, pygame.Rect(p.x + 60, p.bottom - 110, 380, 76), pygame.Rect(p.right - 440, p.bottom - 110, 380, 76)
+
+
+def _open_release():
+    url = (_UPD["info"] or {}).get("url") or RELEASE_URL
+    try:
+        import webbrowser
+        webbrowser.open(url)
+    except Exception:
+        pass
+
+
+def _draw_update_popup(screen, ui):
+    if not _outdated() or _UPD["dismissed"]:
+        return
+    import time as _t
+    if _UPD["shown_t"] is None:
+        _UPD["shown_t"] = _t.time()
+    k = min(1.0, (_t.time() - _UPD["shown_t"]) * 4.0)
+    k = 1 - (1 - k) ** 3
+    ov = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
+    ov.fill((0, 0, 0, int(170 * k)))
+    screen.blit(ov, (0, 0))
+    p, b1, b2 = _upd_rects()
+    p = p.move(0, int((1 - k) * 60))
+    b1 = b1.move(0, int((1 - k) * 60)); b2 = b2.move(0, int((1 - k) * 60))
+    ui.panel(screen, p)
+    i = _UPD["info"]
+    ui.text(screen, "새 버전이 나왔어요!", (p.centerx, p.y + 40), 54, (255, 220, 120), center=True)
+    ui.text(screen, "내 버전 v%d  →  최신 v%d" % (_my_build(), int(i.get("build", 0))), (p.centerx, p.y + 130), 40, (235, 240, 255), center=True)
+    ui.text(screen, "구버전은 온라인 방에 들어갈 수 없어요. 업데이트해 주세요", (p.centerx, p.y + 200), 28, (170, 190, 235), center=True, bold=False)
+    if i.get("notes"):
+        ui.text(screen, str(i["notes"])[:40], (p.centerx, p.y + 250), 28, (150, 175, 225), center=True, bold=False)
+    ui.button(screen, b1, "다운로드", "upd_dl", (60, 150, 110), size=38)
+    ui.button(screen, b2, "나중에", "upd_later", (90, 90, 110), size=38)
+
+
+''' + "PATCH_NOTES = [")
+
+# 메뉴에서 팝업 그리기 + 클릭 처리
+rep("    ui.draw_toasts(screen)\n\n\n_REMATCH = [None]\n", "    _draw_update_popup(screen, ui)\n    ui.draw_toasts(screen)\n\n\n_REMATCH = [None]\n")
+rep("def _lobby_hit(pos):\n", """def _lobby_hit(pos):
+    if _outdated() and not _UPD["dismissed"]:
+        _p, _b1, _b2 = _upd_rects()
+        if _b1.collidepoint(pos):
+            _open_release()
+        elif _b2.collidepoint(pos):
+            _UPD["dismissed"] = True
+        return -1
+""")
+# 팝업이 떠 있는 동안 (또는 구버전이면) 온라인 입장 차단
+rep("                    elif event.key == pygame.K_o and NETPLAY is not None:\n",
+    "                    elif event.key == -1:\n                        pass\n"
+    "                    elif event.key == pygame.K_o and _outdated():\n                        _ui_for_screen().toast('새 버전이 필요해요 — 업데이트 후 온라인을 이용하세요', (255, 180, 90))\n"
+    "                    elif event.key == pygame.K_o and NETPLAY is not None:\n")
+# 시작과 동시에 확인
+rep("    _loading_screen(screen, [(\"글꼴 준비\", _warm_fonts)", "    _check_update_async()\n    _loading_screen(screen, [(\"글꼴 준비\", _warm_fonts)")
+
+# =========================================================
+# 경쟁전 픽창: 정렬(출시순/유형별) + 즐겨찾기(하트)
+# =========================================================
+rep("def select_competitive_lineups(screen, font, comp_mode=None, comp_map_name=None, comp_map_data=None):\n    clock = pygame.time.Clock()\n",
+'''_CP_ROLE_ORDER = ["tank", "melee", "fighter", "assassin", "marksman", "zone", "support"]
+_CP_ROLE_COL = {"tank": (120, 190, 255), "melee": (255, 150, 120), "fighter": (200, 210, 120),
+                "assassin": (210, 150, 255), "marksman": (255, 220, 110), "zone": (120, 230, 190), "support": (150, 240, 150)}
+
+
+def _cp_prefs_path():
+    return os.path.join(TOUCHUI.data_dir(), "pick_prefs.json")
+
+
+def _cp_load():
+    try:
+        with open(_cp_prefs_path(), "r", encoding="utf-8") as f:
+            d = json.load(f)
+        if isinstance(d, dict):
+            return d
+    except Exception:
+        pass
+    return {"sort": 0, "favs": []}
+
+
+def _cp_save(sort_mode, favs):
+    try:
+        with open(_cp_prefs_path(), "w", encoding="utf-8") as f:
+            json.dump({"sort": int(sort_mode), "favs": sorted(favs)}, f, ensure_ascii=False)
+    except Exception:
+        pass
+
+
+def _cp_order(lst, mode, favs, float_favs=True):
+    """mode 0 = 출시순(원래 순서), 1 = 유형별. 즐겨찾기는 어떤 정렬이든 맨 앞으로."""
+    base = list(lst)
+    if mode == 1:
+        ro = {r: i for i, r in enumerate(_CP_ROLE_ORDER)}
+        base.sort(key=lambda a: ro.get(_drafter_role(a), 99))      # 안정 정렬: 같은 유형 안에서는 출시순
+    if float_favs and favs:
+        base.sort(key=lambda a: 0 if a in favs else 1)
+    return base
+
+
+def _cp_heart(surf, cx, cy, r, col):
+    r2 = max(2, r // 2)
+    pygame.draw.circle(surf, col, (cx - r2, cy - r2 // 2), r2 + 1)
+    pygame.draw.circle(surf, col, (cx + r2, cy - r2 // 2), r2 + 1)
+    pygame.draw.polygon(surf, col, [(cx - r - 1, cy - r2 // 2 + 1), (cx + r + 1, cy - r2 // 2 + 1), (cx, cy + r)])
+
+
+def select_competitive_lineups(screen, font, comp_mode=None, comp_map_name=None, comp_map_data=None):
+    clock = pygame.time.Clock()
+''')
+
+rep("    list_area = pygame.Rect(0, 0, 0, 0)\n\n    def commit_selection(arch, cpos=None, fx_t=1.0, _remote=False):\n",
+'''    list_area = pygame.Rect(0, 0, 0, 0)
+    _pp = _cp_load()
+    sort_mode = int(_pp.get("sort", 0)) % 2
+    favs = set(a for a in _pp.get("favs", []) if a in archetypes)
+    fav_edit = False
+    sort_btn = pygame.Rect(0, 0, 0, 0)
+    fav_btn = pygame.Rect(0, 0, 0, 0)
+
+    def commit_selection(arch, cpos=None, fx_t=1.0, _remote=False):
+''')
+
+rep("        current_list = filtered if search_active else archetypes\n",
+    "        current_list = _cp_order(filtered if search_active else archetypes, sort_mode, favs, not fav_edit)\n")
+
+# 키보드: F = 즐겨찾기 지정 토글, G = 정렬 전환
+rep("\n                elif event.key in (pygame.K_RETURN, pygame.K_SPACE):\n                    commit_selection(current_list[idx])\n",
+'''
+                elif event.key == pygame.K_f:
+                    fav_edit = not fav_edit
+                    temp_select_idx = None
+                elif event.key == pygame.K_g:
+                    sort_mode = 1 - sort_mode
+                    _cp_save(sort_mode, favs)
+                    idx = 0
+                    scroll_offset = 0
+                    temp_select_idx = None
+                elif event.key in (pygame.K_RETURN, pygame.K_SPACE):
+                    commit_selection(current_list[idx])
+''')
+
+# 마우스/터치: 버튼 + 지정 모드에서는 카드 탭 = 하트 토글
+rep("                hit = False\n                for (orig_idx, rect) in cell_rects:\n",
+'''                if sort_btn.collidepoint(mx, my):
+                    sort_mode = 1 - sort_mode
+                    _cp_save(sort_mode, favs)
+                    idx = 0
+                    scroll_offset = 0
+                    temp_select_idx = None
+                    continue
+                if fav_btn.collidepoint(mx, my):
+                    fav_edit = not fav_edit
+                    temp_select_idx = None
+                    continue
+                hit = False
+                for (orig_idx, rect) in cell_rects:
+''')
+rep("                        arch = current_list[idx]\n                        if arch in unavailable:\n",
+'''                        arch = current_list[idx]
+                        if fav_edit:
+                            if arch in favs:
+                                favs.discard(arch)
+                            else:
+                                favs.add(arch)
+                            _cp_save(sort_mode, favs)
+                            hit = True
+                            break
+                        if arch in unavailable:
+''')
+
+# 레이아웃: 검색바 옆에 정렬/즐겨찾기 버튼 (모바일은 더 크게)
+rep("        SEARCH_H = 40\n", "        SEARCH_H = 58 if TOUCHUI.ANDROID else 40\n")
+rep("        search_rect = pygame.Rect(LIST_LEFT, LIST_TOP, LIST_W, SEARCH_H)\n",
+'''        _B1, _B2 = (250, 330) if TOUCHUI.ANDROID else (190, 250)
+        sort_btn = pygame.Rect(LIST_LEFT + LIST_W - _B1 - _B2 - 12, LIST_TOP, _B1, SEARCH_H)
+        fav_btn = pygame.Rect(LIST_LEFT + LIST_W - _B2, LIST_TOP, _B2, SEARCH_H)
+        search_rect = pygame.Rect(LIST_LEFT, LIST_TOP, LIST_W - _B1 - _B2 - 24, SEARCH_H)
+''')
+rep("        cell_rects = []\n        for local_row in range(visible_rows):\n",
+'''        _bf = pygame.font.SysFont("malgungothic", 21 if TOUCHUI.ANDROID else 16, bold=True)
+        for _bt, _lab, _on, _bc in ((sort_btn, "정렬: " + ("유형별" if sort_mode else "출시순"), True, (110, 160, 255)),
+                                    (fav_btn, ("지정 끝내기" if fav_edit else "즐겨찾기 지정"), fav_edit, (255, 110, 150))):
+            _bg = pygame.Surface((_bt.w, _bt.h), pygame.SRCALPHA)
+            _bg.fill((_bc[0] // 3, _bc[1] // 3, _bc[2] // 3, 235) if _on else (30, 34, 50, 235))
+            screen.blit(_bg, _bt.topleft)
+            pygame.draw.rect(screen, _bc if _on else (90, 98, 130), _bt, 2, border_radius=8)
+            _lx = _bt.x + 14
+            if _bt is fav_btn:
+                _cp_heart(screen, _bt.x + 24, _bt.centery - 1, 9, (255, 100, 140) if fav_edit else (150, 110, 130))
+                _lx = _bt.x + 46
+            _tl = truncate_text(_lab, _bf, _bt.right - _lx - 8, (255, 255, 255) if _on else (200, 205, 225))
+            screen.blit(_tl, (_lx, _bt.centery - _tl.get_height() // 2))
+        if fav_edit:
+            pygame.draw.rect(screen, (255, 110, 150), list_area, 2, border_radius=8)
+            _ef = pygame.font.SysFont("malgungothic", 17 if not TOUCHUI.ANDROID else 22, bold=True)
+            _et = _ef.render("하트로 지정할 브롤러를 누르세요 · 다시 누르면 해제", True, (255, 170, 195))
+            screen.blit(_et, (list_area.centerx - _et.get_width() // 2, list_area.bottom - _et.get_height() - 4))
+
+        cell_rects = []
+        for local_row in range(visible_rows):
+''')
+
+# 카드 위 하트 / 유형 라벨 (카드 그리기가 끝난 뒤)
+rep("        if max_scroll > 0:\n            sb_x = LIST_RIGHT - sb_w\n",
+'''        _rf = pygame.font.SysFont("malgungothic", 14 if TOUCHUI.ANDROID else 11, bold=True)
+        for _oi, _cr in cell_rects:
+            _ca = current_list[_oi]
+            if sort_mode == 1 and _ca not in all_bans and _ca not in all_picks:
+                _rl = _drafter_role(_ca)
+                _rt = _rf.render(_DR_ROLE_KO.get(_rl, _rl), True, _CP_ROLE_COL.get(_rl, (200, 200, 200)))
+                screen.blit(_rt, (_cr.x + 6, _cr.y + 4))
+            if _ca in favs:
+                _cp_heart(screen, _cr.right - 16, _cr.y + 15, 8 if not TOUCHUI.ANDROID else 10, (255, 90, 130))
+            elif fav_edit:
+                _cp_heart(screen, _cr.right - 16, _cr.y + 15, 8 if not TOUCHUI.ANDROID else 10, (62, 68, 92))
+
+        if max_scroll > 0:
+            sb_x = LIST_RIGHT - sb_w
+''')

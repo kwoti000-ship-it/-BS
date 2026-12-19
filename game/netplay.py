@@ -1,0 +1,2313 @@
+# -*- coding: utf-8 -*-
+"""
+유준스타즈 온라인 1:1 (방코드) — 서버 없이 공개 MQTT 릴레이만 사용하는 락스텝 넷코드.
+
+원리
+- 두 기기가 같은 시드로 같은 시뮬레이션을 60Hz 고정 틱으로 돌린다.
+- 매 틱마다 서로의 '입력(7비트)'만 주고받는다. (캐릭터 위치 같은 상태는 안 보냄)
+- 상대 입력이 도착해야 다음 틱으로 넘어간다 (락스텝).
+- 방코드 6자리 = 공개 브로커의 토픽 이름. 내 서버는 없다.
+"""
+import os
+import time
+import random
+import struct
+import threading
+import queue
+import zlib
+
+import pygame
+
+# 공개 무료 MQTT 브로커 (방코드 첫 자리로 어느 브로커인지 정해짐: 0-3, 4-6, 7-9)
+BROKERS = [
+    ("broker.emqx.io", 1883),
+    ("broker.hivemq.com", 1883),
+    ("test.mosquitto.org", 1883),
+]
+TOPIC_ROOT = "yjbs1"
+BUILD = 42                  # 새 빌드마다 올림: 빌드 번호가 다르면 같은 방에 못 들어간다 (구버전 차단)
+HOST_ID = "h00000000"       # 모든 id 는 9글자 고정 (UDP 패킷 헤더/ S 메시지 목록에서 사용)
+TICK_HZ = 60
+DT = 1.0 / TICK_HZ
+
+# 입력 비트
+B_UP, B_DOWN, B_LEFT, B_RIGHT, B_BLINK, B_Q, B_E = 1, 2, 4, 8, 16, 32, 64
+
+
+def broker_index_for_code(code):
+    d = int(code[0])
+    return 0 if d <= 3 else (1 if d <= 6 else 2)
+
+
+# ----------------------------------------------------------------------------
+# 전송 계층: 모든 참가자가 자기 토픽(root/code/<id>)에 발행, root/code/+ 를 구독 (풀메시)
+# ----------------------------------------------------------------------------
+def probe_brokers(timeout=1.0):
+    """각 공개 브로커까지 TCP 접속 시간을 동시에 재서 빠른 순서의 인덱스 목록을 돌려준다."""
+    import socket
+    res = {}
+
+    def work(i):
+        host, port = BROKERS[i]
+        t0 = time.time()
+        try:
+            s = socket.create_connection((host, port), timeout=timeout)
+            s.close()
+            res[i] = time.time() - t0
+        except Exception:
+            res[i] = 99.0
+    th = [threading.Thread(target=work, args=(i,), daemon=True) for i in range(len(BROKERS))]
+    for t in th:
+        t.start()
+    for t in th:
+        t.join(timeout + 0.3)
+    return sorted(range(len(BROKERS)), key=lambda i: res.get(i, 99.0)), res
+
+
+STUN_SERVERS = [("stun.l.google.com", 19302), ("stun.cloudflare.com", 3478), ("stun1.l.google.com", 19302)]
+
+
+def _stun_query(sock, server, timeout=1.0):
+    """STUN Binding 요청으로 이 UDP 소켓의 공인 (ip, port) 를 알아낸다. 실패 시 None."""
+    import socket
+    tid = os.urandom(12)
+    req = struct.pack(">HHI", 0x0001, 0, 0x2112A442) + tid
+    try:
+        addr = socket.gethostbyname(server[0])
+        sock.sendto(req, (addr, server[1]))
+        sock.settimeout(timeout)
+        while True:
+            data, _a = sock.recvfrom(2048)
+            if len(data) >= 20 and data[8:20] == tid and data[0:2] == b"\x01\x01":
+                i = 20
+                while i + 4 <= len(data):
+                    t, l = struct.unpack(">HH", data[i:i + 4])
+                    v = data[i + 4:i + 4 + l]
+                    if t == 0x0020 and l >= 8 and v[1] == 1:      # XOR-MAPPED-ADDRESS (IPv4)
+                        port = struct.unpack(">H", v[2:4])[0] ^ 0x2112
+                        ip = bytes(b ^ m for b, m in zip(v[4:8], b"\x21\x12\xa4\x42"))
+                        return ".".join(str(x) for x in ip), port
+                    if t == 0x0001 and l >= 8 and v[1] == 1:      # MAPPED-ADDRESS
+                        return ".".join(str(x) for x in v[4:8]), struct.unpack(">H", v[2:4])[0]
+                    i += 4 + ((l + 3) & ~3)
+                return None
+    except Exception:
+        return None
+    finally:
+        try:
+            sock.settimeout(None)
+        except Exception:
+            pass
+
+
+class MqttTransport:
+    echoes = True      # 핑(P)은 네트워크 스레드에서 즉시 되돌려줌 -> 프레임이 느려도 핑이 안 부풀음
+
+    def __init__(self, host, port, code, my_id):
+        self.host, self.port, self.code, self.my_id = host, port, code, my_id
+        self.q = queue.Queue()
+        self.connected = threading.Event()
+        self.client = None
+        self.base = "%s/%s/" % (TOPIC_ROOT, code)
+        self.t_out = self.base + my_id
+        # ---- UDP 직접연결(P2P) 상태 ----
+        self.usock = None
+        self.my_cands = []
+        self.peers = {}          # sid -> {"cands": [...], "addr": None, "last": 0.0}
+        self.p2p_on = False
+        self._stop = False
+
+    def connect(self, timeout=7.0, patient=False):
+        """1883 평문 → 실패하면 8883 TLS(통신사가 1883을 막는 경우 대비) 순서로 시도. 각 시도에서 재시도도 함."""
+        # 방장(patient=False): 안 붙으면 바로 다음 서버로 넘어가도록 짧게. 참가자는 서버를 못 바꾸니 조금 더 끈질기게.
+        plan = [(self.port, False, 3.0), (8883, True, 4.0), (self.port, False, 6.0)] if patient else [(self.port, False, 2.2), (8883, True, 2.6)]
+        self._last_err = ""
+        for port, tls, to in plan:
+            self._use_port, self._use_tls = port, tls
+            if self._connect_once(to):
+                return True
+        return False
+
+    def _connect_once(self, timeout=7.0):
+        self.connected.clear()
+        self._stop = False
+        try:
+            import paho.mqtt.client as mqtt
+        except Exception:
+            return False
+        cid = "yjbs-%s-%08x" % (self.my_id, random.getrandbits(32))
+        try:
+            c = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=cid, protocol=mqtt.MQTTv311)
+        except AttributeError:
+            c = mqtt.Client(client_id=cid, protocol=mqtt.MQTTv311)
+
+        def on_connect(client, userdata, flags, rc, *a):
+            ok = (rc == 0) or (hasattr(rc, "is_failure") and not rc.is_failure)
+            if ok:
+                try:                                  # Nagle 끄기: 작은 패킷이 40~200ms 묶여 튀는 핑의 주범
+                    import socket as _sk
+                    client.socket().setsockopt(_sk.IPPROTO_TCP, _sk.TCP_NODELAY, 1)
+                except Exception:
+                    pass
+                client.subscribe(self.base + "+", qos=1)
+                self.connected.set()
+
+        def on_message(client, userdata, msg):
+            sid = msg.topic.rsplit("/", 1)[-1]
+            if sid == self.my_id:
+                return
+            pl = bytes(msg.payload)
+            if pl[:1] == b"U":
+                self._on_cands(sid, pl[1:])
+                return
+            if pl[:1] == b"P":
+                try:
+                    client.publish(self.t_out, b"O" + pl[1:], qos=0)
+                except Exception:
+                    pass
+                return
+            self.q.put((sid, pl))
+
+        c.on_connect = on_connect
+        c.on_message = on_message
+        c.reconnect_delay_set(1, 4)
+        try:
+            if getattr(self, "_use_tls", False):
+                import ssl
+                c.tls_set(cert_reqs=ssl.CERT_NONE)
+                c.tls_insecure_set(True)
+            c.connect_async(self.host, getattr(self, "_use_port", self.port), keepalive=15)
+            c.loop_start()
+        except Exception:
+            return False
+        self.client = c
+        if not self.connected.wait(timeout):
+            self.close()
+            return False
+        if os.environ.get("BS_NO_P2P") != "1":
+            self.start_p2p()
+        return True
+
+    # ---------------- UDP P2P ----------------
+    def start_p2p(self):
+        import socket
+        try:
+            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            s.bind(("0.0.0.0", 0))
+            try:
+                s.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 1 << 20)
+                s.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 1 << 20)
+                s.setsockopt(socket.IPPROTO_IP, socket.IP_TOS, 0xB8)   # 게임 패킷 우선순위
+            except Exception:
+                pass
+        except Exception:
+            return
+        self.usock = s
+        self.p2p_on = True
+        threading.Thread(target=self._p2p_setup, daemon=True).start()
+        threading.Thread(target=self._udp_rx, daemon=True).start()
+        threading.Thread(target=self._udp_punch, daemon=True).start()
+
+    def _local_ip(self):
+        import socket
+        try:
+            t = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            t.connect(("8.8.8.8", 80))
+            ip = t.getsockname()[0]
+            t.close()
+            return ip
+        except Exception:
+            return None
+
+    def _p2p_setup(self):
+        import json
+        import socket
+        port = self.usock.getsockname()[1]
+        lip = self._local_ip()
+        self.my_cands = [[lip, port]] if lip else []
+        self._stun_res = None
+        self._stun_evt = threading.Event()
+        threading.Thread(target=self._stun_job, daemon=True).start()
+        # 후보를 MQTT 로 알린다: 로컬 후보는 즉시, STUN(공인주소) 후보가 생기면 갱신해서 계속 (연결될 때까지)
+        while not self._stop:
+            if self.client is not None and self.my_cands:
+                try:
+                    self.client.publish(self.t_out, b"U" + json.dumps(self.my_cands).encode(), qos=0)
+                except Exception:
+                    pass
+            ok = self.p2p_all_ready()
+            time.sleep(3.0 if ok else 0.7)
+
+    def _stun_job(self):
+        import socket
+        results = []
+        for srv in STUN_SERVERS:
+            try:
+                self._stun_tid = os.urandom(12)
+                self._stun_res = None
+                self._stun_evt.clear()
+                req = struct.pack(">HHI", 0x0001, 0, 0x2112A442) + self._stun_tid
+                self.usock.sendto(req, (socket.gethostbyname(srv[0]), srv[1]))
+            except Exception:
+                continue
+            if self._stun_evt.wait(1.0) and self._stun_res:
+                results.append(self._stun_res)
+                if len(results) >= 2:
+                    break
+        if results:
+            cands = [c for c in self.my_cands if c[0] != results[0][0]]
+            for r in results:
+                if list(r) not in cands:
+                    cands.append(list(r))
+            if len(results) == 2 and results[0][1] != results[1][1]:
+                # 서버마다 포트가 다름 = 대칭 NAT. 다음 매핑 포트를 추정해서 후보에 추가
+                d = results[1][1] - results[0][1]
+                for k in (1, 2):
+                    pp = results[1][1] + d * k
+                    if 1024 < pp < 65536:
+                        cands.append([results[1][0], pp])
+                self.symmetric = True
+            self.my_cands = cands
+
+    def _on_cands(self, sid, body):
+        import json
+        try:
+            c = [tuple(x) for x in json.loads(body.decode())]
+        except Exception:
+            return
+        p = self.peers.setdefault(sid, {"cands": [], "addr": None, "last": 0.0})
+        p["cands"] = c
+
+    def _parse_stun(self, data):
+        if len(data) >= 20 and data[0:2] == b"\x01\x01" and data[8:20] == getattr(self, "_stun_tid", b""):
+            i = 20
+            while i + 4 <= len(data):
+                t, l = struct.unpack(">HH", data[i:i + 4])
+                v = data[i + 4:i + 4 + l]
+                if t == 0x0020 and l >= 8 and v[1] == 1:
+                    port = struct.unpack(">H", v[2:4])[0] ^ 0x2112
+                    ip = bytes(b ^ m for b, m in zip(v[4:8], b"\x21\x12\xa4\x42"))
+                    self._stun_res = (".".join(str(x) for x in ip), port)
+                    self._stun_evt.set()
+                    return True
+                if t == 0x0001 and l >= 8 and v[1] == 1:
+                    self._stun_res = (".".join(str(x) for x in v[4:8]), struct.unpack(">H", v[2:4])[0])
+                    self._stun_evt.set()
+                    return True
+                i += 4 + ((l + 3) & ~3)
+        return False
+
+    def _udp_rx(self):
+        idb = self.my_id.encode()
+        while not self._stop and self.usock is not None:
+            try:
+                data, addr = self.usock.recvfrom(2048)
+            except Exception:
+                if self._stop:
+                    return
+                time.sleep(0.01)
+                continue
+            if data[:1] != b"Y":
+                self._parse_stun(data)
+                continue
+            if len(data) < 1 + 9 + 1:
+                continue
+            sid = data[1:10].decode(errors="ignore")
+            if sid == self.my_id:
+                continue
+            pl = data[10:]
+            p = self.peers.setdefault(sid, {"cands": [], "addr": None, "last": 0.0})
+            p["addr"] = addr
+            p["last"] = time.time()
+            kind = pl[:1]
+            if kind == b"K":                      # 펀칭 패킷: 답장
+                try:
+                    self.usock.sendto(b"Y" + idb + b"K", addr)
+                except Exception:
+                    pass
+                continue
+            if kind == b"P":                      # 핑: 즉시 답장
+                try:
+                    self.usock.sendto(b"Y" + idb + b"O" + pl[1:], addr)
+                except Exception:
+                    pass
+                continue
+            self.q.put((sid, pl))
+
+    def _udp_punch(self):
+        idb = self.my_id.encode()
+        while not self._stop:
+            now = time.time()
+            for sid, p in list(self.peers.items()):
+                fresh = p["addr"] is not None and now - p["last"] < 2.0
+                if not fresh:
+                    pub = [c for c in p["cands"] if not str(c[0]).startswith(("10.", "192.168.", "172."))]
+                    for c in p["cands"]:
+                        try:
+                            self.usock.sendto(b"Y" + idb + b"K", (c[0], int(c[1])))
+                        except Exception:
+                            pass
+                    if len(set(int(c[1]) for c in pub)) > 1:       # 상대가 대칭 NAT 로 보임
+                        sc = p.get("scan", 0)
+                        p["scan"] = (sc + 1) % 6
+                        base = max(int(c[1]) for c in pub)
+                        for off in range(-6 + sc * 8, 2 + sc * 8):
+                            for c in pub[-1:]:
+                                pt = base + off
+                                if 1024 < pt < 65536:
+                                    try:
+                                        self.usock.sendto(b"Y" + idb + b"K", (c[0], pt))
+                                    except Exception:
+                                        pass
+                else:
+                    # 연결 유지(NAT 매핑)용
+                    if now - p.get("ka", 0) > 1.0:
+                        p["ka"] = now
+                        try:
+                            self.usock.sendto(b"Y" + idb + b"K", p["addr"])
+                        except Exception:
+                            pass
+            time.sleep(0.1)
+
+    def p2p_pending(self):
+        """상대가 있는데 아직 UDP 직접연결이 안 된 상태인가 (로비에서 연결을 잠깐 기다릴 때 사용)."""
+        if not self.p2p_on:
+            return False
+        return not self.p2p_all_ready()
+
+    def p2p_all_ready(self):
+        if not self.peers:
+            return False
+        now = time.time()
+        return all(p["addr"] is not None and now - p["last"] < 2.0 for p in self.peers.values())
+
+    def path_name(self):
+        return "직접(P2P)" if self.p2p_on and self.p2p_all_ready() else "릴레이"
+
+    def send(self, payload, reliable=False):
+        if self.p2p_on and self.usock is not None and self.peers:
+            now = time.time()
+            all_fresh = True
+            idb = self.my_id.encode()
+            for sid, p in list(self.peers.items()):
+                if p["addr"] is not None and now - p["last"] < 0.8:
+                    try:
+                        self.usock.sendto(b"Y" + idb + payload, p["addr"])
+                    except Exception:
+                        pass
+                else:
+                    all_fresh = False
+            if all_fresh and not reliable:
+                self._rl = getattr(self, "_rl", 0) + 1
+                if self._rl % 2:          # 4번에 1번은 릴레이로도 보내 P2P가 조용히 죽어도 끊기지 않게 (이중 경로)
+                    return
+        if self.client is None:
+            return
+        try:
+            self.client.publish(self.t_out, payload, qos=1 if reliable else 0)
+        except Exception:
+            pass
+
+    def poll(self):
+        out = []
+        try:
+            while True:
+                out.append(self.q.get_nowait())
+        except queue.Empty:
+            pass
+        return out
+
+    def close(self):
+        self._stop = True
+        u, self.usock = self.usock, None
+        if u is not None:
+            try:
+                u.close()
+            except Exception:
+                pass
+        c, self.client = self.client, None
+        if c is not None:
+            try:
+                c.loop_stop()
+                c.disconnect()
+            except Exception:
+                pass
+
+
+class LoopbackHub:
+    """테스트용: 메모리 안에서 여러 세션을 잇는다. latency(초), loss(0~1)."""
+
+    def __init__(self, latency=0.0, loss=0.0, seed=1):
+        self.boxes = {}
+        self.latency, self.loss = latency, loss
+        self.jitter = float(os.environ.get("BS_JITTER", "0"))
+        self.rng = random.Random(seed)
+
+    def transport(self, my_id):
+        self.boxes[my_id] = []
+        return LoopbackTransport(self, my_id)
+
+
+class LoopbackTransport:
+    echoes = False
+
+    def __init__(self, hub, my_id):
+        self.hub, self.my_id = hub, my_id
+
+    def connect(self, timeout=0):
+        return True
+
+    def send(self, payload, reliable=False):
+        h = self.hub
+        if not reliable and h.rng.random() < h.loss:
+            return
+        for oid, box in h.boxes.items():
+            if oid != self.my_id:
+                box.append((time.time() + h.latency + h.rng.random() * h.jitter, self.my_id, payload))
+
+    def poll(self):
+        box = self.hub.boxes[self.my_id]
+        now = time.time()
+        out, keep = [], []
+        for t, sid, p in box:
+            (out if t <= now else keep).append((t, sid, p))
+        box[:] = keep
+        return [(sid, p) for _, sid, p in out]
+
+    def close(self):
+        pass
+
+
+def make_loopback_pair(latency=0.0, loss=0.0):
+    hub = LoopbackHub(latency, loss)
+    return hub.transport(HOST_ID), hub.transport("g%08x" % 1)
+
+
+# ----------------------------------------------------------------------------
+# 세션 (락스텝, 2~3명)
+# ----------------------------------------------------------------------------
+def delay_for_rtt(rtt_ms):
+    """왕복 지연(ms) -> 입력 지연(틱). 편도 지연 + 여유."""
+    import math
+    return max(2, min(80, int(math.ceil((rtt_ms / 2.0 + 4.0) / (1000.0 / TICK_HZ)))))
+
+
+class Session:
+    def __init__(self, transport, my_id, code="", n=2, host=False, seed=None):
+        self.tr = transport
+        self.my_id = my_id
+        self.host = host
+        self.pid = 0 if host else None
+        self.n = n
+        self.code = code
+        self.seed = seed if seed is not None else random.getrandbits(32)
+        self.D = 6
+        self.ids = {my_id: 0} if host else {}      # 상대 id -> pid
+        self.tick = 0
+        self.local = {}
+        self.remote = {}
+        self.sent_upto = -1
+        self.hashes = {}
+        self.peer_hashes = {}
+        self.desync_at = None
+        self.started = False
+        self.closed_reason = None
+        self.last_rx = time.time()
+        self.rtts = {}
+        self.rtt_samples = {}
+        self.acc = 0.0
+        self.last_t = None
+        self.stall_since = None
+        self.next_ping = 0.0
+        self.last_ctrl = 0.0
+        self.over_ticks = 0
+        self.last_resend = 0.0
+        self.guests = []                            # (방장) 입장 순서의 id
+        self.acked = set()
+        self.measure_t0 = None
+        self.ready = False
+        self.last_draw = 0.0
+        self.wait_t0 = None
+        # ---- 방(대기실) 상태 ----
+        self.title = "유준의 방"
+        self.comp = 0              # 0 = 1대1 랜덤, 1 = 경쟁전(픽/밴)
+        self.ver = 0               # 방 설정이 바뀔 때마다 +1 (참가자 준비가 풀림)
+        self.my_ready = False
+        self.host_ready = False
+        self.guest_ready = {}      # sid -> bool (방장 기준)
+        self.guest_seen = {}
+        self.go = False
+        self.last_m = 0.0
+        self.m_dirty = True
+        self.got_m = False
+        self.m_rx = 0.0
+        self.extra = []            # 픽/밴·로드아웃 등 부가 메시지 큐 (kind, body)
+        self.epoch = 0             # 판(리겜)마다 +1 — 지난 판의 늦은 패킷을 버리기 위함
+        self.rounds = 0
+        self.rematch_ok = False
+        self.chat = []             # (pid, text, ts) — 대기실 채팅
+        self.pins = []             # (pid, pin_id, ts) — 인게임 핀(감정표현)
+        self.last_pin = 0.0
+        self.pendD = None          # (적용 틱, 새 D)
+        self.rtt_hist = {}         # sid -> 최근 핑 표본
+        self.stall_marks = []
+        self.last_dchg = 0.0
+        self.last_adapt = 0.0
+
+    def my_pid(self):
+        return 0 if self.host else (self.pid if self.pid is not None else 1)
+
+    PIN_CD = 2.5      # 핀 쿨타임(초)
+    CHAT_CD = 0.8     # 채팅 쿨타임(초)
+
+    def _next_seq(self):
+        self.tx_seq = (getattr(self, "tx_seq", 0) + 1) & 0xFFFF
+        return struct.pack("<H", self.tx_seq)
+
+    def _fresh(self, sid, body):
+        """같은 메시지가 P2P와 릴레이로 두 번 오면 한 번만 받는다. 반환: 번호 뗀 본문 or None"""
+        if len(body) < 2:
+            return None
+        seq = struct.unpack("<H", body[:2])[0]
+        seen = self.__dict__.setdefault("rx_seen", {}).setdefault(sid, [])
+        if seq in seen:
+            return None
+        seen.append(seq)
+        if len(seen) > 64:
+            del seen[0]
+        return body[2:]
+
+    def chat_cooldown(self):
+        return max(0.0, self.CHAT_CD - (time.time() - getattr(self, "last_chat", 0.0)))
+
+    def pin_cooldown(self):
+        return max(0.0, self.PIN_CD - (time.time() - self.last_pin))
+
+    def send_chat(self, text):
+        text = " ".join(text.split())[:60]
+        if not text:
+            return False
+        now = time.time()
+        if now - getattr(self, "last_chat", 0.0) < self.CHAT_CD:
+            return False
+        self.last_chat = now
+        self.chat.append((self.my_pid(), text, now))
+        self.chat = self.chat[-40:]
+        pl = self._next_seq() + text.encode("utf-8")
+        self._tx(b"T", pl, True)
+        # 한 번 더(0.4초 뒤) 보내서 유실 대비 — 받는 쪽이 번호로 중복 제거
+        self.__dict__.setdefault("resend", []).append((now + 0.4, b"T", pl))
+        return True
+
+    def send_pin(self, i):
+        now = time.time()
+        if now - self.last_pin < self.PIN_CD or not (0 <= i < len(PINS)):
+            return False
+        self.last_pin = now
+        self.pins.append((self.my_pid(), i, now))
+        self.pins = self.pins[-12:]
+        pl = self._next_seq() + bytes([i])
+        self._tx(b"E", pl, True)
+        self.__dict__.setdefault("resend", []).append((now + 0.4, b"E", pl))
+        return True
+
+    def flush_resend(self):
+        rs = self.__dict__.get("resend")
+        if not rs:
+            return
+        now = time.time()
+        keep = []
+        for t, k, pl in rs:
+            if now >= t:
+                self._tx(k, pl, True)
+            else:
+                keep.append((t, k, pl))
+        self.resend = keep
+
+    def kick_guest(self):
+        """(방장) 참가자 추방"""
+        for g in list(self.guests):
+            self._tx(b"X", b"", True)
+            self.guests.remove(g)
+            self.guest_ready.pop(g, None)
+            self.guest_seen.pop(g, None)
+        self.ids = {HOST_ID: 0}
+        self.host_ready = False
+        self.ver += 1
+        self.m_dirty = True
+
+    def reset_for_rematch(self):
+        """판이 끝난 뒤 같은 방(대기실)으로 돌아간다. 연결은 그대로 유지."""
+        now = time.time()
+        self.rounds += 1
+        self.started = False
+        self.go = False
+        self.tick = 0
+        self.local, self.remote = {}, {}
+        self.sent_upto = -1
+        self.hashes, self.peer_hashes = {}, {}
+        self.desync_at = None
+        self.snap_hist, self.host_snaps = {}, {}
+        self._cmp_done = set()
+        self._bad = 0
+        self.closed_reason = None
+        self.acc, self.last_t, self.stall_since = 0.0, None, None
+        self.over_ticks = 0
+        self.acked = set()
+        self.measure_t0 = None
+        self.wait_t0 = None
+        self.ready = False
+        self.pendD = None
+        self.stall_marks = []
+        self.rtt_samples = {}
+        self.extra = []
+        self.my_ready = False
+        self.host_ready = False
+        self.guest_ready = {}
+        self.last_rx = now
+        self.m_rx = now
+        self.m_dirty = True
+        self.epoch = (self.epoch + 1) & 255
+        self.pins = []
+        if self.host:
+            self.seed = random.SystemRandom().getrandbits(32)
+            self.ver += 1
+            for g in self.guests:
+                self.guest_seen[g] = now
+        else:
+            self.ids = {}
+            self.pid = None
+
+    @property
+    def role(self):
+        return "h" if self.host else "g"
+
+    @property
+    def rtt(self):
+        v = [x for x in self.rtts.values() if x is not None]
+        return max(v) if v else None
+
+    # ---- 송신 ----
+    def _tx(self, kind, body=b"", reliable=False):
+        self.tr.send(kind + body, reliable)
+
+    def send_inputs(self, k, window=16):
+        n = min(window, k + 1)
+        bits = bytes(self.local.get(k - n + 1 + i, 0) for i in range(n))
+        self._tx(b"I", bytes([self.epoch & 255]) + struct.pack("<IB", k, n) + bits)
+
+    # ---- 수신 ----
+    def pump(self):
+        self.flush_resend()
+        for sid, raw in self.tr.poll():
+            if not raw:
+                continue
+            self.last_rx = time.time()
+            try:
+                self._on(sid, raw[:1], raw[1:])
+            except Exception:
+                pass
+
+    def _on(self, sid, kind, body):
+        if kind == b"J" and self.host:
+            if sid not in self.guests and not self.started and len(self.guests) < self.n - 1:
+                self.guests.append(sid)
+                self.ids[sid] = len(self.guests)
+                self.m_dirty = True
+            if sid in self.guests:
+                self.guest_seen[sid] = time.time()
+                if len(body) >= 2:
+                    self.guest_ready[sid] = bool(body[0]) and body[1] == (self.ver & 255)
+        elif kind == b"M" and not self.host and not self.started:
+            if len(body) >= 4:
+                comp, ver, hr, ng = body[0], body[1], body[2], body[3]
+                if ver != self.ver or comp != self.comp:
+                    self.my_ready = False
+                self.comp, self.ver, self.host_ready = comp, ver, bool(hr)
+                self.title = body[4:].decode("utf-8", "ignore")[:24]
+                self.got_m = True
+                self.m_rx = time.time()
+        elif kind == b"T":
+            who = 0 if sid == HOST_ID else self.ids.get(sid, 1)
+            body = self._fresh(sid, body)
+            txt = body.decode("utf-8", "ignore")[:60] if body is not None else ""
+            if txt:
+                self.chat.append((who, txt, time.time()))
+                self.chat = self.chat[-40:]
+        elif kind == b"V" and len(body) >= 2:
+            theirs = struct.unpack("<H", body[:2])[0]
+            self.__dict__.setdefault("peer_build", {})[sid] = theirs
+            if theirs != BUILD and self.closed_reason is None and not self.started:
+                self.closed_reason = "버전이 달라요 (내 v%d / 상대 v%d) — %s 쪽을 최신 버전으로 업데이트하세요" % (
+                    BUILD, theirs, "내" if theirs > BUILD else "상대")
+        elif kind == b"R" and len(body) >= 2:
+            self.opp_rating = struct.unpack("<H", body[:2])[0]
+        elif kind == b"E" and body:
+            who = 0 if sid == HOST_ID else self.ids.get(sid, 1)
+            body = self._fresh(sid, body)
+            nowp = time.time()
+            lastp = self.__dict__.setdefault("rx_pin_t", {})
+            if body and nowp - lastp.get(sid, 0.0) < 1.2:      # 도배 방지: 상대가 쿨타임을 무시해도 받는 쪽에서 막음
+                body = None
+            if body:
+                lastp[sid] = nowp
+            if body and body[0] < len(PINS):
+                self.pins.append((who, body[0], time.time()))
+                self.pins = self.pins[-12:]
+        elif kind in (b"B", b"L", b"K"):
+            self.extra.append((kind, body))
+        elif kind == b"S" and not self.host and not self.started:
+            seed, d, n = struct.unpack("<IBB", body[:6])
+            lst = [body[6 + 9 * i: 15 + 9 * i].decode() for i in range(n - 1)]
+            if self.my_id not in lst:
+                return                       # 방이 꽉 참 / 내 자리 없음
+            if len(body) > 6 + 9 * (n - 1):
+                self.comp = body[6 + 9 * (n - 1)]
+            if len(body) > 7 + 9 * (n - 1):
+                self.epoch = body[7 + 9 * (n - 1)]
+            self.seed, self.D, self.n = seed, d, n
+            self.pid = lst.index(self.my_id) + 1
+            self.ids = {HOST_ID: 0}
+            for i, g in enumerate(lst):
+                if g != self.my_id:
+                    self.ids[g] = i + 1
+            self._tx(b"A", struct.pack("<B", self.pid), True)
+            self._begin()
+        elif kind == b"A" and self.host:
+            self.acked.add(sid)
+            if len(self.acked) >= self.n - 1:
+                self._begin()
+        elif kind == b"I":
+            p = self.ids.get(sid)
+            if p is None or not body or body[0] != (self.epoch & 255):
+                return
+            body = body[1:]
+            k, n = struct.unpack("<IB", body[:5])
+            arr = body[5:5 + n]
+            rem = self.remote.setdefault(p, {})
+            for i, b in enumerate(arr):
+                t = k - n + 1 + i
+                if t >= 0 and t not in rem:
+                    rem[t] = b
+        elif kind == b"Z" and not self.host:
+            if len(body) >= 6 and body[0] == (self.epoch & 255):
+                T, n = struct.unpack("<IB", body[1:6])
+                recs = []
+                for i in range(n):
+                    o = 6 + i * 49
+                    if o + 49 > len(body):
+                        recs = None
+                        break
+                    x, y, h, vx, vy, _z, a = struct.unpack("<ddddddB", body[o:o + 49])
+                    recs.append((x, y, h, bool(a), vx, vy))
+                if recs is not None:
+                    self.__dict__.setdefault("host_snaps", {})[T] = recs
+        elif kind == b"C":
+            p = self.ids.get(sid)
+            if p is None or not body or body[0] != (self.epoch & 255):
+                return
+            t, h = struct.unpack("<II", body[1:9])
+            self.peer_hashes.setdefault(p, {})[t] = h
+            self._cmp_hash(t)
+        elif kind == b"P":
+            self._tx(b"O", body)             # (MQTT 는 전송 계층이 즉시 처리)
+        elif kind == b"O":
+            (t0,) = struct.unpack("<d", body[:8])
+            r = (time.time() - t0) * 1000.0
+            old = self.rtts.get(sid)
+            self.rtts[sid] = r if old is None else old * 0.8 + r * 0.2
+            self.rtt_samples.setdefault(sid, []).append(r)
+            h = self.rtt_hist.setdefault(sid, [])
+            h.append(r)
+            if len(h) > 48:
+                del h[0]
+        elif kind == b"X" and not self.host:
+            self.closed_reason = "방장이 추방했어요"
+        elif kind == b"D" and not self.host:
+            t, nd = struct.unpack("<IB", body[:5])
+            if t > self.tick:
+                self.pendD = (t, nd)
+        elif kind == b"Q":
+            if self.host and not self.started:
+                if sid in self.guests:       # 대기실에서 참가자가 나감
+                    self.guests.remove(sid)
+                    self.ids = {HOST_ID: 0}
+                    for i, g in enumerate(self.guests):
+                        self.ids[g] = i + 1
+                    self.guest_ready.pop(sid, None)
+                    self.guest_seen.pop(sid, None)
+                    self.m_dirty = True
+            else:
+                self.closed_reason = "방장이 방을 닫았어요" if (not self.host and not self.started) else "상대가 방을 나갔어요"
+
+    def _begin(self):
+        if self.started:
+            return
+        self.started = True
+        for t in range(self.D):
+            self.local[t] = 0
+            for p in range(self.n):
+                if p != self.pid:
+                    self.remote.setdefault(p, {})[t] = 0
+        self.last_rx = time.time()
+
+    # ---- 로비 단계 ----
+    def lobby_tick(self):
+        """방 참가/생성 핸드셰이크 진행. started 되면 True."""
+        self.pump()
+        now = time.time()
+        if not self.started and now - getattr(self, "last_v", 0.0) > 1.0:
+            self.last_v = now
+            self._tx(b"V", struct.pack("<H", BUILD))
+        if self.host and not self.started and self.guests and self.closed_reason is None:
+            pb = self.__dict__.setdefault("peer_build", {})
+            fs = self.__dict__.setdefault("guest_first", {})
+            for g in list(self.guests):
+                t0 = fs.setdefault(g, now)
+                if g not in pb and now - t0 > 4.0:          # V 를 안 보내는 건 구버전 앱
+                    self.kick_guest()
+                    self.kick_note = "구버전 참가자를 내보냈어요 (최신 버전이 필요해요)"
+                    fs.pop(g, None)
+                    break
+        if self.host and not self.started:
+            # 대기실: 설정 방송 + 참가자 생존 확인
+            for g in list(self.guests):
+                if now - self.guest_seen.get(g, now) > 5.0:
+                    self.guests.remove(g)
+                    self.guest_ready.pop(g, None)
+                    self.guest_seen.pop(g, None)
+                    self.ids = {HOST_ID: 0}
+                    for i, gg in enumerate(self.guests):
+                        self.ids[gg] = i + 1
+                    self.m_dirty = True
+            if not self.go and now - self.last_m > 1.0 or self.m_dirty:
+                self.last_m = now
+                body = bytes([self.comp, self.ver & 255, 1 if self.host_ready else 0, len(self.guests)]) + self.title.encode("utf-8")[:60]
+                self._tx(b"M", body, self.m_dirty)
+                self.m_dirty = False
+            if not self.go and self.host_ready and len(self.guests) >= self.n - 1 and \
+                    all(self.guest_ready.get(g) for g in self.guests):
+                self.go = True
+        if self.host and not self.started and self.go:
+            if len(self.guests) >= self.n - 1:
+                # 모두 입장: 핑을 재서 입력 지연(D)을 정한다
+                if self.wait_t0 is None:
+                    self.wait_t0 = now
+                pend = getattr(self.tr, "p2p_pending", lambda: False)()
+                if pend and now - self.wait_t0 < 5.0:
+                    return self.started          # UDP 직접연결 시도 중 (최대 5초)
+                if self.measure_t0 is None:
+                    self.measure_t0 = now
+                    self.next_ping = 0.0
+                if not self.ready:
+                    if now >= self.next_ping:
+                        self.next_ping = now + 0.12
+                        self._tx(b"P", struct.pack("<d", now))
+                    enough = all(len(self.rtt_samples.get(g, [])) >= 6 for g in self.guests)
+                    if enough or (now - self.measure_t0 > 2.5 and any(self.rtt_samples.get(g) for g in self.guests)) or now - self.measure_t0 > 6.0:
+                        worst = 0.0
+                        for g in self.guests:
+                            sm = sorted(self.rtt_samples.get(g, [120.0]))
+                            worst = max(worst, sm[int(len(sm) * 0.75)] if sm else 120.0)
+                        self.D = delay_for_rtt(worst)
+                        self.ready = True
+                elif now - self.last_ctrl > 0.5:
+                    self.last_ctrl = now
+                    body = struct.pack("<IBB", self.seed, self.D, self.n) + b"".join(g.encode() for g in self.guests) + bytes([self.comp, self.epoch & 255])
+                    self._tx(b"S", body, True)
+        elif not self.host and not self.started:
+            if now - self.last_ctrl > 0.6:
+                self.last_ctrl = now
+                self._tx(b"J", bytes([1 if self.my_ready else 0, self.ver & 255]), False)
+            if self.got_m and now - self.m_rx > 8.0:
+                self.closed_reason = "방장 연결이 끊겼어요"
+        return self.started
+
+    def close(self, notify=True):
+        if notify and self.started and self.closed_reason is None:
+            try:
+                self._tx(b"Q", b"", True)
+            except Exception:
+                pass
+            time.sleep(0.05)
+        self.tr.close()
+
+    # ---- 틱 진행 ----
+    def can_step(self):
+        t = self.tick
+        if t not in self.local:
+            return False
+        for p in range(self.n):
+            if p != self.pid and t not in self.remote.get(p, {}):
+                return False
+        return True
+
+    def _apply_D(self):
+        T, nd = self.pendD
+        self.pendD = None
+        if nd > self.D:
+            if self.sent_upto < T + self.D - 1:
+                self.send_inputs(T + self.D - 1, 24)
+                self.sent_upto = T + self.D - 1
+            for t in range(T + self.D, T + nd):
+                self.local.setdefault(t, 0)
+                for p in range(self.n):
+                    if p != self.pid:
+                        self.remote.setdefault(p, {}).setdefault(t, 0)
+        self.D = nd
+
+    def adapt(self, stalled_now):
+        """(방장) 진행 중에도 핑 변동을 보고 입력 지연 D 를 조절한다. 양쪽이 같은 틱에 같이 바꾼다."""
+        now = time.time()
+        if stalled_now and self.stall_since is not None and now - self.stall_since > 0.15:
+            if not self.stall_marks or now - self.stall_marks[-1] > 0.8:
+                self.stall_marks.append(now)
+        self.stall_marks = [x for x in self.stall_marks if now - x < 6.0]
+        if not self.host or not self.started or self.pendD is not None or now - self.last_adapt < 0.5:
+            return
+        self.last_adapt = now
+        worst = 0.0
+        for g in self.guests:
+            h = sorted(self.rtt_hist.get(g, []))
+            if len(h) >= 6:
+                worst = max(worst, h[int(len(h) * 0.5)])
+        if worst <= 0:
+            return
+        base = delay_for_rtt(worst)
+        tgt = base
+        if len(self.stall_marks) >= 3:      # 드문 튐 한두 번엔 지연을 올리지 않는다
+            tgt = max(tgt, min(self.D + 1, base + 3))      # 끊김이 반복돼도 핑 기준 +7틱(약 120ms) 이상은 안 키움
+        tgt = max(2, min(60, tgt))
+        recent_stall = any(now - x < 2.5 for x in self.stall_marks)
+        up = tgt > self.D and (now - self.last_dchg > 2.5)
+        down = tgt <= self.D - 2 and (now - self.last_dchg > 2.0) and not recent_stall
+        if up or down:
+            self.last_dchg = now
+            T = self.tick + 150
+            self.pendD = (T, tgt)
+            self._tx(b"D", struct.pack("<IB", T, tgt), True)
+
+    def advance(self, local_bits_now):
+        if self.pendD is not None and self.tick >= self.pendD[0]:
+            self._apply_D()
+        tgt = self.tick + self.D
+        if tgt not in self.local:
+            self.local[tgt] = local_bits_now
+        if tgt > self.sent_upto:
+            self.send_inputs(tgt)
+            self.sent_upto = tgt
+        return self.can_step()
+
+    def bits_for_tick(self):
+        t = self.tick
+        out = []
+        for p in range(self.n):
+            out.append(self.local[t] if p == self.pid else self.remote[p][t])
+        return out
+
+    def _cmp_hash(self, t):
+        """내 해시와 상대 해시를 비교. 같은 틱은 한 번만 판정하고, 연속 3번 어긋나야 desync 로 본다."""
+        mine = self.hashes.get(t)
+        if mine is None:
+            return
+        done = self.__dict__.setdefault("_cmp_done", set())
+        for p, d in self.peer_hashes.items():
+            ph = d.get(t)
+            if ph is None or (t, p) in done:
+                continue
+            done.add((t, p))
+            if len(done) > 200:
+                for x in sorted(done)[:100]:
+                    done.discard(x)
+            if ph != mine:
+                self._bad = getattr(self, "_bad", 0) + 1
+                self.bad_total = getattr(self, "bad_total", 0) + 1
+                if self._bad >= 3 and self.desync_at is None:
+                    self.desync_at = t
+            else:
+                self._bad = 0
+
+    # ---- 방장 기준 상태 보정 (0.5초마다): 기기마다 소수점 계산이 달라 생기는 미세한 어긋남을 계속 맞춘다 ----
+    def _snap(self, world):
+        out = []
+        for p in world.players:
+            v = getattr(p, "vel", None)
+            out.append((float(p.pos.x), float(p.pos.y), float(p.hp), bool(p.alive), float(getattr(v, "x", 0.0)), float(getattr(v, "y", 0.0))))
+        return out
+
+    def _fix_from_host(self, world):
+        if os.environ.get("BS_NOFIX") == "1":
+            return
+        pend = self.__dict__.get("host_snaps")
+        if not pend:
+            return
+        hist = self.__dict__.get("snap_hist", {})
+        for T in sorted(pend):
+            mine = hist.get(T)
+            if mine is None:
+                if T < self.tick - 600:
+                    del pend[T]
+                continue
+            theirs = pend.pop(T)
+            if len(theirs) != len(mine) or len(world.players) != len(mine):
+                continue
+            n_fix = 0
+            deltas = []
+            for p, (mx, my, mh, ma, mvx, mvy), (hx, hy, hh, ha, hvx, hvy) in zip(world.players, mine, theirs):
+                if ma != ha or not p.alive or not ma:
+                    deltas.append((0.0, 0.0, 0.0, 0.0, 0.0))
+                    continue
+                dx, dy, dh = hx - mx, hy - my, hh - mh
+                deltas.append((dx, dy, dh, hvx - mvx, hvy - mvy))
+                v = getattr(p, "vel", None)
+                if v is not None and (abs(hvx - mvx) > 1e-6 or abs(hvy - mvy) > 1e-6):
+                    try:
+                        v.x += hvx - mvx
+                        v.y += hvy - mvy
+                        n_fix += 1
+                    except Exception:
+                        pass
+                if abs(dx) > 1e-4 or abs(dy) > 1e-4:
+                    p.pos.x += dx
+                    p.pos.y += dy
+                    n_fix += 1
+                if abs(dh) > 1e-3:
+                    p.hp = max(0.0, min(getattr(p, "max_hp", p.hp + dh), p.hp + dh))
+                    n_fix += 1
+            if n_fix:
+                self.fixes = getattr(self, "fixes", 0) + n_fix
+                for k in [k for k in hist if k > T]:      # 보정 이후 기록에도 같은 만큼 반영
+                    hist[k] = [(x + d[0], y + d[1], h + d[2], a, vx + d[3], vy + d[4]) for (x, y, h, a, vx, vy), d in zip(hist[k], deltas)]
+                self.last_fix_t = time.time()
+        return
+
+    def finish_tick(self, world):
+        t = self.tick
+        if t % 10 == 0 and t > 0:           # 6번/초 호스트 기준 보정
+            rec = self._snap(world)
+            hist = self.__dict__.setdefault("snap_hist", {})
+            hist[t] = rec
+            for k in [k for k in hist if k < t - 900]:
+                hist.pop(k, None)
+            if self.host:
+                pl = bytes([self.epoch & 255]) + struct.pack("<IB", t, len(rec)) + b"".join(
+                    struct.pack("<ddddddB", x, y, h, vx, vy, 0.0, 1 if a else 0) for x, y, h, a, vx, vy in rec)
+                self._tx(b"Z", pl)
+            else:
+                self._fix_from_host(world)
+        self.local.pop(t - 40, None)
+        for p in self.remote:
+            self.remote[p].pop(t - 40, None)
+        if t % 60 == 59:
+            h = state_hash(world)
+            self.hashes[t] = h
+            self._tx(b"C", bytes([self.epoch & 255]) + struct.pack("<II", t, h))
+            self._cmp_hash(t)
+            for old in [x for x in self.hashes if x < t - 600]:
+                self.hashes.pop(old, None)
+                for d in self.peer_hashes.values():
+                    d.pop(old, None)
+        self.tick += 1
+
+
+def state_hash(world):
+    sig = []
+    for p in world.players:
+        sig.append((int(round(p.pos.x / 3.0)), int(round(p.pos.y / 3.0)), int(round(p.hp / 4.0)), bool(p.alive)))  # 기기별 부동소수 오차에 둔감하게
+    sig.append(int(world.time * 1000))
+    sig.append(len(world.bullets))
+    return zlib.crc32(repr(sig).encode()) & 0xFFFFFFFF
+
+
+# ----------------------------------------------------------------------------
+# 입력 (키 상태로 변환)
+# ----------------------------------------------------------------------------
+class _VKeys:
+    def __init__(self, s):
+        self.s = s
+
+    def __getitem__(self, k):
+        return k in self.s
+
+
+def keys_from_bits(world, bits_list):
+    kc = getattr(world, "key_config", {}) or {}
+    K = pygame
+    table = [
+        ("p1", (K.K_w, K.K_s, K.K_a, K.K_d), (K.K_f, K.K_q, K.K_e)),
+        ("p2", (K.K_UP, K.K_DOWN, K.K_LEFT, K.K_RIGHT), (K.K_DELETE, K.K_PAGEUP, K.K_PAGEDOWN)),
+        ("p3", (K.K_g, K.K_b, K.K_v, K.K_n), (K.K_l, K.K_m, K.K_k)),
+    ]
+    s = set()
+    for bits, (name, (u, d, l, r), dflt) in zip(bits_list, table):
+        cfg = kc.get(name, {})
+        if bits & B_UP: s.add(u)
+        if bits & B_DOWN: s.add(d)
+        if bits & B_LEFT: s.add(l)
+        if bits & B_RIGHT: s.add(r)
+        if bits & B_BLINK: s.add(cfg.get("blink", dflt[0]))
+        if bits & B_Q: s.add(cfg.get("skill_q", dflt[1]))
+        if bits & B_E: s.add(cfg.get("skill_e", dflt[2]))
+    return _VKeys(s)
+
+
+def local_bits():
+    try:
+        import touchui
+        return touchui.get_local_bits()
+    except Exception:
+        return 0
+
+
+# ----------------------------------------------------------------------------
+# 한 프레임 실행 (brawl.py 매치 루프에서 호출)
+# ----------------------------------------------------------------------------
+def step_world(sess, world):
+    """세션이 허락한 만큼 한 틱 시뮬레이션."""
+    bl = sess.bits_for_tick()
+    orig = pygame.key.get_pressed
+    pygame.key.get_pressed = lambda: keys_from_bits(world, bl)
+    try:
+        world.fps = float(TICK_HZ)
+        world.update(DT)
+    finally:
+        pygame.key.get_pressed = orig
+    sess.finish_tick(world)
+
+
+def run_frame(sess, world, screen, font, clock):
+    """반환: 'run' | 'leave'"""
+    now = time.perf_counter()
+    if sess.last_t is None:
+        sess.last_t = now
+    elapsed = min(0.25, now - sess.last_t)
+    sess.last_t = now
+    sess.acc += elapsed * TICK_HZ
+
+    if getattr(world, "cam_control", None) is None:
+        world.cam_control = ("wasd", "arrows", "gvbn")[min(sess.pid or 0, 2)]
+    for ev in pygame.event.get():
+        if ev.type == pygame.QUIT:
+            sess.close()
+            return "leave"
+        if ev.type == pygame.KEYDOWN and ev.key in (pygame.K_ESCAPE, pygame.K_BACKSPACE):
+            sess.close()
+            return "leave"
+        pin_handle(sess, ev, screen.get_width())
+
+    sess.pump()
+    t_now = time.time()
+    if t_now - getattr(sess, "last_rr", 0.0) > 1.5 and sess.n == 2:
+        sess.last_rr = t_now
+        try:
+            import rating as _rt
+            sess._tx(b"R", struct.pack("<H", min(65535, int(_rt.my_rating()))))
+        except Exception:
+            pass
+    if t_now >= sess.next_ping:
+        sess.next_ping = t_now + 0.06
+        sess._tx(b"P", struct.pack("<d", t_now))
+    if sess.closed_reason:
+        sess.close(notify=False)
+        notice(screen, font, sess.closed_reason)
+        return "leave"
+    if t_now - sess.last_rx > 10.0:
+        sess.close(notify=False)
+        notice(screen, font, "상대와 연결이 끊겼어요 (10초 무응답)")
+        return "leave"
+
+    steps = 0
+    stalled = False
+    while sess.acc >= 1.0 and steps < 12:
+        ok = sess.advance(local_bits())
+        if not ok and steps == 0:
+            # 입력이 아직 안 왔으면 프레임 끝까지 기다리지 말고 최대 12ms 동안 바로바로 확인 (프레임 지연 제거)
+            t_end = time.perf_counter() + 0.012
+            while not ok and time.perf_counter() < t_end:
+                time.sleep(0.0005)
+                sess.pump()
+                ok = sess.advance(local_bits())
+        if not ok:
+            stalled = True
+            break
+        step_world(sess, world)
+        sess.acc -= 1.0
+        steps += 1
+        if world.state == "match_over":
+            sess.over_ticks += 1
+            if getattr(sess, "result", None) is None and sess.n == 2:
+                try:
+                    import rating as _rt
+                    mw = getattr(world, "match_winner", None)
+                    team = sess.pid or 0
+                    rs = 0.5 if mw in (None, -1) else (1.0 if mw == team else 0.0)
+                    sess.result = _rt.apply(rs, getattr(sess, "opp_rating", None), True)
+                    _rt._conf.clear()
+                except Exception:
+                    sess.result = {"skip": True}
+    sess.adapt(stalled)
+    if stalled:
+        sess.acc = min(sess.acc, 3.0)
+        if t_now - sess.last_resend > 0.1 and sess.sent_upto >= 0:
+            sess.last_resend = t_now
+            sess.send_inputs(sess.sent_upto, min(250, 2 * sess.D + 24))
+        if sess.stall_since is None:
+            sess.stall_since = t_now
+    else:
+        sess.stall_since = None
+    if world.state == "match_over" and sess.over_ticks > 720:
+        sess.result = None
+        sess.reset_for_rematch()
+        sess.rematch_ok = True
+        return "leave"
+
+    # 뒤처졌으면(틱이 밀림) 이번 프레임 그리기는 건너뛰어 따라잡는다 (단, 0.12초 넘게 안 그리진 않음)
+    if sess.acc >= 2.0 and (time.time() - sess.last_draw) < 0.12:
+        return "run"
+    sess.last_draw = time.time()
+    # 그리기 (그리기에서 쓰는 random 이 시뮬레이션 난수열을 건드리지 않게 보존)
+    st = random.getstate()
+    screen.fill((0, 0, 0))
+    world.draw()
+    random.setstate(st)
+    draw_hud(sess, world, screen, font, stalled)
+    draw_pins(sess, world, screen)
+    draw_pin_ui(sess, screen)
+    _res = getattr(sess, "result", None)
+    if world.state == "match_over" and _res and not _res.get("skip"):
+        try:
+            import rating as _rt
+            _rt.draw_result(screen, _res)
+            left = max(0, int((720 - sess.over_ticks) / 60.0 + 0.99))
+            _rt._txt(screen, "다음 판 준비 %d초 · ESC로 나가기" % left, 28, (150, 165, 210), (screen.get_width() // 2, screen.get_height() - 56), bold=False)
+        except Exception:
+            pass
+    pygame.display.flip()
+    clock.tick(TICK_HZ * 2)
+    return "run"
+
+
+def _my_fighter(sess, world):
+    ctrl = ("wasd", "arrows", "gvbn")[min(sess.pid or 0, 2)]
+    best = None
+    for p in getattr(world, "players", []):
+        if getattr(p, "control", None) == ctrl and getattr(p, "alive", False):
+            best = p
+    return best
+
+
+PINS = ["따봉", "역따봉", "하트", "ㅋㅋ", "ㅠㅠ", "빡침", "GG"]
+_PIN_UI = {"open": False}
+_PIN_BTN = [None]
+
+
+def _pin_font(sz):
+    return _dy.font(sz, True)
+
+
+def _w2s(world, x, y):
+    """월드 좌표 -> 실제 화면 좌표 (카메라 확대 고려)"""
+    if getattr(world, "_cam_on", False):
+        r = getattr(world, "_cam_rect", None)
+        if r is not None:
+            z = world.CAM_ZOOM
+            return (x - r.x) * z, (y - r.y) * z, z
+    return x, y, 1.0
+
+
+def draw_pin_icon(surf, i, cx, cy, s):
+    """s = 아이콘 크기(px). 전부 도형으로 그려서 폰트(이모지) 없이도 항상 보임"""
+    k = s / 100.0
+    P = lambda dx, dy: (int(cx + dx * k), int(cy + dy * k))
+    if i in (0, 1):
+        sg = 1 if i == 0 else -1           # 따봉=위, 역따봉=아래
+        col = (255, 205, 60) if i == 0 else (255, 120, 90)
+        ink = (60, 40, 10)
+        fw, fh = int(60 * k), int(44 * k)
+        fist = pygame.Rect(0, 0, fw, fh); fist.center = P(6, 16 * sg)
+        tw, th_ = int(24 * k), int(44 * k)
+        thumb = pygame.Rect(0, 0, tw, th_)
+        if sg == 1:
+            thumb.midbottom = (fist.left + int(18 * k), fist.top + int(6 * k))
+        else:
+            thumb.midtop = (fist.left + int(18 * k), fist.bottom - int(6 * k))
+        for rc, rad in ((thumb, int(11 * k)), (fist, int(10 * k))):
+            pygame.draw.rect(surf, col, rc, border_radius=rad)
+            pygame.draw.rect(surf, ink, rc, max(2, int(3 * k)), border_radius=rad)
+        pygame.draw.rect(surf, col, fist.inflate(-6, -6), border_radius=int(8 * k))
+        for j in range(3):
+            yy = fist.y + int((10 + j * 12) * k)
+            pygame.draw.line(surf, ink, (fist.x + int(30 * k), yy), (fist.right - int(6 * k), yy), max(1, int(2 * k)))
+    elif i == 2:
+        col = (255, 80, 120)
+        pygame.draw.circle(surf, col, P(-17, -10), int(21 * k))
+        pygame.draw.circle(surf, col, P(17, -10), int(21 * k))
+        pygame.draw.polygon(surf, col, [P(-37, -2), P(37, -2), P(0, 40)])
+        pygame.draw.circle(surf, (255, 255, 255), P(-22, -16), max(2, int(5 * k)))
+    elif i in (3, 4, 5):
+        fc = {3: (255, 215, 70), 4: (120, 180, 255), 5: (255, 90, 80)}[i]
+        pygame.draw.circle(surf, fc, P(0, 0), int(42 * k))
+        pygame.draw.circle(surf, (50, 30, 10), P(0, 0), int(42 * k), max(2, int(3 * k)))
+        ey = -10
+        if i == 3:      # ㅋㅋ: ^ ^ 눈 + 큰 웃음
+            for sx in (-1, 1):
+                pygame.draw.lines(surf, (50, 30, 10), False, [P(sx * 22 - 9, ey + 4), P(sx * 22, ey - 5), P(sx * 22 + 9, ey + 4)], max(2, int(4 * k)))
+            pygame.draw.rect(surf, (80, 20, 20), pygame.Rect(*P(-20, 8), int(40 * k), int(22 * k)), border_bottom_left_radius=int(20 * k), border_bottom_right_radius=int(20 * k))
+        elif i == 4:    # ㅠㅠ: 눈물
+            for sx in (-1, 1):
+                pygame.draw.circle(surf, (50, 30, 10), P(sx * 16, ey), int(5 * k))
+                pygame.draw.line(surf, (60, 130, 255), P(sx * 16, ey + 6), P(sx * 16, ey + 30), max(3, int(6 * k)))
+            pygame.draw.arc(surf, (50, 30, 10), pygame.Rect(*P(-16, 14), int(32 * k), int(22 * k)), 0.4, 2.7, max(2, int(4 * k)))
+        else:           # 빡침: 찡그린 눈썹
+            for sx in (-1, 1):
+                pygame.draw.circle(surf, (50, 30, 10), P(sx * 16, ey + 4), int(5 * k))
+                pygame.draw.line(surf, (50, 30, 10), P(sx * 28, ey - 16), P(sx * 6, ey - 4), max(3, int(5 * k)))
+            pygame.draw.arc(surf, (50, 30, 10), pygame.Rect(*P(-16, 16), int(32 * k), int(20 * k)), 0.4, 2.7, max(2, int(4 * k)))
+    else:
+        t = _pin_font(max(14, int(52 * k))).render("GG", True, (255, 255, 255))
+        o = _pin_font(max(14, int(52 * k))).render("GG", True, (20, 60, 140))
+        for dx, dy in ((-2, 0), (2, 0), (0, -2), (0, 2)):
+            surf.blit(o, o.get_rect(center=(cx + dx, cy + dy)))
+        surf.blit(t, t.get_rect(center=(cx, cy)))
+
+
+def _pin_rects(W):
+    n = len(PINS)
+    sz, gap = 104, 10
+    x1 = W - 270
+    out = []
+    for i in range(n):
+        out.append(pygame.Rect(x1 - (n - i) * (sz + gap) + gap, 120, sz, sz))
+    return out
+
+
+def _pin_btn_rect(W):
+    return pygame.Rect(W - 250, 120, 104, 104)
+
+
+def pin_handle(sess, ev, W):
+    """True면 이 이벤트는 핀이 먹음"""
+    if ev.type == pygame.KEYDOWN and pygame.K_F1 <= ev.key < pygame.K_F1 + len(PINS):
+        sess.send_pin(ev.key - pygame.K_F1)
+        return True
+    if ev.type == pygame.MOUSEBUTTONDOWN and getattr(ev, "button", 1) == 1:
+        if _PIN_UI["open"]:
+            for i, r in enumerate(_pin_rects(W)):
+                if r.collidepoint(ev.pos):
+                    sess.send_pin(i)
+                    _PIN_UI["open"] = False
+                    return True
+        if _pin_btn_rect(W).inflate(20, 20).collidepoint(ev.pos):
+            _PIN_UI["open"] = not _PIN_UI["open"]
+            return True
+        if _PIN_UI["open"]:
+            _PIN_UI["open"] = False
+    return False
+
+
+def _draw_bubble(screen, i, x, y, age, scale):
+    pop = min(1.0, age / 0.18)
+    pop = 1 + 0.25 * math.sin(pop * math.pi) * (1 - pop) if pop < 1 else 1.0
+    fade = 1.0 if age < 2.2 else max(0.0, 1 - (age - 2.2) / 0.4)
+    sz = int(150 * scale * min(1.0, 0.5 + age / 0.18) * pop)
+    if sz < 20 or fade <= 0:
+        return
+    bw = sz
+    surf = pygame.Surface((bw + 12, bw + 40), pygame.SRCALPHA)
+    r = pygame.Rect(6, 6, bw, bw)
+    pygame.draw.rect(surf, (0, 0, 0, 70), r.move(4, 5), border_radius=bw // 4)
+    pygame.draw.rect(surf, (255, 255, 255, 245), r, border_radius=bw // 4)
+    pygame.draw.rect(surf, (70, 80, 120, 255), r, 4, border_radius=bw // 4)
+    tail = [(bw // 2 - 14, bw + 2), (bw // 2 + 14, bw + 2), (bw // 2 + 6, bw + 30)]
+    pygame.draw.polygon(surf, (255, 255, 255, 245), tail)
+    pygame.draw.lines(surf, (70, 80, 120, 255), False, [tail[0], tail[2], tail[1]], 4)
+    draw_pin_icon(surf, i, 6 + bw // 2, 6 + bw // 2, int(bw * 0.78))
+    if fade < 1:
+        surf.set_alpha(int(255 * fade))
+    screen.blit(surf, (int(x - surf.get_width() / 2), int(y - bw - 34)))
+
+
+def draw_pins(sess, world, screen):
+    now = time.time()
+    sess.pins = [p for p in sess.pins if now - p[2] < 2.6]
+    for pid, i, ts in sess.pins:
+        ctrl = ("wasd", "arrows", "gvbn")[min(pid, 2)]
+        for p in getattr(world, "players", []):
+            if getattr(p, "control", None) == ctrl and getattr(p, "alive", False):
+                sx, sy, z = _w2s(world, p.pos.x, p.pos.y)
+                rr = getattr(p, "radius", 20) * z
+                _draw_bubble(screen, i, sx, sy - rr - 14, now - ts, 0.9 if z > 1 else 0.7)
+                break
+
+
+def _ease(t):
+    t = max(0.0, min(1.0, t))
+    return 1 - (1 - t) ** 3
+
+
+_PIN_UI.setdefault("t", 0.0)
+
+
+def draw_pin_ui(sess, screen):
+    W = screen.get_width()
+    now = time.time()
+    b = _pin_btn_rect(W)
+    cd = sess.pin_cooldown()
+    # 열림/닫힘 애니메이션 진행도
+    tgt = 1.0 if _PIN_UI["open"] else 0.0
+    _PIN_UI["t"] += (tgt - _PIN_UI["t"]) * 0.32
+    k = _PIN_UI["t"]
+    pulse = 1.0 + (0.06 * math.sin(now * 3.0) if cd <= 0 and not _PIN_UI["open"] else 0.0)
+    R_ = int(52 * pulse)
+    s = pygame.Surface(b.size, pygame.SRCALPHA)
+    pygame.draw.circle(s, (20, 26, 60, 215), (52, 52), R_)
+    ring = (255, 220, 120, 255) if _PIN_UI["open"] else ((120, 130, 160, 255) if cd > 0 else (150, 190, 255, 255))
+    pygame.draw.circle(s, ring, (52, 52), R_, 4)
+    if cd > 0:       # 쿨타임: 시계방향으로 차오르는 호 + 남은 초
+        frac = 1.0 - cd / sess.PIN_CD
+        rect = pygame.Rect(52 - R_ + 2, 52 - R_ + 2, 2 * R_ - 4, 2 * R_ - 4)
+        pygame.draw.arc(s, (255, 200, 90, 255), rect, math.pi / 2, math.pi / 2 + 2 * math.pi * frac, 6)
+    screen.blit(s, b.move(0, 0))
+    draw_pin_icon(screen, 0, b.centerx, b.centery, 60 if cd <= 0 else 48)
+    if cd > 0:
+        try:
+            f = pygame.font.SysFont("malgungothic", 30, bold=True)
+            t = f.render("%.1f" % cd, True, (255, 230, 150))
+            screen.blit(t, (b.centerx - t.get_width() // 2, b.bottom - 4))
+        except Exception:
+            pass
+    if k > 0.03:
+        rs = _pin_rects(W)
+        n = len(rs)
+        for i, r in enumerate(rs):
+            kk = _ease(k * 1.4 - (n - 1 - i) * 0.07)       # 버튼 쪽부터 차례로 펼쳐짐
+            if kk <= 0.01:
+                continue
+            sz = int(r.w * (0.6 + 0.4 * kk))
+            rr = pygame.Rect(0, 0, sz, sz)
+            rr.center = (r.centerx + int((1 - kk) * (r.w * (n - i))), r.centery)
+            s = pygame.Surface(rr.size, pygame.SRCALPHA)
+            ok = cd <= 0
+            pygame.draw.rect(s, (20, 26, 60, int(230 * kk)) if ok else (30, 32, 50, int(200 * kk)), s.get_rect(), border_radius=22)
+            pygame.draw.rect(s, (150, 190, 255, int(255 * kk)) if ok else (90, 95, 120, int(255 * kk)), s.get_rect(), 3, border_radius=22)
+            screen.blit(s, rr)
+            draw_pin_icon(screen, i, rr.centerx, rr.centery, int(74 * (0.6 + 0.4 * kk)) if ok else 56)
+            try:
+                f = pygame.font.SysFont("malgungothic", 20, bold=True)
+                t = f.render("F%d" % (i + 1), True, (200, 210, 240))
+                screen.blit(t, (rr.x + 8, rr.y + 4))
+            except Exception:
+                pass
+
+
+def _ping_color(ms):
+    if ms < 70:
+        return (90, 235, 130)
+    if ms < 130:
+        return (255, 215, 90)
+    return (255, 100, 100)
+
+
+def _pill(screen, rect, col_bg, col_bd, alpha=190):
+    s = pygame.Surface(rect.size, pygame.SRCALPHA)
+    pygame.draw.rect(s, (*col_bg, alpha), s.get_rect(), border_radius=rect.h // 2)
+    pygame.draw.rect(s, (*col_bd, 255), s.get_rect(), 2, border_radius=rect.h // 2)
+    screen.blit(s, rect.topleft)
+
+
+def _txt_out(screen, f, text, col, pos, center=False):
+    t = f.render(text, True, col)
+    sh = f.render(text, True, (0, 0, 0))
+    x, y = pos
+    if center:
+        x -= t.get_width() // 2
+    for dx, dy in ((-2, 0), (2, 0), (0, -2), (0, 2), (2, 2)):
+        screen.blit(sh, (x + dx, y + dy))
+    screen.blit(t, (x, y))
+    return t.get_width()
+
+
+def draw_hud(sess, world, screen, font, stalled):
+    W, H = screen.get_size()
+    now = time.time()
+    me = None
+    try:
+        me = _my_fighter(sess, world)
+        if me is not None:
+            col = (90, 170, 255) if me.team == 0 else ((255, 110, 110) if me.team == 1 else (120, 230, 120))
+            _sx, _sy, _z = _w2s(world, me.pos.x, me.pos.y)
+            x, y = int(_sx), int(_sy)
+            r = int(getattr(me, "radius", 20) * _z)
+            # 내 캐릭터 표시: 숨쉬는 링 + 위아래로 둥실거리는 화살표
+            br = int(3 * math.sin(now * 4.0))
+            pygame.draw.circle(screen, col, (x, y), r + 10 + br, 4)
+            ty = y - r - 40 + int(4 * math.sin(now * 5.0))
+            pts = [(x - 15, ty - 16), (x + 15, ty - 16), (x, ty + 8)]
+            pygame.draw.polygon(screen, col, pts)
+            pygame.draw.polygon(screen, (0, 0, 0), pts, 2)
+            lab = font.render("나 (P%d)" % ((sess.pid or 0) + 1), True, (255, 255, 255))
+            pr = pygame.Rect(0, 0, lab.get_width() + 24, lab.get_height() + 8)
+            pr.midbottom = (x, ty - 18)
+            _pill(screen, pr, (10, 14, 34), col, 200)
+            screen.blit(lab, (pr.x + 12, pr.y + 4))
+    except Exception:
+        pass
+    _h = sorted(x for v in sess.rtt_hist.values() for x in v[-9:])
+    if _h:
+        ms = int(_h[len(_h) // 2])
+    else:
+        ms = int(sess.rtt) if sess.rtt is not None else None
+    try:
+        f = pygame.font.SysFont("malgungothic", 30, bold=True)
+        fs = pygame.font.SysFont("malgungothic", 24, bold=False)
+    except Exception:
+        f = fs = font
+    # ── 상단 상태 알약: 핑 신호등 + 핑/지연/경로 ──
+    pn = getattr(sess.tr, "path_name", None)
+    path = pn() if pn else ""
+    ping_t = ("%dms" % ms) if ms is not None else "--"
+    delay_t = "%dms" % int(sess.D * 1000 / TICK_HZ)
+    who = "P%d %s" % ((sess.pid or 0) + 1, "방장" if sess.host else "참가자")
+    parts = [(who, (255, 255, 255)), ("핑 " + ping_t, _ping_color(ms) if ms is not None else (200, 200, 200)),
+             ("지연 " + delay_t, (190, 210, 255)), (path, (150, 255, 200) if "P2P" in path else (255, 210, 140))]
+    ws = [fs.size(p[0])[0] for p in parts if p[0]]
+    tw = sum(ws) + 34 * len(ws) + 50
+    pill = pygame.Rect(14, 8, tw, 44)       # 좌상단 (중앙 상단은 게임 타이머/점수)
+    _pill(screen, pill, (8, 12, 30), (90, 110, 190), 195)
+    dot = _ping_color(ms) if ms is not None else (160, 160, 160)
+    pr_ = 8 + int(2 * (0.5 + 0.5 * math.sin(now * 5.0)))
+    pygame.draw.circle(screen, dot, (pill.x + 26, pill.centery), pr_)
+    x = pill.x + 48
+    for txt, c in parts:
+        if not txt:
+            continue
+        screen.blit(fs.render(txt, True, c), (x, pill.centery - fs.get_height() // 2))
+        x += fs.size(txt)[0] + 34
+    if stalled and sess.stall_since and now - sess.stall_since > 0.35:
+        n = int(now * 3) % 4
+        m = "상대 입력 기다리는 중" + "." * n
+        wv = f.size(m)[0] + 60
+        r2 = pygame.Rect(0, 72, wv, 46)
+        r2.centerx = W // 2
+        _pill(screen, r2, (60, 40, 10), (255, 200, 90), 215)
+        _txt_out(screen, f, m, (255, 225, 140), (r2.x + 30, r2.y + 4))
+    if sess.desync_at is not None:
+        a = 0.6 + 0.4 * math.sin(now * 6.0)
+        m = "⚠ 동기화가 어긋났어요 · ESC로 나가서 다시 만들어주세요"
+        wv = f.size(m)[0] + 60
+        r3 = pygame.Rect(0, 126, wv, 48)
+        r3.centerx = W // 2
+        _pill(screen, r3, (70, 12, 16), (255, int(90 + 70 * a), 90), 225)
+        _txt_out(screen, f, m, (255, 190, 190), (r3.x + 30, r3.y + 5))
+
+
+# ----------------------------------------------------------------------------
+# 로비 UI (방 만들기 / 방 참가) — 터치·마우스·키보드 모두 가능
+# ----------------------------------------------------------------------------
+def _fonts(font):
+    try:
+        big = pygame.font.SysFont("malgungothic", 64, bold=True)
+        mid = pygame.font.SysFont("malgungothic", 40, bold=True)
+        small = pygame.font.SysFont("malgungothic", 28)
+    except Exception:
+        big = mid = small = font
+    return big, mid, small
+
+
+def notice(screen, font, text, secs=2.2):
+    big, mid, small = _fonts(font)
+    W, H = screen.get_size()
+    t0 = time.time()
+    clk = pygame.time.Clock()
+    while time.time() - t0 < secs:
+        for ev in pygame.event.get():
+            if ev.type in (pygame.MOUSEBUTTONDOWN, pygame.KEYDOWN):
+                return
+        screen.fill((10, 14, 28))
+        m = mid.render(text, True, (255, 230, 160))
+        screen.blit(m, (W // 2 - m.get_width() // 2, H // 2 - m.get_height() // 2))
+        pygame.display.flip()
+        clk.tick(30)
+
+
+class _Btn:
+    def __init__(self, rect, label, key):
+        self.rect, self.label, self.key = pygame.Rect(rect), label, key
+
+
+def _draw_btn(screen, f, b, col=(40, 52, 96), border=(130, 160, 255)):
+    pygame.draw.rect(screen, col, b.rect, border_radius=18)
+    pygame.draw.rect(screen, border, b.rect, 3, border_radius=18)
+    t = f.render(b.label, True, (255, 255, 255))
+    screen.blit(t, (b.rect.centerx - t.get_width() // 2, b.rect.centery - t.get_height() // 2))
+
+
+# ======================= 방 목록(디렉터리) =======================
+DIR_TOPIC = "yjbs1r/"
+DIR_BROKERS = (0, 1)         # 방 목록은 이 두 브로커에 동시에 올리고 동시에 읽는다
+
+
+class RoomDir:
+    """공개 MQTT 의 retained 메시지로 '현재 열린 방' 목록을 공유. (내 서버 없음)"""
+
+    def __init__(self):
+        self.clients = []
+        self.rooms = {}            # code -> dict(t,m,n,max, seen)
+        self.lock = threading.Lock()
+        self.my_code = None
+
+    def start(self):
+        try:
+            import paho.mqtt.client as mqtt
+        except Exception:
+            return False
+        for bi in DIR_BROKERS:
+            host, port = BROKERS[bi]
+            cid = "yjbsd-%08x" % random.getrandbits(32)
+            try:
+                c = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=cid, protocol=mqtt.MQTTv311)
+            except AttributeError:
+                c = mqtt.Client(client_id=cid, protocol=mqtt.MQTTv311)
+
+            def on_connect(client, userdata, flags, rc, *a):
+                try:
+                    client.subscribe(DIR_TOPIC + "+", qos=0)
+                except Exception:
+                    pass
+
+            def on_message(client, userdata, msg):
+                code = msg.topic.rsplit("/", 1)[-1]
+                pl = bytes(msg.payload)
+                with self.lock:
+                    if not pl:
+                        self.rooms.pop(code, None)
+                        return
+                    try:
+                        import json
+                        d = json.loads(pl.decode("utf-8"))
+                    except Exception:
+                        return
+                    if msg.retain and abs(time.time() - d.get("ts", 0)) > 30:
+                        return                      # 오래된(죽은) 방
+                    d["seen"] = time.time()
+                    self.rooms[code] = d
+
+            c.on_connect = on_connect
+            c.on_message = on_message
+            c.reconnect_delay_set(1, 5)
+            try:
+                c.connect_async(host, port, keepalive=15)
+                c.loop_start()
+                self.clients.append(c)
+            except Exception:
+                pass
+        return bool(self.clients)
+
+    def publish(self, code, title, comp, n, nmax):
+        import json
+        pl = json.dumps({"t": title, "m": comp, "n": n, "x": nmax, "ts": time.time()}, ensure_ascii=False).encode("utf-8")
+        self.my_code = code
+        for c in self.clients:
+            try:
+                c.publish(DIR_TOPIC + code, pl, qos=0, retain=True)
+            except Exception:
+                pass
+
+    def clear(self):
+        if self.my_code:
+            for c in self.clients:
+                try:
+                    c.publish(DIR_TOPIC + self.my_code, b"", qos=0, retain=True)
+                except Exception:
+                    pass
+            self.my_code = None
+
+    def list(self):
+        now = time.time()
+        with self.lock:
+            for k in [k for k, v in self.rooms.items() if now - v["seen"] > 14.0 and k != self.my_code]:
+                self.rooms.pop(k, None)
+            out = [(k, dict(v)) for k, v in self.rooms.items()]
+        out.sort(key=lambda kv: -kv[1].get("ts", 0))
+        return out
+
+    def stop(self):
+        self.clear()
+        time.sleep(0.05)
+        for c in self.clients:
+            try:
+                c.loop_stop()
+                c.disconnect()
+            except Exception:
+                pass
+        self.clients = []
+
+
+# ======================= 경쟁전 픽/밴 · 로드아웃 동기화 =======================
+COMP = None          # brawl.py 의 픽밴 화면이 이 객체를 보고 온라인 동작을 한다
+
+
+class CompNet:
+    def __init__(self, sess):
+        self.s = sess
+        self.my_team = 0 if sess.host else 1
+        self.seq = 0
+        self.seen = set()
+        self.picks = []
+        self.lo = None
+        self.last_ka = 0.0
+        self.last_lo = 0.0
+
+    def _drain(self):
+        self.s.pump()
+        ex, self.s.extra = self.s.extra, []
+        for kind, body in ex:
+            if kind == b"B" and len(body) >= 2:
+                if body[0] not in self.seen:
+                    self.seen.add(body[0])
+                    self.picks.append(body[1:].decode("utf-8", "ignore"))
+            elif kind == b"L":
+                try:
+                    import json
+                    self.lo = json.loads(body.decode("utf-8"))
+                except Exception:
+                    pass
+
+    @property
+    def first_picker(self):
+        return (self.s.seed >> 7) & 1
+
+    def my_turn(self, phase, cur):
+        if phase == 0:
+            return self.my_team == 0
+        if phase == 1:
+            return self.my_team == 1
+        if phase == 3:
+            return cur == self.my_team
+        return False
+
+    def send_pick(self, arch):
+        self.seq = (self.seq + 1) & 255
+        self.s._tx(b"B", bytes([self.seq]) + arch.encode("utf-8"), True)
+
+    def pop_picks(self):
+        self._drain()
+        out, self.picks = self.picks, []
+        return out
+
+    def keepalive(self):
+        now = time.time()
+        if now - self.last_ka > 1.0:
+            self.last_ka = now
+            self.s._tx(b"P", struct.pack("<d", now))
+
+    def dead(self):
+        self._drain()
+        return self.s.closed_reason is not None
+
+    def exchange_loadouts(self, screen, font, loadouts):
+        import json
+        big, mid, small = _fonts(font)
+        W, H = screen.get_size()
+        mine = json.loads(json.dumps(loadouts[self.my_team]))
+        loadouts[self.my_team] = mine
+        clk = pygame.time.Clock()
+        while True:
+            for ev in pygame.event.get():
+                if ev.type == pygame.QUIT or (ev.type == pygame.KEYDOWN and ev.key == pygame.K_ESCAPE):
+                    return None
+            now = time.time()
+            if now - self.last_lo > 0.7:
+                self.last_lo = now
+                self.s._tx(b"L", json.dumps(mine).encode("utf-8"), True)
+            self.keepalive()
+            self._drain()
+            if self.s.closed_reason:
+                notice(screen, font, self.s.closed_reason)
+                return None
+            if self.lo is not None:
+                # 내 쪽이 상대에게 확실히 갔는지 잠깐 더 보낸다
+                for _ in range(3):
+                    self.s._tx(b"L", json.dumps(mine).encode("utf-8"), True)
+                    time.sleep(0.03)
+                loadouts[1 - self.my_team] = self.lo
+                return loadouts
+            screen.fill((10, 14, 28))
+            m = mid.render("상대가 로드아웃 고르는 중" + "." * (1 + int(now * 2) % 3), True, (255, 230, 150))
+            screen.blit(m, (W // 2 - m.get_width() // 2, H // 2 - 20))
+            pygame.display.flip()
+            clk.tick(30)
+
+
+import math
+# ======================= 로비 (동적 GUI: 방 목록 / 방 만들기 / 대기실) =======================
+import dynui as _dy
+
+TITLE_PRESETS = ["빠르게 한판", "초보 환영", "고수만 오세요", "친선전", "랭크 연습", "심심해서 만듦"]
+
+
+def _clip(f, text, maxw):
+    if f.size(text)[0] <= maxw:
+        return text
+    while text and f.size(text + "…")[0] > maxw:
+        text = text[:-1]
+    return text + "…"
+
+
+def lobby(screen, font, sess_in=None):
+    """온라인 방 목록 / 방 만들기 / 대기실. 모두 준비되면 started 된 Session, 취소 시 None.
+    sess_in: 판이 끝나고 같은 방으로 돌아온 세션(리겜)."""
+    W, H = screen.get_size()
+    ui = _dy.DynUI(W, H)
+    clk = pygame.time.Clock()
+    state = "menu"      # menu | list | join | room | title
+    code_in = ""
+    sess = sess_in
+    joined_at = None
+    rdir = None
+    last_pub = 0.0
+    list_scroll = 0
+    title_buf = ""
+    chat_buf = ""
+    chat_focus = False
+    QUICK = ["ㅎㅇ", "ㄱㄱ", "준비!", "ㅋㅋ", "ㅈㅅ"]
+    cx = W // 2
+
+    def screen_msg(t):
+        ui.background(screen)
+        ui.text(screen, t, (cx, H // 2 - 20), 44, (210, 225, 255), center=True)
+        pygame.display.flip()
+        pygame.event.pump()
+
+    def ensure_dir():
+        nonlocal rdir
+        if rdir is None:
+            rdir = RoomDir()
+            rdir.start()
+
+    def go(st):
+        nonlocal state
+        state = st
+        ui.enter()
+
+    def start_host():
+        nonlocal sess, last_pub
+        screen_msg("가장 빠른 릴레이 찾는 중…")
+        order, res = probe_brokers()
+        for bi in order:
+            if res.get(bi, 99) >= 99:
+                continue
+            host, port = BROKERS[bi]
+            first = random.choice({0: "0123", 1: "456", 2: "789"}[bi])
+            code = first + "".join(random.choice("0123456789") for _ in range(5))
+            tr = MqttTransport(host, port, code, HOST_ID)
+            screen_msg("서버(릴레이) 연결 중… " + host)
+            if tr.connect():
+                sess = Session(tr, HOST_ID, code, n=2, host=True)
+                sess.title = "유준의 방"
+                ensure_dir()
+                last_pub = 0.0
+                go("room")
+                return
+        ui.toast("인터넷 연결을 확인해 주세요 (공개 릴레이 접속 실패)")
+
+    def start_join(code):
+        nonlocal sess, joined_at, code_in
+        host, port = BROKERS[broker_index_for_code(code)]
+        my_id = "g%08x" % random.getrandbits(32)
+        tr = MqttTransport(host, port, code, my_id)
+        screen_msg("방에 접속 중… " + host)
+        if tr.connect(patient=True):
+            sess = Session(tr, my_id, code, n=2, host=False)
+            joined_at = time.time()
+            code_in = code
+            go("room")
+            return
+        ui.toast("접속 실패 — 인터넷을 확인해 주세요")
+
+    def leave_room():
+        nonlocal sess, joined_at
+        if sess is not None:
+            try:
+                sess._tx(b"Q", b"", True)
+                time.sleep(0.08)
+            except Exception:
+                pass
+            sess.close(False)
+            sess = None
+        if rdir is not None and rdir.my_code:
+            rdir.clear()
+        joined_at = None
+
+    def close_all():
+        leave_room()
+        if rdir is not None:
+            rdir.stop()
+
+    # ---------- 레이아웃 (그리기·터치 공용) ----------
+    def layout():
+        L = {}
+        L["back"] = pygame.Rect(40, 36, 270, 84)
+        if state == "menu":
+            L["host"] = pygame.Rect(cx - 520, 300, 1040, 150)
+            L["list"] = pygame.Rect(cx - 520, 480, 1040, 150)
+            L["join"] = pygame.Rect(cx - 520, 660, 1040, 130)
+        elif state == "list":
+            rooms = rdir.list() if rdir else []
+            for i, (code, d) in enumerate(rooms[list_scroll:list_scroll + 6]):
+                L["enter:" + code] = pygame.Rect(cx - 700, 230 + i * 118, 1400, 104)
+            L["join"] = pygame.Rect(cx - 700, H - 150, 680, 96)
+            L["refresh"] = pygame.Rect(cx + 20, H - 150, 680, 96)
+        elif state == "join":
+            kw, kh, gap = 190, 120, 14
+            x0, y0 = cx - (kw * 3 + gap * 2) // 2, 330
+            for i, k in enumerate(["1", "2", "3", "4", "5", "6", "7", "8", "9", "⌫", "0", "참가"]):
+                r, c = divmod(i, 3)
+                L["k" + k] = pygame.Rect(x0 + c * (kw + gap), y0 + r * (kh + gap), kw, kh)
+        elif state == "room" and sess is not None:
+            if sess.host:
+                L["mode1"] = pygame.Rect(150, 500, 380, 120)
+                L["mode2"] = pygame.Rect(550, 500, 380, 120)
+                L["title"] = pygame.Rect(700, 250, 230, 80)
+                if sess.guests:
+                    L["kick"] = pygame.Rect(1610, 303, 200, 70)
+                L["destroy"] = pygame.Rect(150, 880, 360, 100)
+            L["ready"] = pygame.Rect(cx - 380, 860, 760, 140)
+            for qi, qt in enumerate(QUICK):
+                L["q:" + qt] = pygame.Rect(1030 + qi * 168, 556, 158, 52)
+            L["chatbox"] = pygame.Rect(1030, 622, 640, 64)
+            L["send"] = pygame.Rect(1684, 622, 156, 64)
+        elif state == "title":
+            for i, t in enumerate(TITLE_PRESETS):
+                L["preset:" + t] = pygame.Rect(cx - 620 + (i % 3) * 415, 540 + (i // 3) * 104, 400, 90)
+            L["kbd"] = pygame.Rect(cx - 330, 780, 310, 110)
+            L["ok"] = pygame.Rect(cx + 20, 780, 310, 110)
+        return L
+
+    if sess is not None:
+        if sess.host:
+            ensure_dir()
+        state = "room"
+        ui.enter()
+        ui.toast("방이 그대로예요 — 준비하면 바로 다시 시작!", (70, 150, 255))
+        if not sess.host:
+            joined_at = None
+
+    while True:
+        mkey = None
+        key_in = None
+        wheel = 0
+        text_in = ""
+        L = layout()
+        ui.update_mouse()
+        for ev in pygame.event.get():
+            if ev.type == pygame.QUIT:
+                close_all()
+                return None
+            if ev.type == pygame.MOUSEBUTTONDOWN and getattr(ev, "button", 1) == 1:
+                for k, r in L.items():
+                    if r.collidepoint(ev.pos):
+                        mkey = k
+                        break
+            if ev.type == pygame.MOUSEWHEEL:
+                wheel -= ev.y
+            if ev.type == pygame.TEXTINPUT:
+                text_in += ev.text
+            if ev.type == pygame.KEYDOWN:
+                if ev.key == pygame.K_ESCAPE:
+                    mkey = "back"
+                elif ev.key == pygame.K_BACKSPACE:
+                    key_in = "⌫"
+                elif ev.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+                    key_in = "ok"
+                elif state == "join" and pygame.K_0 <= ev.key <= pygame.K_9:
+                    mkey = "k" + chr(ev.key)
+        if mkey:
+            ui.press(mkey)
+        if state == "list":
+            n_rooms = len(rdir.list()) if rdir else 0
+            list_scroll = max(0, min(list_scroll + wheel, max(0, n_rooms - 6)))
+
+        # ---------- 상태 처리 ----------
+        if mkey == "back":
+            if state == "title":
+                go("room")
+                try:
+                    pygame.key.stop_text_input()
+                except Exception:
+                    pass
+            elif state == "room":
+                leave_room()
+                code_in = ""
+                go("menu")
+            elif state in ("list", "join"):
+                code_in = ""
+                go("menu")
+            else:
+                close_all()
+                return None
+        elif state == "menu":
+            if mkey == "host":
+                start_host()
+            elif mkey == "list":
+                ensure_dir()
+                list_scroll = 0
+                go("list")
+            elif mkey == "join":
+                go("join")
+        elif state == "list":
+            if mkey == "join":
+                go("join")
+            elif mkey and mkey.startswith("enter:"):
+                for c, d in (rdir.list() if rdir else []):
+                    if c == mkey[6:] and d.get("n", 1) >= d.get("x", 2):
+                        ui.toast("가득 찬 방이에요")
+                        mkey = None
+                if mkey:
+                    start_join(mkey[6:])
+        elif state == "join":
+            k = mkey[1:] if mkey and mkey.startswith("k") else key_in
+            if k == "⌫":
+                code_in = code_in[:-1]
+            elif k in ("참가", "ok"):
+                if len(code_in) == 6:
+                    start_join(code_in)
+                else:
+                    ui.toast("6자리 코드를 입력해 주세요")
+            elif k and k.isdigit() and len(code_in) < 6:
+                code_in += k
+        elif state == "room" and sess is not None:
+            if mkey and mkey.startswith("q:"):
+                if not sess.send_chat(mkey[2:]):
+                    ui.toast("너무 빨라요! %.1f초 뒤에 다시" % max(0.1, sess.chat_cooldown()), (255, 180, 90))
+            elif mkey == "chatbox":
+                chat_focus = True
+                try:
+                    pygame.key.start_text_input()
+                except Exception:
+                    pass
+            elif mkey == "send" or (key_in == "ok" and chat_buf.strip()):
+                if chat_buf.strip():
+                    if sess.send_chat(chat_buf):
+                        chat_buf = ""
+                    else:
+                        ui.toast("너무 빨라요! %.1f초 뒤에 다시" % max(0.1, sess.chat_cooldown()), (255, 180, 90))
+            elif key_in == "⌫" and chat_focus:
+                chat_buf = chat_buf[:-1]
+            if text_in:
+                chat_focus = True
+                chat_buf = (chat_buf + text_in)[:60]
+            if mkey == "ready":
+                if sess.host:
+                    sess.host_ready = not sess.host_ready
+                    sess.m_dirty = True
+                elif sess.got_m:
+                    sess.my_ready = not sess.my_ready
+            elif sess.host and mkey in ("mode1", "mode2"):
+                nm = 0 if mkey == "mode1" else 1
+                if nm != sess.comp:
+                    sess.comp = nm
+                    sess.ver += 1
+                    sess.host_ready = False
+                    sess.guest_ready.clear()
+                    sess.m_dirty = True
+                    ui.toast("모드: " + ("경쟁전 (픽/밴)" if nm else "1대1 랜덤"), (70, 150, 255))
+            elif sess.host and mkey == "title":
+                title_buf = sess.title
+                try:
+                    pygame.key.start_text_input()
+                except Exception:
+                    pass
+                go("title")
+            elif sess.host and mkey == "kick" and sess.guests:
+                sess.kick_guest()
+                last_pub = 0.0
+                ui.toast("참가자를 추방했어요", (255, 150, 70))
+            elif sess.host and mkey == "destroy":
+                leave_room()
+                code_in = ""
+                ui.toast("방을 파괴했어요", (255, 110, 110))
+                go("menu")
+        elif state == "title" and sess is not None:
+            if mkey and mkey.startswith("preset:"):
+                title_buf = mkey[7:]
+            elif key_in == "⌫":
+                title_buf = title_buf[:-1]
+            elif mkey == "kbd":
+                try:
+                    pygame.key.start_text_input()
+                except Exception:
+                    pass
+            elif mkey == "ok" or key_in == "ok":
+                sess.title = title_buf.strip()[:20] or "유준의 방"
+                sess.ver += 1
+                sess.host_ready = False
+                sess.guest_ready.clear()
+                sess.m_dirty = True
+                last_pub = 0.0
+                go("room")
+                try:
+                    pygame.key.stop_text_input()
+                except Exception:
+                    pass
+            if text_in:
+                title_buf = (title_buf + text_in)[:20]
+
+        # ---------- 방 진행 ----------
+        if state in ("room", "title") and sess is not None:
+            if sess.lobby_tick():
+                if rdir is not None:
+                    rdir.stop()
+                return sess
+            if getattr(sess, "kick_note", None):
+                ui.toast(sess.kick_note, (255, 180, 90))
+                sess.kick_note = None
+            if sess.closed_reason:
+                ui.toast(sess.closed_reason)
+                leave_room()
+                code_in = ""
+                ensure_dir()
+                go("list")
+            elif not sess.host and not sess.got_m and joined_at and time.time() - joined_at > 15:
+                ui.toast("방을 못 찾았어요. 방이 닫혔을 수 있어요")
+                leave_room()
+                ensure_dir()
+                go("list")
+            if sess is not None and sess.host and rdir is not None and time.time() - last_pub > 4.0:
+                last_pub = time.time()
+                rdir.publish(sess.code, sess.title, sess.comp, 1 + len(sess.guests), sess.n)
+
+        # ---------- 그리기 ----------
+        L = layout()
+        ui.background(screen)
+        st = ui.stage_begin(screen)
+        back_lab = "← 나가기"
+        if state == "room" and sess is not None and sess.host:
+            back_lab = "← 방 파괴"
+        elif state in ("title", "list", "join"):
+            back_lab = "← 뒤로"
+        ui.button(st, L["back"], back_lab, "back", (80, 40, 60), size=32)
+        ui.text(st, "ONLINE", (cx, 52), 76, (255, 220, 120), center=True)
+
+        if state == "menu":
+            ui.text(st, "서버 없이 공개 릴레이 + 직접연결(P2P)", (cx, 170), 30, (150, 175, 225), center=True, bold=False)
+            ui.button(st, L["host"], "방 만들기", "host", (60, 110, 230), size=54, sub="제목 · 모드(경쟁전/1대1) 설정 · 추방/파괴 가능")
+            ui.button(st, L["list"], "열린 방 목록", "list", (80, 70, 200), size=54, sub="지금 열려 있는 방에 바로 입장")
+            ui.button(st, L["join"], "방 코드로 참가", "join", (45, 130, 130), size=46)
+        elif state == "list":
+            rooms = rdir.list() if rdir else []
+            ui.text(st, "열린 방", (cx, 150), 44, (210, 225, 255), center=True)
+            if not rooms:
+                dots = "." * (1 + int(time.time() * 2) % 3)
+                ui.text(st, "열린 방이 없어요 · 직접 만들어 보세요" + dots, (cx, 440), 40, (170, 185, 220), center=True)
+            for i, (code, d) in enumerate(rooms[list_scroll:list_scroll + 6]):
+                r = L.get("enter:" + code)
+                if r is None:
+                    continue
+                full = d.get("n", 1) >= d.get("x", 2)
+                rr = ui.button(st, r, "", "enter:" + code, (44, 58, 130) if not full else (46, 48, 64), enabled=not full)
+                ui.text(st, _clip(_dy.font(44), d.get("t", "방"), 820), (rr.x + 36, rr.y + 10), 44)
+                mt = "경쟁전" if d.get("m") else "1대1 랜덤"
+                ui.text(st, "%s · %d/%d명 · 코드 %s" % (mt, d.get("n", 1), d.get("x", 2), code), (rr.x + 36, rr.y + 62), 28, (190, 210, 255), bold=False)
+                ui.badge(st, (rr.right - 130, rr.centery), "입장" if not full else "가득 참", (50, 170, 90) if not full else (150, 70, 70))
+            ui.button(st, L["join"], "방 코드로 참가", "join", (50, 60, 120), size=34)
+            ui.button(st, L["refresh"], "새로고침", "refresh", (40, 100, 100), size=34)
+        elif state == "join":
+            ui.text(st, "방 코드 입력", (cx, 170), 40, (210, 225, 255), center=True)
+            shown = (code_in + "·" * (6 - len(code_in)))
+            ui.text(st, " ".join(shown), (cx, 215), 84, (255, 255, 255), center=True)
+            for k in ["1", "2", "3", "4", "5", "6", "7", "8", "9", "⌫", "0", "참가"]:
+                ui.button(st, L["k" + k], k, "k" + k, (50, 130, 70) if k == "참가" else (46, 60, 130), size=54)
+        elif state == "room" and sess is not None:
+            host = sess.host
+            t_now = time.time()
+            ui.panel(st, (110, 160, 860, 540))
+            ui.panel(st, (1010, 160, 860, 540))
+            ui.text(st, _clip(_dy.font(64), sess.title, 580), (150, 200), 64)
+            if host:
+                ui.button(st, L["title"], "제목 변경", "title", (70, 70, 150), size=30)
+            ui.text(st, "방 코드  %s" % sess.code, (150, 300), 40, (170, 195, 245))
+            if sess.rounds:
+                ui.text(st, "%d판 끝! 같은 방으로 돌아왔어요" % sess.rounds, (150, 360), 30, (120, 230, 160), bold=False)
+            ui.text(st, "게임 모드" if host else "게임 모드 (방장이 정해요)", (150, 440), 30, (150, 175, 225), bold=False)
+            if host:
+                for k, lab, active in (("mode1", "1대1 랜덤", sess.comp == 0), ("mode2", "경쟁전 (픽/밴)", sess.comp == 1)):
+                    ui.button(st, L[k], lab, k, (60, 150, 90) if active else (38, 44, 84), size=36)
+            else:
+                for i, (lab, active) in enumerate((("1대1 랜덤", sess.comp == 0), ("경쟁전 (픽/밴)", sess.comp == 1))):
+                    r = pygame.Rect(150 + i * 400, 500, 380, 120)
+                    ui.button(st, r, lab, "m%d" % i, (60, 150, 90) if active else (30, 34, 58), enabled=False, size=36)
+            ui.text(st, "경쟁전: 룰렛 → 밴 3 → 픽 3:3 → 로드아웃", (150, 640), 26, (140, 160, 205), bold=False)
+            # 플레이어 칸
+            g_ready = (host and sess.guests and all(sess.guest_ready.get(g) for g in sess.guests)) if host else sess.my_ready
+            rows = [("P1 (방장)", True, sess.host_ready, (90, 170, 255)),
+                    ("P2 (참가자)", (len(sess.guests) > 0) if host else True, bool(g_ready), (255, 120, 120))]
+            for i, (nm, here, rd, ccol) in enumerate(rows):
+                r = pygame.Rect(1040, 180 + i * 110, 800, 96)
+                pygame.draw.rect(st, (14, 18, 40, 220), r, border_radius=18)
+                pygame.draw.rect(st, ccol if here else (70, 76, 110), r, 3, border_radius=18)
+                pulse = 0.5 + 0.5 * math.sin(t_now * 3 + i)
+                pygame.draw.circle(st, ccol if here else (60, 64, 92), (r.x + 60, r.centery), 34 + (int(4 * pulse) if rd else 0))
+                ui.text(st, nm[:2], (r.x + 60, r.centery - 20), 34, (20, 20, 30), center=True, shadow=False)
+                ui.text(st, nm, (r.x + 120, r.y + 10), 34)
+                if not here:
+                    dots = "." * (1 + int(t_now * 2) % 3)
+                    ui.text(st, "기다리는 중" + dots, (r.x + 120, r.y + 54), 26, (170, 175, 200), bold=False)
+                else:
+                    ui.badge(st, (r.x + 190, r.y + 72), "준비 완료" if rd else "대기 중", (50, 170, 90) if rd else (110, 100, 60))
+            # ---- 채팅 ----
+            ui.text(st, "채팅", (1040, 398), 26, (150, 175, 225), bold=False)
+            logr = pygame.Rect(1030, 426, 810, 122)
+            pygame.draw.rect(st, (10, 14, 34, 200), logr, border_radius=12)
+            lines = []
+            for (cp, ct, cts) in sess.chat[-4:]:
+                lines.append((cp, ct))
+            for li, (cp, ct) in enumerate(lines):
+                nm = "P%d" % (cp + 1)
+                ui.text(st, nm, (logr.x + 14, logr.y + 6 + li * 29), 24, (90, 170, 255) if cp == 0 else (255, 130, 130), shadow=False)
+                ui.text(st, _clip(_dy.font(24, False), ct, 700), (logr.x + 64, logr.y + 6 + li * 29), 24, (235, 240, 255), bold=False, shadow=False)
+            if not lines:
+                ui.text(st, "아직 대화가 없어요 · 아래에서 인사해 봐요", (logr.x + 14, logr.y + 46), 24, (120, 135, 175), bold=False, shadow=False)
+            for qt in QUICK:
+                ui.button(st, L["q:" + qt], qt, "q:" + qt, (50, 60, 120), size=26)
+            cb = L["chatbox"]
+            ui.panel(st, cb, (14, 18, 40, 235), (255, 220, 120) if chat_focus else (90, 110, 190))
+            if chat_buf or chat_focus:
+                cur = "|" if int(time.time() * 2) % 2 == 0 and chat_focus else ""
+                ui.text(st, _clip(_dy.font(28, False), chat_buf, 600) + cur, (cb.x + 16, cb.y + 16), 28, bold=False, shadow=False)
+            else:
+                ui.text(st, "여기를 눌러 채팅 입력", (cb.x + 16, cb.y + 18), 26, (120, 135, 175), bold=False, shadow=False)
+            ui.button(st, L["send"], "전송", "send", (50, 140, 90), size=30)
+            if host and "kick" in L:
+                ui.button(st, L["kick"], "추방", "kick", (170, 70, 50), size=34)
+            pn = getattr(sess.tr, "path_name", None)
+            if pn and (sess.guests or not host):
+                pth = pn()
+                ui.text(st, "연결: " + pth + ("  (빠름)" if "P2P" in pth else "  (느림 · 직접연결 시도 중…)"),
+                        (cx, 730), 28, (140, 255, 160) if "P2P" in pth else (255, 200, 130), center=True, bold=False)
+            mine_ready = sess.host_ready if host else sess.my_ready
+            can = host or sess.got_m
+            lab = ("준비 취소" if mine_ready else "준비") if can else "방 정보 받는 중…"
+            if host and not sess.guests:
+                lab = "준비 (참가자 기다리는 중)" if not mine_ready else "준비 취소"
+            ui.button(st, L["ready"], lab, "ready", (160, 90, 40) if mine_ready else (50, 150, 80), size=52, enabled=can)
+            if mine_ready and not sess.go:
+                ui.text(st, "상대도 준비하면 바로 시작돼요", (cx, 1015), 28, (255, 230, 150), center=True, bold=False)
+            elif sess.go:
+                ui.text(st, "연결 확인 중… 곧 시작!", (cx, 1015), 28, (150, 255, 190), center=True, bold=False)
+            if host:
+                ui.button(st, L["destroy"], "방 파괴", "destroy", (130, 40, 50), size=34)
+        elif state == "title":
+            ui.text(st, "방 제목", (cx, 220), 46, (255, 220, 120), center=True)
+            box = pygame.Rect(cx - 620, 300, 1240, 120)
+            ui.panel(st, box, (18, 22, 48, 235), (130, 160, 255))
+            ui.text(st, title_buf + ("|" if int(time.time() * 2) % 2 == 0 else ""), (box.x + 30, box.centery - 30), 56)
+            ui.text(st, "키보드로 입력하거나 아래에서 골라요 (최대 20자)", (cx, 450), 28, (150, 175, 225), center=True, bold=False)
+            for i, tt in enumerate(TITLE_PRESETS):
+                ui.button(st, L["preset:" + tt], tt, "preset:" + tt, (46, 60, 130), size=34)
+            ui.button(st, L["kbd"], "키보드 열기", "kbd", (50, 60, 100), size=32)
+            ui.button(st, L["ok"], "확인", "ok", (50, 140, 75), size=44)
+        ui.stage_end(screen)
+        ui.draw_toasts(screen)
+        pygame.display.flip()
+        clk.tick(60)
