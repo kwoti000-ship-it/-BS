@@ -1,5 +1,5 @@
 {
- "build": 46,
+ "build": 47,
  "url": "https://github.com/kwoti000-ship-it/-BS/raw/refs/heads/main/apk/yujun-stars-BS-latest.apk",
- "notes": "슬라이딩 버튼(브루저·뱅가드·타락한 톡식·트래퍼) · 브롤러 대규모 밸런스(나오야·레제·볼드윈·몽거·요인·토우지·스톰·프로스트·메딕·창시자·에르세우스·요루·그레네이더 등) · 지난 실행 기록 제거"
+ "notes": "슬라이딩 수정(이동방향으로 일자로 미끄러짐) · 그레네이더 수류탄 사거리 제한 제거"
 }
