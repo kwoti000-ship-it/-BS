@@ -335,6 +335,10 @@ _DT_NEW = """    def draw_damage_texts(self):
                 m = merged[k]
                 if m["num"]:
                     continue
+                _tx = m["txt"].strip()
+                if len(_tx) <= 7 and _tx.count(" ") <= 1:     # 짧은 효과 단어(퍼펙트!, 회피, 각성…)는 캐릭터 위에
+                    items.append(m)
+                    continue
                 sd = subs.get(m["txt"])
                 if sd is None:
                     _ids = set(id(e) for e in g["items"] if e[1] == m["txt"])
@@ -428,11 +432,11 @@ _SUB_FN = """    def draw_subtitles(self):
         now = _tm2.time()
         for k in [k for k, v in subs.items() if now - v["last"] > 1.9]:
             del subs[k]
-        act = sorted(subs.items(), key=lambda kv: kv[1]["last"], reverse=True)[:3]
+        act = sorted(subs.items(), key=lambda kv: kv[1]["last"], reverse=True)[:2]
         cache = self.__dict__.setdefault("_sub_cache", {})
         if len(cache) > 200:
             cache.clear()
-        base_y = H_ - int(H_ * 0.2)
+        base_y = H_ - int(H_ * 0.13)
         for row, (txt, v) in enumerate(act):
             age = now - v["t0"]
             since = now - v["last"]
@@ -440,17 +444,16 @@ _SUB_FN = """    def draw_subtitles(self):
             key = (label, tuple(v["col"]))
             srf = cache.get(key)
             if srf is None:
-                f = self.get_font(int(44 * max(0.8, min(1.4, H_ / 1080.0 * 1.15))), True)
+                f = self.get_font(int(32 * max(0.8, min(1.4, H_ / 1080.0 * 1.15))), True)
                 main = f.render(label, True, v["col"])
                 ink = f.render(label, True, (8, 6, 14))
-                pw, ph = main.get_width() + 70, main.get_height() + 22
+                pw, ph = main.get_width() + 36, main.get_height() + 10
                 srf = pygame.Surface((pw, ph), pygame.SRCALPHA)
-                pygame.draw.rect(srf, (10, 12, 26, 205), srf.get_rect(), border_radius=ph // 2)
-                pygame.draw.rect(srf, (*v["col"], 255), srf.get_rect(), 3, border_radius=ph // 2)
-                pygame.draw.rect(srf, (*v["col"], 255), pygame.Rect(18, ph // 2 - 12, 8, 24), border_radius=4)
+                pygame.draw.rect(srf, (6, 8, 18, 150), srf.get_rect(), border_radius=12)
+                pygame.draw.rect(srf, (*v["col"], 255), pygame.Rect(0, ph - 3, pw, 3), border_radius=2)
                 for dx, dy in ((-2, 0), (2, 0), (0, -2), (0, 2), (2, 2)):
-                    srf.blit(ink, (44 + dx, 11 + dy))
-                srf.blit(main, (44, 11))
+                    srf.blit(ink, (18 + dx, 5 + dy))
+                srf.blit(main, (18, 5))
                 cache[key] = srf
             ent = min(1.0, age / 0.18)
             ent = 1 - (1 - ent) ** 3
@@ -462,7 +465,7 @@ _SUB_FN = """    def draw_subtitles(self):
             if fade < 1 or ent < 1:
                 s2 = s2.copy() if s2 is srf else s2
                 s2.set_alpha(int(255 * fade * ent))
-            y = base_y - row * (srf.get_height() + 12) + int((1 - ent) * 40)
+            y = base_y - row * (srf.get_height() + 6) + int((1 - ent) * 24)
             scr.blit(s2, (W_ // 2 - s2.get_width() // 2, y - s2.get_height() // 2))
 
 """
