@@ -262,7 +262,27 @@ _DT_NEW = """    def draw_damage_texts(self):
                 if life > m["life"]:
                     m["life"] = life
                     m["pos"] = e[0]
-            items = [merged[k] for k in order]
+            items = []
+            subs = self.__dict__.setdefault("_subs", {})
+            import time as _tm2; nowt = _tm2.time()
+            for k in order:
+                m = merged[k]
+                if m["num"]:
+                    items.append(m)
+                    continue
+                sd = subs.get(m["txt"])
+                if sd is None:
+                    _ids = set(id(e) for e in g["items"] if e[1] == m["txt"])
+                    subs[m["txt"]] = {"col": m["col"], "t0": nowt, "last": nowt, "n": len(_ids), "seen": _ids}
+                else:
+                    ids = set(id(e) for e in g["items"] if e[1] == m["txt"])
+                    new = len(ids - sd["seen"])
+                    if new:
+                        sd["n"] += new
+                        sd["last"] = nowt
+                    sd["seen"] |= ids
+                    if len(sd["seen"]) > 400:
+                        sd["seen"] = ids
             items.sort(key=lambda m: (not m["num"], m["life"]), reverse=True)
             items = items[:5]                  # 한 자리에서 최대 5줄
             stack = 0.0
@@ -330,3 +350,58 @@ _DT_NEW = """    def draw_damage_texts(self):
 i = src.index("    def draw_damage_texts(self):")
 j = src.index("    def draw_hud(self):", i)
 src = src[:i] + _DT_NEW + src[j:]
+
+
+# 7) 대사·효과 텍스트는 화면 중앙 아래 자막으로
+_SUB_FN = """    def draw_subtitles(self):
+        subs = getattr(self, "_subs", None)
+        if not subs:
+            return
+        scr = getattr(self, "_real_screen", None) or self.screen
+        W_, H_ = scr.get_size()
+        import time as _tm2
+        now = _tm2.time()
+        for k in [k for k, v in subs.items() if now - v["last"] > 1.9]:
+            del subs[k]
+        act = sorted(subs.items(), key=lambda kv: kv[1]["last"], reverse=True)[:3]
+        cache = self.__dict__.setdefault("_sub_cache", {})
+        if len(cache) > 200:
+            cache.clear()
+        base_y = H_ - int(H_ * 0.2)
+        for row, (txt, v) in enumerate(act):
+            age = now - v["t0"]
+            since = now - v["last"]
+            label = txt if v["n"] <= 1 else "%s  ×%d" % (txt, v["n"])
+            key = (label, tuple(v["col"]))
+            srf = cache.get(key)
+            if srf is None:
+                f = self.get_font(int(44 * max(0.8, min(1.4, H_ / 1080.0 * 1.15))), True)
+                main = f.render(label, True, v["col"])
+                ink = f.render(label, True, (8, 6, 14))
+                pw, ph = main.get_width() + 70, main.get_height() + 22
+                srf = pygame.Surface((pw, ph), pygame.SRCALPHA)
+                pygame.draw.rect(srf, (10, 12, 26, 205), srf.get_rect(), border_radius=ph // 2)
+                pygame.draw.rect(srf, (*v["col"], 255), srf.get_rect(), 3, border_radius=ph // 2)
+                pygame.draw.rect(srf, (*v["col"], 255), pygame.Rect(18, ph // 2 - 12, 8, 24), border_radius=4)
+                for dx, dy in ((-2, 0), (2, 0), (0, -2), (0, 2), (2, 2)):
+                    srf.blit(ink, (44 + dx, 11 + dy))
+                srf.blit(main, (44, 11))
+                cache[key] = srf
+            ent = min(1.0, age / 0.18)
+            ent = 1 - (1 - ent) ** 3
+            fade = 1.0 if since < 1.4 else max(0.0, 1 - (since - 1.4) / 0.5)
+            pop = 1.0 + 0.18 * max(0.0, 1 - since / 0.15)            # 반복될 때마다 톡 튀김
+            s2 = srf
+            if abs(pop - 1.0) > 0.01:
+                s2 = pygame.transform.smoothscale(srf, (int(srf.get_width() * pop), int(srf.get_height() * pop)))
+            if fade < 1 or ent < 1:
+                s2 = s2.copy() if s2 is srf else s2
+                s2.set_alpha(int(255 * fade * ent))
+            y = base_y - row * (srf.get_height() + 12) + int((1 - ent) * 40)
+            scr.blit(s2, (W_ // 2 - s2.get_width() // 2, y - s2.get_height() // 2))
+
+"""
+i = src.index("    def draw_hud(self):")
+src = src[:i] + _SUB_FN + src[i:]
+rep("        try:\n            import netplay as _npp\n            _npp.local_pin_frame(self, self.screen)\n",
+    "        try:\n            self.draw_subtitles()\n        except Exception:\n            pass\n        try:\n            import netplay as _npp\n            _npp.local_pin_frame(self, self.screen)\n")
