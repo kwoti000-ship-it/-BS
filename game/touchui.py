@@ -39,14 +39,24 @@ def data_dir():
 _font_cache = {}
 
 
+FONT_BLACK = os.path.join(HERE, "assets", "kfont_black.otf")
+
+
 def _sysfont(name=None, size=20, bold=False, italic=False):
-    key = int(size)
+    key = (int(size), bool(bold))
     f = _font_cache.get(key)
     if f is None:
-        try:
-            f = pygame.font.Font(FONT_PATH, key)
-        except Exception:
-            f = pygame.font.Font(None, key)
+        f = None
+        if bold and os.path.exists(FONT_BLACK):
+            try:
+                f = pygame.font.Font(FONT_BLACK, key[0])      # 굵은 글씨는 두꺼운 Black 폰트 (게임 느낌·가독성)
+            except Exception:
+                f = None
+        if f is None:
+            try:
+                f = pygame.font.Font(FONT_PATH, key[0])
+            except Exception:
+                f = pygame.font.Font(None, key[0])
         _font_cache[key] = f
     return f
 

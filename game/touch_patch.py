@@ -212,3 +212,117 @@ rep("            if not hide:\n                p.draw(self.screen)\n",
     "            if not hide:\n                p.draw(self.screen)\n                try:\n                    self._draw_buffs(p)\n                except Exception:\n                    pass\n")
 rep("        _hudz = False\n        if _hudz:\n",
     "        try:\n            import netplay as _npp\n            _npp.local_pin_frame(self, self.screen)\n        except Exception:\n            pass\n        _hudz = False\n        if _hudz:\n")
+
+
+# 6) 대미지·대사·효과 텍스트: 합치기 + 개수 제한 + 화면 밖이면 가장자리에 붙여서 표시 + 렌더 캐시(렉 방지)
+_DT_NEW = """    def draw_damage_texts(self):
+        lst = self.damage_texts
+        if not lst:
+            return
+        if len(lst) > 90:                      # 너무 많이 쌓이면 오래된 것부터 버림
+            lst.sort(key=lambda e: e[3])
+            del lst[:len(lst) - 90]
+        res_scale = self._text_res_scale()
+        cache = self.__dict__.setdefault("_dt_cache", {})
+        if len(cache) > 500:
+            cache.clear()
+        cr = getattr(self, "_cam_rect", None) if getattr(self, "_cam_on", False) else None
+        if cr is None:
+            cr = pygame.Rect(0, 0, WIDTH, HEIGHT)
+        zoom = WIDTH / float(max(1, cr.w))
+        # 1) 근처(반경 70) 같은 색의 숫자 대미지는 합산, 같은 대사는 ×N 으로 합침
+        groups = []
+        for e in lst:
+            pos = e[0]
+            for g in groups:
+                if (g["pos"] - pos).length_squared() < 4900:
+                    g["items"].append(e)
+                    break
+            else:
+                groups.append({"pos": pos, "items": [e]})
+        for g in groups:
+            merged = {}
+            order = []
+            for e in g["items"]:
+                txt, col, life = e[1], e[2], e[3]
+                opts = e[4] if len(e) >= 5 else {}
+                num = self._is_damage_num(txt)
+                k = ("#", tuple(col)) if num else (txt, tuple(col))
+                m = merged.get(k)
+                if m is None:
+                    m = merged[k] = {"txt": txt, "col": col, "life": life, "n": 0, "sum": 0, "num": num, "opts": opts, "pos": e[0]}
+                    order.append(k)
+                m["n"] += 1
+                if num:
+                    try:
+                        m["sum"] += abs(int(float(txt)))
+                    except ValueError:
+                        pass
+                if life > m["life"]:
+                    m["life"] = life
+                    m["pos"] = e[0]
+            items = [merged[k] for k in order]
+            items.sort(key=lambda m: (not m["num"], m["life"]), reverse=True)
+            items = items[:5]                  # 한 자리에서 최대 5줄
+            stack = 0.0
+            g_life = max([mm["life"] for mm in items] + [0.0])
+            for idx, m in enumerate(items):
+                life = max(0.0, min(1.0, m["life"]))
+                a = int(255 * min(1.0, life * 2.2))
+                if a <= 8:
+                    continue
+                bordered = m["opts"].get("border", False)
+                if m["num"]:
+                    val = m["sum"]
+                    text = "-%d" % val if m["n"] == 1 else "-%d ×%d" % (val, m["n"])
+                    fsize, sat, vv = self._damage_text_metrics(min(val, self._DMG_MAX_VAL), res_scale)
+                    col = self._adjust_damage_color(m["col"], sat, vv)
+                else:
+                    text = m["txt"] if m["n"] == 1 else "%s ×%d" % (m["txt"], m["n"])
+                    fsize = int((28 if bordered else 24) * res_scale)
+                    col = m["col"]
+                pop = 1.0 + 0.3 * max(0.0, (life - 0.75) / 0.25)       # 처음 등장할 때만 살짝 커짐
+                fsize = int(fsize * pop / max(0.75, zoom ** 0.5))        # 줌이 커도 글씨가 과하게 커지지 않게
+                fsize = max(12, min(64, fsize // 2 * 2))
+                key = (text, tuple(col), fsize, bordered)
+                srf = cache.get(key)
+                if srf is None:
+                    f = self.get_font(fsize, True)
+                    main = f.render(text, True, col)
+                    ink = f.render(text, True, (10, 8, 16))
+                    th = max(2, fsize // 12)
+                    srf = pygame.Surface((main.get_width() + th * 2 + 16, main.get_height() + th * 2 + 10), pygame.SRCALPHA)
+                    ox, oy = th + 8, th + 5
+                    if bordered:
+                        bc = m["opts"].get("border_col", (220, 120, 255))
+                        br = srf.get_rect().inflate(-2, -2)
+                        pygame.draw.rect(srf, (12, 4, 20, 170), br, border_radius=10)
+                        pygame.draw.rect(srf, (*bc, 255), br, 3, border_radius=10)
+                    for dx in range(-th, th + 1):
+                        for dy in range(-th, th + 1):
+                            if dx * dx + dy * dy <= th * th + 1 and (dx or dy):
+                                srf.blit(ink, (ox + dx, oy + dy))
+                    srf.blit(main, (ox, oy))
+                    cache[key] = srf
+                x = m["pos"].x + math.sin(life * 8.0 + idx) * 2.0
+                y = m["pos"].y - 40 - stack - (1.0 - min(1.0, g_life)) * 26 - srf.get_height() / 2
+                stack += srf.get_height() * 0.82 / max(1.0, zoom)
+                w2, h2 = srf.get_width() / 2, srf.get_height() / 2
+                # 화면(카메라) 밖이면 가장자리에 붙여서 보여줌
+                mg = 6
+                x = max(cr.x + w2 / zoom + mg, min(cr.right - w2 / zoom - mg, x))
+                y = max(cr.y + h2 / zoom + mg, min(cr.bottom - h2 / zoom - mg, y))
+                if a < 255:
+                    s2 = srf.copy()
+                    s2.set_alpha(a)
+                else:
+                    s2 = srf
+                if zoom > 1.05:                 # 확대 화면에선 글자를 줄여 그려야 최종 크기가 맞음
+                    s2 = pygame.transform.scale(s2, (max(2, int(srf.get_width() / zoom)), max(2, int(srf.get_height() / zoom))))
+                    w2, h2 = s2.get_width() / 2, s2.get_height() / 2
+                self.screen.blit(s2, (int(x - w2), int(y - h2)))
+
+"""
+i = src.index("    def draw_damage_texts(self):")
+j = src.index("    def draw_hud(self):", i)
+src = src[:i] + _DT_NEW + src[j:]
