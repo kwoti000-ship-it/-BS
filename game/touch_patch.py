@@ -527,3 +527,82 @@ rep('        if gas_info > 0:\n            g_str = f"자기장: {gas_info:.1f}s"
 rep('            hp_str = f"{int(p.hp)} / {p.max_hp}"', '            hp_str = f"{int(p.hp)} / {int(p.max_hp)}"')
 rep("        base_y = H_ - int(H_ * 0.13)\n", "        base_y = int(H_ * 0.2)\n")
 rep("            y = base_y - row * (srf.get_height() + 6) + int((1 - ent) * 24)\n", "            y = base_y + row * (srf.get_height() + 6) - int((1 - ent) * 24)\n")
+
+
+# 11) v45 밸런스 패치
+rep("            self.sans_dodge_chance = 0.99\n", "            self.sans_dodge_chance = 1.0 - 0.01 / 1.75      # 맞을 확률 1.75배 낮춤 (99% → 99.43%)\n")
+rep("            if random.random() < 0.35 or self.world.time < getattr(self, \"full_rage_hidden_invincible_until\", 0.0):",
+    "            if random.random() < 0.25 or self.world.time < getattr(self, \"full_rage_hidden_invincible_until\", 0.0):")
+rep("            self.full_rage_hidden_invincible_until = self.world.time + 1.5", "            self.full_rage_hidden_invincible_until = self.world.time + 0.8")
+rep("            self.damage = 180 # 기본 공격력 너프 (220 -> 180)\n            self.fire_rate = 1\n            self.range = 1000\n            self.bullet_speed = 520\n",
+    "            self.damage = 234 # v45: +30%\n            self.fire_rate = 1\n            self.range = 1000\n            self.bullet_speed = 470\n")
+rep("            self.damage = 105\n            self.fire_rate = 0.78\n            self.range = 400\n            self.bullet_speed = 370\n",
+    "            self.damage = 140\n            self.fire_rate = 0.78\n            self.range = 400\n            self.bullet_speed = 370\n")
+rep("            self.max_hp = 920\n            self.speed = 225\n            self.damage = 132\n",
+    "            self.max_hp = 980\n            self.speed = 225\n            self.damage = 150\n")
+# 개관철위산 리메이크
+rep("                user.jogo_domain_until = time + 6.0 # 6초간 지속\n",
+    "                user.jogo_domain_until = time + 7.0\n                user.jogo_next_meteor = time + 0.5\n                for _e in world.players:\n                    if _e.alive and _e.team != user.team and (_e.pos - user.pos).length() < 520.0:\n                        _e.take_damage(user.damage * 1.5, user)          # 전개 순간 분화\n                        _e.knockback_dir = (_e.pos - user.pos).normalize() if (_e.pos - user.pos).length() > 0 else vec2(1, 0)\n                        _e.knockback_speed = 420.0\n                        _e.knockback_until = time + 0.3\n                world.trigger_shake(14, 0.3)\n")
+rep("                    radius = 450.0\n                    dps = 180.0 # 초당 180 데미지 (매우 강력)\n",
+    "                    radius = 520.0\n                    dps = 260.0\n                    if self.time >= getattr(p, 'jogo_next_meteor', 0.0):      # 화산탄 낙하\n                        p.jogo_next_meteor = self.time + 0.75\n                        _tg = [e for e in self.players if e.alive and e.team != p.team and (e.pos - p.pos).length() < radius]\n                        if _tg:\n                            _t0 = _tg[int(self.time * 10) % len(_tg)]\n                            _mp = _t0.pos.copy()\n                            for _e in _tg:\n                                if (_e.pos - _mp).length() < 120:\n                                    _e.take_damage(p.damage * 0.9, p)\n                            if hasattr(self, 'skill_fx'):\n                                self.skill_fx.append([_mp, 0.0, 120.0, (255, 120, 0), 0.45])\n                                self.skill_fx.append([_mp, 0.0, 60.0, (255, 230, 120), 0.3])\n                            if hasattr(self, 'hazards'):\n                                self.hazards.append([_mp, 90.0, p.damage * 0.12, p.team, 2.0, (255, 60, 0), 0])\n")
+rep("                            target.vel *= 0.6\n", "                            target.vel *= 0.5\n")
+# 죠고 평타: 파이어볼
+rep("    def _spawn_bullets(self, aim, dmg, bs):\n        is_hyper = self.hyper_charge_active and self.world.time < self.hyper_charge_until\n",
+    "    def _spawn_bullets(self, aim, dmg, bs):\n        is_hyper = self.hyper_charge_active and self.world.time < self.hyper_charge_until\n"
+    "        if self.archetype == 'jogo':\n            b = Bullet(self, self.pos + aim * 24, aim * bs, dmg * (1.3 if is_hyper else 1.0), radius=16 if not is_hyper else 22, max_dist=self.range, life=2.4)\n"
+    "            b.color_override = (255, 120, 30)\n            b.jogo_fireball = True\n            b.jogo_hyper = is_hyper\n            self.world.bullets.append(b)\n            self.shots_fired += 1\n"
+    "            if hasattr(self.world, 'skill_fx'):\n                self.world.skill_fx.append([self.pos + aim * 28, 0.0, 34.0, (255, 160, 40), 0.2])\n            return\n")
+# 광란의 노래: 평타 2번 맞출 때마다 탄 +1
+rep("            b.color_override = (0, 255, 210)\n            b.madness_crescendo = True\n            if is_hyper:\n                b.damage *= 1.3\n                b.radius = int(b.radius * 1.5)\n            self.world.bullets.append(b)\n            self.shots_fired += 1\n",
+    "            b.color_override = (0, 255, 210)\n            b.madness_crescendo = True\n            if is_hyper:\n                b.damage *= 1.3\n                b.radius = int(b.radius * 1.5)\n            self.world.bullets.append(b)\n            self.shots_fired += 1\n"
+    "            _extra = min(6, getattr(self, 'tm_hits', 0) // 2)\n            _base = math.atan2(aim.y, aim.x)\n"
+    "            for _k in range(_extra):\n                _a = _base + (0.16 * ((_k // 2) + 1)) * (1 if _k % 2 == 0 else -1)\n                _d = vec2(math.cos(_a), math.sin(_a))\n"
+    "                _b2 = Bullet(self, self.pos + _d * 26, _d * bs, b.damage * 0.7, radius=max(10, b.radius - 4), max_dist=self.range * 1.1)\n                _b2.color_override = (0, 220, 255)\n                _b2.madness_crescendo = True\n                self.world.bullets.append(_b2)\n")
+# 코코: 지뢰처럼 오래 남는 초콜릿 볼
+rep("            b.cc_choco_ball = True\n            b.cc_slow_on_hit = 1\n",
+    "            b.cc_choco_ball = True\n            b.cc_slow_on_hit = 1\n            b.coco_mine = True\n            b.life = 7.0\n            b.max_dist = None\n            _mines = [x for x in self.world.bullets if getattr(x, 'coco_mine', False) and x.owner is self and x.alive]\n            for _old in _mines[:-5]:\n                _old.alive = False\n")
+# 탄환-플레이어 충돌 지점: 덴지 반사 · 광란 적중 카운트 · 트릭스터 흡혈
+rep("                # 빌런 패시브 '안티 에임': 15% 확률로 투사체 충돌 판정 무시 (회피 또는 궤적 굴절)\n                if getattr(p, \"archetype\", None) == \"villain\" and random.random() < 0.15:",
+    "                if getattr(p, 'archetype', None) == 'denji' and not getattr(self, '_dj_rolled', False) and not getattr(self, 'pierce', False):\n"
+    "                    self._dj_rolled = True\n"
+    "                    if random.random() < 0.25:\n"
+    "                        self.vel = self.vel * -1.0\n                        self.owner = p\n                        self.origin = self.pos.copy()\n                        self.hit_targets = set()\n"
+    "                        _wd = getattr(p, 'world', None)\n"
+    "                        if _wd is not None and hasattr(_wd, 'skill_fx'):\n                            _wd.skill_fx.append([self.pos.copy(), 0.0, 40.0, (255, 170, 60), 0.25])\n                            _wd.damage_texts.append([p.pos.copy(), '반사!', (255, 190, 80), 0.8])\n"
+    "                        return\n"
+    "                if getattr(self, 'madness_crescendo', False):\n                    self.owner.tm_hits = getattr(self.owner, 'tm_hits', 0) + 1\n"
+    "                if getattr(self, 'trickster_focus', False) and self.owner.alive:\n                    self.owner.hp = min(self.owner.max_hp, self.owner.hp + self.owner.max_hp * 0.05)\n"
+    "                # 빌런 패시브 '안티 에임': 15% 확률로 투사체 충돌 판정 무시 (회피 또는 궤적 굴절)\n                if getattr(p, \"archetype\", None) == \"villain\" and random.random() < 0.15:")
+# 탄환 업데이트 전후: 저격수 유도 · 코코 지뢰 감속 · 죠고 파이어볼 폭발/불꼬리
+rep("            for b in list(self.bullets):\n                b.update(dt, self.grid, self.players)\n                if not b.alive:\n                    self.bullets.remove(b)\n",
+    "            for b in list(self.bullets):\n                _ow = getattr(b, 'owner', None)\n                _oa = getattr(_ow, 'archetype', None)\n"
+    "                if _oa == 'ranger' and b.alive:\n                    _en = [e for e in self.players if e.alive and e.team != _ow.team and (e.pos - b.pos).length() < 380]\n"
+    "                    if _en and b.vel.length_squared() > 1:\n                        _tg = min(_en, key=lambda e: (e.pos - b.pos).length_squared())\n                        _want = (_tg.pos - b.pos)\n"
+    "                        if _want.length_squared() > 1 and _want.normalize().dot(b.vel.normalize()) > 0.3:\n                            _sp = b.vel.length()\n                            _nv = b.vel.normalize() * (1 - 2.4 * dt) + _want.normalize() * (2.4 * dt)\n                            if _nv.length_squared() > 0:\n                                b.vel = _nv.normalize() * _sp\n"
+    "                if getattr(b, 'coco_mine', False) and b.alive:\n                    if (b.pos - b.origin).length() > _ow.range * 0.75 or b.vel.length() < 200:\n                        b.vel = b.vel * max(0.0, 1 - 6.0 * dt)\n                        if b.vel.length() < 12:\n                            b.vel = vec2(0, 0)\n"
+    "                if getattr(b, 'jogo_fireball', False) and b.alive and hasattr(self, 'skill_fx') and int(self.time * 40) % 2 == 0:\n                    self.skill_fx.append([b.pos.copy(), 0.0, b.radius * 1.4, (255, 90, 20), 0.22])\n"
+    "                b.update(dt, self.grid, self.players)\n"
+    "                if not b.alive and getattr(b, 'jogo_fireball', False) and not getattr(b, '_boomed', False):\n                    b._boomed = True\n                    _r = 125.0 if not getattr(b, 'jogo_hyper', False) else 170.0\n"
+    "                    for _e in self.players:\n                        if _e.alive and _ow is not None and _e.team != _ow.team and (_e.pos - b.pos).length() < _r + _e.radius and _e not in getattr(b, 'hit_targets', set()):\n                            _e.take_damage(b.damage * 0.55, _ow)\n"
+    "                    if hasattr(self, 'skill_fx'):\n                        self.skill_fx.append([b.pos.copy(), 0.0, _r, (255, 110, 20), 0.45])\n                        self.skill_fx.append([b.pos.copy(), 0.0, _r * 0.55, (255, 230, 140), 0.3])\n"
+    "                    if hasattr(self, 'hazards') and _ow is not None:\n                        self.hazards.append([b.pos.copy(), _r * 0.6, _ow.damage * 0.08, _ow.team, 1.6, (255, 70, 0), 0])\n"
+    "                if not b.alive:\n                    self.bullets.remove(b)\n")
+# 트릭스터: 대쉬하면 체력 회복
+rep("    def blink(self, t):\n        if not self.alive:\n            return\n",
+    "    def blink(self, t):\n        _p0 = self.pos.copy() if self.alive else None\n        self._blink_orig(t)\n"
+    "        if _p0 is not None and self.archetype == 'trickster' and self.alive and (self.pos - _p0).length() > 40:\n"
+    "            self.hp = min(self.max_hp, self.hp + self.max_hp * 0.12)\n            if hasattr(self.world, 'skill_fx'):\n                self.world.skill_fx.append([self.pos.copy(), 0.0, 50.0, (120, 255, 170), 0.3])\n\n"
+    "    def _blink_orig(self, t):\n        if not self.alive:\n            return\n")
+# 정찰병 새 로직: 표적 각인 (같은 적 연속 적중 → 4스택에 폭발 사격)
+rep("    def take_damage(self, dmg, attacker):\n        _md = getattr(self.world, 'mod_dmg', 1.0)\n",
+    "    def take_damage(self, dmg, attacker):\n"
+    "        if attacker is not None and attacker is not self and getattr(attacker, 'archetype', None) == 'scout' and dmg > 0:\n"
+    "            _now = self.world.time\n            if getattr(attacker, 'sc_mark_t', None) is self and _now - getattr(attacker, 'sc_mark_last', 0) < 2.5:\n                attacker.sc_mark_n = getattr(attacker, 'sc_mark_n', 0) + 1\n            else:\n                attacker.sc_mark_t = self\n                attacker.sc_mark_n = 1\n            attacker.sc_mark_last = _now\n"
+    "            dmg *= 1.0 + 0.08 * min(3, attacker.sc_mark_n - 1)\n"
+    "            if attacker.sc_mark_n >= 4:\n                attacker.sc_mark_n = 0\n                dmg *= 1.6\n                attacker.speed_boost_until = max(getattr(attacker, 'speed_boost_until', 0.0), _now + 1.5)\n"
+    "                if hasattr(self.world, 'damage_texts'):\n                    self.world.damage_texts.append([self.pos.copy(), '각인 폭발!', (180, 255, 210), 0.9])\n"
+    "        _md = getattr(self.world, 'mod_dmg', 1.0)\n")
+# 무적쉴드 카운터: 대미지 기록 누락 버그
+rep("            if getattr(self.world, \"is_training\", False) and self.archetype == \"sandbag\" and actual_dmg > 0:\n",
+    "            if attacker is not None and attacker is not self and hasattr(attacker, 'damage_dealt'):\n                attacker.damage_dealt += actual_dmg\n"
+    "            if getattr(self.world, \"is_training\", False) and self.archetype == \"sandbag\" and actual_dmg > 0:\n")
