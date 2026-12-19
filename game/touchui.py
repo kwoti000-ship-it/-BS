@@ -4,6 +4,8 @@
 brawl.py 는 PC 키보드 게임이라, 원본 코드를 거의 안 건드리고 pygame 쪽을 가로채서 터치를 키 입력처럼 보이게 한다.
 """
 import os
+os.environ["SDL_RENDER_VSYNC"] = "0"
+os.environ.setdefault("SDL_HINT_RENDER_VSYNC", "0")
 import math
 import time
 
@@ -440,7 +442,11 @@ def install_early():
                 vw = int(min(2600, max(W, round(H * _aspect()))))
                 vw += vw & 1
                 try:
-                    real = _osm((vw, H), pygame.SCALED | pygame.FULLSCREEN if ANDROID else pygame.SCALED, *a, **k)
+                    k.pop("vsync", None)
+                    try:
+                        real = _osm((vw, H), pygame.SCALED | pygame.FULLSCREEN if ANDROID else pygame.SCALED, vsync=0, *a, **k)
+                    except Exception:
+                        real = _osm((vw, H), pygame.SCALED | pygame.FULLSCREEN if ANDROID else pygame.SCALED, *a, **k)
                 except Exception:
                     real = _osm((W, H), 0)
                     vw = W

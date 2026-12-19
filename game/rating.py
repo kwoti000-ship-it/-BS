@@ -16,10 +16,21 @@ TIERS = [  # (이름, 시작 레이팅, 색)
     ("실버", 900, (190, 196, 210)),
     ("골드", 1100, (255, 205, 80)),
     ("플래티넘", 1300, (90, 220, 210)),
-    ("다이아", 1500, (110, 160, 255)),
-    ("마스터", 1700, (190, 110, 255)),
+    ("에메랄드", 1450, (80, 220, 130)),
+    ("다이아", 1600, (110, 160, 255)),
+    ("마스터", 1750, (190, 110, 255)),
     ("그랜드마스터", 1900, (255, 100, 120)),
+    ("챌린저", 2050, (255, 150, 70)),
+    ("레전드", 2250, (255, 90, 200)),
+    ("미스틱", 2450, (130, 255, 255)),
+    ("신화", 2700, (255, 240, 150)),
+    ("초월", 3000, (245, 215, 255)),
+    ("천상", 3300, (170, 200, 255)),
+    ("은하", 3650, (160, 120, 255)),
+    ("우주", 4000, (110, 255, 205)),
+    ("유준스타", 4500, (255, 235, 120)),
 ]
+_ROMAN = {1: "I", 2: "II", 3: "III"}
 
 
 def tier_of(r):
@@ -28,6 +39,38 @@ def tier_of(r):
         if r >= lo:
             i = k
     return i
+
+
+def tier_hi(ti):
+    return TIERS[ti + 1][1] if ti + 1 < len(TIERS) else None
+
+
+def div_of(r):
+    """(티어 인덱스, 디비전 1~3 (1이 가장 높음) 또는 None, 디비전 하한, 디비전 상한 또는 None)"""
+    ti = tier_of(r)
+    lo = TIERS[ti][1]
+    hi = tier_hi(ti)
+    if hi is None:
+        return ti, None, lo, None
+    w = (hi - lo) / 3.0
+    k = min(2, int((r - lo) / w))          # 0,1,2 (낮음→높음)
+    return ti, 3 - k, int(round(lo + k * w)), int(round(lo + (k + 1) * w))
+
+
+def tier_label(r):
+    ti, dv, _lo, _hi = div_of(r)
+    return TIERS[ti][0] + ("" if dv is None else " " + _ROMAN[dv])
+
+
+def next_label(r):
+    """다음 디비전/티어 이름과 그 시작 점수 (최고 티어면 None)"""
+    ti, dv, lo, hi = div_of(r)
+    if hi is None:
+        return None
+    if dv == 1:
+        nt = TIERS[ti + 1]
+        return nt[0] + ("" if ti + 1 >= len(TIERS) - 1 else " III"), hi
+    return TIERS[ti][0] + " " + _ROMAN[dv - 1], hi
 
 
 def load():
@@ -40,9 +83,16 @@ def load():
         d.setdefault("streak", 0)
         d.setdefault("hist", [START])
         d.setdefault("peak", d["rating"])
+        d.setdefault("log", [])
+        d.setdefault("best_streak", max(0, d["streak"]))
+        if not d.get("pid"):
+            import random as _r
+            d["pid"] = "%04X" % _r.randrange(65536)
         return d
     except Exception:
-        return {"rating": START, "games": 0, "w": 0, "l": 0, "d": 0, "streak": 0, "hist": [START], "peak": START}
+        import random as _r
+        return {"rating": START, "games": 0, "w": 0, "l": 0, "d": 0, "streak": 0, "hist": [START], "peak": START,
+                "log": [], "best_streak": 0, "pid": "%04X" % _r.randrange(65536)}
 
 
 def save(d):
@@ -61,18 +111,61 @@ def expected(a, b):
     return 1.0 / (1.0 + 10 ** ((b - a) / 400.0))
 
 
-def apply(result, opp_rating=None, rated=True):
+def begin_match(opp=None):
+    """판 시작 때 호출. 앱을 강제로 꺼서 도망가면 다음 실행 때 패배로 처리된다."""
+    d = load()
+    d["pending"] = {"opp": opp if opp is not None else d["rating"], "t": time.time()}
+    save(d)
+
+
+def settle_pending():
+    """이전에 비정상 종료된 판이 있으면 패배(이탈)로 반영. 반영했으면 결과 dict, 아니면 None."""
+    d = load()
+    p = d.get("pending")
+    if not p:
+        return None
+    return apply(0.0, p.get("opp"), True, reason="이전 경기 도중 종료", penalty=4)
+
+
+def clear_pending():
+    d = load()
+    if d.pop("pending", None) is not None:
+        save(d)
+
+
+def apply(result, opp_rating=None, rated=True, reason=None, penalty=0, mode="온라인"):
     """result: 1 승 / 0 패 / 0.5 무. 반환: 결과 화면용 dict."""
     d = load()
     old = d["rating"]
     opp = opp_rating if opp_rating is not None else old
-    K = 40 if d["games"] < 10 else 24
-    delta = int(round(K * (result - expected(old, opp)))) if rated else 0
-    if rated and result == 1 and delta < 1:
-        delta = 1
+    if d["games"] < 10:
+        K = 40                                       # 배치 판
+    elif old >= 1900:
+        K = 20
+    elif old >= 1100:
+        K = 24
+    else:
+        K = 28
+    base = K * (result - expected(old, opp))
+    bonus = 0
+    if result == 1 and d["streak"] >= 2:
+        bonus = min(6, d["streak"] - 1)              # 3연승부터 +2 .. 최대 +6
+    if result == 0 and old < 1100 and d["games"] >= 10:
+        base *= 0.75                                 # 낮은 티어는 패배 감점 완화
+    delta = int(round(base)) + bonus - (penalty if result == 0 else 0)
+    protected = False
+    if result == 0 and d.get("protect", 0) > 0 and rated:
+        delta = int(delta / 2)                       # 승급 직후 2판은 강등 보호(감점 절반)
+        d["protect"] -= 1
+        protected = True
+    if not rated:
+        delta = 0
+    if rated and result == 1 and delta < 2:
+        delta = 2
     if rated and result == 0 and delta > -1:
         delta = -1
     new = max(100, old + delta)
+    promoted = rated and tier_of(new) > tier_of(old)
     if rated:
         d["rating"] = new
         d["games"] += 1
@@ -82,12 +175,18 @@ def apply(result, opp_rating=None, rated=True):
             d["l"] += 1; d["streak"] = d["streak"] - 1 if d["streak"] < 0 else -1
         else:
             d["d"] += 1; d["streak"] = 0
-        d["hist"] = (d["hist"] + [new])[-14:]
+        if promoted:
+            d["protect"] = 2
+        d["best_streak"] = max(d.get("best_streak", 0), d["streak"])
+        d["hist"] = (d["hist"] + [new])[-30:]
         d["peak"] = max(d["peak"], new)
-        save(d)
+        d["log"] = (d.get("log", []) + [{"r": result, "d": new - old, "opp": int(opp), "m": mode, "t": int(time.time()), "why": reason or ""}])[-30:]
+    d.pop("pending", None)
+    save(d)
     return {"old": old, "new": new if rated else old, "delta": delta, "result": result, "opp": opp, "rated": rated,
             "games": d["games"], "w": d["w"], "l": d["l"], "d": d["d"], "streak": d["streak"], "hist": list(d["hist"]),
-            "peak": d["peak"], "provisional": d["games"] <= 10, "t0": time.time()}
+            "peak": d["peak"], "provisional": d["games"] <= 10, "t0": time.time(), "reason": reason, "bonus": bonus,
+            "protected": protected}
 
 
 # ----------------------------------------------------------------------------
@@ -179,6 +278,12 @@ def draw_result(screen, res, bg=None):
         _txt(screen, head, int(100 * min(1, bs)), main_col, (cx, 150 - int(72 * min(1, bs))))
     if not res["rated"]:
         _txt(screen, "연습전 · 레이팅 미반영", 30, (180, 190, 220), (cx, 245), alpha=255 * _e((t - 0.4) / 0.4))
+    elif res.get("reason"):
+        _txt(screen, str(res["reason"]), 30, (255, 215, 130), (cx, 245), alpha=255 * _e((t - 0.4) / 0.4))
+    elif res.get("protected"):
+        _txt(screen, "승급 보호 — 감점이 절반이에요", 30, (150, 220, 255), (cx, 245), alpha=255 * _e((t - 0.4) / 0.4))
+    elif res.get("bonus"):
+        _txt(screen, "연승 보너스 +%d" % res["bonus"], 30, (255, 190, 110), (cx, 245), alpha=255 * _e((t - 0.4) / 0.4))
 
     # 레이팅 숫자 카운트 업/다운
     k = _e((t - 0.7) / 1.7)
@@ -215,12 +320,14 @@ def draw_result(screen, res, bg=None):
                 _txt(screen, txt, 44, c, (rr.centerx, rr.centery - 26))
         # 티어 + 진행바
         nxt = TIERS[ti + 1] if ti + 1 < len(TIERS) else None
-        label = tn + (" (배치)" if res["provisional"] and res["rated"] else "")
-        _txt(screen, label, 44, tcol, (cx, oy + 212))
+        label = tier_label(cur) + (" (배치)" if res["provisional"] and res["rated"] else "")
+        _txt(screen, label, 44, tcol, (cx + 36, oy + 212))
+        draw_emblem(screen, cx - 14 - _f(44).size(label)[0] // 2 - 6, oy + 236, 34, ti, time.time())
         bx, by, bw2, bh2 = cx - 340, oy + 286, 680, 26
         pygame.draw.rect(screen, (40, 46, 84), (bx, by, bw2, bh2), border_radius=13)
-        if nxt:
-            frac = (cur - tlo) / max(1, nxt[1] - tlo)
+        _ti_, _dv_, _dlo, _dhi = div_of(cur)
+        if _dhi:
+            frac = (cur - _dlo) / max(1, _dhi - _dlo)
         else:
             frac = 1.0
         frac = max(0.0, min(1.0, frac))
@@ -229,16 +336,17 @@ def draw_result(screen, res, bg=None):
         shine = 0.5 + 0.5 * math.sin(time.time() * 3)
         pygame.draw.rect(screen, tuple(min(255, int(v + 50 * shine)) for v in tcol), (bx, by, fw, bh2 // 2), border_radius=13)
         pygame.draw.rect(screen, (140, 155, 220), (bx, by, bw2, bh2), 2, border_radius=13)
-        if nxt:
-            _txt(screen, "%s까지 %d" % (nxt[0], max(0, nxt[1] - int(round(cur)))), 26, (175, 190, 235), (cx, by + 34), bold=False)
+        _nl = next_label(cur)
+        if _nl:
+            _txt(screen, "%s까지 %d" % (_nl[0], max(0, _nl[1] - int(round(cur)))), 26, (175, 190, 235), (cx, by + 34), bold=False)
         else:
             _txt(screen, "최고 티어!", 26, (255, 215, 120), (cx, by + 34), bold=False)
         # 승급/강등 알림
-        old_t, new_t = tier_of(res["old"]), tier_of(res["new"])
-        if res["rated"] and old_t != new_t and k >= 1:
+        old_t, new_t = res["old"], res["new"]
+        if res["rated"] and tier_label(old_t) != tier_label(new_t) and k >= 1:
             up = new_t > old_t
             pk = _bk((t - 2.4) / 0.5)
-            _txt(screen, ("승급! " if up else "강등 ") + TIERS[new_t][0], int(52 * min(1.1, pk)),
+            _txt(screen, ("승급! " if up else "강등 ") + tier_label(new_t), int(52 * min(1.1, pk)),
                  (255, 225, 110) if up else (255, 140, 120), (cx, oy + 168 - int(20 * math.sin(time.time() * 4))), alpha=255 * min(1, pk))
         # 미니 그래프 (선이 왼쪽에서 오른쪽으로 그려짐)
         gx, gy, gw, gh = panel.x + 60, oy + 380, 780, 110
@@ -296,3 +404,199 @@ def show_blocking(screen, res, secs=7.0):
         _txt(screen, "아무 곳이나 눌러서 계속", 28, (150, 165, 210), (screen.get_width() // 2, screen.get_height() - 60), bold=False)
         pygame.display.flip()
         clk.tick(60)
+
+
+# ----------------------------------------------------------------------------
+# 티어 엠블럼 / 전적 화면
+# ----------------------------------------------------------------------------
+def _hex_pts(cx, cy, r, rot=0.0, n=6):
+    return [(cx + r * math.cos(rot + 2 * math.pi * k / n), cy + r * math.sin(rot + 2 * math.pi * k / n)) for k in range(n)]
+
+
+def draw_emblem(screen, cx, cy, r, ti, t=0.0):
+    """티어가 높을수록 화려해지는 엠블럼 (전부 도형)."""
+    col = TIERS[ti][2]
+    dark = tuple(int(c * 0.35) for c in col)
+    lite = tuple(min(255, int(c + (255 - c) * 0.55)) for c in col)
+    if ti >= 12:                                         # 최상위: 색이 흘러감
+        import colorsys
+        h = (t * 0.15 + ti * 0.07) % 1.0
+        rgb = colorsys.hsv_to_rgb(h, 0.45, 1.0)
+        col = tuple(int(v * 255) for v in rgb)
+        lite = tuple(min(255, c + 70) for c in col)
+    glow = 0.5 + 0.5 * math.sin(t * 3)
+    if ti >= 5:                                          # 후광
+        gs = pygame.Surface((int(r * 3.4), int(r * 3.4)), pygame.SRCALPHA)
+        pygame.draw.circle(gs, (*col, int(40 + 40 * glow)), (gs.get_width() // 2, gs.get_height() // 2), int(r * (1.45 + 0.1 * glow)))
+        screen.blit(gs, gs.get_rect(center=(cx, cy)))
+    if ti >= 7:                                          # 날개
+        for sg in (-1, 1):
+            pygame.draw.polygon(screen, dark, [(cx + sg * r * 0.8, cy - r * 0.2), (cx + sg * r * 1.9, cy - r * 0.9), (cx + sg * r * 1.5, cy + r * 0.1), (cx + sg * r * 1.8, cy + r * 0.7), (cx + sg * r * 0.8, cy + r * 0.5)])
+            pygame.draw.polygon(screen, col, [(cx + sg * r * 0.8, cy - r * 0.2), (cx + sg * r * 1.9, cy - r * 0.9), (cx + sg * r * 1.5, cy + r * 0.1), (cx + sg * r * 1.8, cy + r * 0.7), (cx + sg * r * 0.8, cy + r * 0.5)], 2)
+    if ti >= 10:                                         # 왕관 뿔
+        for dx in (-0.55, 0, 0.55):
+            pygame.draw.polygon(screen, col, [(cx + dx * r - r * 0.18, cy - r * 0.8), (cx + dx * r + r * 0.18, cy - r * 0.8), (cx + dx * r, cy - r * (1.45 if dx == 0 else 1.25))])
+    pygame.draw.polygon(screen, (10, 12, 24), _hex_pts(cx, cy, r * 1.08, math.pi / 6))
+    pygame.draw.polygon(screen, dark, _hex_pts(cx, cy, r, math.pi / 6))
+    pygame.draw.polygon(screen, col, _hex_pts(cx, cy, r * 0.84, math.pi / 6))
+    pygame.draw.polygon(screen, lite, _hex_pts(cx, cy - r * 0.05, r * 0.6, math.pi / 6))
+    pygame.draw.polygon(screen, col, _hex_pts(cx, cy, r * 0.5, math.pi / 6))
+    stars = 1 + ti // 4                                  # 별 개수 = 티어 구간
+    for k in range(min(stars, 5)):
+        sx = cx + (k - (min(stars, 5) - 1) / 2.0) * r * 0.32
+        pygame.draw.polygon(screen, (255, 255, 255), [(sx, cy - r * 0.16), (sx + r * 0.06, cy - r * 0.04), (sx + r * 0.18, cy - r * 0.04), (sx + r * 0.08, cy + r * 0.05), (sx + r * 0.12, cy + r * 0.18), (sx, cy + r * 0.1), (sx - r * 0.12, cy + r * 0.18), (sx - r * 0.08, cy + r * 0.05), (sx - r * 0.18, cy - r * 0.04), (sx - r * 0.06, cy - r * 0.04)])
+    sh = (t * 0.8) % 1.6 - 0.3                            # 지나가는 빛
+    if 0 <= sh <= 1:
+        x0 = cx - r + 2 * r * sh
+        pygame.draw.line(screen, (255, 255, 255), (x0 - r * 0.2, cy + r * 0.6), (x0 + r * 0.2, cy - r * 0.6), max(2, int(r * 0.12)))
+
+
+def pid_text():
+    return "#" + str(load().get("pid", "0000"))
+
+
+def stats_screen(screen):
+    """내 전적 / 플레이어 카드 / 티어표"""
+    clk = pygame.time.Clock()
+    d = load()
+    W, H = screen.get_size()
+    t0 = time.time()
+    scroll = 0.0
+    tgt = 0.0
+    back = pygame.Rect(W // 2 - 140, H - 96, 280, 66)
+    row_h = 86
+    lad_rect = pygame.Rect(W - 760, 150, 720, H - 290)
+    max_s = max(0, len(TIERS) * row_h - lad_rect.h + 20)
+    my_t = tier_of(d["rating"])
+    tgt = scroll = max(0, min(max_s, (len(TIERS) - 1 - my_t) * row_h - lad_rect.h // 2 + row_h))   # 내 티어가 가운데 오게
+    drag = None
+    while True:
+        dt = clk.tick(60) / 1000.0
+        for ev in pygame.event.get():
+            if ev.type == pygame.QUIT:
+                pygame.quit(); raise SystemExit
+            if ev.type == pygame.KEYDOWN:
+                if ev.key in (pygame.K_ESCAPE, pygame.K_RETURN, pygame.K_t):
+                    return
+                if ev.key == pygame.K_DOWN: tgt += 100
+                if ev.key == pygame.K_UP: tgt -= 100
+            elif ev.type == pygame.MOUSEWHEEL:
+                tgt -= ev.y * 90
+            elif ev.type == pygame.MOUSEBUTTONDOWN and getattr(ev, "button", 1) in (4, 5):
+                tgt += -90 if ev.button == 4 else 90
+            elif ev.type == pygame.MOUSEBUTTONDOWN and getattr(ev, "button", 1) == 1:
+                if back.collidepoint(ev.pos):
+                    return
+                if lad_rect.collidepoint(ev.pos):
+                    drag = (ev.pos[1], tgt)
+            elif ev.type == pygame.MOUSEMOTION and drag is not None:
+                tgt = drag[1] - (ev.pos[1] - drag[0]); scroll = tgt
+            elif ev.type == pygame.MOUSEBUTTONUP:
+                drag = None
+        tgt = max(0.0, min(float(max_s), tgt))
+        scroll += (tgt - scroll) * min(1.0, dt * 14)
+        now = time.time() - t0
+        screen.fill((10, 13, 28))
+        for yy in range(0, H, 6):
+            pygame.draw.rect(screen, (10 + yy * 14 // H, 13 + yy * 12 // H, 28 + yy * 22 // H), (0, yy, W, 6))
+        _txt(screen, "내 전적", 76, (255, 225, 120), (W // 2, 26))
+        r = d["rating"]
+        ti = tier_of(r)
+        tcol = TIERS[ti][2]
+        # ---------- 플레이어 카드 ----------
+        k = _e(now / 0.5)
+        card = pygame.Rect(40, 150, 1080, 420)
+        card.y += int((1 - k) * 60)
+        cs = pygame.Surface(card.size, pygame.SRCALPHA)
+        for j in range(card.h):
+            c = j / card.h
+            pygame.draw.line(cs, (int(tcol[0] * 0.30 * (1 - c) + 14), int(tcol[1] * 0.30 * (1 - c) + 16), int(tcol[2] * 0.30 * (1 - c) + 36), 245), (0, j), (card.w, j))
+        m = pygame.Surface(card.size, pygame.SRCALPHA)
+        pygame.draw.rect(m, (255, 255, 255, 255), m.get_rect(), border_radius=34)
+        cs.blit(m, (0, 0), special_flags=pygame.BLEND_RGBA_MIN)
+        cs.set_alpha(int(255 * k))
+        screen.blit(cs, card)
+        pygame.draw.rect(screen, tcol, card, 4, border_radius=34)
+        draw_emblem(screen, card.x + 190, card.y + 200, 96, ti, time.time())
+        _txt(screen, "플레이어 " + pid_text(), 40, (235, 240, 255), (card.x + 420, card.y + 26), center=False)
+        _txt(screen, tier_label(r), 66, tcol, (card.x + 420, card.y + 76), center=False)
+        _txt(screen, "%d 점" % r, 54, (255, 255, 255), (card.x + 420, card.y + 156), center=False)
+        _ti_, _dv_, dlo, dhi = div_of(r)
+        bx, by, bw, bh = card.x + 420, card.y + 238, 600, 24
+        pygame.draw.rect(screen, (30, 36, 70), (bx, by, bw, bh), border_radius=12)
+        fr = 1.0 if not dhi else max(0.0, min(1.0, (r - dlo) / max(1, dhi - dlo)))
+        pygame.draw.rect(screen, tcol, (bx, by, max(8, int(bw * fr * _e((now - 0.2) / 0.8))), bh), border_radius=12)
+        pygame.draw.rect(screen, (140, 155, 220), (bx, by, bw, bh), 2, border_radius=12)
+        nl = next_label(r)
+        _txt(screen, ("%s까지 %d점" % (nl[0], max(0, nl[1] - r))) if nl else "최고 티어!", 26, (175, 190, 235), (bx, by + 32), center=False, bold=False)
+        games = d["games"]
+        wr = (100.0 * d["w"] / games) if games else 0.0
+        stats = [("전적", "%d전 %d승 %d패" % (games, d["w"], d["l"])), ("승률", "%.1f%%" % wr),
+                 ("최고 점수", str(d["peak"])), ("최고 연승", str(max(0, d.get("best_streak", 0))))]
+        for i, (a, b) in enumerate(stats):
+            sx = card.x + 40 + i * 255
+            pygame.draw.rect(screen, (16, 20, 44), (sx, card.y + 330, 235, 76), border_radius=16)
+            pygame.draw.rect(screen, (70, 85, 150), (sx, card.y + 330, 235, 76), 2, border_radius=16)
+            _txt(screen, a, 22, (150, 165, 215), (sx + 117, card.y + 336), bold=False, shadow=False)
+            _txt(screen, b, 28, (255, 255, 255), (sx + 117, card.y + 366), shadow=False)
+        # ---------- 레이팅 그래프 ----------
+        gp = pygame.Rect(40, 600, 1080, 190)
+        pygame.draw.rect(screen, (16, 20, 44), gp, border_radius=22)
+        pygame.draw.rect(screen, (70, 85, 150), gp, 2, border_radius=22)
+        _txt(screen, "최근 레이팅 변화", 24, (170, 185, 230), (gp.x + 22, gp.y + 10), center=False, bold=False, shadow=False)
+        h = d["hist"][-30:]
+        if len(h) >= 2:
+            lo, hi = min(h) - 12, max(h) + 12
+            gx, gy, gw, gh = gp.x + 30, gp.y + 50, gp.w - 60, gp.h - 70
+            pts = [(gx + gw * i / (len(h) - 1), gy + gh - gh * (v - lo) / max(1, hi - lo)) for i, v in enumerate(h)]
+            n = max(2, int(len(pts) * _e((now - 0.3) / 1.0)))
+            pygame.draw.lines(screen, tcol, False, pts[:n], 4)
+            for p in pts[:n]:
+                pygame.draw.circle(screen, (255, 255, 255), (int(p[0]), int(p[1])), 5)
+            _txt(screen, str(max(h)), 20, (150, 230, 160), (pts[h.index(max(h))][0], pts[h.index(max(h))][1] - 30), bold=False, shadow=False)
+        else:
+            _txt(screen, "아직 경기 기록이 없어요", 28, (130, 145, 190), (gp.centerx, gp.centery - 12), bold=False)
+        # ---------- 최근 경기 ----------
+        rp = pygame.Rect(40, 806, 1080, H - 806 - 120)
+        pygame.draw.rect(screen, (16, 20, 44), rp, border_radius=22)
+        pygame.draw.rect(screen, (70, 85, 150), rp, 2, border_radius=22)
+        log = list(reversed(d.get("log", [])))[:max(1, (rp.h - 20) // 38)]
+        if not log:
+            _txt(screen, "최근 경기가 여기에 표시돼요", 26, (130, 145, 190), (rp.centerx, rp.centery - 14), bold=False)
+        for i, e in enumerate(log):
+            yy = rp.y + 12 + i * 38
+            rc = (110, 235, 140) if e["r"] == 1 else ((255, 110, 110) if e["r"] == 0 else (230, 230, 150))
+            pygame.draw.rect(screen, tuple(int(c * 0.3) for c in rc), (rp.x + 20, yy, 78, 30), border_radius=15)
+            _txt(screen, "승" if e["r"] == 1 else ("패" if e["r"] == 0 else "무"), 22, rc, (rp.x + 59, yy + 1), shadow=False)
+            _txt(screen, "%+d" % e["d"], 24, rc, (rp.x + 120, yy), center=False, shadow=False)
+            _txt(screen, "상대 %d" % e["opp"], 22, (190, 200, 235), (rp.x + 230, yy + 2), center=False, bold=False, shadow=False)
+            _txt(screen, (e.get("m") or "") + ((" · " + e["why"]) if e.get("why") else ""), 22, (150, 165, 215), (rp.x + 420, yy + 2), center=False, bold=False, shadow=False)
+        # ---------- 티어표 ----------
+        _txt(screen, "전체 티어 · 점수 구간", 34, (235, 240, 255), (lad_rect.centerx, 108))
+        screen.set_clip(lad_rect)
+        for i in range(len(TIERS) - 1, -1, -1):          # 위가 최상위
+            yy = lad_rect.y + 10 + (len(TIERS) - 1 - i) * row_h - int(scroll)
+            if yy + row_h < lad_rect.y or yy > lad_rect.bottom:
+                continue
+            name, lo, col = TIERS[i]
+            hi = tier_hi(i)
+            me = (i == my_t)
+            rr = pygame.Rect(lad_rect.x + 6, yy, lad_rect.w - 12, row_h - 10)
+            pygame.draw.rect(screen, tuple(int(c * 0.35) for c in col) if me else (18, 22, 48), rr, border_radius=18)
+            pygame.draw.rect(screen, col if me else (60, 72, 130), rr, 4 if me else 2, border_radius=18)
+            draw_emblem(screen, rr.x + 52, rr.centery + 2, 24, i, time.time())
+            _txt(screen, name, 36, col, (rr.x + 120, rr.y + 8), center=False)
+            rng = ("%d ~ %d" % (lo, hi - 1)) if hi else ("%d ~" % lo)
+            _txt(screen, rng, 28, (205, 215, 245), (rr.right - 22 - _f(28).size(rng)[0], rr.y + 14), center=False, bold=False, shadow=False)
+            if hi:
+                w3 = (hi - lo) / 3.0
+                _txt(screen, "III %d · II %d · I %d" % (lo, int(lo + w3), int(lo + 2 * w3)), 20, (140, 155, 205), (rr.x + 122, rr.y + 48), center=False, bold=False, shadow=False)
+            if me:
+                _txt(screen, "현재", 24, (255, 225, 120), (rr.right - 68, rr.y + 46), shadow=False)
+        screen.set_clip(None)
+        pygame.draw.rect(screen, (60, 72, 130), (lad_rect.right + 6, lad_rect.y, 5, lad_rect.h), border_radius=3) if False else None
+        pr = pygame.Rect(0, 0, 280, 66); pr.center = back.center
+        pygame.draw.rect(screen, (60, 140, 170), pr, border_radius=22)
+        pygame.draw.rect(screen, (170, 225, 245), pr, 3, border_radius=22)
+        _txt(screen, "돌아가기", 36, (255, 255, 255), (pr.centerx, pr.y + 8), shadow=False)
+        pygame.display.flip()

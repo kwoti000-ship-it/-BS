@@ -7,14 +7,28 @@ rep("    def draw_skill_fx(self):\n        for fx in self.skill_fx:\n",
 
 # ---- 메뉴 카드: 패치노트 ----
 rep('    (pygame.K_6, "설정", "점멸 키 배치", (90, 90, 110)),\n]',
-    '    (pygame.K_6, "설정", "점멸 키 배치", (90, 90, 110)),\n    (pygame.K_p, "패치노트", "최신 업데이트", (60, 140, 170)),\n]')
+    '    (pygame.K_6, "설정", "점멸 키 배치", (90, 90, 110)),\n    (pygame.K_p, "패치노트", "최신 업데이트", (60, 140, 170)),\n    (pygame.K_t, "내 전적", "티어 · 플레이어 카드", (150, 110, 230)),\n]')
+rep("    cw, ch, gap = 440, 210, 24\n    x0 = (WIDTH - (cw * 4 + gap * 3)) // 2\n", "    cw, ch, gap = 340, 200, 20\n    x0 = (WIDTH - (cw * 5 + gap * 4)) // 2\n")
+rep("        r, c = divmod(i, 4)\n        out.append(pygame.Rect(x0 + c * (cw + gap), 215 + r * (ch + gap), cw, ch))", "        r, c = divmod(i, 5)\n        out.append(pygame.Rect(x0 + c * (cw + gap), 225 + r * (ch + gap), cw, ch))")
 rep("                    elif event.key == pygame.K_o and NETPLAY is not None:\n",
     "                    elif event.key == pygame.K_p:\n                        _patchnotes_screen(screen, font)\n"
+    "                    elif event.key == pygame.K_t:\n                        import rating as _rt\n                        _rt.stats_screen(screen)\n"
     "                    elif event.key == pygame.K_o and NETPLAY is not None:\n")
 
 rep("_REMATCH = [None]\n\n\ndef main():\n", '''_REMATCH = [None]
 
 PATCH_NOTES = [      # 최신이 맨 위. 새 빌드마다 맨 앞에 한 덩어리 추가
+    {"ver": 43, "date": "2026-12-20", "title": "매치업 카드 · 전적 · 티어 대확장", "items": [
+        ("신규", "경기/라운드 시작마다 매치업 카드 연출 (브롤러 외형 + 티어 엠블럼)"),
+        ("신규", "내 전적 탭 — 플레이어 카드, 레이팅 그래프, 최근 경기, 전체 티어표"),
+        ("신규", "티어 17단계로 확장 (천상·은하·우주·유준스타) + 티어마다 I·II·III 디비전"),
+        ("개선", "레이팅 개선 — 승급 직후 강등 보호, 연승 보너스, 구간별 K값"),
+        ("개선", "상대가 나가면 승리, 내가 중간에 나가거나 앱을 끄면 패배(Elo 감점)"),
+        ("개선", "경쟁전 픽창 카드 크게 (한 화면에 적게, 이름 두 줄)"),
+        ("개선", "인게임 라인업 표시를 얇은 한 줄로 축소"),
+        ("개선", "핀(이모티콘) 새로 그림 + 움직이는 애니메이션"),
+        ("성능", "모바일 FPS 60 고정 해제, V싱크 끔 / P2P 전송 지연 추가 단축"),
+    ]},
     {"ver": 42, "date": "2026-12-20", "title": "온라인 · 성능 · 화면 업데이트", "items": [
         ("신규", "패치노트 탭 — 최신이 맨 위, 스크롤하면 이전 버전"),
         ("신규", "동적 로딩 화면 (궤도 로더, 진행 바, 랜덤 팁)"),
@@ -231,6 +245,13 @@ rep("    key_config = load_key_config()\n    \n    while True:\n        TOUCHUI.
                 pass
 
     _loading_screen(screen, [("글꼴 준비", _warm_fonts), ("화면 효과 준비", _warm_ui), ("온라인 모듈 준비", _warm_net), ("거의 다 됐어요", lambda: None)], 1.6)
+    try:
+        import rating as _rt0
+        _pr = _rt0.settle_pending()          # 지난번 경기 도중 강제 종료했으면 패배 처리
+        if _pr is not None:
+            _rt0.show_blocking(screen, _pr, 6.0)
+    except Exception:
+        pass
 
     while True:
         TOUCHUI.in_match = False
@@ -501,3 +522,36 @@ rep("        if max_scroll > 0:\n            sb_x = LIST_RIGHT - sb_w\n",
         if max_scroll > 0:
             sb_x = LIST_RIGHT - sb_w
 ''')
+
+
+# ---- 경쟁전 픽창: 카드를 크게(한 화면에 적게), 이름은 두 줄까지 ----
+rep("    visible_rows = 7\n    cols = 8\n",
+'''    visible_rows = 3 if TOUCHUI.ANDROID else 4
+    cols = 5 if TOUCHUI.ANDROID else 6
+''')
+rep('tf = pygame.font.SysFont("malgungothic", 13)\n                    tdisp = truncate_text(nm, tf, cell_w - 16, ',
+    'tf = pygame.font.SysFont("malgungothic", max(16, cell_h // 5))\n                    tdisp = _cp_name(nm, tf, cell_w - 16, ', 2)
+rep('tf = pygame.font.SysFont("malgungothic", 15, bold=True)\n                        tdisp = truncate_text(nm, tf, cell_w - 14, ',
+    'tf = pygame.font.SysFont("malgungothic", max(20, cell_h // 4), bold=True)\n                        tdisp = _cp_name(nm, tf, cell_w - 14, ')
+rep('tf = pygame.font.SysFont("malgungothic", 15 if cell_h > 52 else 13)\n                        tdisp = truncate_text(nm, tf, cell_w - 14, ',
+    'tf = pygame.font.SysFont("malgungothic", max(20, cell_h // 4))\n                        tdisp = _cp_name(nm, tf, cell_w - 14, ')
+rep('hint_f = pygame.font.SysFont("malgungothic", 11)', 'hint_f = pygame.font.SysFont("malgungothic", max(13, cell_h // 7))')
+rep('hint_f = pygame.font.SysFont("malgungothic", 10)', 'hint_f = pygame.font.SysFont("malgungothic", max(13, cell_h // 7))')
+rep("def select_competitive_lineups(", '''def _cp_name(nm, f, w, col):
+    s = f.render(nm, True, col)
+    if s.get_width() <= w or len(nm) < 4:
+        return s
+    sp = nm.find(" ")
+    k = sp if 0 < sp < len(nm) - 1 else (len(nm) + 1) // 2
+    a, b = nm[:k].strip(), nm[k:].strip()
+    s1, s2 = f.render(a, True, col), f.render(b, True, col)
+    out = pygame.Surface((max(s1.get_width(), s2.get_width()), s1.get_height() + s2.get_height() - 4), pygame.SRCALPHA)
+    out.blit(s1, ((out.get_width() - s1.get_width()) // 2, 0))
+    out.blit(s2, ((out.get_width() - s2.get_width()) // 2, s1.get_height() - 4))
+    if out.get_width() > w:
+        out = pygame.transform.smoothscale(out, (w, max(1, int(out.get_height() * w / out.get_width()))))
+    return out
+
+
+def select_competitive_lineups(''')
+
