@@ -1,5 +1,5 @@
 {
- "build": 68,
+ "build": 70,
  "url": "https://github.com/kwoti000-ship-it/-BS/raw/refs/heads/main/apk/yujun-stars-BS-latest.apk",
- "notes": "승리 집중 AI · 모드별 3대3 실측 픽"
+ "notes": "AI 밴픽 개선 (선픽·후픽 구분, 데이터 표본 보정)"
 }
