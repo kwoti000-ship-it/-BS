@@ -494,7 +494,7 @@ rep("    def take_damage(self, dmg, attacker):\n        if self.archetype != \"d
 
 # 9) 온라인 팀전 (3~6명, 릴레이 분담)
 rep('            mode = ("competitive" if online_sess.comp == 1 else "duel") if online_sess.n == 2 else "online3p"\n            NETPLAY.ONLINE_MOD[0] = online_sess.comp if online_sess.n == 2 else 0\n',
-    '            mode = "competitive" if online_sess.comp == 1 else "duel"\n            NETPLAY.ONLINE_MOD[0] = online_sess.comp\n            NETPLAY.TEAM_N[0] = online_sess.n if online_sess.n >= 3 else 0\n')
+    '            mode = "online3p" if online_sess.comp == 3 else ("competitive" if online_sess.comp == 1 else "duel")\n            NETPLAY.ONLINE_MOD[0] = 0 if online_sess.comp == 3 else online_sess.comp\n            NETPLAY.TEAM_N[0] = online_sess.n if (online_sess.n >= 3 and online_sess.comp != 3) else 0\n')
 rep("        if NETPLAY is not None:\n            NETPLAY.ONLINE_MOD[0] = 0\n",
     "        if NETPLAY is not None:\n            NETPLAY.ONLINE_MOD[0] = 0\n            NETPLAY.TEAM_N[0] = 0\n")
 rep("        if NETPLAY is not None and NETPLAY.ONLINE_MOD[0] >= 2:\n            NETPLAY.mod_apply(self)\n",
@@ -973,7 +973,7 @@ rep('            if m.get("hp", 0) <= 0:\n                if hasattr(self, "skil
 
 # 17) v52
 rep("            self.sans_dodge_chance = 1.0 - 0.01 / 1.75      # 맞을 확률 1.75배 낮춤 (99% → 99.43%)\n",
-    "            self.sans_dodge_chance = 0.992\n")
+    "            self.sans_dodge_chance = 0.90\n")
 rep("                infinity_radius = 60.0\n", "                infinity_radius = 54.0\n")
 rep("                    drain = 22.0 if not awakened else 6.0\n", "                    drain = 24.5 if not awakened else 6.5\n")
 # 요인 / 토우지: 원래 스킬 복구 + 기본 성능 강화
@@ -2600,3 +2600,8 @@ rep("        _hu = getattr(self, 'human', None)\n        if _hu is not None and 
     "        _hu = getattr(self, 'human', None)\n        if _hu is not None and _hu.alive:\n            _dk")
 
 rep("            self.score.get(attacker.team, 0)\n            self.score[attacker.team] += 1\n", "            self.score[attacker.team] = self.score.get(attacker.team, 0) + 1\n")
+
+
+# 10) 모바일 3팀 난전: 라인업 패널을 왼쪽 위에 세로로 (조작 버튼 안 가림)
+rep("                elif not self.is_3p:\n                    x = 20 if team == 0 else WIDTH - _pw - 20\n                    y = HEIGHT - 70\n",
+    "                elif TOUCHUI.ANDROID and self.is_3p:\n                    x = 12\n                    y = 66 + team * (_ph + 6)\n                elif not self.is_3p:\n                    x = 20 if team == 0 else WIDTH - _pw - 20\n                    y = HEIGHT - 70\n")

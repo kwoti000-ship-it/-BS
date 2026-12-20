@@ -26,7 +26,7 @@ BROKERS = [
     ("test.mosquitto.org", 1883),
 ]
 TOPIC_ROOT = "yjbs1"
-BUILD = 63                  # 새 빌드마다 올림: 빌드 번호가 다르면 같은 방에 못 들어간다 (구버전 차단)
+BUILD = 64                  # 새 빌드마다 올림: 빌드 번호가 다르면 같은 방에 못 들어간다 (구버전 차단)
 HOST_ID = "h00000000"       # 모든 id 는 9글자 고정 (UDP 패킷 헤더/ S 메시지 목록에서 사용)
 TICK_HZ = 60
 KEEP_TICKS = 900           # 입력 기록 보관(15초): 지연이 커도 재전송이 항상 진짜 입력을 담도록
@@ -1891,6 +1891,7 @@ ROOM_MODES = [
     ("1대1 랜덤", "랜덤 브롤러 3명 · 랜덤 모드 · 평지 맵"),
     ("경쟁전", "경쟁전: 룰렛 → 밴 3 → 픽 3:3 → 로드아웃"),
     ("원샷", "온라인 전용 · 모든 공격 대미지 4배! 한두 방이면 끝"),
+    ("3팀 난전", "온라인 전용 · 3명이 각자 한 팀 · 랜덤 모드 · 평지 맵 (방장 포함 3명 필요)"),
 ]
 ONLINE_MOD = [0]
 TEAM_N = [0]          # 3명 이상 온라인 팀전이면 인원수 (0 = 아님)
@@ -3469,13 +3470,21 @@ def lobby(screen, font, sess_in=None):
                     sess.my_ready = not sess.my_ready
             elif sess.host and mkey and mkey.startswith("mode") and mkey[4:].isdigit():
                 nm = int(mkey[4:]) - 1
-                if nm != sess.comp:
+                if nm == 3 and len(sess.guests) > 2:
+                    ui.toast("3팀 난전은 3명만 가능해요 — 참가자를 줄여 주세요", (255, 150, 70))
+                elif nm != sess.comp:
+                    if nm == 3:
+                        sess.n = 3
+                    elif sess.comp == 3:
+                        sess.n = max(2, len(sess.guests) + 1)
                     sess.comp = nm
                     sess.ver += 1
                     sess.host_ready = False
                     sess.guest_ready.clear()
                     sess.m_dirty = True
                     ui.toast("모드: %s — %s" % ROOM_MODES[nm], (70, 150, 255))
+            elif sess.host and mkey in ("nminus", "nplus") and sess.comp == 3:
+                ui.toast("3팀 난전은 3명 고정이에요", (255, 200, 120))
             elif sess.host and mkey in ("nminus", "nplus"):
                 nn = max(2, min(6, sess.n + (1 if mkey == "nplus" else -1)))
                 nn = max(nn, len(sess.guests) + 1)
@@ -3614,9 +3623,11 @@ def lobby(screen, font, sess_in=None):
             _tl = "%d명 · %d대%d" % (sess.n, len(_tm[0]), len(_tm[1]))
             if None in _tm[0] + _tm[1]:
                 _tl += " (AI 1)"
+            if sess.comp == 3:
+                _tl = "3명 · 1대1대1"
             if host:
-                ui.button(st, L["nminus"], "◀", "nminus", (46, 60, 130), size=34, enabled=sess.n > max(2, len(sess.guests) + 1))
-                ui.button(st, L["nplus"], "▶", "nplus", (46, 60, 130), size=34, enabled=sess.n < 6)
+                ui.button(st, L["nminus"], "◀", "nminus", (46, 60, 130), size=34, enabled=sess.comp != 3 and sess.n > max(2, len(sess.guests) + 1))
+                ui.button(st, L["nplus"], "▶", "nplus", (46, 60, 130), size=34, enabled=sess.comp != 3 and sess.n < 6)
                 ui.text(st, _tl, (345, 600), 30, (255, 230, 150), center=True)
             else:
                 ui.text(st, "인원 " + _tl, (150, 600), 30, (255, 230, 150))
@@ -3625,9 +3636,11 @@ def lobby(screen, font, sess_in=None):
             _ng = len(sess.guests) if host else getattr(sess, "n_guests", 1)
             rows = []
             _mem = team_members(sess.n)
-            for _t in (0, 1):
+            if sess.comp == 3:
+                _mem = [[0], [1], [2]]
+            for _t in range(len(_mem)):
                 for _j, _p in enumerate(_mem[_t]):
-                    ccol = (90, 170, 255) if _t == 0 else (255, 120, 120)
+                    ccol = ((90, 170, 255), (255, 120, 120), (120, 230, 120))[_t] if sess.comp == 3 else ((90, 170, 255) if _t == 0 else (255, 120, 120))
                     if _p is None:
                         rows.append(("AI", True, True, (150, 150, 170), _t, _j))
                     elif _p == 0:
@@ -3639,7 +3652,7 @@ def lobby(screen, font, sess_in=None):
             _cols = max(len(_mem[0]), 1)
             _cw = (800 - (_cols - 1) * 10) // _cols
             for i, (nm, here, rd, ccol, _t, _j) in enumerate(rows):
-                r = pygame.Rect(1040 + _j * (_cw + 10), 180 + _t * 110, _cw, 96)
+                r = pygame.Rect(1040 + _j * (_cw + 10), (160 + _t * 78) if sess.comp == 3 else (180 + _t * 110), _cw, 72 if sess.comp == 3 else 96)
                 pygame.draw.rect(st, (14, 18, 40, 220), r, border_radius=18)
                 pygame.draw.rect(st, ccol if here else (70, 76, 110), r, 3, border_radius=18)
                 pulse = 0.5 + 0.5 * math.sin(t_now * 3 + i)
@@ -3650,7 +3663,7 @@ def lobby(screen, font, sess_in=None):
                     dots = "." * (1 + int(t_now * 2) % 3)
                     ui.text(st, "대기" + dots, (r.x + 110, r.y + 54), 24, (170, 175, 200), bold=False)
                 elif nm != "AI":
-                    ui.badge(st, (r.x + 170, r.y + 72), "준비" if rd else "대기", (50, 170, 90) if rd else (110, 100, 60))
+                    ui.badge(st, (r.x + 170, r.y + (54 if sess.comp == 3 else 72)), "준비" if rd else "대기", (50, 170, 90) if rd else (110, 100, 60))
             # ---- 채팅 ----
             ui.text(st, "채팅", (1040, 398), 26, (150, 175, 225), bold=False)
             logr = pygame.Rect(1030, 426, 810, 122)
