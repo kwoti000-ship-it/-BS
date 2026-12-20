@@ -459,7 +459,7 @@ def _bs_settings_screen(screen, font):
     back = pygame.Rect(60, 40, 170, 70)
     cx = WIDTH // 2
     rows = []
-    for i, (key, lab) in enumerate((("sfx", "효과음"), ("bgm", "배경음"))):
+    for i, (key, lab) in enumerate(()):
         y = 300 + i * 170
         rows.append((key, lab, pygame.Rect(cx - 520, y, 90, 90), pygame.Rect(cx + 430, y, 90, 90), pygame.Rect(cx - 400, y + 20, 800, 50)))
     tg = pygame.Rect(cx - 520, 620, 1040, 90)
@@ -792,3 +792,14 @@ def _bs_aim(h, tg, speed):
         return pp - p0
     except Exception:
         return tg.pos - h.pos
+
+
+# ======================= 소리 완전 제거 (효과음 + 배경음) =======================
+try:
+    pygame.mixer.music.play = lambda *a, **k: None
+    pygame.mixer.music.load = lambda *a, **k: None
+    pygame.mixer.music.fadeout = lambda *a, **k: None
+    if pygame.mixer.get_init():
+        pygame.mixer.music.stop()
+except Exception:
+    pass
