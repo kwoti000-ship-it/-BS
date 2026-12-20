@@ -1285,3 +1285,35 @@ rep('(pygame.K_6, "설정", "점멸 키 배치", (90, 90, 110)),', '(pygame.K_6,
 rep('pygame.mixer.music.set_volume(0.1)  # 전체 BGM 볼륨의 10%로 재생', 'pygame.mixer.music.set_volume(max(0.0, min(1.0, _BS_SET["bgm"] * 0.3)))')
 rep("        try:\n            world = World(screen, font, mode=target_mode, two_players=two_players, \n", "        try:\n            _BS_OFF[0] = online_sess is None\n            world = World(screen, font, mode=target_mode, two_players=two_players, \n")
 rep("                                world = World(screen, font, mode=target_mode, two_players=two_players, \n", "                                _BS_OFF[0] = online_sess is None\n                                world = World(screen, font, mode=target_mode, two_players=two_players, \n")
+
+# ---- 45: 스킬 종류 아이콘 · 황금 뱃지 · 자동샷 표적 ----
+rep("                # 스킬 이름 아래에 표시 (정적 문자열이므로 모두 캐시)\n", "                _bs_hud_icon(self, p, label, bx, by, box_size)\n                # 스킬 이름 아래에 표시 (정적 문자열이므로 모두 캐시)\n")
+rep("""            badge_txt = "x1.3"
+            badge_surf = self.world.font.render(badge_txt, True, (80, 50, 0), (255, 215, 120))
+            badge_outline = self.world.font.render(badge_txt, True, (255, 255, 255))
+            bsx = self.pos.x - badge_surf.get_width()/2
+            bsy = by - 18 - badge_surf.get_height()
+            base_surf.blit(badge_surf, (bsx, bsy))
+""", "            _bs_gold_badge(self, base_surf, by)\n")
+rep("""                stack_txt = f"적응: {int(stacks)}"
+                st_surf = self.world.font.render(stack_txt, True, (255, 220, 50))
+                sx = self.pos.x - st_surf.get_width()/2
+                sy = by - 16
+                base_surf.blit(st_surf, (sx, sy))
+""", "                _bs_mahoraga_badge(self, base_surf, by, stacks)\n")
+rep("""            if enemies:
+                target = min(enemies, key=lambda e: (e.pos-h.pos).length_squared())
+                bullet_speed = getattr(h, "bullet_speed", 360.0)
+                aim = smart_aim(h.pos, target.pos, target.vel, bullet_speed) or (target.pos - h.pos)
+            
+            if aim.length_squared() > 0:
+                h.fire(self.time, aim)
+""", """            _can = False
+            if enemies:
+                target, _can = _bs_pick_target(self, h, enemies)
+                bullet_speed = getattr(h, "bullet_speed", 360.0)
+                aim = smart_aim(h.pos, target.pos, target.vel, bullet_speed) or (target.pos - h.pos)
+            
+            if aim.length_squared() > 0 and _can:
+                h.fire(self.time, aim)
+""")

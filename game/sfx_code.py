@@ -1,7 +1,7 @@
 # ======================= 효과음 (코드로 합성 · 파일 없음) =======================
 import json as _sj
 _BS_SET_PATH = os.path.join(BASE_DIR, "sound_settings.json")
-_BS_SET = {"sfx": 0.7, "bgm": 0.35, "dmgtxt": True}
+_BS_SET = {"sfx": 0.7, "bgm": 0.35, "dmgtxt": True, "vib": True}
 try:
     with open(_BS_SET_PATH, "r", encoding="utf-8") as _f:
         _d = _sj.load(_f)
@@ -20,42 +20,57 @@ def _bs_set_save():
         pass
 
 
-_SFX_SR = 16000
+_SFX_SR = 22050
 _SFX_CACHE = {}
 _SFX_LAST = {}
 _SFX_OK = [None]
 _SFX_ERR = [""]
+_SFX_N = [0]
 
 
-def _sfx_synth(parts):
-    """parts: [(시작초, 길이초, f0, f1, 볼륨, 노이즈비율, 파형)] → 샘플 리스트 (-1..1). 난수 미사용(자체 LCG)."""
+def _sfx_synth(parts, fs=1.0):
+    """parts: [(시작초, 길이초, f0, f1, 볼륨, 노이즈비율, 파형)] → 샘플 리스트. 배음+디튠+저역필터 노이즈+소프트클립+에코. 난수 미사용."""
     total = max(s + d for s, d, *_ in parts)
-    n = int(total * _SFX_SR) + 1
+    n = int((total + 0.12) * _SFX_SR) + 1
     buf = [0.0] * n
     seed = 12345
     for (st, du, f0, f1, vol, nz, wv) in parts:
         i0 = int(st * _SFX_SR)
         m = max(1, int(du * _SFX_SR))
         ph = 0.0
+        ph2 = 0.0
+        nf = 0.0
         for i in range(m):
             k = i / m
-            f = f0 + (f1 - f0) * k
-            ph += 2.0 * math.pi * f / _SFX_SR
+            f = (f0 + (f1 - f0) * k) * fs
+            w0 = 2.0 * math.pi * f / _SFX_SR
+            ph += w0
+            ph2 += w0 * 1.007
             if wv == 1:
-                tone = 1.0 if math.sin(ph) >= 0 else -1.0
+                tone = (1.0 if math.sin(ph) >= 0 else -1.0) * 0.6 + math.sin(ph2) * 0.4
             elif wv == 2:
-                tone = 2.0 * ((ph / (2.0 * math.pi)) % 1.0) - 1.0
+                tone = (2.0 * ((ph / (2.0 * math.pi)) % 1.0) - 1.0) * 0.55 + math.sin(ph2) * 0.35
             else:
-                tone = math.sin(ph)
+                tone = math.sin(ph) * 0.7 + math.sin(ph2) * 0.2 + math.sin(2.0 * ph) * 0.18
             seed = (seed * 1103515245 + 12345) & 0x7FFFFFFF
             ns = (seed / 1073741824.0) - 1.0
-            env = (1.0 - k) ** 1.6
-            if k < 0.04:
-                env *= k / 0.04
+            nf += (0.12 + 0.75 * (1.0 - k)) * (ns - nf)           # 노이즈: 처음엔 밝게 → 점점 둔탁하게
+            env = (1.0 - k) ** 1.5
+            a = 0.006 * _SFX_SR
+            if i < a:
+                env *= i / a
             j = i0 + i
             if j < n:
-                buf[j] += vol * env * (tone * (1.0 - nz) + ns * nz)
-    return buf
+                buf[j] += vol * env * (tone * (1.0 - nz) + nf * 1.6 * nz)
+    d1 = int(0.075 * _SFX_SR)
+    if total > 0.2:
+        for j in range(d1, n):                                        # 짧은 에코(공간감)
+            buf[j] += buf[j - d1] * 0.22
+    out = [0.0] * n
+    for j in range(n):
+        x = buf[j] * 1.5
+        out[j] = x / (1.0 + abs(x))                                   # 소프트 클립(펀치)
+    return out
 
 
 _SFX_DEF = {
@@ -85,10 +100,13 @@ _SFX_DEF = {
 }
 
 
-def _sfx_get(name):
-    s = _SFX_CACHE.get(name)
+def _sfx_get(name, var=0):
+    key = (name, var)
+    s = _SFX_CACHE.get(key)
     if s is not None:
         return s
+    if key in _SFX_CACHE:
+        return None
     try:
         if not pygame.mixer.get_init():
             try:
@@ -96,41 +114,34 @@ def _sfx_get(name):
             except Exception as _e0:
                 _SFX_ERR[0] = "믹서 초기화 실패: %s" % _e0
                 return None
-        fr, sz, ch = pygame.mixer.get_init()
         if not _SFX_OK[0]:
             _SFX_OK[0] = True
             pygame.mixer.set_num_channels(28)
-        samp = _sfx_synth(_SFX_DEF[name])
-        pk = 0.0
-        for v in samp:
-            if abs(v) > pk:
-                pk = abs(v)
-        g = 0.9 / pk if pk > 0.9 else 1.0
-        n_out = int(len(samp) * fr / float(_SFX_SR))
-        a = _arr.array("h")
-        r = _SFX_SR / float(fr)
-        L = len(samp)
-        for i in range(n_out):
-            j = int(i * r)
-            v = int(max(-1.0, min(1.0, samp[j if j < L else L - 1] * g)) * 30000)
-            for _c in range(ch):
-                a.append(v)
+        samp = _sfx_synth(_SFX_DEF[name], (0.93, 1.0, 1.08)[var % 3])
+        pk = max(0.001, max(abs(v) for v in samp))
+        g = 0.92 / pk
+        a = _arr.array("h", [int(max(-1.0, min(1.0, v * g)) * 32000) for v in samp])
+        import io as _io
+        import wave as _wv
+        bio = _io.BytesIO()
+        with _wv.open(bio, "wb") as _w:                 # 화음 형식 무관: SDL 이 장치 형식으로 변환
+            _w.setnchannels(1)
+            _w.setsampwidth(2)
+            _w.setframerate(_SFX_SR)
+            _w.writeframes(a.tobytes())
+        bio.seek(0)
         try:
-            snd = pygame.mixer.Sound(buffer=a.tobytes())
-        except Exception as _e1:
-            import wave as _wv
-            _p = os.path.join(BASE_DIR, "sfx_%s.wav" % name)
-            with _wv.open(_p, "wb") as _w:
-                _w.setnchannels(ch)
-                _w.setsampwidth(2)
-                _w.setframerate(fr)
-                _w.writeframes(a.tobytes())
+            snd = pygame.mixer.Sound(file=bio)
+        except Exception:
+            _p = os.path.join(BASE_DIR, "sfx_%s_%d.wav" % (name, var))
+            with open(_p, "wb") as _fh:
+                _fh.write(bio.getvalue())
             snd = pygame.mixer.Sound(_p)
-        _SFX_CACHE[name] = snd
+        _SFX_CACHE[key] = snd
         return snd
     except Exception as _e:
         _SFX_ERR[0] = "%s: %s" % (name, _e)
-        _SFX_CACHE[name] = None
+        _SFX_CACHE[key] = None
         return None
 
 
@@ -143,7 +154,8 @@ def _sfx(name, vol=1.0, pos=None, world=None, gap=0.045):
         now = time.time()
         if now - _SFX_LAST.get(name, 0.0) < gap:
             return
-        snd = _sfx_get(name)
+        _SFX_N[0] += 1
+        snd = _sfx_get(name, (_SFX_N[0] % 3) if (name.startswith('shot') or name.startswith('hit')) else 1)
         if snd is None:
             return
         if pos is not None and world is not None:
@@ -164,6 +176,50 @@ try:
         pygame.mixer.set_num_channels(28)
 except Exception:
     pass
+
+
+_VIB = [None, 0.0]
+
+
+def _vib(ms):
+    """폰 진동: SDL 햅틱(안드로이드 시스템 진동기)을 ctypes 로 호출. 실패하면 조용히 포기."""
+    try:
+        if _VIB[0] is False or not TOUCHUI.ANDROID or not _BS_SET.get("vib", True):
+            return
+        now = time.time()
+        if now - _VIB[1] < 0.05:
+            return
+        _VIB[1] = now
+        import ctypes
+        if _VIB[0] is None:
+            L = ctypes.CDLL("libSDL2.so")
+            L.SDL_InitSubSystem.argtypes = [ctypes.c_uint32]
+            L.SDL_InitSubSystem(0x1000)                       # SDL_INIT_HAPTIC
+            n = L.SDL_NumHaptics()
+            if n <= 0:
+                _VIB[0] = False
+                return
+            L.SDL_HapticName.restype = ctypes.c_char_p
+            L.SDL_HapticName.argtypes = [ctypes.c_int]
+            L.SDL_HapticOpen.restype = ctypes.c_void_p
+            L.SDL_HapticOpen.argtypes = [ctypes.c_int]
+            L.SDL_HapticRumbleInit.argtypes = [ctypes.c_void_p]
+            L.SDL_HapticRumblePlay.argtypes = [ctypes.c_void_p, ctypes.c_float, ctypes.c_uint32]
+            idx = 0
+            for k in range(n):
+                nm = L.SDL_HapticName(k) or b""
+                if b"ibrat" in nm:
+                    idx = k
+                    break
+            h = L.SDL_HapticOpen(idx)
+            if not h or L.SDL_HapticRumbleInit(h) != 0:
+                _VIB[0] = False
+                return
+            _VIB[0] = (L, h)
+        L, h = _VIB[0]
+        L.SDL_HapticRumblePlay(h, min(1.0, 0.45 + ms / 160.0), int(ms))
+    except Exception:
+        _VIB[0] = False
 
 
 def _sfx_timbre(arch):
@@ -210,10 +266,18 @@ def _bs_take_dmg_sfx(self, dmg, attacker):
     try:
         lost = hp0 - self.hp
         w = self.world
+        mine = getattr(w, "human", None)
         if was and not self.alive:
             _sfx("ko", 1.0, self.pos, w, 0.1)
+            if self is mine:
+                _vib(160)
+            elif attacker is mine:
+                _vib(90)
         elif lost > 0.5:
-            mine = getattr(w, "human", None)
+            if self is mine:
+                _vib(min(80, 25 + lost * 0.12))              # 맞았을 때: 세게 맞을수록 길게
+            elif attacker is mine:
+                _vib(16)                                      # 내가 맞혔을 때: 짧게 톡
             big = lost > 0.2 * self.max_hp or lost > 260
             _sfx("hit_h" if big else "hit", (0.95 if (mine is self or attacker is mine) else 0.5), self.pos, w, 0.05)
         elif lost < -0.5 and self.alive:
@@ -341,8 +405,9 @@ def _bs_settings_screen(screen, font):
     for i, (key, lab) in enumerate((("sfx", "효과음"), ("bgm", "배경음"))):
         y = 300 + i * 170
         rows.append((key, lab, pygame.Rect(cx - 520, y, 90, 90), pygame.Rect(cx + 430, y, 90, 90), pygame.Rect(cx - 400, y + 20, 800, 50)))
-    tg = pygame.Rect(cx - 520, 640, 1040, 100)
-    tst = pygame.Rect(cx - 260, 790, 520, 90)
+    tg = pygame.Rect(cx - 520, 620, 1040, 90)
+    vg = pygame.Rect(cx - 520, 730, 1040, 90)
+    tst = pygame.Rect(cx - 260, 850, 520, 90)
     f_s = _ui_font_big(30)
     while True:
         clk.tick(60)
@@ -375,6 +440,10 @@ def _bs_settings_screen(screen, font):
                             _sfx("hit", 1.0, None, None, 0.0)
                 if tg.collidepoint(p):
                     _BS_SET["dmgtxt"] = not _BS_SET["dmgtxt"]
+                if vg.collidepoint(p):
+                    _BS_SET["vib"] = not _BS_SET["vib"]
+                    if _BS_SET["vib"]:
+                        _vib(60)
                 if tst.collidepoint(p):
                     _SFX_LAST.clear()
                     for nm in ("shot0", "skq", "boom", "win"):
@@ -396,6 +465,8 @@ def _bs_settings_screen(screen, font):
                 pygame.draw.rect(screen, (49, 130, 246), pygame.Rect(bar.x, bar.y, fw, bar.h), border_radius=25)
         on = _BS_SET["dmgtxt"]
         ui.button(screen, tg, "데미지 숫자 표시:  " + ("켜짐" if on else "꺼짐"), "st_dmg", (49, 130, 246) if on else (52, 54, 66), size=34)
+        von = _BS_SET["vib"]
+        ui.button(screen, vg, "진동 (맞히고 맞을 때):  " + ("켜짐" if von else "꺼짐") + ("" if TOUCHUI.ANDROID else "  · 폰 전용"), "st_vib", (49, 130, 246) if von else (52, 54, 66), size=34)
         ui.button(screen, tst, "소리 테스트", "st_test", (0, 150, 100), size=32)
         try:
             _mi = pygame.mixer.get_init()
@@ -404,7 +475,7 @@ def _bs_settings_screen(screen, font):
                 _stt += " · 오류: " + _SFX_ERR[0][:60]
         except Exception as _e:
             _stt = "믹서 확인 실패: %s" % _e
-        ui.text(screen, _stt, (cx, 910), 22, (139, 149, 161), center=True, bold=False, shadow=False)
+        ui.text(screen, _stt, (cx, 975), 22, (139, 149, 161), center=True, bold=False, shadow=False)
         ui.draw_toasts(screen)
         pygame.display.flip()
 
@@ -441,9 +512,11 @@ _World_create_player_off = World.create_player
 
 
 def _bs_create_player_off(self, name, team, pos, archetype, is_human=False, loadout=None):
+    p = _World_create_player_off(self, name, team, pos, archetype, is_human=is_human, loadout=loadout)
     if _BS_OFF[0] and is_human and team != 0:
-        is_human = False
-    return _World_create_player_off(self, name, team, pos, archetype, is_human=is_human, loadout=loadout)
+        p.net_ai = True                  # 사람 슬롯이지만 AI 가 조종 (경쟁전 릴레이 부활 로직은 그대로 동작)
+        p._bs_off_ai = True
+    return p
 
 
 World.create_player = _bs_create_player_off
@@ -453,10 +526,168 @@ _World_update_off = World.update
 def _bs_world_update_off(self, dt):
     if _BS_OFF[0] and len(self.humans) > 1:
         try:
-            self.humans[:] = [p for p in self.humans if p.team == 0 and getattr(p, "is_human", False)] or self.humans[:1]
+            self.humans[:] = [p for p in self.humans if not getattr(p, "_bs_off_ai", False)] or self.humans[:1]
         except Exception:
             pass
     return _World_update_off(self, dt)
 
 
 World.update = _bs_world_update_off
+
+
+# ======================= 스킬 종류 아이콘 =======================
+_BS_KW = (
+    ("heal", ("회복", "치유", "치료", "힐", "재생", "흡혈", "생명", "부활", "수혈", "heal", "regen", "rebirth", "revive", "섭취", "흡수")),
+    ("shield", ("방패", "방어", "방벽", "철벽", "보호", "가호", "무적", "수호", "쉴드", "장벽", "갑옷", "결계", "버블", "shield", "bubble", "guard", "barrier", "무한", "반사", "패링", "카운터")),
+    ("move", ("돌진", "질주", "이동", "도약", "점멸", "순간", "걸음", "대시", "스텝", "워프", "슬라이", "활강", "땅굴", "구르기", "점프", "회피", "후퇴", "미끄러", "스윙", "텔레포", "전광", "순보", "행진", "롤", "dash", "roll", "jump", "rush", "step", "warp", "move", "run", "sprint", "tele", "블링크", "시간 도약", "역행")),
+    ("trap", ("함정", "지뢰", "설치", "매설", "독가스", "덫", "장판", "제단", "트랩", "mine", "trap", "대지", "늪", "균열", "포자")),
+    ("summon", ("소환", "분신", "군단", "병사", "드론", "포탑", "터렛", "소대", "부하", "미니언", "환영", "인형", "사역", "summon", "minion", "목장", "도깨비", "귀환", "군")),
+    ("cc", ("도발", "기절", "속박", "빙결", "동결", "침묵", "봉인", "둔화", "감속", "공포", "수면", "포박", "끌어", "당기", "묶", "얼음", "눈보라", "스턴", "넉백", "밀치", "추방", "정지", "시간 정지", "stun", "freeze", "slow", "taunt", "pull", "get over", "주박", "빙")),
+    ("buff", ("강화", "각성", "폭주", "가속", "광전", "광폭", "분노", "변신", "모드", "해방", "전개", "하이퍼", "오라", "증폭", "집중", "의 힘", "과부하", "고양", "충전", "영역", "은신", "시야", "포효", "함성", "외침", "buff", "rage", "boost", "overload", "aura", "ult", "awaken", "transform", "시간 가속", "가호")),
+    ("aoe", ("폭발", "폭격", "폭풍", "낙하", "운석", "포격", "포화", "난사", "충격", "강타", "회전", "펄스", "웨이브", "파동", "붕괴", "폭탄", "수류탄", "미사일", "광선", "블라스트", "wave", "burst", "blast", "bomb", "nova", "explosion", "meteor", "storm", "quake", "slam")),
+)
+_BS_ICON_CACHE = {}
+
+
+def _bs_skill_kind(name):
+    n = (name or "").lower()
+    for kind, kws in _BS_KW:
+        for k in kws:
+            if k in n:
+                return kind
+    return "attack"
+
+
+def _bs_icons_for(arch):
+    r = _BS_ICON_CACHE.get(arch)
+    if r is None:
+        nm = BRAWLER_SKILL_NAMES.get(arch, {})
+        r = {"q": _bs_skill_kind(nm.get("Q", "")), "e": _bs_skill_kind(nm.get("E", "")), "f": "move", "s": "move"}
+        _BS_ICON_CACHE[arch] = r
+    return r
+
+
+_World_touch_sync_ic = World._touch_sync
+
+
+def _bs_touch_sync_ic(self):
+    _World_touch_sync_ic(self)
+    try:
+        me = self._find_me()
+        if me is not None and TOUCHUI.CD is not None:
+            TOUCHUI.ICON = _bs_icons_for(me.archetype)
+    except Exception:
+        pass
+
+
+World._touch_sync = _bs_touch_sync_ic
+
+
+def _bs_hud_icon(self, p, label, bx, by, bs):
+    """PC 하단 스킬 상자: 오른쪽 위에 종류 아이콘."""
+    try:
+        ic = _bs_icons_for(p.archetype)
+        kind = ic.get("q" if label == "Q" else ("e" if label == "E" else "f"), "move" if label not in ("Q", "E") else "attack")
+        TOUCHUI.draw_icon(self.screen, kind, int(bx + bs - bs * 0.26), int(by + bs * 0.26), max(7, int(bs * 0.14)))
+    except Exception:
+        pass
+
+
+# ======================= 황금 뱃지 (패자 보정 / 상태 표시) =======================
+_BS_PILL = {}
+
+
+def _bs_pill(text, c1, c2, tc, star=False):
+    key = (text, c1, c2, tc, star)
+    s = _BS_PILL.get(key)
+    if s is not None:
+        return s
+    f = pygame.font.SysFont("malgungothic", 18, True) if False else None
+    try:
+        from_font = _ui_font_big(22)
+    except Exception:
+        from_font = pygame.font.Font(None, 24)
+    tx = from_font.render(text, True, tc)
+    sx = from_font.render(text, True, (255, 255, 255))
+    pad = 10
+    iw = 18 if star else 0
+    w = tx.get_width() + pad * 2 + iw
+    h = tx.get_height() + 8
+    s = pygame.Surface((w + 4, h + 4), pygame.SRCALPHA)
+    pygame.draw.rect(s, (0, 0, 0, 150), (0, 2, w + 4, h + 2), border_radius=h // 2 + 2)
+    for yy in range(h):                                              # 세로 그라데이션
+        k = yy / max(1, h - 1)
+        col = (int(c1[0] + (c2[0] - c1[0]) * k), int(c1[1] + (c2[1] - c1[1]) * k), int(c1[2] + (c2[2] - c1[2]) * k))
+        pygame.draw.line(s, col, (h // 2, yy + 1), (w - h // 2 + 2, yy + 1))
+    pygame.draw.circle(s, c1, (h // 2 + 1, h // 2 + 1), h // 2)
+    pygame.draw.circle(s, c2, (w - h // 2 + 2, h // 2 + 1), h // 2)
+    pygame.draw.rect(s, (255, 255, 255), (1, 1, w + 2, h), 2, border_radius=h // 2)
+    if star:
+        pts = []
+        for i in range(10):
+            ang = -math.pi / 2 + i * math.pi / 5
+            rr = 8 if i % 2 == 0 else 3.6
+            pts.append((pad + 6 + math.cos(ang) * rr, h // 2 + 1 + math.sin(ang) * rr))
+        pygame.draw.polygon(s, (120, 70, 0), pts)
+    s.blit(tx, (pad + iw + 1, 5))
+    _BS_PILL[key] = s
+    return s
+
+
+def _bs_gold_badge(self, surf, by):
+    txt = "x1.3"
+    s = _bs_pill(txt, (255, 232, 130), (255, 176, 40), (90, 50, 0), True)
+    bob = int(2 * math.sin(self.world.time * 4.0))
+    surf.blit(s, (int(self.pos.x - s.get_width() / 2), int(by - 20 - s.get_height() + bob)))
+
+
+def _bs_mahoraga_badge(self, surf, by, stacks):
+    s = _bs_pill("적응 %d" % int(stacks), (150, 120, 255), (90, 60, 200), (255, 255, 255), False)
+    surf.blit(s, (int(self.pos.x - s.get_width() / 2), int(by - 20 - s.get_height())))
+
+
+# ======================= 평타 자동샷: 더 똑똑한 표적 선정 =======================
+_BS_LOB = ("artillery", "grenadier", "rewinder", "mocobomb", "storm", "ember", "trapper", "toxic", "magma")
+
+
+def _bs_pick_target(world, h, enemies):
+    """(표적, 쏠지 여부). 사거리 안 + 시야 있는 적 중 '가깝고 약한' 적 우선, 한번 잡으면 쉽게 안 바꿈."""
+    t = world.time
+    reach = float(getattr(h, "range", 400)) * 1.12 + 30.0
+    gr = world.grid
+    cand = []
+    for e in enemies:
+        if getattr(e, "archetype", "") in ("heist_safe",):
+            continue
+        d = (e.pos - h.pos).length()
+        if d > reach + e.radius:
+            continue
+        if t < getattr(e, "invulnerable_until", 0.0):
+            continue
+        los = True
+        try:
+            los = gr.los((h.pos.x, h.pos.y), (e.pos.x, e.pos.y))
+        except Exception:
+            pass
+        if not los and h.archetype not in _BS_LOB:
+            continue
+        cand.append((e, d))
+    if not cand:
+        near = min(enemies, key=lambda e: (e.pos - h.pos).length_squared())
+        return near, False
+
+    def score(e, d):
+        s = d / reach + (e.hp / max(1.0, e.max_hp)) * 0.55
+        if e.hp <= h.damage * 2.2:
+            s -= 0.45                                       # 마무리 가능한 적 우선
+        if getattr(e, "archetype", "") == "sandbag":
+            s += 0.2
+        return s
+    best = min(cand, key=lambda c: score(c[0], c[1]))
+    cur = getattr(h, "_bs_tg", None)
+    for c in cand:
+        if c[0] is cur and score(c[0], c[1]) < score(best[0], best[1]) + 0.22:
+            best = c                                       # 기존 표적 유지(잦은 전환 방지)
+            break
+    h._bs_tg = best[0]
+    return best[0], True

@@ -115,6 +115,7 @@ _drag = {"y": None, "acc": 0.0}
 _joy = {"id": None, "base": JOY_HOME, "cur": JOY_HOME}
 _btn_fingers = {}      # finger_id -> button name
 _sprites = {}
+ICON = {}             # {'q': 'attack', 'e': 'heal', ...} 브롤이 채운다 → 버튼에 알아보기 쉬운 아이콘
 _orig_get_pressed = None
 CD = None             # {'q': (남은초, 전체초, 사용가능), 'e': ..., 'f': ...} 브롤이 매 프레임 채운다 (None=정보없음)
 
@@ -367,8 +368,78 @@ def _filter_events(evs):
 # ----------------------------------------------------------------------------
 # 오버레이 그리기
 # ----------------------------------------------------------------------------
-def _sprite(kind, r=0, label="", color=(255, 255, 255), size=0):
-    key = (kind, r, label, color, size)
+def draw_icon(surf, kind, cx, cy, s, col=(255, 255, 255), dim=False):
+    """스킬 종류 아이콘: attack 공격 · aoe 범위폭발 · heal 회복 · shield 방어 · move 이동 · buff 강화 · trap 설치 · summon 소환 · cc 제어 · ult 변신/궁"""
+    w = max(3, int(s * 0.15))
+    a = 140 if dim else 255
+    c = (col[0], col[1], col[2])
+    ol = (0, 0, 0)
+    def L(p, q, ww=w):
+        pygame.draw.line(surf, ol, p, q, ww + 3)
+        pygame.draw.line(surf, c, p, q, ww)
+    def P(pts, fill=True):
+        pygame.draw.polygon(surf, ol, pts, 0 if not fill else 0)
+        pygame.draw.polygon(surf, c, [(x + 0, y + 0) for x, y in pts], 0 if fill else w)
+    if kind == "attack":                                   # 칼
+        L((cx - s, cy + s), (cx + s * 0.75, cy - s * 0.75), w + 1)
+        L((cx - s * 0.55, cy + s * 0.05), (cx + s * 0.05, cy + s * 0.65), w)
+        L((cx - s, cy + s), (cx - s * 0.75, cy + s * 0.75), w + 2)
+    elif kind == "aoe":                                    # 폭발
+        pts = []
+        for i in range(16):
+            ang = i * math.pi / 8
+            rr = s if i % 2 == 0 else s * 0.5
+            pts.append((cx + math.cos(ang) * rr, cy + math.sin(ang) * rr))
+        pygame.draw.polygon(surf, ol, [(x, y) for x, y in pts], 0)
+        pygame.draw.polygon(surf, c, [(cx + (x - cx) * 0.86, cy + (y - cy) * 0.86) for x, y in pts], 0)
+    elif kind == "heal":                                   # 십자(회복)
+        c = (110, 255, 150)
+        pygame.draw.rect(surf, ol, (cx - s * 0.36 - 2, cy - s - 2, s * 0.72 + 4, s * 2 + 4), border_radius=4)
+        pygame.draw.rect(surf, ol, (cx - s - 2, cy - s * 0.36 - 2, s * 2 + 4, s * 0.72 + 4), border_radius=4)
+        pygame.draw.rect(surf, c, (cx - s * 0.36, cy - s, s * 0.72, s * 2), border_radius=3)
+        pygame.draw.rect(surf, c, (cx - s, cy - s * 0.36, s * 2, s * 0.72), border_radius=3)
+    elif kind == "shield":                                 # 방패
+        pts = [(cx - s * 0.85, cy - s * 0.8), (cx + s * 0.85, cy - s * 0.8), (cx + s * 0.85, cy + s * 0.1), (cx, cy + s), (cx - s * 0.85, cy + s * 0.1)]
+        pygame.draw.polygon(surf, ol, [(cx + (x - cx) * 1.12, cy + (y - cy) * 1.12) for x, y in pts], 0)
+        pygame.draw.polygon(surf, (120, 200, 255), pts, 0)
+        pygame.draw.line(surf, (255, 255, 255), (cx, cy - s * 0.7), (cx, cy + s * 0.65), max(2, w - 1))
+    elif kind == "move":                                   # 이동(겹화살)
+        for dxo in (-s * 0.55, s * 0.15):
+            L((cx + dxo - s * 0.1, cy - s * 0.8), (cx + dxo + s * 0.6, cy), w)
+            L((cx + dxo - s * 0.1, cy + s * 0.8), (cx + dxo + s * 0.6, cy), w)
+        L((cx - s, cy), (cx - s * 0.3, cy), w - 1)
+    elif kind == "buff":                                   # 강화(위 화살)
+        c = (255, 225, 110)
+        pts = [(cx, cy - s), (cx + s * 0.85, cy + s * 0.05), (cx + s * 0.3, cy + s * 0.05), (cx + s * 0.3, cy + s), (cx - s * 0.3, cy + s), (cx - s * 0.3, cy + s * 0.05), (cx - s * 0.85, cy + s * 0.05)]
+        pygame.draw.polygon(surf, ol, [(cx + (x - cx) * 1.14, cy + (y - cy) * 1.14) for x, y in pts], 0)
+        pygame.draw.polygon(surf, c, pts, 0)
+    elif kind == "trap":                                   # 설치(가시)
+        for i in range(3):
+            x0 = cx - s * 0.9 + i * s * 0.9
+            pts = [(x0 - s * 0.45, cy + s * 0.85), (x0, cy - s * 0.85), (x0 + s * 0.45, cy + s * 0.85)]
+            pygame.draw.polygon(surf, ol, [(x0 + (x - x0) * 1.2, cy + (y - cy) * 1.1) for x, y in pts], 0)
+            pygame.draw.polygon(surf, c, pts, 0)
+    elif kind == "summon":                                 # 소환(작은 셋)
+        for (ox, oy) in ((0, -s * 0.5), (-s * 0.6, s * 0.5), (s * 0.6, s * 0.5)):
+            pygame.draw.circle(surf, ol, (int(cx + ox), int(cy + oy)), int(s * 0.5) + 2)
+            pygame.draw.circle(surf, c, (int(cx + ox), int(cy + oy)), int(s * 0.5))
+    elif kind == "cc":                                     # 제어(눈꽃)
+        c = (170, 235, 255)
+        for i in range(3):
+            ang = i * math.pi / 3
+            L((cx - math.cos(ang) * s, cy - math.sin(ang) * s), (cx + math.cos(ang) * s, cy + math.sin(ang) * s), w)
+    else:                                                  # ult / 기타: 별
+        pts = []
+        for i in range(10):
+            ang = -math.pi / 2 + i * math.pi / 5
+            rr = s if i % 2 == 0 else s * 0.45
+            pts.append((cx + math.cos(ang) * rr, cy + math.sin(ang) * rr))
+        pygame.draw.polygon(surf, ol, [(cx + (x - cx) * 1.15, cy + (y - cy) * 1.15) for x, y in pts], 0)
+        pygame.draw.polygon(surf, (255, 215, 90), pts, 0)
+
+
+def _sprite(kind, r=0, label="", color=(255, 255, 255), size=0, icon=""):
+    key = (kind, r, label, color, size, icon)
     s = _sprites.get(key)
     if s is not None:
         return s
@@ -377,13 +448,24 @@ def _sprite(kind, r=0, label="", color=(255, 255, 255), size=0):
         s = pygame.Surface((r * 2 + 4, r * 2 + 4), pygame.SRCALPHA)
         pygame.draw.circle(s, color + (95,), (r + 2, r + 2), r)
         pygame.draw.circle(s, (255, 255, 255, 170), (r + 2, r + 2), r, 4)
-        t = f.render(label, True, (255, 255, 255))
-        s.blit(t, (r + 2 - t.get_width() // 2, r + 2 - t.get_height() // 2))
+        if icon:
+            draw_icon(s, icon, r + 2, r + 2 - int(r * 0.16), r * 0.42, (255, 255, 255))
+            f2 = _sysfont(None, 30 if len(label) <= 2 else 24, True)
+            t = f2.render(label, True, (255, 255, 255))
+            s.blit(t, (r + 2 - t.get_width() // 2, r + 2 + int(r * 0.42)))
+        else:
+            t = f.render(label, True, (255, 255, 255))
+            s.blit(t, (r + 2 - t.get_width() // 2, r + 2 - t.get_height() // 2))
     elif kind == "btn_off":
         s = pygame.Surface((r * 2 + 4, r * 2 + 4), pygame.SRCALPHA)
         pygame.draw.circle(s, (20, 22, 34, 175), (r + 2, r + 2), r)
         pygame.draw.circle(s, (150, 150, 165, 150), (r + 2, r + 2), r, 4)
-        if label:
+        if icon and color != (90, 90, 100):
+            draw_icon(s, icon, r + 2, r + 2 - int(r * 0.5), r * 0.26, (190, 190, 205), True)
+            f2 = _sysfont(None, 26, True)
+            t = f2.render(label, True, (150, 150, 165))
+            s.blit(t, (r + 2 - t.get_width() // 2, r + 2 + int(r * 0.5)))
+        elif label:
             t = f.render(label, True, (150, 150, 165))
             s.blit(t, (r + 2 - t.get_width() // 2, r + 2 - t.get_height() // 2 - (0 if color == (90, 90, 100) else r // 2 + 14)))
     elif kind == "joy_base":
@@ -435,7 +517,7 @@ def draw_overlay(surf, dx=0):
             continue
         if info != 0 and not info[2]:                      # 쿨타임 중: 어둡게 + 돌아가는 게이지 + 남은 초
             rem, tot = info[0], max(0.1, info[1])
-            surf.blit(_sprite("btn_off", r, label, col), (cx - r - 2 + dx, cy - r - 2))
+            surf.blit(_sprite("btn_off", r, label, col, 0, ICON.get(name, "")), (cx - r - 2 + dx, cy - r - 2))
             fr = max(0.0, min(1.0, 1.0 - rem / tot))
             rect = pygame.Rect(cx - r + dx, cy - r, r * 2, r * 2)
             if fr > 0.01:
@@ -445,7 +527,7 @@ def draw_overlay(surf, dx=0):
             ts = tf.render(txt, True, (255, 255, 255))
             surf.blit(ts, (cx - ts.get_width() // 2 + dx, cy - ts.get_height() // 2))
             continue
-        surf.blit(_sprite("btn", rr, label, col), (cx - rr - 2 + dx, cy - rr - 2))
+        surf.blit(_sprite("btn", rr, label, col, 0, ICON.get(name, "")), (cx - rr - 2 + dx, cy - rr - 2))
         if info != 0 and name not in active:               # 준비됨: 테두리 반짝
             pr = r + 6 + int(4 * (0.5 + 0.5 * math.sin(now * 6)))
             pygame.draw.circle(surf, (255, 255, 255, 0) if False else (255, 255, 200), (cx + dx, cy), pr, 3)
