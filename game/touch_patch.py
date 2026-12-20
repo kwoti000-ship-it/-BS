@@ -2038,3 +2038,127 @@ rep('        if self.alive and self.archetype == "saber":\n',
     '            if _now < getattr(self, "cl_guard_until", 0.0):\n'
     '                pygame.draw.circle(surf, (255, 200, 160), (x, y), r + 10, 3)\n'
     '        if self.alive and self.archetype == "saber":\n')
+
+# ================= 31. 타격감 (클로드 · 아방가르드 · 인도미누스 렉스) =================
+rep("    def draw_skill_fx(self):\n        for fx in self.skill_fx[-26:]:\n", r'''    def _bs_burst(self, pos, color, n=8, speed=420.0, size=6.0, life=0.35, seed=0):
+        ps = getattr(self, 'bs_parts', None)
+        if ps is None:
+            ps = self.bs_parts = []
+        cols = color if isinstance(color, list) else [color]
+        for i in range(n):
+            an = (i / float(n)) * 6.2832 + seed * 0.7
+            sp = speed * (0.55 + 0.45 * (((i * 7 + seed) % 5) / 4.0))
+            ps.append([pos.copy(), vec2(math.cos(an), math.sin(an)) * sp, life, life, cols[i % len(cols)], size])
+        if len(ps) > 260:
+            del ps[:len(ps) - 260]
+
+    def draw_bs_parts(self):
+        ps = getattr(self, 'bs_parts', None)
+        if not ps:
+            return
+        dt = 1.0 / 60.0
+        for p in list(ps):
+            p[2] -= dt
+            if p[2] <= 0:
+                ps.remove(p)
+                continue
+            p[0] += p[1] * dt
+            p[1] *= 0.92
+            k = p[2] / p[3]
+            rr = max(1, int(p[5] * (0.35 + 0.65 * k)))
+            pygame.draw.circle(self.screen, p[4], (int(p[0].x), int(p[0].y)), rr)
+            if k > 0.5:
+                pygame.draw.circle(self.screen, (255, 255, 255), (int(p[0].x), int(p[0].y)), max(1, rr // 3))
+
+    def draw_skill_fx(self):
+        for fx in self.skill_fx[-26:]:
+''')
+rep("        self.draw_skill_fx()\n", "        self.draw_skill_fx()\n        try:\n            self.draw_bs_parts()\n        except Exception:\n            pass\n")
+rep("    def fire_unused(self):\n        pass\n\n", r'''    def _bs_juice(self, tgt, dmg):
+        w = self.world
+        now = w.time
+        if now - getattr(self, '_jt', 0.0) < 0.05:
+            return
+        self._jt = now
+        a = self.archetype
+        sd = int(now * 60)
+        rel = tgt.pos - self.pos
+        dn = rel.normalize() if rel.length_squared() > 0 else vec2(1, 0)
+        heavy = dmg >= self.damage * 1.5
+        if a == 'claude':
+            w._bs_burst(tgt.pos, [(217, 119, 87), (255, 225, 200)], 7, 380, 5, 0.3, sd)
+            w.trigger_shake(3.0 if not heavy else 6.0, 0.08)
+        elif a == 'avantgarde':
+            w._bs_burst(tgt.pos, [(255, 80, 120), (80, 200, 255), (255, 220, 60), (160, 255, 120)], 10 if not heavy else 18, 470, 7, 0.45, sd)
+            w.trigger_shake(3.0 if not heavy else 8.0, 0.1)
+        elif a == 'indominus':
+            w._bs_burst(tgt.pos, [(210, 20, 20), (120, 0, 0), (240, 240, 230)], 12 if not heavy else 22, 540, 7, 0.4, sd)
+            w.trigger_shake(5.0 if not heavy else 11.0, 0.12)
+            tgt.frozen_until = max(getattr(tgt, 'frozen_until', 0.0), now + (0.07 if not heavy else 0.14))
+            tgt.knockback_dir = dn
+            tgt.knockback_speed = 420.0 if not heavy else 700.0
+            tgt.knockback_until = now + 0.09
+        w.skill_fx.append([tgt.pos.copy(), 0.0, 34.0 + (24.0 if heavy else 0.0), (255, 255, 255), 0.14])
+
+    def fire_unused(self):
+        pass
+
+''')
+rep("            if self.archetype == 'claude' and self.world.time < getattr(self, 'cl_guard_until', 0.0):\n                dmg *= 0.4\n",
+    "            if self.archetype == 'claude' and self.world.time < getattr(self, 'cl_guard_until', 0.0):\n                dmg *= 0.4\n"
+    "            if getattr(attacker, 'archetype', None) in ('claude', 'avantgarde', 'indominus') and dmg >= 20:\n"
+    "                try:\n                    attacker._bs_juice(self, dmg)\n                except Exception:\n                    pass\n")
+# 클로드
+rep("                    self.world.damage_texts.append([self.pos.copy() + vec2(0, -34), '긴 컨텍스트!', (255, 200, 150), 1.0])\n",
+    "                    self.world.damage_texts.append([self.pos.copy() + vec2(0, -34), '긴 컨텍스트!', (255, 200, 150), 1.0])\n"
+    "                    self.world._bs_burst(self.pos, [(217, 119, 87), (255, 235, 210), (255, 255, 255)], 24, 700, 8, 0.5, int(self.world.time * 60))\n"
+    "                    self.world.skill_fx.append([self.pos.copy(), 0.0, 150.0, (217, 119, 87), 0.4])\n"
+    "                    self.world.trigger_shake(11.0, 0.22)\n"
+    "                    self.frozen_until = max(getattr(self, 'frozen_until', 0.0), self.world.time + 0.12)\n"
+    "                    _kd = self.pos - attacker.pos\n"
+    "                    if _kd.length_squared() > 0:\n                        self.knockback_dir = _kd.normalize()\n                        self.knockback_speed = 700.0\n                        self.knockback_until = self.world.time + 0.15\n")
+rep("                user.dash_cd_fix = 0\n",
+    "                user.dash_cd_fix = 0\n"
+    "                w.trigger_shake(5.0, 0.12)\n"
+    "                for k in range(6):\n                    w._bs_burst(user.pos + d * (60 + k * 120), (217, 119, 87), 3, 200, 5, 0.25, k)\n"
+    "                user.knockback_dir = -d\n                user.knockback_speed = 380.0\n                user.knockback_until = w.time + 0.08\n")
+rep("                w.damage_texts.append([user.pos.copy() + vec2(0, -40), '신중하게 생각해볼게요', (255, 200, 170), 0.9])\n",
+    "                w.damage_texts.append([user.pos.copy() + vec2(0, -40), '신중하게 생각해볼게요', (255, 200, 170), 0.9])\n"
+    "                w._bs_burst(user.pos, [(217, 119, 87), (255, 235, 210)], 16, 420, 6, 0.45, int(w.time * 60))\n"
+    "                w.trigger_shake(4.0, 0.1)\n")
+# 아방가르드
+rep("                    z[4] = 0.0\n                for e, n in _hit.values():\n",
+    "                    w._bs_burst(z[1], [(255, 80, 120), (80, 200, 255), (255, 220, 60)], 8, 380, 6, 0.4, int(z[1].x))\n"
+    "                    z[4] = 0.0\n                for e, n in _hit.values():\n")
+rep("                    e.take_damage(user.damage * (1.3 + 0.6 * (n - 1)), user)\n",
+    "                    e.take_damage(user.damage * (1.3 + 0.6 * (n - 1)), user)\n"
+    "                    w._bs_burst(e.pos, [(255, 80, 120), (80, 200, 255), (255, 220, 60), (160, 255, 120)], 14 + 6 * n, 560, 8, 0.55, n)\n"
+    "                    e.frozen_until = max(getattr(e, 'frozen_until', 0.0), w.time + 0.15)\n"
+    "                    w.trigger_shake(8.0 + 3.0 * n, 0.2)\n")
+rep("                user.av_dash_until = w.time + 0.28\n",
+    "                user.av_dash_until = w.time + 0.28\n                w._bs_burst(user.pos, [(255, 80, 120), (80, 200, 255), (255, 220, 60)], 12, 500, 7, 0.4, int(w.time * 60))\n                w.trigger_shake(4.0, 0.1)\n")
+rep("                self.world.damage_texts.append([self.pos.copy() + vec2(0, -34), '걸작!', (255, 200, 120), 0.7])\n",
+    "                self.world.damage_texts.append([self.pos.copy() + vec2(0, -34), '걸작!', (255, 200, 120), 0.7])\n"
+    "                self.world._bs_burst(self.pos + _d0 * 30, [(255, 80, 120), (80, 200, 255), (255, 220, 60)], 14, 480, 6, 0.4, self.av_n)\n"
+    "                self.world.trigger_shake(5.0, 0.12)\n")
+rep("                if getattr(self, 'av_paint', False) and getattr(self.owner, 'world', None) is not None:\n",
+    "                if getattr(self, 'av_paint', False) and getattr(self.owner, 'world', None) is not None:\n"
+    "                    self.owner.world._bs_burst(self.pos, self.color_override or (255, 120, 200), 6, 300, 6, 0.4, int(self.pos.x))\n")
+# 렉스
+rep("                user.in_armor_until = w.time + 3.5\n",
+    "                user.in_armor_until = w.time + 3.5\n"
+    "                w._bs_burst(user.pos, [(240, 240, 230), (180, 180, 170), (120, 160, 120)], 30, 820, 9, 0.6, int(w.time * 60))\n"
+    "                w.trigger_shake(14.0, 0.35)\n")
+rep("                user.in_charge_until = w.time + 0.38\n",
+    "                user.in_charge_until = w.time + 0.38\n                w._bs_burst(user.pos, [(150, 130, 100), (200, 190, 170)], 10, 420, 8, 0.4, int(w.time * 60))\n                w.trigger_shake(5.0, 0.15)\n")
+rep("                w.skill_fx.append([self.pos.copy(), 0.0, 30.0, (255, 140, 140), 0.15])\n",
+    "                w.skill_fx.append([self.pos.copy(), 0.0, 30.0, (255, 140, 140), 0.15])\n                w._bs_burst(self.pos - self.knockback_dir * 20, (160, 140, 110), 2, 160, 7, 0.3, int(_now * 60)) if getattr(self, 'knockback_dir', None) else None\n")
+rep("                        w.damage_texts.append([e.pos.copy() + vec2(0, -30), '물어뜯기!', (255, 80, 80), 0.9])\n",
+    "                        w.damage_texts.append([e.pos.copy() + vec2(0, -30), '물어뜯기!', (255, 80, 80), 0.9])\n"
+    "                        w._bs_burst(e.pos, [(210, 20, 20), (240, 240, 230)], 26, 720, 9, 0.55, int(_now * 60))\n                        w.trigger_shake(13.0, 0.25)\n                        e.frozen_until = max(e.frozen_until, _now + 0.12)\n")
+rep("                    p.frozen_until = max(getattr(p, 'frozen_until', 0.0), self.owner.world.time + 0.9)\n",
+    "                    p.frozen_until = max(getattr(p, 'frozen_until', 0.0), self.owner.world.time + 0.9)\n"
+    "                    self.owner.world._bs_burst(p.pos, [(200, 255, 200), (240, 240, 230)], 18, 600, 8, 0.5, int(self.owner.world.time * 60))\n                    self.owner.world.trigger_shake(10.0, 0.22)\n")
+rep("                w.damage_texts.append([self.pos.copy() + vec2(0, -44), '광폭화!', (255, 60, 60), 1.0])\n",
+    "                w.damage_texts.append([self.pos.copy() + vec2(0, -44), '광폭화!', (255, 60, 60), 1.0])\n"
+    "                w._bs_burst(self.pos, [(255, 60, 60), (160, 0, 0)], 26, 760, 9, 0.6, int(w.time * 60))\n                w.trigger_shake(10.0, 0.3)\n")
