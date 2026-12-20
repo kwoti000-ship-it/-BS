@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-"""모드별 Bradley–Terry 실력 추정 + 쌍별 상성 표 → evo/data/tables.json, 게임 폴더 ai_tables.json
+"""(기본: 후보표 ai_tables_next.json 로 씀. --adopt 면 바로 ai_tables.json)
+모드별 Bradley–Terry 실력 추정 + 쌍별 상성 표 → evo/data/tables.json, 게임 폴더 ai_tables.json
 - 각 브롤러 실력 g (평균 상대 = 1), 평균 상대 상대 승률 p = g/(g+1), 95% 신뢰구간
 - 데이터가 적은 브롤러는 가상 경기(prior)로 평균 쪽으로 당김 → 신규 브롤러도 안전"""
 import os, sys, json, math, collections
@@ -49,7 +50,7 @@ def p_vs_avg(g):
     return g / (g + 1.0)
 
 
-def run(write_game=True):
+def run(write_game=True, game_name="ai_tables_next.json"):
     c = cfg()
     fp = fingerprint.compute()
     ids = sorted(fp)
@@ -71,12 +72,13 @@ def run(write_game=True):
     if write_game:
         slim = {"ai": out["ai"], "games": out["games"], "k": c["pair_k"],
                 "modes": {m: {"g": v["g"], "pair": v["pair"]} for m, v in out["modes"].items()}}
-        json.dump(slim, open(os.path.join(game_dir(), "ai_tables.json"), "w", encoding="utf-8"), separators=(",", ":"))
+        json.dump(slim, open(os.path.join(game_dir(), game_name), "w", encoding="utf-8"), separators=(",", ":"))
+        json.dump(slim, open(os.path.join(DATA, "ai_tables_next.json"), "w", encoding="utf-8"), separators=(",", ":"))
     return out
 
 
 if __name__ == "__main__":
-    o = run("--no-game" not in sys.argv)
+    o = run("--no-game" not in sys.argv, "ai_tables.json" if "--adopt" in sys.argv else "ai_tables_next.json")
     for m, v in o["modes"].items():
         top = sorted(v["p"].items(), key=lambda x: -x[1])[:5]
         print(m, v["n_games"], "games;", ", ".join("%s %.0f%%" % (a, p * 100) for a, p in top))

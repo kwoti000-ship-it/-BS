@@ -6,6 +6,7 @@
 ## 한 번에 쓰는 순서
 
 ```bash
+python3 evo/run.py auto --version 72 --minutes 60   # ← 이거 하나면 아래 전부 + 채택 판정 + 공식 릴리스까지
 python3 evo/run.py status                        # 신규·변경 브롤러, 모드별 데이터 충분한지
 python3 evo/run.py update --version 72 --minutes 60
 #  → 지문 비교로 신규·변경 브롤러 찾기 → 그 브롤러 우선으로 1대1 병렬 시뮬 → 모드별 실력(BT) 재계산
@@ -27,7 +28,8 @@ python3 evo/release.py --version 72 --title "제목" --item "개선|내용" --no
 | `ab.py` | A/B 판정. 평지·경기 끝까지·같은 시드에서 진영과 선픽만 바꿈. `v71@경로.json`으로 실력표끼리도 비교 가능 |
 | `crash.py` | 전 모드 크래시 검사 |
 | `release.py` | 검사 → 빌드 → 공개 릴리스 |
-| `run.py` | 위 단계를 묶은 명령 |
+| `run.py` | 위 단계를 묶은 명령 (`auto` = 변경 감지 → 시뮬 → 후보 실력표 A/B → 채택 시 교체 → 티어표 → 릴리스) |
+| `report.py` | 분석 대시보드(analytics/) 재생성 |
 | `data/config.json` | AI 태그(전투 AI가 바뀌면 올려서 옛 데이터 무효화), 목표 판 수, 티어 구간 |
 | `data/duels/*.jsonl` | 원본 경기 기록 (지우지 말 것, 통계는 전부 여기서 다시 계산 가능) |
 
@@ -35,6 +37,12 @@ python3 evo/release.py --version 72 --title "제목" --item "개선|내용" --no
 
 `.github/workflows/evo-sweep.yml`: Actions 탭에서 **evo-sweep → Run workflow**를 누르면 16대가 나눠서 시뮬하고, 실력표를 다시 계산해서 저장소에 커밋해.
 `game/brawl.py`가 바뀌어 푸시되면 자동으로 돌아. (APK 빌드는 로컬 `release.py`)
+
+## 신규 브롤러·패치가 들어오면
+
+- 지문이 바뀐 브롤러(스탯·스킬·판정 코드가 바뀜)와 신규 브롤러는 데이터가 0판에서 다시 시작해서 수집이 그쪽부터 몰림 (브롤러 1명당 모드별 40판, 총 160판 · 로컬 2코어 약 2~3분).
+- 게임 안에서는 표에 없는 브롤러를 평균 실력으로 취급해서, 데이터가 쌓이기 전에도 밴픽·티어가 깨지지 않음 (티어표 기본 B).
+- `auto` 한 번이면 새 브롤러가 실력표·티어표·밴픽에 반영된 버전이 공식 릴리스까지 나감.
 
 ## 규칙
 

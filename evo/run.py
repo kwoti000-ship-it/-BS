@@ -3,6 +3,8 @@
   python3 evo/run.py status                       # 신규/변경 브롤러, 데이터 충분한지
   python3 evo/run.py update --version 72 --minutes 60
       → 지문 비교 → 모자란 곳(신규·변경 브롤러 우선) 병렬 시뮬 → 모드별 실력 재계산 → 티어표 재생성 → 지문 저장
+  python3 evo/run.py auto --version 72 --minutes 60
+      → 위 전부 + 후보 실력표 A/B(채택 시 교체) + 티어표 + 검사·빌드·공식 릴리스까지 한 번에
   python3 evo/run.py gate --new v71@evo/data/tables_next.json --base v71 --seeds 12
       → 밴픽 A/B (탐색 시드 + 새 시드 재검증) 후 채택 여부 판정
 릴리스는 evo/release.py (검사 통과해야만 공개 APK·latest.json 갱신)."""
@@ -56,9 +58,44 @@ def gate(new, base, seeds, modes, workers):
     return ok
 
 
+def auto(version, minutes, workers, seeds):
+    """한 번에: 변경 감지 → 시뮬 → 후보 실력표 → 지금 표와 밴픽 A/B → 채택 시 교체 → 티어표 → 검사·빌드·공식 릴리스"""
+    import shutil
+    gd = common.game_dir()
+    d = fingerprint.diff()
+    print("신규", d["new"], "변경", d["changed"], flush=True)
+    subprocess.run([sys.executable, os.path.join(HERE, "sweep.py"), "--minutes", str(minutes), "--workers", str(workers)], check=True)
+    subprocess.run([sys.executable, os.path.join(HERE, "fit.py")], check=True)
+    nxt = os.path.join(common.DATA, "ai_tables_next.json")
+    cur = os.path.join(gd, "ai_tables.json")
+    adopt = False
+    if not os.path.exists(cur):
+        adopt = True
+    else:
+        res_ok = gate("v71@" + nxt, "v71@" + cur, seeds, ",".join(common.MODES), workers)
+        adopt = res_ok or bool(d["new"] or d["changed"])   # 신규·변경 브롤러가 있으면 새 표가 있어야 그 브롤러를 제대로 평가함
+    items = []
+    if adopt:
+        shutil.copy(nxt, cur)
+        items.append("개선|밴픽 AI 실력표를 최신 시뮬로 갱신" + (" (신규 %s, 변경 %s)" % (", ".join(d["new"]) or "-", ", ".join(d["changed"]) or "-") if (d["new"] or d["changed"]) else ""))
+    tr = subprocess.run([sys.executable, os.path.join(HERE, "tier.py"), "--version", str(version)], capture_output=True, text=True)
+    print(tr.stdout.strip(), flush=True)
+    moved = json.loads(tr.stdout.strip().splitlines()[-1]).get("moved", 0) if tr.stdout.strip() else 0
+    if moved:
+        items.append("변경|티어표 자동 갱신 (%d명 변동)" % moved)
+    fingerprint.save(fingerprint.compute())
+    subprocess.run([sys.executable, os.path.join(HERE, "report.py")])
+    if not items:
+        print("바뀐 게 없어서 릴리스 안 함")
+        return
+    title = "AI 실력표·티어표 자동 갱신"
+    subprocess.run([sys.executable, os.path.join(HERE, "release.py"), "--version", str(version), "--title", title, "--notes", title] +
+                   sum([["--item", it] for it in items], []), check=True)
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["status", "update", "gate"])
+    ap.add_argument("cmd", choices=["status", "update", "gate", "auto"])
     ap.add_argument("--version", type=int)
     ap.add_argument("--minutes", type=float, default=60)
     ap.add_argument("--workers", type=int, default=os.cpu_count() or 2)
@@ -72,5 +109,7 @@ if __name__ == "__main__":
         status()
     elif a.cmd == "update":
         update(a.version, a.minutes, a.workers, a.target)
+    elif a.cmd == "auto":
+        auto(a.version, a.minutes, a.workers, a.seeds)
     else:
         sys.exit(0 if gate(a.new, a.base, a.seeds, a.modes, a.workers) else 1)
