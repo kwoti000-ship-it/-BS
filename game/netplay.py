@@ -521,6 +521,9 @@ class Session:
         self.peer_hashes = {}
         self.desync_at = None
         self.sim_rng = None
+        self.rs_buf, self.rs_pending, self.rs_want = {}, None, []
+        self.rs_last_req, self.rs_times, self.resyncs = 0.0, [], 0
+        self._rs_bad_w, self._rs_bad_p = set(), set()
         self.started = False
         self.closed_reason = None
         self.last_rx = time.time()
@@ -665,6 +668,7 @@ class Session:
         self.hashes, self.peer_hashes = {}, {}
         self.desync_at = None
         self.sim_rng = None
+        self.rs_buf, self.rs_pending, self.rs_want = {}, None, []
         self.snap_hist, self.host_snaps = {}, {}
         self._cmp_done = set()
         self._bad = 0
@@ -859,6 +863,16 @@ class Session:
             t, nd = struct.unpack("<IB", body[:5])
             if t > self.tick:
                 self.pendD = (t, nd)
+        elif kind == b"W" and self.host:
+            if sid in self.ids and sid not in self.rs_want:
+                self.rs_want.append(sid)
+        elif kind == b"F" and not self.host and len(body) >= 10 and body[0] == (self.epoch & 255) and body[1] == (self.pid & 255):
+            T, idx, tot = struct.unpack("<IHH", body[2:10])
+            buf = self.rs_buf.setdefault(T, {})
+            buf[idx] = body[10:]
+            if len(buf) >= tot and all(i in buf for i in range(tot)):
+                self.rs_pending = (T, b"".join(buf[i] for i in range(tot)))
+                self.rs_buf = {}
         elif kind == b"Q":
             if self.host and not self.started:
                 if sid in self.guests:       # 대기실에서 참가자가 나감
@@ -971,6 +985,85 @@ class Session:
         self.tr.close()
 
     # ---- 틱 진행 ----
+
+    # ---- 재동기 (게스트가 요청 → 방장이 현재 상태를 통째로 보냄 → 게스트가 되돌려 받고 따라잡음) ----
+    def request_resync(self, why=""):
+        now = time.time()
+        if self.host or now - self.rs_last_req < 2.5:
+            return
+        self.rs_last_req = now
+        self.rs_times = [x for x in self.rs_times if now - x < 30.0] + [now]
+        self.rs_buf = {}
+        self._tx(b"W", b"", True)
+        if len(self.rs_times) >= 6 and self.desync_at is None:
+            self.desync_at = self.tick            # 여러 번 복구해도 계속 어긋날 때만 경고
+
+    def service_resync(self, world):
+        """(방장) 요청 온 게스트에게 지금 상태를 보낸다. 틱 사이에 호출."""
+        if not self.host or not self.rs_want or not self.started:
+            return
+        wants, self.rs_want = self.rs_want, []
+        try:
+            extra = {"rng": self.sim_rng, "intro_until": self.intro_until, "last_round": self._last_round, "intro_total": self.intro_total}
+            try:
+                blob = rs_pack(world, extra, self._rs_bad_w, self._rs_bad_p)
+            except Exception:
+                self._rs_bad_w, self._rs_bad_p = set(), set()
+                blob = rs_pack(world, extra, self._rs_bad_w, self._rs_bad_p)
+        except Exception:
+            return
+        T = self.tick
+        CH = 1000
+        tot = (len(blob) + CH - 1) // CH
+        for g in wants:
+            for i in range(tot):
+                pl = b"F" + bytes([self.epoch & 255, self.ids.get(g, 1) & 255]) + struct.pack("<IHH", T, i, tot) + blob[i * CH:(i + 1) * CH]
+                self.tr.send(pl, True)
+        self.resyncs += 1
+
+    def apply_resync(self, world):
+        """(게스트) 받은 방장 상태로 되돌리고, 내가 이미 지나간 틱은 저장된 입력으로 다시 시뮬레이션."""
+        pend = self.rs_pending
+        if self.host or pend is None:
+            return False
+        T, blob = pend
+        if self.tick < T:
+            return False                      # 아직 그 틱에 못 왔음 — 도착하면 적용
+        self.rs_pending = None
+        cur = self.tick
+        if cur - T > KEEP_TICKS - 60:
+            return False
+        try:
+            st = rs_unpack(world, blob)
+        except Exception:
+            return False
+        for k, v in st["w"].items():
+            world.__dict__[k] = v
+        for p, pd in zip(world.players, st["p"]):
+            p.__dict__.update(pd)
+        x = st["x"]
+        self.sim_rng = x.get("rng")
+        self.intro_until = x.get("intro_until", self.intro_until)
+        self._last_round = x.get("last_round", self._last_round)
+        self.intro_total = x.get("intro_total", self.intro_total)
+        self.tick = T
+        self.hashes = {k: v for k, v in self.hashes.items() if k < T}
+        for d in self.peer_hashes.values():
+            for k in [k for k in d if k >= T]:
+                d.pop(k, None)
+        self._cmp_done = set()
+        self._bad = 0
+        self.snap_hist, self.host_snaps = {}, {}
+        self._resim = True
+        try:
+            while self.tick < cur:
+                step_world(self, world)
+        finally:
+            self._resim = False
+        self.resyncs += 1
+        self.desync_at = None if len(self.rs_times) < 6 else self.desync_at
+        return True
+
     def can_step(self):
         t = self.tick
         if t not in self.local:
@@ -1060,8 +1153,8 @@ class Session:
             if ph != mine:
                 self._bad = getattr(self, "_bad", 0) + 1
                 self.bad_total = getattr(self, "bad_total", 0) + 1
-                if self._bad >= 6 and self.desync_at is None:
-                    self.desync_at = t
+                if self._bad >= 2 and p == 0 and not self.host:
+                    self.request_resync("hash")
             else:
                 self._bad = 0
 
@@ -1091,7 +1184,10 @@ class Session:
                 continue
             n_fix = 0
             deltas = []
+            _mism = False
             for p, (mx, my, mh, ma, mvx, mvy), (hx, hy, hh, ha, hvx, hvy) in zip(world.players, mine, theirs):
+                if ma != ha:
+                    _mism = True
                 if ma != ha or not p.alive or not ma:
                     deltas.append((0.0, 0.0, 0.0, 0.0, 0.0))
                     continue
@@ -1112,6 +1208,10 @@ class Session:
                 if abs(dh) > 1e-3:
                     p.hp = max(0.0, min(getattr(p, "max_hp", p.hp + dh), p.hp + dh))
                     n_fix += 1
+            self._ab = (getattr(self, "_ab", 0) + 1) if _mism else 0
+            if self._ab >= 2:
+                self._ab = 0
+                self.request_resync("alive")
             if n_fix:
                 self.fixes = getattr(self, "fixes", 0) + n_fix
                 for k in [k for k in hist if k > T]:      # 보정 이후 기록에도 같은 만큼 반영
@@ -1139,7 +1239,8 @@ class Session:
         if t % 60 == 59:
             h = state_hash(world)
             self.hashes[t] = h
-            self._tx(b"C", bytes([self.epoch & 255]) + struct.pack("<II", t, h))
+            if not getattr(self, "_resim", False):
+                self._tx(b"C", bytes([self.epoch & 255]) + struct.pack("<II", t, h))
             self._cmp_hash(t)
             for old in [x for x in self.hashes if x < t - 600]:
                 self.hashes.pop(old, None)
@@ -1147,12 +1248,99 @@ class Session:
                     d.pop(old, None)
         self.tick += 1
 
+# ----------------------------------------------------------------------------
+# 상태 통째 복구 (재동기): 기기마다 부동소수 계산이 달라 생기는 어긋남을 방장 상태로 되돌려 맞춘다
+# ----------------------------------------------------------------------------
+import io as _io
+import pickle as _pickle
+
+_RS_SKIP_W = ("draw", "overlay", "cam", "shake", "flash", "skill_fx", "dc_", "subtitle", "damage_text", "parts", "kc", "font", "screen", "hud", "surf", "cache", "sound", "fps")
+_RS_SKIP_P = ("draw", "surf", "portrait", "img", "sprite", "font", "cache", "sound")
+
+
+class _RSPickler(_pickle.Pickler):
+    def __init__(self, f, world):
+        super().__init__(f, 4)
+        self.world = world
+        self.pidx = {id(p): i for i, p in enumerate(world.players)}
+        self.hit_x = False
+
+    def persistent_id(self, o):
+        if o is self.world:
+            return ("W", 0)
+        i = self.pidx.get(id(o))
+        if i is not None:
+            return ("P", i)
+        if isinstance(o, (pygame.Surface, pygame.font.Font)):
+            self.hit_x = True
+            return ("X", 0)
+        if o is getattr(self.world, "grid", None):
+            return ("G", 0)
+        return None
+
+
+class _RSUnpickler(_pickle.Unpickler):
+    def __init__(self, f, world):
+        super().__init__(f)
+        self.world = world
+        self.mod = sys.modules[type(world).__module__]
+
+    def persistent_load(self, pid):
+        k, i = pid
+        if k == "W":
+            return self.world
+        if k == "P":
+            return self.world.players[i]
+        if k == "G":
+            return getattr(self.world, "grid", None)
+        return None
+
+    def find_class(self, module, name):
+        if module.split(".")[0] not in ("pygame", "builtins", "copyreg", "collections", "random", "math", "_codecs", "_collections_abc", "enum", "itertools", "functools"):
+            m = self.mod.__dict__.get(name)
+            if m is not None:
+                return m
+        return super().find_class(module, name)
+
+
+def _rs_filter(world, d, skip, bad):
+    out = {}
+    for k, v in d.items():
+        if not isinstance(k, str) or k in bad or any(x in k.lower() for x in skip):
+            continue
+        try:
+            pk = _RSPickler(_io.BytesIO(), world)
+            pk.dump(v)
+            if pk.hit_x:
+                bad.add(k)
+                continue
+        except Exception:
+            bad.add(k)
+            continue
+        out[k] = v
+    return out
+
+
+def rs_pack(world, extra, bad_w, bad_p):
+    wd = _rs_filter(world, world.__dict__, _RS_SKIP_W, bad_w)
+    pds = []
+    for p in world.players:
+        pds.append(_rs_filter(world, p.__dict__, _RS_SKIP_P, bad_p))
+    bio = _io.BytesIO()
+    _RSPickler(bio, world).dump({"w": wd, "p": pds, "x": extra})
+    return zlib.compress(bio.getvalue(), 1)
+
+
+def rs_unpack(world, blob):
+    return _RSUnpickler(_io.BytesIO(zlib.decompress(blob)), world).load()
+
 
 def state_hash(world):
     sig = []
     for p in world.players:
-        sig.append((int(round(p.pos.x / 8.0)), int(round(p.pos.y / 8.0)), int(round(p.hp / 24.0)), bool(p.alive)))  # 기기별 부동소수 오차에 둔감하게
+        sig.append((int(round(p.pos.x / 2.0)), int(round(p.pos.y / 2.0)), int(round(p.hp / 2.0)), bool(p.alive)))  # 기기별 부동소수 오차에 둔감하게
     sig.append(int(world.time * 1000))
+    sig.append((str(getattr(world, 'state', '')), int(getattr(world, 'round', 0) or 0)))
     sig.append(len(world.bullets))
     return zlib.crc32(repr(sig).encode()) & 0xFFFFFFFF
 
@@ -1277,6 +1465,8 @@ def run_frame(sess, world, screen, font, clock):
     _touch_taps(sess, screen.get_width())
 
     sess.pump()
+    sess.service_resync(world)
+    sess.apply_resync(world)
     t_now = time.time()
     if t_now - getattr(sess, "last_rr", 0.0) > 1.5 and sess.n == 2:
         sess.last_rr = t_now
@@ -1326,6 +1516,7 @@ def run_frame(sess, world, screen, font, clock):
     while sess.acc >= 1.0 and steps < _maxst:
         if steps:
             sess.pump()
+            sess.service_resync(world)
         ok = sess.advance(local_bits())
         if not ok and steps == 0:
             # 입력이 아직 안 왔으면 프레임 끝까지 기다리지 말고 최대 12ms 동안 바로바로 확인 (프레임 지연 제거)
