@@ -829,3 +829,48 @@ _pz2 = _re.compile(r"""(damage_texts\.append\(\[[^\n]*?f")\{int\((\w+)\)\}(")"""
 _nz2 = len(_pz2.findall(src))
 src = _pz2.sub(lambda m: m.group(1) + "{_bs_n(" + m.group(2) + ")}" + m.group(3), src)
 print("bs_n sites:", _nz, _nz2)
+
+# ================= 40. 킬캠 삭제 · 아방가르드 슬라이딩(빙글 돌며 사방에 물감) =================
+rep("    def _bs_kc_record(self):\n", "    def _bs_kc_record(self):\n        return\n")
+rep("    def _bs_killcam_draw(self):\n", "    def _bs_killcam_draw(self):\n        return\n")
+# 슬라이딩: 더 길고(0.5초) 느리게 미끄러지며 사방에 물감
+rep("                user.av_dash_until = w.time + 0.28\n", "                user.av_dash_until = w.time + 0.5\n                user.av_spin_t0 = w.time\n")
+rep("                user.knockback_speed = 1250.0\n                user.knockback_until = w.time + 0.28\n                user.invulnerable_until = max(getattr(user, 'invulnerable_until', 0.0), w.time + 0.3)\n                w.damage_texts.append([user.pos.copy() + vec2(0, -34), '붓질!', (120, 220, 255), 0.7])",
+    "                user.knockback_speed = 720.0\n                user.knockback_until = w.time + 0.5\n                user.invulnerable_until = max(getattr(user, 'invulnerable_until', 0.0), w.time + 0.35)\n                w.damage_texts.append([user.pos.copy() + vec2(0, -34), '슬라이딩 붓질!', (120, 220, 255), 0.9])")
+rep("                self.av_dash_t = w.time + 0.05\n                w.bs_zones.append(['paint', self.pos.copy(), 60.0, 0.0, w.time + 4.0, self, ((255, 80, 120), (80, 200, 255), (255, 220, 60))[int(w.time * 20) % 3]])\n",
+    "                self.av_dash_t = w.time + 0.05\n"
+    "                _pc = ((255, 80, 120), (80, 200, 255), (255, 220, 60), (160, 255, 120))\n"
+    "                w.bs_zones.append(['paint', self.pos.copy(), 60.0, 0.0, w.time + 4.0, self, _pc[int(w.time * 20) % 3]])\n"
+    "                _sa = (w.time - getattr(self, 'av_spin_t0', w.time)) * 26.0           # 빙글 도는 각도 (시간 함수, 난수 X)\n"
+    "                for _k in range(4):                                                    # 사방으로 물감 자국\n"
+    "                    _an = _sa + _k * 1.5708\n"
+    "                    _ds = 85.0 + 45.0 * math.sin(w.time * 47.0 + _k * 1.9)\n"
+    "                    w.bs_zones.append(['paint', self.pos + vec2(math.cos(_an), math.sin(_an)) * _ds, 42.0, 0.0, w.time + 3.2, self, _pc[(_k + int(w.time * 20)) % 4]])\n"
+    "                w._bs_burst(self.pos, [_pc[0], _pc[1], _pc[2], _pc[3]], 10, 640, 8, 0.5, int(w.time * 90))\n"
+    "                if len(w.bs_zones) > 150:\n"
+    "                    del w.bs_zones[:len(w.bs_zones) - 150]\n")
+rep("_BOSS_NEXT = False\nMODE_NAMES_KR = {\n", '''_Player_draw_av = Player.draw
+
+
+def _bs_draw_av(self, surf):
+    if self.archetype == "avantgarde" and self.alive and self.world.time < getattr(self, "av_dash_until", 0.0):
+        try:
+            t = self.world.time
+            ph = (t - getattr(self, "av_spin_t0", t)) * 26.0
+            x, y, r = self.pos.x, self.pos.y, self.radius
+            cols = ((255, 80, 120), (80, 200, 255), (255, 220, 60), (160, 255, 120))
+            for k in range(4):                                         # 빙글 도는 붓 (물감 꼬리 4줄)
+                for j in range(6):
+                    an = ph - j * 0.28 + k * 1.5708
+                    rr = r * (1.5 + 0.18 * j)
+                    pygame.draw.circle(surf, cols[k], (int(x + math.cos(an) * rr), int(y + math.sin(an) * rr)), max(2, int(r * 0.34 - j * 1.4)))
+            pygame.draw.circle(surf, (255, 255, 255), (int(x), int(y)), int(r + 4), 2)
+        except Exception:
+            pass
+    return _Player_draw_av(self, surf)
+
+
+Player.draw = _bs_draw_av
+_BOSS_NEXT = False
+MODE_NAMES_KR = {
+''')
