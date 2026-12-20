@@ -3,7 +3,7 @@ _PK_TABS = [("전체", None), ("원거리", "rng"), ("근접", "mel"), ("탱/서
 _PK_ROLE = {"assassin": "mel", "fighter": "mel", "tank": "sup", "support": "sup", "controller": "rng", "marksman": "rng", "artillery": "rng", "thrower": "rng"}
 
 
-def _bs_pick(screen, title, sub="", exclude=()):
+def _bs_pick(screen, title, sub="", exclude=(), random_token=False):
     import time as _t
     ui = _ui_for_screen()
     ui.enter()
@@ -88,7 +88,7 @@ def _bs_pick(screen, title, sub="", exclude=()):
                     _sstop()
                     return None
                 if rnd.collidepoint(ev.pos):
-                    picked, pick_t = random.choice(lst or arch), _t.time()
+                    picked, pick_t = ("random" if random_token else random.choice(lst or arch)), _t.time()
                     continue
                 for i, r in enumerate(trect):
                     if r.collidepoint(ev.pos):
@@ -161,7 +161,7 @@ def select_practice_pair(screen, font):
 
 
 def select_training_brawler(screen, font):
-    return _bs_pick(screen, "훈련장", "샌드백을 때릴 브롤러를 골라요")
+    return _bs_pick(screen, "훈련장", "샌드백을 때릴 브롤러를 골라요 · 랜덤: 매 라운드 새로 뽑아요", random_token=True)
 
 
 def _select_practice_pair_old(screen, font):

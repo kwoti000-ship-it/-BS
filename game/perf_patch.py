@@ -1219,7 +1219,7 @@ def _aih_decide(self):
                 rs = getattr(self, key, None)
                 if rs is None:
                     setattr(self, key, t)
-                elif t - rs > (1.6 if self.hp < self.max_hp * 0.5 else 2.6):
+                elif t - rs > 0.25:
                     setattr(self, key, None)
                     try:
                         cast(t, aim)
@@ -1273,3 +1273,13 @@ Player.move = _bs_move_aih
 _BOSS_NEXT = False
 MODE_NAMES_KR = {
 ''')
+
+# ---- 44: 효과음 + 설정(소리) + 2P 토글 제거 + 훈련장 랜덤 ----
+rep("_BOSS_NEXT = False\nMODE_NAMES_KR = {\n", open("sfx_code.py", encoding="utf-8").read() + "\n_BOSS_NEXT = False\nMODE_NAMES_KR = {\n")
+rep('    (pygame.K_3, "2P 토글", "", (90, 100, 150)),\n', "")
+rep("                        two_players = not two_players\n", "                        pass\n")
+rep("            two_players = True\n", "            two_players = False\n", 2)
+rep("f\"[3] 2P 모드 토글 (현재: {'ON' if two_players else 'OFF'})\",", "\"[3] (2P 모드 없음 · 상대는 항상 AI)\",")
+rep('"[6] 설정 (점멸 키 배치)",', '"[6] 설정 (소리 · 표시)",')
+rep('(pygame.K_6, "설정", "점멸 키 배치", (90, 90, 110)),', '(pygame.K_6, "설정", "소리 · 표시", (90, 90, 110)),')
+rep('pygame.mixer.music.set_volume(0.1)  # 전체 BGM 볼륨의 10%로 재생', 'pygame.mixer.music.set_volume(max(0.0, min(1.0, _BS_SET["bgm"] * 0.3)))')
