@@ -1719,7 +1719,7 @@ def run_frame(sess, world, screen, font, clock):
             sess.stall_since = t_now
     else:
         sess.stall_since = None
-    if world.state == "match_over" and sess.over_ticks > 720:
+    if world.state == "match_over" and sess.over_ticks > 360:
         sess.result = None
         sess.reset_for_rematch()
         sess.rematch_ok = True
@@ -1796,7 +1796,7 @@ def run_frame(sess, world, screen, font, clock):
         try:
             import rating as _rt
             _rt.draw_result(screen, _res)
-            left = max(0, int((720 - sess.over_ticks) / 60.0 + 0.99))
+            left = max(0, int((360 - sess.over_ticks) / 60.0 + 0.99))
             _rt._txt(screen, "다음 판 준비 %d초 · ESC로 나가기" % left, 28, (150, 165, 210), (screen.get_width() // 2, screen.get_height() - 56), bold=False)
         except Exception:
             pass
