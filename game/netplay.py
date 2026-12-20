@@ -646,6 +646,7 @@ class Session:
         self.epoch = 0             # 판(리겜)마다 +1 — 지난 판의 늦은 패킷을 버리기 위함
         self.rounds = 0
         self.rematch_ok = False
+        self.dodged = False
         self.chat = []             # (pid, text, ts) — 대기실 채팅
         self.pins = []             # (pid, pin_id, ts) — 인게임 핀(감정표현)
         self.last_pin = 0.0
@@ -763,6 +764,7 @@ class Session:
         self.closed_reason = None
         self.acc, self.last_t, self.stall_since = 0.0, None, None
         self.over_ticks = 0
+        self.dodged = False
         self._pend_set = False
         self.intro_until = INTRO_FIRST
         self._last_round = None
@@ -950,6 +952,8 @@ class Session:
         elif kind == b"G":
             if len(body) >= 4 and body[0] == (self.epoch & 255):
                 self.peer_stat[sid] = (body[1], float(body[2]), time.time(), body[3])
+        elif kind == b"H" and self.started:
+            self.dodged = True               # 상대가 ESC로 닷지 → 내 승리, 같이 방으로
         elif kind == b"X" and not self.host:
             self.closed_reason = "방장이 추방했어요"
         elif kind == b"D" and not self.host:
@@ -1605,6 +1609,23 @@ def run_frame(sess, world, screen, font, clock):
     if getattr(world, "cam_control", None) is None:
         world.cam_control = _pctl(sess.pid)
     for ev in pygame.event.get():
+        if ev.type == pygame.KEYDOWN and ev.key in (pygame.K_ESCAPE, pygame.K_BACKSPACE) and sess.n == 2 and sess.started and world.state != "match_over":
+            _fr = _forfeit(sess, world, True)          # ESC = 닷지(패배+벌점) 후 같은 방으로 복귀
+            try:
+                sess._tx(b"H", b"", True)
+                time.sleep(0.05)
+            except Exception:
+                pass
+            sess.result = None
+            sess.reset_for_rematch()
+            sess.rematch_ok = True
+            if _fr is not None:
+                try:
+                    import rating as _rt
+                    _rt.show_blocking(screen, _fr, 6.0)
+                except Exception:
+                    pass
+            return "leave"
         if ev.type == pygame.QUIT or (ev.type == pygame.KEYDOWN and ev.key in (pygame.K_ESCAPE, pygame.K_BACKSPACE)):
             _fr = _forfeit(sess, world, True)
             sess.close()
@@ -1642,6 +1663,20 @@ def run_frame(sess, world, screen, font, clock):
         sess.last_gstat = t_now
         _st = len([x for x in sess.stall_marks if t_now - x < 6.0])
         sess._tx(b"G", bytes([sess.epoch & 255, min(255, _st), int(max(0, min(255, sess.my_frame_ms))), int(max(0, min(250, 4.0 * (getattr(sess, "my_margin", 0) or 0))))]))
+    if getattr(sess, "dodged", False) and sess.started and world.state != "match_over":
+        _fr = _forfeit(sess, world, False)             # 상대가 닷지 → 내 승리, 같이 방으로
+        sess.result = None
+        sess.reset_for_rematch()
+        sess.rematch_ok = True
+        if _fr is not None:
+            try:
+                import rating as _rt
+                _rt.show_blocking(screen, _fr, 6.0)
+            except Exception:
+                pass
+        else:
+            notice(screen, font, "상대가 닷지했어요")
+        return "leave"
     if sess.closed_reason:
         _fr = _forfeit(sess, world, False) if sess.closed_reason == "상대가 방을 나갔어요" else None
         sess.close(notify=False)
