@@ -13,6 +13,9 @@ on:
   push:
     branches: [main]
     paths: ["game/brawl.py"]
+  schedule:
+    - cron: "17 */6 * * *"      # 6시간마다 자동 (UTC)
+    - cron: "21 20 * * *"        # 하루 한 번 추가
 permissions:
   contents: write
 concurrency:
@@ -38,7 +41,9 @@ jobs:
           EVO_TAG: gh-${{ github.run_id }}-${{ matrix.shard }}
           SDL_VIDEODRIVER: dummy
           SDL_AUDIODRIVER: dummy
-        run: python evo/sweep.py --shard ${{ matrix.shard }} --nshards 16 --seed ${{ github.run_id }} --minutes ${{ inputs.minutes || 45 }} --target ${{ inputs.target || 40 }} --workers 4
+        run: |
+          T="${{ inputs.target }}"
+          python evo/sweep.py --shard ${{ matrix.shard }} --nshards 16 --seed ${{ github.run_id }} --minutes ${{ inputs.minutes || 45 }} --workers 4 ${T:+--target $T}
       - uses: actions/upload-artifact@v4
         with:
           name: duels-${{ matrix.shard }}

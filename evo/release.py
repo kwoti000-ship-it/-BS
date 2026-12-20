@@ -34,7 +34,7 @@ def bump(version, title, items):
     p = os.path.join(GAME, "extra_patch.py")
     s = open(p, encoding="utf-8").read()
     if '{"ver": %d,' % version not in s:
-        today = (datetime.datetime.utcnow() + datetime.timedelta(hours=9)).strftime("%Y-%m-%d")
+        today = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=9)).strftime("%Y-%m-%d")
         body = "".join('        (%s, %s),\n' % (json.dumps(k, ensure_ascii=False), json.dumps(t, ensure_ascii=False)) for k, t in items)
         blk = '{"ver": %d, "date": "%s", "title": %s, "items": [\n%s    ]},\n    ' % (version, today, json.dumps(title, ensure_ascii=False), body)
         i = s.index('{"ver": ')
@@ -94,7 +94,7 @@ def publish(version, notes, title, items, public=True):
         shutil.copy(apk, os.path.join(REPO, "test", "yujun-stars-BS-test.apk"))
         shutil.copy(PC_OUT, os.path.join(REPO, "test", "yujun_stars_BS_test.py"))
     rc, o = sh("git add -A && git -c user.name=Claude -c user.email=noreply@anthropic.com commit -qm %s && git push -q origin HEAD:main" %
-               json.dumps("V%d: %s" % (version, title)), REPO, 300)
+               json.dumps("V%d: %s" % (version, title), ensure_ascii=False), REPO, 300)
     rc2, head = sh("git rev-parse --short HEAD", REPO)
     rc3, remote = sh("git ls-remote origin main | cut -c1-7", REPO)
     step("깃허브 푸시 %s" % head.strip(), head.strip() == remote.strip(), o)
