@@ -968,3 +968,156 @@ World.update = _bs_world_update_bb
 _BOSS_NEXT = False
 MODE_NAMES_KR = {
 ''')
+
+# ---- 42: 라인하르트 — 검성의 가호 스택(최대 3) + 평타 3연격/가호 일격 ----
+rep("_BOSS_NEXT = False\nMODE_NAMES_KR = {\n", '''_Player_mod_out_rh = Player.modify_outgoing_damage
+
+
+def _bs_mod_out_rh(self, dmg, target):
+    r = _Player_mod_out_rh(self, dmg, target)
+    try:
+        if self.archetype == "reinhard" and target is not None and r > 0:
+            w = self.world
+            t = w.time
+            if t - getattr(self, "_rh_gain_t", -9.0) > 0.12:
+                self._rh_gain_t = t
+                blessed = t < getattr(self, "reinhard_blessing_until", 0.0)
+                old = getattr(self, "rh_stacks", 0)
+                new = min(3, old + (2 if blessed else 1))
+                self.rh_stacks = new
+                self._rh_last_hit = t
+                if new > old:
+                    w.damage_texts.append([self.pos.copy() + vec2(0, -34), "가호 %d" % new, (255, 225, 120), 0.7])
+                    if new >= 3:
+                        w.skill_fx.append([self.pos.copy(), 0.0, 90.0, (255, 225, 120), 0.35])
+    except Exception:
+        pass
+    return r
+
+
+Player.modify_outgoing_damage = _bs_mod_out_rh
+_Player_take_dmg_rh = Player.take_damage
+
+
+def _bs_take_dmg_rh(self, dmg, attacker):
+    try:
+        if self.archetype == "reinhard" and dmg > 0 and attacker is not None and attacker is not self:
+            n = getattr(self, "rh_stacks", 0)
+            if n > 0:
+                dmg *= 1.0 - 0.08 * n                      # 스택당 받는 피해 -8% (최대 -24%)
+    except Exception:
+        pass
+    return _Player_take_dmg_rh(self, dmg, attacker)
+
+
+Player.take_damage = _bs_take_dmg_rh
+_Player_bs_tick_rh = Player._bs_tick
+
+
+def _bs_tick_rh(self, dt):
+    _Player_bs_tick_rh(self, dt)
+    if self.archetype != "reinhard" or not self.alive:
+        return
+    try:
+        w = self.world
+        t = w.time
+        n = getattr(self, "rh_stacks", 0)
+        if n > 0 and t - getattr(self, "_rh_last_hit", t) > 6.0 and t - getattr(self, "_rh_dec_t", 0.0) > 2.0:
+            self._rh_dec_t = t                             # 6초 동안 못 맞히면 2초마다 스택 1씩 감소
+            self.rh_stacks = n - 1
+        _er = getattr(self.skill_e, "ready_at", 0)
+        _ep = getattr(self, "_rh_eprev", _er)
+        self._rh_eprev = _er
+        if _er > _ep + 0.5:                                # 용검 레이드: 주변 베기 + 가호 스택 가득
+            hyper = getattr(self, "hyper_charge_active", False) and t < getattr(self, "hyper_charge_until", 0.0)
+            self.rh_stacks = 3
+            self._rh_last_hit = t
+            self._rh_gain_t = t + 0.3
+            w.skill_fx.append([self.pos.copy(), 0.0, 210.0, (255, 225, 120), 0.5])
+            w.skill_fx.append([self.pos.copy(), 0.0, 120.0, (255, 255, 255), 0.35])
+            w.damage_texts.append([self.pos.copy() + vec2(0, -40), "용검 레이드! 가호 3", (255, 225, 120), 1.2])
+            for e in w.players:
+                if e.alive and e.team != self.team and (e.pos - self.pos).length() < 190 + e.radius:
+                    e.take_damage(self.damage * (2.4 if hyper else 1.8), self)
+    except Exception:
+        pass
+
+
+Player._bs_tick = _bs_tick_rh
+_Player_fire_rh = Player.fire
+
+
+def _bs_fire_rh(self, t, aim_dir):
+    if self.archetype != "reinhard":
+        return _Player_fire_rh(self, t, aim_dir)
+    nb0 = len(self.world.bullets)
+    nf = self.next_fire
+    _Player_fire_rh(self, t, aim_dir)
+    try:
+        if self.next_fire == nf:
+            return
+        w = self.world
+        now = w.time
+        new = [b for b in w.bullets[nb0:] if b.owner is self]
+        if not new:
+            return
+        b = new[0]
+        if now - getattr(self, "_rh_ct", -9.0) > 1.3:
+            self._rh_combo = 0
+        self._rh_ct = now
+        self._rh_combo = getattr(self, "_rh_combo", 0) + 1
+        if getattr(self, "rh_stacks", 0) >= 3:             # 가호 일격: 스택 1 소모, 관통 + 강화 검기
+            self.rh_stacks = 2
+            b.damage *= 1.6
+            b.radius *= 1.3
+            if b.max_dist:
+                b.max_dist *= 1.3
+            b.pierce = True
+            b.color_override = (255, 225, 120)
+            w.damage_texts.append([self.pos.copy() + vec2(0, -34), "가호 일격!", (255, 225, 120), 0.7])
+            w.skill_fx.append([self.pos + aim_dir.normalize() * 40, 0.0, 70.0, (255, 225, 120), 0.3])
+        if self._rh_combo >= 3:                            # 3연격: 부채꼴 검풍 (양옆 검기 2개 추가)
+            self._rh_combo = 0
+            base = aim_dir.normalize()
+            sp = b.vel.length() if b.vel.length() > 1 else 1450.0
+            for ang in (-24, 24):
+                d = base.rotate(ang)
+                nb = Bullet(self, self.pos + d * 30, d * sp, b.damage * 0.7, radius=b.radius, max_dist=b.max_dist)
+                nb.color_override = b.color_override or (200, 240, 255)
+                nb.pierce = b.pierce
+                w.bullets.append(nb)
+            w.skill_fx.append([self.pos + base * 45, 0.0, 85.0, (200, 240, 255), 0.3])
+            w.damage_texts.append([self.pos.copy() + vec2(0, -24), "삼연격!", (200, 240, 255), 0.6])
+    except Exception:
+        pass
+
+
+Player.fire = _bs_fire_rh
+_Player_draw_rh = Player.draw
+
+
+def _bs_draw_rh(self, surf):
+    _Player_draw_rh(self, surf)
+    n = getattr(self, "rh_stacks", 0)
+    if self.archetype != "reinhard" or not self.alive or n <= 0:
+        return
+    try:
+        t = self.world.time
+        cx, cy = int(self.pos.x), int(self.pos.y)
+        if n >= 2:
+            rr = int(self.radius + 8 + 2 * math.sin(t * 6))
+            pygame.draw.circle(surf, (255, 225, 120) if n >= 3 else (230, 200, 120), (cx, cy), rr, 2)
+        for i in range(n):
+            a = t * 2.2 + i * 6.2832 / 3
+            ox = int(math.cos(a) * (self.radius + 14))
+            oy = int(math.sin(a) * (self.radius + 14) * 0.6) - int(self.radius * 0.2)
+            pygame.draw.circle(surf, (255, 240, 170), (cx + ox, cy + oy), 5)
+            pygame.draw.circle(surf, (255, 200, 80), (cx + ox, cy + oy), 5, 1)
+    except Exception:
+        pass
+
+
+Player.draw = _bs_draw_rh
+_BOSS_NEXT = False
+MODE_NAMES_KR = {
+''')
