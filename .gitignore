@@ -1,6 +1,5 @@
 __pycache__/
 *.pyc
-game/brawl.py
 game/game_stats.db
 probe/bin/
 probe/.buildozer/

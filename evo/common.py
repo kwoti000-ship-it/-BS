@@ -15,7 +15,7 @@ MATCH_CAP = {"knockout": 240, "gemgrab": 480, "hotzone": 480, "heist": 480}  # ê
 def game_dir():
     g = os.environ.get("BS_GAME")
     if g:
-        return g
+        return os.path.abspath(g)
     for c in ("/home/claude/bsapk/game", os.path.join(REPO, "game")):
         if os.path.exists(os.path.join(c, "brawl.py")):
             return c
