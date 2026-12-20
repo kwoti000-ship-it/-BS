@@ -1570,3 +1570,168 @@ rep("            side = vec2(-dir_b.y, dir_b.x)\n            if random.random() 
     "            dodge += side * (1.0 - t_hit/0.6) * 1.6\n")
 rep("            move_vec += dodge * 0.9\n", "            move_vec += dodge * 1.4\n")
 rep("    mixed_aim = aim * 0.85 + to * 0.15\n", "    mixed_aim = aim * 0.96 + to * 0.04\n")
+
+
+# ============ 50. 고수 AI: 사람 상대일 때만 집중 사격 · 스킬 묵히지 않기 · 탄 예측 100% · 밴픽 AI ============
+_PRO_AI_SRC = '''
+def _bs_pro_on(self):
+    w = self.world
+    if getattr(w, "is_training", False) or getattr(w, "boss_hunt", False):
+        return False
+    for p in w.players:
+        if p.alive and p.team != self.team and p.is_human and not getattr(p, "net_ai", False):
+            return True
+    return False
+
+
+def _bs_pro_target(self, target, enemies):
+    if not _bs_pro_on(self):
+        return target
+    w = self.world
+    best, bs = None, 1e18
+    for e in enemies:
+        if e.archetype in ("heist_safe", "sandbag"):
+            continue
+        d = (e.pos - self.pos).length()
+        if d > self.range * 1.5:
+            continue
+        if not w.grid.los((self.pos.x, self.pos.y), (e.pos.x, e.pos.y)):
+            continue
+        s = e.hp + d * 0.8 - (350.0 if (e.is_human and not getattr(e, "net_ai", False)) else 0.0)
+        if s < bs:
+            bs, best = s, e
+    return best if best is not None else target
+
+
+_PRO_SKIP = ("medic", "claude", "shield_counter", "guardian", "heist_safe", "sandbag", "bruiser_turret")
+
+
+def _bs_pro_tick(self, target, enemies):
+    if self.archetype in _PRO_SKIP or not _bs_pro_on(self):
+        return
+    t = self.world.time
+    d = target.pos - self.pos
+    L = d.length()
+    for nm, cast in (("skill_q", self.cast_skill_q), ("skill_e", self.cast_skill_e)):
+        s = getattr(self, nm, None)
+        if s is None or (nm == "skill_e" and s is getattr(self, "skill_q", None)):
+            continue
+        key = "_bsp_" + nm
+        if not s.can_use(t):
+            setattr(self, key, None)
+            continue
+        since = getattr(self, key, None)
+        if since is None:
+            setattr(self, key, t)
+            continue
+        if t - since > 1.2 and 10 < L < self.range * 0.95:
+            cast(t, d)
+            setattr(self, key, None)
+
+
+def _bs_ai_pick(ban, unavailable, archetypes, my, enemy, default):
+    try:
+        en_roles = [_drafter_role(x) for x in enemy]
+        my_roles = [_drafter_role(x) for x in my]
+        av = [a for a in archetypes if a not in unavailable and a not in ("heist_safe", "sandbag", "random")]
+        if not av:
+            return default
+
+        def sc(a):
+            r = _drafter_role(a)
+            s = _TL_SCORE.get(_dr_tier_of(a), 50.0) * 2.0
+            s += sum((_DR_COUNTER.get(r, {}).get(er, 1.0) - 1.0) for er in en_roles) * 18.0
+            if not ban:
+                s -= 6.0 * my_roles.count(r)
+            return s
+        return max(av, key=sc)
+    except Exception:
+        return default
+'''
+rep("def _dr_recommend(rec_mode, phase, bans, picks, my_picks, enemy_picks):\n    mode_key", _PRO_AI_SRC + "\n\ndef _dr_recommend(rec_mode, phase, bans, picks, my_picks, enemy_picks):\n    mode_key")
+rep("            target = enemies[0]\n        target = _bs_obj_target(self, target, enemies)\n        self.target = target\n",
+    "            target = enemies[0]\n        target = _bs_obj_target(self, _bs_pro_target(self, target, enemies), enemies)\n        self.target = target\n        _bs_pro_tick(self, target, enemies)\n")
+rep("                    commit_selection(_lst[0], fx_t=0.9, _remote=True)\n",
+    "                    commit_selection(_bs_ai_pick(phase == 1, unavailable, archetypes, dr_my, dr_enemy, _lst[0]), fx_t=0.9, _remote=True)\n")
+rep("    mixed_aim = aim * 0.96 + to * 0.04\n", "    mixed_aim = aim * 0.99 + to * 0.01\n")
+
+
+# ---- 51. 고수 AI 2단계: 탄 궤적 읽기 · 응급 대시 · 스트레이핑 · 거리 유지 · 실측 승률 기반 픽 ----
+_BS_STR_TXT = ""
+rep("def _bs_pro_on(self):\n    w = self.world\n",
+    "_BS_PRO_F = {'dodge': True, 'strafe': True, 'space': False}\n"
+    "_BS_STR = {'ranger': 20, 'oblivion': 59, 'corrupted_toxic': 36, 'yuta': 34, 'guardian': 17, 'charger': 87, 'gundevil': 7, 'magma': 58, 'warden': 91, 'tank': 6, 'storm': 79, 'frost': 82, 'reze': 14, 'yoon_suk_yeol': 71, 'mahoraga': 71, 'assassin': 49, 'zeropang': 91, 'gojo_shibuya': 85, 'erceus': 29, 'spiderman': 65, 'akani': 16, 'shironi': 44, 'nytrom': 21, 'soul_master': 33, 'toji': 50, 'marionettist': 54, 'nebulloid': 88, 'mogger': 69, 'higuruma': 20, 'baldwin_iv': 57, 'bruiser': 58, 'gojo': 72, 'eclipse': 12, 'medic': 31, 'midorini': 76, 'sheep_eat_human': 20, 'toxic': 94, 'ember': 34, 'leesin_corrupted': 65, 'grenadier': 69, 'full_rage': 86, 'death_creator': 31, 'tokyo_madness': 70, 'reguard': 15, 'sans': 75, 'warigari': 68, 'inferno': 58, 'alea': 26, 'infinity_detector': 15, 'artillery': 89, 'villain': 57, 'hitman': 9, 'nebula': 40, 'yokai': 73, 'aoni': 72, 'aizo': 28, 'voltrix': 66, 'vanguard': 72, 'scout': 24, 'subaru': 19, 'trickster': 11, 'trapper': 66, 'coco': 39, 'leesin': 30, 'claude': 53, 'perfect_face': 24, 'sacrifice': 52, 'naoya': 37, 'alphamale': 34, 'yoru': 53, 'reaper': 84, 'makima': 34, 'red_dragon_apocalypse': 43, 'saber': 76, 'aizen': 32, 'despair': 10, 'crashno': 39, 'yoin': 69, 'shadow': 30, 'rewinder': 45, 'indominus': 69, 'jogo': 74, 'mocobomb': 69, 'chunram': 9, 'saitama': 86, 'avantgarde': 37, 'sukuna': 79, 'denji': 44, 'psyker': 90, 'bunnyhop': 67, 'okinawa': 33, 'hakari': 68, 'grabber': 64, 'cheater': 11, 'shockworld': 84, 'shield_counter': 20, 'reinhard': 61, 'slasher': 67, 'ragdoller': 73, 'nonbreath': 63, 'bibimmyeon': 73, 'rainbowking': 57}\n\n\ndef _bs_pro_on(self):\n    if getattr(self, '_bs_force_pro', False):\n        return True\n    w = self.world\n")
+rep("            s = _TL_SCORE.get(_dr_tier_of(a), 50.0) * 2.0\n            s += sum(",
+    "            _t = _TL_SCORE.get(_dr_tier_of(a), 50.0)\n            s = float(_BS_STR.get(a, _t)) * 1.6 + _t * 0.6\n            s += sum(")
+_PRO_MOVE = """
+def _bs_pro_move(self, mv, target, dist, los, dt):
+    if not _bs_pro_on(self):
+        return mv
+    w = self.world
+    t = w.time
+    thr = vec2()
+    urgent = False
+    for b in w.bullets:
+        if not b.alive or not b.owner or b.owner.team == self.team:
+            continue
+        v = b.vel
+        sp = v.length()
+        if sp < 1.0:
+            continue
+        db = v / sp
+        rel = self.pos - b.pos
+        al = rel.dot(db)
+        if al < -self.radius or al > sp * 1.0:
+            continue
+        side0 = vec2(-db.y, db.x)
+        perp = rel.dot(side0)
+        reach = self.radius + getattr(b, 'radius', 8) + 16
+        if abs(perp) > reach + 34:
+            continue
+        th = max(al, 0.0) / sp
+        wt = 1.0 - th
+        if abs(perp) < 7:
+            sg = getattr(self, '_bs_dsign', 1.0)
+        else:
+            sg = 1.0 if perp >= 0 else -1.0
+        push = side0 * sg
+        _pp = self.pos + push * 52
+        if w.grid.blocked(int(_pp.x // TILE), int(_pp.y // TILE)):
+            push = push * -1
+            sg = -sg
+        self._bs_dsign = sg
+        thr += push * wt * (1.7 if abs(perp) < reach else 0.8)
+        if th < 0.2 and abs(perp) < reach:
+            urgent = True
+    if thr.length_squared() > 1.0:
+        thr = thr.normalize()
+    if not _BS_PRO_F['dodge']:
+        thr = vec2()
+    if thr.length_squared() > 0:
+        mv = mv + thr * 2.4
+        if urgent and hasattr(self, 'slide') and getattr(self, 'slide_ready', 0.0) <= t and getattr(self, 'slide_until', 0.0) <= t:
+            self.slide(t, thr)
+    if los and target is not None and dist > 1:
+        tn = (target.pos - self.pos) / dist
+        if t >= getattr(self, '_bs_flip_at', 0.0):
+            self._bs_flip_at = t + random.uniform(0.35, 0.9)
+            self._bs_strafe = -getattr(self, '_bs_strafe', 1.0) if random.random() < 0.8 else getattr(self, '_bs_strafe', 1.0)
+        sg = getattr(self, '_bs_strafe', 1.0)
+        st = vec2(-tn.y, tn.x) * sg
+        _pp = self.pos + st * 52
+        if w.grid.blocked(int(_pp.x // TILE), int(_pp.y // TILE)):
+            self._bs_strafe = -sg
+            st = st * -1
+        if dist < self.range * 1.3 and _BS_PRO_F['strafe']:
+            mv = mv + st * 0.65
+        if self.range > 260 and _BS_PRO_F['space']:
+            if dist < self.range * 0.5:
+                mv = mv - tn * 0.9
+            elif dist > self.range * 0.88 and dist < self.range * 1.6:
+                mv = mv + tn * 0.4
+    return mv
+
+"""
+rep("def _bs_pro_target(self, target, enemies):", _PRO_MOVE + "\ndef _bs_pro_target(self, target, enemies):")
+rep("        if dodge.length_squared() > 0:\n            move_vec += dodge * 1.4\n        self.move(dt, self.world.grid, move_vec)\n",
+    "        if dodge.length_squared() > 0:\n            move_vec += dodge * 1.4\n        move_vec = _bs_pro_move(self, move_vec, target, dist, los_to_target, dt)\n        self.move(dt, self.world.grid, move_vec)\n")

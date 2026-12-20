@@ -3282,3 +3282,322 @@ rep('        if self.alive and self.archetype == "ragdoller":\n',
     '            else:\n'
     '                pygame.draw.circle(surf, (210, 90, 130), (x, y + int(r * 0.45)), 4)\n'
     '        if self.alive and self.archetype == "ragdoller":\n')
+
+
+# ================= 37. 비빔면 (매운맛 누적 · 비벼비벼 소스 장판 · 후루룩 끌어당기기) =================
+rep('    "nonbreath",\n]\nBRAWLER_SKILL_NAMES', '    "nonbreath",\n    "bibimmyeon",\n]\nBRAWLER_SKILL_NAMES')
+rep('    "nonbreath": {"Q": "오블리주", "E": "고음 샤우트", "DASH": "숨 고르기"},', '    "nonbreath": {"Q": "오블리주", "E": "고음 샤우트", "DASH": "숨 고르기"},\n    "bibimmyeon": {"Q": "비벼비벼", "E": "후루룩", "DASH": "찬물 헹굼"},')
+rep('    "nonbreath": "논브레스",\n', '    "nonbreath": "논브레스",\n    "bibimmyeon": "비빔면",\n')
+rep('    "nonbreath": "fighter",\n', '    "nonbreath": "fighter",\n    "bibimmyeon": "fighter",\n', count=2)
+rep('    "nonbreath": (2200, 110, 0.3, 400, 230),', '    "nonbreath": (2200, 110, 0.3, 400, 230),\n    "bibimmyeon": (2300, 130, 0.4, 340, 225),')
+rep('        elif self.archetype == "nonbreath":\n            self.max_hp = 2200\n',
+    '        elif self.archetype == "bibimmyeon":\n            self.max_hp = 2300\n            self.speed = 225\n            self.damage = 130\n            self.fire_rate = 0.4\n            self.range = 340\n            self.bullet_speed = 800\n'
+    '        elif self.archetype == "nonbreath":\n            self.max_hp = 2200\n')
+rep('        if self.archetype == "nonbreath":\n            self.skill_q = Skill(10.0)',
+    '        if self.archetype == "bibimmyeon":\n            self.skill_q = Skill(9.0)\n            self.skill_q.mode = "q"\n            self.skill_e = Skill(6.5)\n            self.skill_e.mode = "e"\n            self.skill = self.skill_q\n'
+    '        if self.archetype == "nonbreath":\n            self.skill_q = Skill(10.0)')
+rep("        if a == 'nonbreath':\n            if not self.can_use(t):\n",
+    "        if a == 'bibimmyeon':\n"
+    "            if not self.can_use(t):\n                return\n"
+    "            self.ready_at = t + self.cooldown\n"
+    "            d = aim_dir.normalize() if aim_dir.length_squared() > 0 else (getattr(user, '_aim_d', None) or vec2(1, 0))\n"
+    "            user._aim_d = d\n"
+    "            if mode == 'q':\n"
+    "                _pp = user.pos + d * 260.0\n"
+    "                if w.grid.blocked(int(_pp.x // TILE), int(_pp.y // TILE)):\n                    _pp = user.pos.copy()\n"
+    "                _zl = getattr(user, 'bm_zones', None)\n"
+    "                if _zl is None:\n                    _zl = user.bm_zones = []\n"
+    "                _zl.append([_pp, w.time + 4.0, w.time])\n"
+    "                for k in range(3):\n                    w.skill_fx.append([_pp.copy(), 0.0, 70.0 + k * 50, (230, 70, 40), 0.4])\n"
+    "                w.damage_texts.append([_pp.copy() + vec2(0, -40), '비벼비벼!', (255, 140, 90), 0.9])\n"
+    "            else:\n"
+    "                _best = None\n"
+    "                for e in w.players:\n"
+    "                    if e.alive and e.team != user.team and e.archetype != 'heist_safe':\n"
+    "                        rel = e.pos - user.pos\n                        al = rel.dot(d)\n                        pr = abs(rel.x * d.y - rel.y * d.x)\n"
+    "                        if 0 < al < 540 and pr < 60 + e.radius and (_best is None or al < _best[0]):\n                            _best = (al, e)\n"
+    "                for k in range(7):\n                    w.skill_fx.append([user.pos + d * (k * 75 + 30), 0.0, 22.0, (255, 225, 150), 0.25])\n"
+    "                if _best is not None:\n"
+    "                    e = _best[1]\n"
+    "                    e.take_damage(user.damage * 1.5, user)\n"
+    "                    _tw = user.pos - e.pos\n"
+    "                    e.knockback_dir = _tw.normalize() if _tw.length_squared() > 1 else vec2(1, 0)\n                    e.knockback_speed = 1100.0\n                    e.knockback_until = w.time + 0.25\n"
+    "                    user._bm_spice(e, 2)\n"
+    "                    _rc = getattr(user, 'bm_sp', {}).get(id(e))\n"
+    "                    if _rc and _rc[1] >= 3:\n"
+    "                        e.take_damage(user.damage * 0.5 * _rc[1], user)\n                        _rc[1] = 0\n"
+    "                        w.skill_fx.append([e.pos.copy(), 0.0, 80.0, (255, 120, 60), 0.35])\n"
+    "                        w.damage_texts.append([e.pos.copy() + vec2(0, -50), '면치기!!', (255, 200, 90), 0.9])\n"
+    "                    user.hp = min(user.max_hp, user.hp + user.max_hp * 0.06)\n"
+    "                    w.damage_texts.append([user.pos.copy() + vec2(0, -44), '후루룩!', (255, 235, 170), 0.9])\n"
+    "                else:\n"
+    "                    self.ready_at = t + self.cooldown * 0.4\n"
+    "            return\n"
+    "        if a == 'nonbreath':\n            if not self.can_use(t):\n")
+rep("    def _sl_wound(self, e, n):\n", r'''    def _bm_spice(self, e, n):
+        w = self.world
+        sp = getattr(self, 'bm_sp', None)
+        if sp is None:
+            sp = self.bm_sp = {}
+        rec = sp.get(id(e))
+        if rec is None:
+            rec = sp[id(e)] = [e, 0, 0.0, w.time + 0.5]
+        rec[1] = min(5, rec[1] + n)
+        rec[2] = w.time + 4.0
+        w.damage_texts.append([e.pos.copy() + vec2(0, -30), '매워 x%d' % rec[1], (255, 110, 70), 0.6])
+
+    def _bm_tick(self, dt):
+        w = self.world
+        now = w.time
+        if not hasattr(self, 'bm_base'):
+            self.bm_base = self.speed
+        _inz = any((z[0] - self.pos).length() < 190 for z in getattr(self, 'bm_zones', []))
+        _rage = self.hp < self.max_hp * 0.35
+        self.speed = self.bm_base * (1.25 if _inz else 1.0) * (1.2 if _rage else 1.0)
+        if _inz:
+            self.hp = min(self.max_hp, self.hp + self.max_hp * 0.03 * dt)
+        for z in list(getattr(self, 'bm_zones', [])):
+            if now >= z[1]:
+                self.bm_zones.remove(z)
+                for k in range(3):
+                    w.skill_fx.append([z[0].copy(), 0.0, 80.0 + k * 45, (255, 235, 150), 0.4])
+                w.damage_texts.append([z[0].copy() + vec2(0, -40), '달걀 폭발!', (255, 235, 150), 0.9])
+                for e in w.players:
+                    if e.alive and e.team != self.team and e.archetype != 'heist_safe':
+                        rel = e.pos - z[0]
+                        L = rel.length()
+                        if L < 200 + e.radius:
+                            e.take_damage(self.damage * 1.2, self)
+                            e.knockback_dir = rel.normalize() if L > 1 else vec2(1, 0)
+                            e.knockback_speed = 900.0
+                            e.knockback_until = now + 0.25
+                continue
+            if int(now * 2) != int((now - dt) * 2):
+                for e in w.players:
+                    if e.alive and e.team != self.team and e.archetype != 'heist_safe' and (e.pos - z[0]).length() < 190 + e.radius:
+                        e.take_damage(self.damage * 0.3, self)
+                        self._bm_spice(e, 1)
+        sp = getattr(self, 'bm_sp', None)
+        if sp:
+            for k, rec in list(sp.items()):
+                e = rec[0]
+                if not e.alive or now >= rec[2]:
+                    del sp[k]
+                    continue
+                if now >= rec[3]:
+                    rec[3] = now + 0.5
+                    e.take_damage(self.damage * 0.08 * rec[1], self)
+                if rec[1] >= 5:
+                    rec[1] = 0
+                    e.take_damage(self.damage * 1.6, self)
+                    for kk in range(2):
+                        w.skill_fx.append([e.pos.copy(), 0.0, 70.0 + kk * 40, (255, 90, 40), 0.35])
+                    w.damage_texts.append([e.pos.copy() + vec2(0, -44), '으악 매워!!', (255, 80, 50), 1.0])
+                    for f in w.players:
+                        if f.alive and f.team != self.team and f is not e and f.archetype != 'heist_safe' and (f.pos - e.pos).length() < 160:
+                            f.take_damage(self.damage * 0.8, self)
+                    if hasattr(w, 'trigger_shake'):
+                        w.trigger_shake(6, 0.2)
+
+    def _sl_wound(self, e, n):
+''')
+rep("        elif self.archetype == 'nonbreath':\n            self._nb_tick(dt)\n",
+    "        elif self.archetype == 'bibimmyeon':\n            self._bm_tick(dt)\n        elif self.archetype == 'nonbreath':\n            self._nb_tick(dt)\n")
+rep("        if _ok and self.next_fire != _nf and self.archetype == 'nonbreath' and hasattr(self, 'nb_breath'):\n",
+    "        if _ok and self.next_fire != _nf and self.archetype == 'bibimmyeon':\n"
+    "            for _b in self.world.bullets[_nb0:]:\n                _b.color_override = (230, 70, 40)\n                _b.radius = 10\n                _b.bm_glob = True\n"
+    "            self.bm_shots = getattr(self, 'bm_shots', 0) + 1\n"
+    "            if self.bm_shots % 5 == 0:\n"
+    "                for _b in self.world.bullets[_nb0:]:\n                    _b.color_override = (140, 230, 90)\n                    _b.radius = 16\n                    _b.damage *= 1.6\n                    _b.pierce = True\n                    _b.bm_n = 2\n"
+    "                self.world.damage_texts.append([self.pos.copy() + vec2(0, -40), '와사비 한 방!', (150, 240, 100), 0.7])\n"
+    "        if _ok and self.next_fire != _nf and self.archetype == 'nonbreath' and hasattr(self, 'nb_breath'):\n")
+rep("                # === 스파이더맨 거미줄 적중 효과 ===\n",
+    "                if getattr(self, 'bm_glob', False) and self.owner is not None and self.owner.alive and hasattr(self.owner, '_bm_spice'):\n"
+    "                    self.owner._bm_spice(p, getattr(self, 'bm_n', 1))\n"
+    "                # === 스파이더맨 거미줄 적중 효과 ===\n")
+rep('        if self.alive and self.archetype == "nonbreath":\n',
+    '        if self.alive and self.archetype == "bibimmyeon":\n'
+    '            x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)\n'
+    '            _now = self.world.time\n'
+    '            for _z in getattr(self, "bm_zones", []):\n'
+    '                _zx, _zy = int(_z[0].x), int(_z[0].y)\n'
+    '                pygame.draw.circle(surf, (200, 50, 30), (_zx, _zy), 190, 3)\n'
+    '                for k in range(6):\n'
+    '                    _a = k * 1.047 + _now * 1.5\n'
+    '                    pygame.draw.circle(surf, (225, 80, 45), (_zx + int(math.cos(_a) * 110), _zy + int(math.sin(_a) * 110)), 16)\n'
+    '                pygame.draw.circle(surf, (235, 100, 55), (_zx, _zy), 40)\n'
+    '            pygame.draw.circle(surf, (244, 242, 234), (x, y), r)\n'
+    '            pygame.draw.circle(surf, (120, 120, 130), (x, y), r, 3)\n'
+    '            pygame.draw.circle(surf, (215, 65, 40), (x, y), int(r * 0.75))\n'
+    '            if self.hp < self.max_hp * 0.35:\n'
+    '                pygame.draw.circle(surf, (255, 60, 30), (x, y), r + 5, 4)\n'
+    '            for k in range(3):\n'
+    '                _sx = x - 14 + k * 14\n'
+    '                pygame.draw.lines(surf, (235, 235, 240), False, [(_sx + int(4 * math.sin(_now * 3 + k + j)), y - r - 4 - j * 6) for j in range(4)], 2)\n'
+    '            for k in range(5):\n'
+    '                _a = k * 1.26 + _now * 1.2\n'
+    '                pygame.draw.arc(surf, (255, 200, 120), (x - int(r * 0.6) + k * 2, y - int(r * 0.6), int(r * 1.2), int(r * 1.2)), _a, _a + 1.6, 3)\n'
+    '            pygame.draw.circle(surf, (255, 250, 230), (x - int(r * 0.25), y - int(r * 0.2)), int(r * 0.28))\n'
+    '            pygame.draw.circle(surf, (255, 190, 40), (x - int(r * 0.25), y - int(r * 0.2)), int(r * 0.13))\n'
+    '            pygame.draw.circle(surf, (110, 190, 90), (x + int(r * 0.3), y + int(r * 0.15)), int(r * 0.16))\n'
+    '            pygame.draw.circle(surf, (110, 190, 90), (x + int(r * 0.12), y + int(r * 0.35)), int(r * 0.13))\n'
+    '            pygame.draw.line(surf, (170, 120, 70), (x + int(r * 0.5), y - r - 6), (x + int(r * 0.1), y - int(r * 0.2)), 3)\n'
+    '            pygame.draw.line(surf, (170, 120, 70), (x + int(r * 0.7), y - r - 3), (x + int(r * 0.3), y - int(r * 0.2)), 3)\n'
+    '            for rec in getattr(self, "bm_sp", {}).values():\n'
+    '                _e = rec[0]\n'
+    '                if _e.alive:\n'
+    '                    for k in range(rec[1]):\n'
+    '                        pygame.draw.circle(surf, (255, 90, 40), (int(_e.pos.x) - 20 + k * 10, int(_e.pos.y) - int(_e.radius) - 14), 4)\n'
+    '        if self.alive and self.archetype == "nonbreath":\n')
+
+
+# ================= 38. 명명백백한 동성애의 왕 (무지개 6색 평타 · 무지개 행차 · 왕의 포고) =================
+rep('    "bibimmyeon",\n]\nBRAWLER_SKILL_NAMES', '    "bibimmyeon",\n    "rainbowking",\n]\nBRAWLER_SKILL_NAMES')
+rep('    "bibimmyeon": {"Q": "비벼비벼", "E": "후루룩", "DASH": "찬물 헹굼"},', '    "bibimmyeon": {"Q": "비벼비벼", "E": "후루룩", "DASH": "찬물 헹굼"},\n    "rainbowking": {"Q": "무지개 행차", "E": "왕의 포고", "DASH": "런웨이 워킹"},')
+rep('    "bibimmyeon": "비빔면",\n', '    "bibimmyeon": "비빔면",\n    "rainbowking": "명명백백한 동성애의 왕",\n')
+rep('    "bibimmyeon": "fighter",\n', '    "bibimmyeon": "fighter",\n    "rainbowking": "fighter",\n', count=2)
+rep('    "bibimmyeon": (2300, 130, 0.4, 340, 225),', '    "bibimmyeon": (2300, 130, 0.4, 340, 225),\n    "rainbowking": (2400, 120, 0.38, 360, 225),')
+rep('        elif self.archetype == "bibimmyeon":\n            self.max_hp = 2300\n',
+    '        elif self.archetype == "rainbowking":\n            self.max_hp = 2400\n            self.speed = 225\n            self.damage = 120\n            self.fire_rate = 0.38\n            self.range = 360\n            self.bullet_speed = 850\n'
+    '        elif self.archetype == "bibimmyeon":\n            self.max_hp = 2300\n')
+rep('        if self.archetype == "bibimmyeon":\n            self.skill_q = Skill(9.0)',
+    '        if self.archetype == "rainbowking":\n            self.skill_q = Skill(9.0)\n            self.skill_q.mode = "q"\n            self.skill_e = Skill(7.0)\n            self.skill_e.mode = "e"\n            self.skill = self.skill_q\n'
+    '        if self.archetype == "bibimmyeon":\n            self.skill_q = Skill(9.0)')
+rep("        if a == 'bibimmyeon':\n            if not self.can_use(t):\n",
+    "        if a == 'rainbowking':\n"
+    "            if not self.can_use(t):\n                return\n"
+    "            self.ready_at = t + self.cooldown\n"
+    "            d = aim_dir.normalize() if aim_dir.length_squared() > 0 else (getattr(user, '_aim_d', None) or vec2(1, 0))\n"
+    "            user._aim_d = d\n"
+    "            if mode == 'q':\n"
+    "                user.rk_q_until = w.time + 0.9\n                user.rk_fin = True\n                user.rk_dir = d\n                user.rk_hit = set()\n"
+    "                user.bs_inv_until = max(getattr(user, 'bs_inv_until', 0.0), w.time + 0.9)\n"
+    "                if not hasattr(user, 'rk_trail'):\n                    user.rk_trail = []\n"
+    "                w.damage_texts.append([user.pos.copy() + vec2(0, -44), '무지개 행차!', (255, 220, 120), 0.9])\n"
+    "            else:\n"
+    "                for k in range(6):\n                    w.skill_fx.append([user.pos.copy(), 0.0, 70.0 + k * 55, ((255, 70, 70), (255, 160, 60), (255, 230, 70), (90, 220, 110), (80, 160, 255), (180, 100, 255))[k], 0.35 + k * 0.05])\n"
+    "                w.damage_texts.append([user.pos.copy() + vec2(0, -46), '짐이 곧 법이니라!', (255, 235, 150), 1.0])\n"
+    "                _hl = 0\n"
+    "                for e in w.players:\n"
+    "                    if not e.alive or e.archetype == 'heist_safe':\n                        continue\n"
+    "                    rel = e.pos - user.pos\n                    L = rel.length()\n"
+    "                    if e.team != user.team:\n"
+    "                        if L < 400 + e.radius:\n"
+    "                            e.take_damage(user.damage * 1.6, user)\n"
+    "                            e.knockback_dir = (user.pos - e.pos).normalize() if L > 1 else vec2(1, 0)\n                            e.knockback_speed = 900.0\n                            e.knockback_until = w.time + 0.3\n"
+    "                    elif e is not user and L < 450:\n"
+    "                        e.hp = min(e.max_hp, e.hp + e.max_hp * 0.08)\n                        _hl += 1\n"
+    "                user.hp = min(user.max_hp, user.hp + user.max_hp * (0.05 + 0.03 * _hl))\n"
+    "                if hasattr(w, 'trigger_shake'):\n                    w.trigger_shake(7, 0.2)\n"
+    "            return\n"
+    "        if a == 'bibimmyeon':\n            if not self.can_use(t):\n")
+rep("    def _sl_wound(self, e, n):\n", r'''    def _rk_tick(self, dt):
+        w = self.world
+        now = w.time
+        tr = getattr(self, 'rk_trail', None)
+        if tr is None:
+            tr = self.rk_trail = []
+        if now < getattr(self, 'rk_q_until', 0.0):
+            d = self.rk_dir
+            self.knockback_dir = d
+            self.knockback_speed = 1100.0
+            self.knockback_until = now + 0.1
+            if int(now * 16) != int((now - dt) * 16):
+                tr.append([self.pos.copy(), now + 3.0, int(now * 16) % 6])
+                if len(tr) > 70:
+                    tr.pop(0)
+            for e in w.players:
+                if e.alive and e.team != self.team and e.archetype != 'heist_safe' and id(e) not in self.rk_hit and (e.pos - self.pos).length() < self.radius + e.radius + 10:
+                    self.rk_hit.add(id(e))
+                    e.take_damage(self.damage * 0.8, self)
+                    _sd = vec2(-d.y, d.x)
+                    if _sd.dot(e.pos - self.pos) < 0:
+                        _sd = _sd * -1
+                    e.knockback_dir = _sd
+                    e.knockback_speed = 800.0
+                    e.knockback_until = now + 0.25
+                    w.damage_texts.append([e.pos.copy() + vec2(0, -34), '길을 비켜라!', (255, 230, 150), 0.7])
+        if getattr(self, 'rk_fin', False) and now >= getattr(self, 'rk_q_until', 0.0):
+            self.rk_fin = False
+            for k in range(6):
+                w.skill_fx.append([self.pos.copy(), 0.0, 60.0 + k * 38, ((255, 70, 70), (255, 160, 60), (255, 230, 70), (90, 220, 110), (80, 160, 255), (180, 100, 255))[k], 0.4])
+            w.damage_texts.append([self.pos.copy() + vec2(0, -46), '팡파르!', (255, 235, 150), 0.9])
+            for e in w.players:
+                if e.alive and e.team != self.team and e.archetype != 'heist_safe':
+                    rel = e.pos - self.pos
+                    L = rel.length()
+                    if L < 230 + e.radius:
+                        e.take_damage(self.damage * 1.2, self)
+                        e.knockback_dir = rel.normalize() if L > 1 else vec2(1, 0)
+                        e.knockback_speed = 850.0
+                        e.knockback_until = now + 0.25
+        for p in list(tr):
+            if now >= p[1]:
+                tr.remove(p)
+        if tr and int(now * 3) != int((now - dt) * 3):
+            for e in w.players:
+                if e.alive and e.team != self.team and e.archetype != 'heist_safe':
+                    for p in tr:
+                        if (e.pos - p[0]).length() < 70 + e.radius:
+                            e.take_damage(self.damage * 0.35, self)
+                            break
+
+    def _sl_wound(self, e, n):
+''')
+rep("        elif self.archetype == 'bibimmyeon':\n            self._bm_tick(dt)\n",
+    "        elif self.archetype == 'rainbowking':\n            self._rk_tick(dt)\n        elif self.archetype == 'bibimmyeon':\n            self._bm_tick(dt)\n")
+rep("        if _ok and self.next_fire != _nf and self.archetype == 'bibimmyeon':\n",
+    "        if _ok and self.next_fire != _nf and self.archetype == 'rainbowking':\n"
+    "            self.rk_i = getattr(self, 'rk_i', 0) + 1\n"
+    "            _ci = self.rk_i % 6\n"
+    "            _cols = ((255, 70, 70), (255, 160, 60), (255, 230, 70), (90, 220, 110), (80, 160, 255), (180, 100, 255))\n"
+    "            for _b in self.world.bullets[_nb0:]:\n"
+    "                _b.color_override = _cols[_ci]\n                _b.radius = 10\n"
+    "                if _ci == 0:\n                    _b.damage *= 1.3\n"
+    "                elif _ci == 1:\n                    _b.knockback_amt = 350\n"
+    "                elif _ci == 2:\n                    _b.damage *= 1.1\n                    _b.radius = 13\n"
+    "                elif _ci == 3:\n                    _b.rk_heal = True\n"
+    "                elif _ci == 4:\n                    _b.pierce = True\n"
+    "                else:\n                    _b.damage *= 1.15\n"
+    "            if _ci == 5 and len(self.world.bullets) > _nb0:\n"
+    "                _b0 = self.world.bullets[_nb0]\n"
+    "                for _k in range(6):\n"
+    "                    _sg = (_k - 2.5) * 0.22\n                    _c, _s = math.cos(_sg), math.sin(_sg)\n"
+    "                    _v2 = vec2(_b0.vel.x * _c - _b0.vel.y * _s, _b0.vel.x * _s + _b0.vel.y * _c)\n"
+    "                    _nbu = Bullet(self, _b0.pos.copy(), _v2, self.damage * 0.45, radius=8, life=_b0.life, max_dist=_b0.max_dist)\n"
+    "                    _nbu.color_override = _cols[_k]\n"
+    "                    self.world.bullets.append(_nbu)\n"
+    "                self.world.damage_texts.append([self.pos.copy() + vec2(0, -40), '레인보우 피날레!', (255, 235, 150), 0.8])\n"
+    "        if _ok and self.next_fire != _nf and self.archetype == 'bibimmyeon':\n")
+rep("                # === 스파이더맨 거미줄 적중 효과 ===\n",
+    "                if getattr(self, 'rk_heal', False) and self.owner is not None and self.owner.alive:\n"
+    "                    self.owner.hp = min(self.owner.max_hp, self.owner.hp + self.owner.max_hp * 0.025)\n"
+    "                # === 스파이더맨 거미줄 적중 효과 ===\n")
+rep('        if self.alive and self.archetype == "bibimmyeon":\n',
+    '        if self.alive and self.archetype == "rainbowking":\n'
+    '            x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)\n'
+    '            _now = self.world.time\n'
+    '            _cols = ((255, 70, 70), (255, 160, 60), (255, 230, 70), (90, 220, 110), (80, 160, 255), (180, 100, 255))\n'
+    '            for _p in getattr(self, "rk_trail", []):\n'
+    '                pygame.draw.circle(surf, _cols[_p[2]], (int(_p[0].x), int(_p[0].y)), 40, 0)\n'
+    '            pygame.draw.polygon(surf, (190, 40, 60), [(x - r, y - 2), (x + r, y - 2), (x + r + 6, y + r + 3), (x - r - 6, y + r + 3)])\n'
+    '            pygame.draw.circle(surf, (250, 235, 215), (x, y), r)\n'
+    '            for k in range(6):\n'
+    '                pygame.draw.arc(surf, _cols[k], (x - r - 3, y - r - 3, 2 * r + 6, 2 * r + 6), k * 1.047 + _now, k * 1.047 + _now + 1.0, 5)\n'
+    '            pygame.draw.polygon(surf, (255, 205, 60), [(x - int(r * 0.6), y - r + 4), (x - int(r * 0.6), y - r - 14), (x - int(r * 0.3), y - r - 4), (x, y - r - 18), (x + int(r * 0.3), y - r - 4), (x + int(r * 0.6), y - r - 14), (x + int(r * 0.6), y - r + 4)])\n'
+    '            for _k in range(3):\n'
+    '                pygame.draw.circle(surf, _cols[(_k * 2 + int(_now * 3)) % 6], (x - int(r * 0.4) + _k * int(r * 0.4), y - r - 8), 3)\n'
+    '            for sx in (-1, 1):\n'
+    '                pygame.draw.circle(surf, (40, 30, 50), (x + sx * int(r * 0.32), y - int(r * 0.05)), 3)\n'
+    '            pygame.draw.arc(surf, (200, 60, 90), (x - int(r * 0.35), y + int(r * 0.05), int(r * 0.7), int(r * 0.45)), 3.4, 6.0, 3)\n'
+    '            _sp = int(_now * 5) % 4\n'
+    '            pygame.draw.line(surf, (255, 255, 255), (x + r + 6, y - r + _sp * 6), (x + r + 14, y - r + _sp * 6), 2)\n'
+    '        if self.alive and self.archetype == "bibimmyeon":\n')
+
+
+# 긴 이름표 (예: 명명백백한 동성애의 왕 (P1)) 가 잘리거나 너무 넓지 않게 폭에 맞춰 줄임
+rep("            self.text_surface_cache[key] = font.render(text, True, color)\n        return self.text_surface_cache[key]\n",
+    "            _sf = font.render(text, True, color)\n"
+    "            if isinstance(text, str) and text.endswith(')') and ' (P' in text and _sf.get_width() > 150:\n"
+    "                _sf = pygame.transform.smoothscale(_sf, (150, max(8, int(_sf.get_height() * 150 / _sf.get_width()))))\n"
+    "            self.text_surface_cache[key] = _sf\n        return self.text_surface_cache[key]\n")
