@@ -1121,3 +1121,155 @@ Player.draw = _bs_draw_rh
 _BOSS_NEXT = False
 MODE_NAMES_KR = {
 ''')
+
+# ---- 43: AI 사람처럼 — 회피(탄 예측)·좌우 스트레이프·저체력 후퇴·스킬 놓침 보완 (결정은 0.1초마다 1번, 난수 미사용=락스텝 안전) ----
+rep("_BOSS_NEXT = False\nMODE_NAMES_KR = {\n", '''def _aih_h(x):
+    return ((int(x * 997.0) * 2654435761) & 0xFFFF) / 65535.0
+
+
+def _aih_decide(self):
+    w = self.world
+    t = w.time
+    foes = [e for e in w.players if e.alive and e.team != self.team and e.archetype not in ("sandbag", "heist_safe")]
+    if not foes:
+        self._aih_dir = None
+        return
+    e = min(foes, key=lambda q: (q.pos - self.pos).length_squared())
+    dv = e.pos - self.pos
+    d = dv.length()
+    # 1) 날아오는 적 탄환 예측 회피
+    best = None
+    rr = self.radius + 14.0
+    for b in w.bullets:
+        try:
+            if not b.alive or b.owner is None or b.owner.team == self.team:
+                continue
+            v = b.vel
+            sp2 = v.x * v.x + v.y * v.y
+            if sp2 < 2500.0:
+                continue
+            rel = self.pos - b.pos
+            tt = (rel.x * v.x + rel.y * v.y) / sp2
+            if tt <= 0.0 or tt > 0.42:
+                continue
+            cx = rel.x - v.x * tt
+            cy = rel.y - v.y * tt
+            if cx * cx + cy * cy < (rr + b.radius) ** 2 and (best is None or tt < best[0]):
+                best = (tt, v, cx, cy)
+        except Exception:
+            continue
+    if best is not None and _aih_h(t + self.pos.x) > 0.22:      # 사람처럼 가끔은 못 피함
+        tt, v, cx, cy = best
+        vl = (v.x * v.x + v.y * v.y) ** 0.5
+        px, py = -v.y / vl, v.x / vl
+        side = 1.0 if (cx * px + cy * py) >= 0 else -1.0
+        dr = vec2(px * side, py * side)
+        g = w.grid
+        for s in (1.0, -1.0):
+            p2 = self.pos + dr * s * 46.0
+            try:
+                if not g.blocked(int(p2.x // TILE), int(p2.y // TILE)):
+                    self._aih_dir = dr * s
+                    break
+            except Exception:
+                self._aih_dir = dr * s
+                break
+        else:
+            self._aih_dir = None
+        self._aih_until = t + 0.26
+        self._aih_w = 0.9
+        self._aih_kind = "dodge"
+        return
+    if t < getattr(self, "_aih_until", 0.0) and getattr(self, "_aih_kind", "") == "dodge":
+        return
+    # 2) 저체력이면 원거리형은 거리 벌리며 후퇴
+    rng = max(150.0, float(getattr(self, "range", 300)))
+    if self.hp < self.max_hp * 0.3 and rng > 330 and d < rng * 0.85 and e.hp > self.hp * 0.5:
+        n = -dv / d if d > 1 else vec2(1, 0)
+        self._aih_dir = n
+        self._aih_until = t + 0.25
+        self._aih_w = 0.55
+        self._aih_kind = "retreat"
+        return
+    # 3) 교전 중 좌우 스트레이프 (1~1.8초마다 방향 전환)
+    if d < max(380.0, rng * 1.15):
+        ph = int(t / (1.0 + 0.8 * _aih_h(self.pos.y + (getattr(self, "pid", 0) or 0) * 13.0)))
+        side = 1.0 if (ph % 2 == 0) else -1.0
+        n = dv / d if d > 1 else vec2(1, 0)
+        self._aih_dir = vec2(-n.y * side, n.x * side)
+        self._aih_until = t + 0.2
+        self._aih_w = 0.32
+        self._aih_kind = "strafe"
+    else:
+        self._aih_dir = None
+    # 4) 스킬이 오래 놀고 있으면(기존 규칙이 못 쓴 경우) 사거리 안에서 사용
+    if d < min(520.0, rng * 1.3 + 120.0):
+        aim = dv / d if d > 1 else vec2(1, 0)
+        try:
+            tv = e.vel
+            aim = (dv + tv * min(0.5, d / 900.0)).normalize()
+        except Exception:
+            pass
+        for nm, cast in (("q", self.cast_skill_q), ("e", self.cast_skill_e)):
+            sk = getattr(self, "skill_" + nm, None)
+            if sk is None or sk is self.__dict__.get("skill") and nm == "e":
+                continue
+            key = "_aih_rs_" + nm
+            if sk.can_use(t):
+                rs = getattr(self, key, None)
+                if rs is None:
+                    setattr(self, key, t)
+                elif t - rs > (1.6 if self.hp < self.max_hp * 0.5 else 2.6):
+                    setattr(self, key, None)
+                    try:
+                        cast(t, aim)
+                    except Exception:
+                        pass
+                    break
+            else:
+                setattr(self, key, None)
+
+
+_Player_update_ai_aih = Player.update_ai
+
+
+def _bs_update_ai_aih(self, dt):
+    if self.alive and not getattr(self, "_aih_off", False) and self.archetype not in ("sandbag", "heist_safe", "bruiser_turret"):
+        t = self.world.time
+        if t >= getattr(self, "_aih_next", 0.0):
+            self._aih_next = t + 0.1
+            try:
+                _aih_decide(self)
+            except Exception:
+                self._aih_dir = None
+        self._aih_on = True
+    return _Player_update_ai_aih(self, dt)
+
+
+Player.update_ai = _bs_update_ai_aih
+_Player_move_aih = Player.move
+
+
+def _bs_move_aih(self, dt, grid, input_vec):
+    try:
+        if getattr(self, "_aih_on", False):
+            self._aih_on = False
+            d = getattr(self, "_aih_dir", None)
+            if d is not None and self.world.time < getattr(self, "_aih_until", 0.0) and input_vec is not None:
+                n = input_vec.length()
+                if n > 0.01 or getattr(self, "_aih_kind", "") == "dodge":
+                    base = input_vec / n if n > 0.01 else vec2(0, 0)
+                    wgt = getattr(self, "_aih_w", 0.3)
+                    mx = base * (1.0 - wgt) + d * wgt
+                    ml = mx.length()
+                    if ml > 0.01:
+                        input_vec = mx / ml * (n if n > 0.01 else 1.0)
+    except Exception:
+        pass
+    return _Player_move_aih(self, dt, grid, input_vec)
+
+
+Player.move = _bs_move_aih
+_BOSS_NEXT = False
+MODE_NAMES_KR = {
+''')
