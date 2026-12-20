@@ -1,0 +1,138 @@
+# -*- coding: utf-8 -*-
+"""A/B 판정 (병렬). 경쟁전 한 경기 끝까지, 평지, 같은 시드에서 진영(과 선픽)만 바꿔 공정하게 비교.
+  밴픽:  python3 evo/ab.py draft --new v71 --base v70 --modes knockout,hotzone --seeds 12 --seed0 1000
+  전투:  python3 evo/ab.py combat --knob _bs_obj_k=1.4 --modes hotzone --seeds 12
+  대조군: python3 evo/ab.py draft --new v70 --base v70 ...   (반반이 나와야 도구가 공정)
+채택 규칙(gate): 탐색 + 새 시드 재검증 둘 다 이긴 판 비율 > 50%, 합친 결과의 95% 신뢰구간 하한 > 50%."""
+import os, sys, json, random, time, argparse, collections
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from common import DATA, MODES, wilson, read_jsonl
+_W = {}
+
+
+def _init():
+    import common
+    _W["B"] = common.load_game()
+
+
+_TBL = {}
+
+
+def _policy(B, name):
+    if name.startswith("v71@"):
+        path = name[4:]
+        if path not in _TBL:
+            _TBL[path] = json.load(open(path, encoding="utf-8"))
+        tbl = _TBL[path]
+
+        def f(ban, un, pool, my, en, mode):
+            old = B._V71_T[0]
+            B._V71_T[0] = tbl
+            try:
+                return B._v71_pick(ban, un, pool, my, en, pool[0])
+            finally:
+                B._V71_T[0] = old
+        return f
+    if name == "v69":
+        return lambda ban, un, pool, my, en, mode: B._bs_ai_pick(ban, un, pool, my, en, pool[0])
+    fn = getattr(B, "_%s_pick" % name)
+    return lambda ban, un, pool, my, en, mode: fn(ban, un, pool, my, en, pool[0])
+
+
+def _draft(B, pols, first, pool, mode):
+    B._BS_CUR_MODE[0] = mode
+    bans, picks = {0: [], 1: []}, {0: [], 1: []}
+    for tm in (0, 1):
+        for _ in range(3):
+            un = bans[0] + bans[1]
+            bans[tm].append(pols[tm](True, un, pool, picks[tm], picks[1 - tm], mode))
+    cur = first
+    while len(picks[0]) < 3 or len(picks[1]) < 3:
+        un = bans[0] + bans[1] + picks[0] + picks[1]
+        picks[cur].append(pols[cur](False, un, pool, picks[cur], picks[1 - cur], mode))
+        cur = 1 - cur
+    return bans, picks
+
+
+def _job(t):
+    import common
+    B = _W["B"]
+    try:
+        mode = t["mode"]
+        if t["kind"] == "draft":
+            pols = {t["new_team"]: _policy(B, t["new"]), 1 - t["new_team"]: _policy(B, t["base"])}
+            bans, picks = _draft(B, pols, t["first"], t["pool"], mode)
+            la, lb = B._v69_order(picks[0], mode), B._v69_order(picks[1], mode)
+            knobs = None
+        else:
+            la, lb = B._v69_order(t["pool"][:3], mode), B._v69_order(t["pool"][3:6], mode)
+            bans, picks = None, None
+            knobs = {t["new_team"]: t["knobs"]}
+        rw, how, tt, rounds = common.run_match(B, mode, la, lb, t["seed"], knobs)
+        return dict(t, pool=None, bans=bans, picks=picks, lineups=[la, lb], winner=rw, how=how, t=tt, rounds={str(k): v for k, v in rounds.items()},
+                    new_won=rw == t["new_team"], draw=rw == -1)
+    except Exception as e:
+        return dict(t, pool=None, err=repr(e)[:300])
+
+
+def summarize(R):
+    w = sum(1 for r in R if r.get("new_won"))
+    d = sum(1 for r in R if r.get("draw"))
+    l = len(R) - w - d
+    return {"n": len(R), "w": w, "d": d, "l": l, "wr": round(w / max(1, w + l), 4), "ci": wilson(w, w + l)}
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("kind", choices=["draft", "combat"])
+    ap.add_argument("--new", default="v71")
+    ap.add_argument("--base", default="v70")
+    ap.add_argument("--knob", action="append", default=[])
+    ap.add_argument("--modes", default=",".join(MODES))
+    ap.add_argument("--seeds", type=int, default=10)
+    ap.add_argument("--seed0", type=int, default=1000)
+    ap.add_argument("--workers", type=int, default=os.cpu_count() or 2)
+    ap.add_argument("--tag", default=None)
+    a = ap.parse_args()
+    import common
+    B0 = common.load_game()
+    ids = common.brawlers(B0)
+    knobs = {}
+    for kv in a.knob:
+        k, v = kv.split("=")
+        knobs[k] = float(v)
+    tasks = []
+    for m in a.modes.split(","):
+        for s in range(a.seeds):
+            R = random.Random(a.seed0 * 1000003 + s * 7 + MODES.index(m))
+            pool = R.sample(ids, 60) if a.kind == "draft" else R.sample(ids, 6)
+            for nt in (0, 1):
+                for first in ((0, 1) if a.kind == "draft" else (0,)):
+                    tasks.append({"kind": a.kind, "mode": m, "seed": a.seed0 * 1000 + s, "new_team": nt, "first": first,
+                                  "new_first": nt == first, "new": a.new, "base": a.base, "knobs": knobs, "pool": pool})
+    tag = a.tag or "%s_%s_vs_%s_%d" % (a.kind, a.new if a.kind == "draft" else "+".join(a.knob), a.base, a.seed0)
+    os.makedirs(os.path.join(DATA, "ab"), exist_ok=True)
+    path = os.path.join(DATA, "ab", tag.replace("/", "_") + ".jsonl")
+    out = open(path, "a", encoding="utf-8")
+    from multiprocessing import Pool
+    R = []
+    t0 = time.time()
+    with Pool(a.workers, initializer=_init) as pool:
+        for r in pool.imap_unordered(_job, tasks):
+            if "err" in r:
+                print("ERR", r["err"], flush=True)
+                continue
+            out.write(json.dumps(r, ensure_ascii=False) + "\n")
+            out.flush()
+            R.append(r)
+    res = {"tag": tag, "all": summarize(R), "secs": round(time.time() - t0)}
+    for m in a.modes.split(","):
+        res[m] = summarize([r for r in R if r["mode"] == m])
+    if a.kind == "draft":
+        res["new_first"] = summarize([r for r in R if r["new_first"]])
+        res["new_second"] = summarize([r for r in R if not r["new_first"]])
+    print(json.dumps(res, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,5 +1,5 @@
 {
- "build": 70,
+ "build": 71,
  "url": "https://github.com/kwoti000-ship-it/-BS/raw/refs/heads/main/apk/yujun-stars-BS-latest.apk",
- "notes": "AI 밴픽 개선 (선픽·후픽 구분, 데이터 표본 보정)"
+ "notes": "밴픽 AI 모드별 실측 · 티어표 전면 갱신(모드별) · 스폰 끼임 수정"
 }

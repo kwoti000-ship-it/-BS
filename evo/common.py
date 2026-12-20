@@ -1,0 +1,165 @@
+# -*- coding: utf-8 -*-
+"""evo 공용: 게임 헤드리스 로드, 경기 실행, 통계."""
+import os, sys, json, math, random, hashlib, re, time
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(ROOT)
+DATA = os.path.join(ROOT, "data")
+MODES = ["knockout", "gemgrab", "hotzone", "heist"]
+MODE_KO = {"knockout": "녹아웃", "gemgrab": "젬그랩", "hotzone": "핫존", "heist": "하이스트"}
+EXCLUDE = ("heist_safe", "sandbag", "random")
+ROUND_CAP = {"knockout": 60, "gemgrab": 90, "hotzone": 90, "heist": 90}      # 1대1 한 라운드 제한(초)
+MATCH_CAP = {"knockout": 240, "gemgrab": 480, "hotzone": 480, "heist": 480}  # 경쟁전 한 경기 제한(초)
+
+
+def game_dir():
+    g = os.environ.get("BS_GAME")
+    if g:
+        return g
+    for c in ("/home/claude/bsapk/game", os.path.join(REPO, "game")):
+        if os.path.exists(os.path.join(c, "brawl.py")):
+            return c
+    raise SystemExit("brawl.py 를 찾지 못함 (BS_GAME 환경변수로 지정)")
+
+
+def cfg():
+    p = os.path.join(DATA, "config.json")
+    d = {"ai_tag": "v70", "target_per_mode": 40, "prior_games": 2.0, "pair_k": 3.0}
+    if os.path.exists(p):
+        d.update(json.load(open(p, encoding="utf-8")))
+    return d
+
+
+def save_cfg(d):
+    os.makedirs(DATA, exist_ok=True)
+    json.dump(d, open(os.path.join(DATA, "config.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+
+
+_B = [None]
+
+
+def load_game():
+    if _B[0] is not None:
+        return _B[0]
+    os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
+    os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
+    gd = game_dir()
+    if gd not in sys.path:
+        sys.path.insert(0, gd)
+    os.chdir(gd)
+    import pygame
+    pygame.init()
+    screen = pygame.display.set_mode((1980, 1080))
+    import brawl as B
+    B._EVO_SCREEN = screen
+    B._EVO_FONT = pygame.font.Font(None, 24)
+    _B[0] = B
+    return B
+
+
+def brawlers(B):
+    return [a for a in B.BRAWLER_TYPES if a not in EXCLUDE]
+
+
+def new_world(B, mode, la, lb, loadouts=None):
+    if loadouts is None:
+        loadouts = {0: [B.random_loadout_for_brawler(x) for x in la], 1: [B.random_loadout_for_brawler(x) for x in lb]}
+    w = B.World(B._EVO_SCREEN, B._EVO_FONT, mode=mode, two_players=True, practice_pair=None,
+                competitive_lineups=(list(la), list(lb)), competitive_loadouts=loadouts,
+                key_config=B.load_key_config(), is_3p=False, is_training=False, training_brawler=None)
+    w.grid = B.GridMap(mode=mode, map_data=B.generate_empty_map())     # 1대1·경쟁전은 평지
+    if hasattr(B, "_bs_relocate"):
+        B._bs_relocate(w)
+    w.is_duel_mode = True
+    return w
+
+
+def _prep(w, knobs):
+    for p in w.players:
+        if p.is_human:
+            p.net_ai = True
+        p._bs_force_pro = True
+        p._bs_v69 = True
+        kn = knobs.get(p.team) if knobs else None
+        if kn:
+            for k, v in kn.items():
+                setattr(p, k, v)
+
+
+def score(w, t, mode):
+    if mode == "gemgrab":
+        return sum(getattr(p, "gems_count", 0) for p in w.players if p.team == t and p.archetype != "heist_safe")
+    if mode == "hotzone":
+        return w.hotzone_progress.get(t, 0.0)
+    if mode == "heist":
+        s = [p for p in w.players if p.team == t and p.archetype == "heist_safe"]
+        return (s[0].hp / max(1, s[0].max_hp)) if s and s[0].alive else 0.0
+    d = getattr(w, "competitive_data", None) or {}
+    left = len(d.get("lineups", {}).get(t, [])) - d.get("next_index", {}).get(t, 0)
+    cur = [p for p in w.players if p.team == t and p.alive and p.archetype != "heist_safe"]
+    return left + (cur[0].hp / max(1, cur[0].max_hp) if cur else 0)
+
+
+def run_round(B, mode, a, b, seed, knobs=None):
+    """1대1 한 라운드 (경쟁전 각 라운드와 같은 단위). 반환 (승자 0/1/-1, 판정방식, 시간)"""
+    random.seed(seed)
+    w = new_world(B, mode, [a], [b])
+    for _ in range(60 * ROUND_CAP[mode]):
+        _prep(w, knobs)
+        w.update(1 / 60)
+        if w.state in ("round_over", "match_over"):
+            break
+    rw = getattr(w, "round_winner", None)
+    how = "rule"
+    if rw not in (0, 1):
+        s0, s1 = score(w, 0, mode), score(w, 1, mode)
+        how = "tiebreak"
+        rw = 0 if s0 > s1 + 1e-6 else (1 if s1 > s0 + 1e-6 else -1)
+    return rw, how, round(w.time, 1)
+
+
+def run_match(B, mode, la, lb, seed, knobs=None, loadouts=None):
+    """경쟁전 한 경기 끝까지 (3명 릴레이, 라운드 여러 번). 반환 (승자, 판정방식, 시간, 라운드)"""
+    random.seed(seed)
+    w = new_world(B, mode, la, lb, loadouts)
+    for _ in range(60 * MATCH_CAP[mode]):
+        _prep(w, knobs)
+        w.update(1 / 60)
+        if w.state == "match_over":
+            break
+    rw = getattr(w, "match_winner", None) if w.state == "match_over" else None
+    how = "rule"
+    rwd = dict(getattr(w, "rounds_won", {}) or {})
+    if rw not in (0, 1):
+        how = "tiebreak"
+        r0, r1 = rwd.get(0, 0), rwd.get(1, 0)
+        if r0 != r1:
+            rw = 0 if r0 > r1 else 1
+        else:
+            s0, s1 = score(w, 0, mode), score(w, 1, mode)
+            rw = 0 if s0 > s1 + 1e-6 else (1 if s1 > s0 + 1e-6 else -1)
+    return rw, how, round(w.time, 1), rwd
+
+
+def wilson(w, n, z=1.96):
+    if n <= 0:
+        return None
+    p = w / n
+    d = 1 + z * z / n
+    c = (p + z * z / (2 * n)) / d
+    h = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
+    return (round(c - h, 4), round(c + h, 4))
+
+
+def read_jsonl(path):
+    out = []
+    if not os.path.exists(path):
+        return out
+    for l in open(path, encoding="utf-8"):
+        l = l.strip()
+        if l:
+            try:
+                out.append(json.loads(l))
+            except Exception:
+                pass
+    return out

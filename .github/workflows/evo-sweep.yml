@@ -1,0 +1,78 @@
+# 깃허브 서버에서 브롤러 1대1 시뮬을 여러 대로 나눠 돌리고(샤드), 모드별 실력표를 다시 계산해서 저장소에 올림.
+# 수동 실행: Actions 탭 → evo-sweep → Run workflow. game/brawl.py 가 바뀌어 푸시되면 자동 실행.
+name: evo-sweep
+on:
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: "샤드당 시뮬 시간(분)"
+        default: "45"
+      target:
+        description: "브롤러×모드당 목표 경기 수"
+        default: "40"
+  push:
+    branches: [main]
+    paths: ["game/brawl.py"]
+permissions:
+  contents: write
+concurrency:
+  group: evo-sweep
+  cancel-in-progress: false
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pygame==2.6.1
+      - name: sweep
+        env:
+          BS_GAME: game
+          EVO_TAG: gh-${{ github.run_id }}-${{ matrix.shard }}
+          SDL_VIDEODRIVER: dummy
+          SDL_AUDIODRIVER: dummy
+        run: python evo/sweep.py --shard ${{ matrix.shard }} --nshards 16 --seed ${{ github.run_id }} --minutes ${{ inputs.minutes || 45 }} --target ${{ inputs.target || 40 }} --workers 4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: duels-${{ matrix.shard }}
+          path: evo/data/duels/gh-*.jsonl
+          if-no-files-found: ignore
+  fit:
+    needs: sweep
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pygame==2.6.1
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: duels-*
+          path: dl
+          merge-multiple: true
+      - name: fit
+        env:
+          BS_GAME: game
+          SDL_VIDEODRIVER: dummy
+          SDL_AUDIODRIVER: dummy
+        run: |
+          mkdir -p evo/data/duels
+          cp dl/*.jsonl evo/data/duels/ 2>/dev/null || true
+          python evo/fit.py
+          python evo/run.py status
+      - name: commit
+        run: |
+          git config user.name "evo-bot"
+          git config user.email "evo-bot@users.noreply.github.com"
+          git add evo/data game/ai_tables.json
+          git commit -m "evo: 시뮬 데이터·실력표 갱신 (run ${{ github.run_id }})" || exit 0
+          git pull --rebase origin main
+          git push origin HEAD:main
