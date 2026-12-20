@@ -575,3 +575,154 @@ Player.draw = _bs_hyper_draw
 _BOSS_NEXT = False
 MODE_NAMES_KR = {
 ''')
+
+# ================= 38. 하이퍼 평타 보라 불꽃 + 나오야 규칙(투영주법) 확장 =================
+rep("_BOSS_NEXT = False\nMODE_NAMES_KR = {\n", '''_Bullet_draw_hy = Bullet.draw
+
+
+def _bs_bullet_draw_hy(self, surf):
+    try:
+        o = self.owner
+        hy = self.alive and o is not None and getattr(o, "hyper_charge_active", False) and o.world.time < getattr(o, "hyper_charge_until", 0.0) and self.radius <= 30
+    except Exception:
+        hy = False
+    if hy:
+        try:
+            t = o.world.time
+            cx, cy = self.pos.x, self.pos.y
+            v = self.vel
+            L = v.length()
+            d = (v / L) if L > 1 else vec2(1, 0)
+            nx, ny = -d.y, d.x
+            r = max(5, self.radius)
+            ln = r * 5.0 + 6.0 * math.sin(t * 40.0 + cx * 0.05)       # 시간·위치 함수만 (난수 X)
+            for sc, col in ((1.0, (120, 35, 225)), (0.68, (176, 80, 255)), (0.38, (236, 190, 255))):
+                w = r * 1.5 * sc
+                wob = math.sin(t * 30.0 + cy * 0.07 + sc * 3.0) * r * 0.6 * sc
+                tail = (cx - d.x * ln * sc + nx * wob, cy - d.y * ln * sc + ny * wob)
+                mid = (cx - d.x * ln * 0.5 * sc + nx * wob * 0.4, cy - d.y * ln * 0.5 * sc + ny * wob * 0.4)
+                pygame.draw.polygon(surf, col, [(cx + nx * w, cy + ny * w), (mid[0] + nx * w * 0.8, mid[1] + ny * w * 0.8), tail, (mid[0] - nx * w * 0.8, mid[1] - ny * w * 0.8), (cx - nx * w, cy - ny * w)])
+            pygame.draw.circle(surf, (190, 110, 255), (int(cx), int(cy)), int(r * 1.9), 3)
+        except Exception:
+            pass
+    _Bullet_draw_hy(self, surf)
+
+
+Bullet.draw = _bs_bullet_draw_hy
+
+# ---- 나오야: 규칙 부여(투영주법 접촉) · 프레임 파쇄 · 시포월궁전(하이퍼) ----
+_NAO_RULE_T = 3.0
+
+
+def _nao_mark(e, t, dur=_NAO_RULE_T):
+    e.nao_rule_until = max(getattr(e, "nao_rule_until", 0.0), t + dur)
+
+
+def _bs_naoya_x(self, dt):
+    w = self.world
+    t = w.time
+    fr = getattr(self, "naoya_frames", 0)
+    prev = getattr(self, "_nq_prev", 0)
+    self._nq_prev = fr
+    hyper = getattr(self, "hyper_charge_active", False) and t < getattr(self, "hyper_charge_until", 0.0)
+    foes = [e for e in w.players if e.alive and e.team != self.team]
+    if fr > 0 and prev <= 0 and hyper:                       # 하이퍼 + 투영주법 → 영역 전개 「시포월궁전」
+        self.nao_dom_until = t + 4.0
+        self.nao_dom_c = self.pos.copy()
+        w.damage_texts.append([self.pos.copy(), "영역전개 「시포월궁전」", (230, 180, 255), 1.6])
+        w.skill_fx.append([self.pos.copy(), 0.0, 300.0, (170, 80, 255), 0.6])
+    if fr > 0:                                               # 투영 중 손이 닿은 적에게 규칙 부여
+        for e in foes:
+            if (e.pos - self.pos).length() < 85 + e.radius and getattr(e, "nao_rule_until", 0.0) < t + 1.0:
+                _nao_mark(e, t)
+                w.damage_texts.append([e.pos.copy(), "규칙 부여", (255, 240, 120), 0.8])
+    if prev > 0 and fr <= 0:                                 # 투영주법 끝: 공기 프레임 파쇄 (주변 충격)
+        w.skill_fx.append([self.pos.copy(), 0.0, 160.0, (255, 240, 140), 0.4])
+        for e in foes:
+            if (e.pos - self.pos).length() < 160 + e.radius:
+                e.take_damage(self.damage * 0.7, self)
+                _nao_mark(e, t)
+                w.damage_texts.append([e.pos.copy(), "프레임 파쇄!", (255, 240, 140), 0.9])
+    dom = getattr(self, "nao_dom_until", 0.0) > t
+    if dom:
+        c = self.nao_dom_c
+        for e in foes:
+            if (e.pos - c).length() < 300 + e.radius:        # 필중: 영역 안은 계속 규칙이 걸림
+                _nao_mark(e, t, 1.0)
+    for e in foes:                                           # 규칙 위반(급회전) → 1초 동결
+        if getattr(e, "nao_rule_until", 0.0) <= t:
+            continue
+        last = getattr(e, "_nr_last", None)
+        e._nr_last = e.pos.copy()
+        if last is None:
+            continue
+        d = e.pos - last
+        if d.length() < 0.6:
+            continue
+        nd = d.normalize()
+        pd = getattr(e, "_nr_dir", None)
+        e._nr_dir = nd
+        if pd is not None and nd.dot(pd) < 0.2 and t >= getattr(e, "_nr_cd", 0.0):
+            e.frozen_until = max(getattr(e, "frozen_until", 0.0), t + 1.0)
+            e._nr_cd = t + (1.0 if dom else 2.0)
+            w.damage_texts.append([e.pos.copy(), "규칙 위반! 동결", (255, 120, 120), 1.0])
+            w.skill_fx.append([e.pos.copy(), 0.0, 60.0, (255, 240, 120), 0.3])
+
+
+_Player_bs_tick_nao = Player._bs_tick
+
+
+def _bs_tick_nao(self, dt):
+    _Player_bs_tick_nao(self, dt)
+    if self.archetype == "naoya" and self.alive:
+        try:
+            _bs_naoya_x(self, dt)
+        except Exception:
+            pass
+
+
+Player._bs_tick = _bs_tick_nao
+_Player_draw_nao = Player.draw
+
+
+def _bs_draw_nao(self, surf):
+    if self.archetype != "naoya" or not self.alive:
+        return _Player_draw_nao(self, surf)
+    w = self.world
+    t = w.time
+    try:
+        dom = getattr(self, "nao_dom_until", 0.0) > t
+        if dom:                                              # 시포월궁전: 보라 프레임 격자 영역
+            c = self.nao_dom_c
+            R = 300
+            k = min(1.0, (self.nao_dom_until - t) / 0.5)
+            pygame.draw.circle(surf, (120, 50, 200), (int(c.x), int(c.y)), R, 3)
+            for i in range(-4, 5):
+                o = i * R / 4.0
+                hh = int((R * R - o * o) ** 0.5)
+                pygame.draw.line(surf, (150, 80, 230), (int(c.x + o), int(c.y - hh)), (int(c.x + o), int(c.y + hh)), 1)
+                pygame.draw.line(surf, (150, 80, 230), (int(c.x - hh), int(c.y + o)), (int(c.x + hh), int(c.y + o)), 1)
+        tr = getattr(self, "naoya_trail", None)
+        if tr and getattr(self, "naoya_frames", 0) > 0:      # 24프레임 필름 잔상
+            n = len(tr)
+            s = int(self.radius * 1.7)
+            for i in range(0, n, 2):
+                a = (i + 1) / n
+                col = (int(255 * a + 100 * (1 - a)), int(240 * a + 100 * (1 - a)), int(120 * a + 220 * (1 - a)))
+                pygame.draw.rect(surf, col, (int(tr[i].x - s / 2), int(tr[i].y - s / 2), s, s), 1)
+        for e in w.players:                                  # 규칙이 걸린 적에게 프레임 괄호
+            if e.alive and e.team != self.team and getattr(e, "nao_rule_until", 0.0) > t:
+                x, y, q = int(e.pos.x), int(e.pos.y), int(e.radius + 8)
+                col = (255, 240, 120) if getattr(e, "frozen_until", 0.0) <= t else (255, 110, 110)
+                for sx in (-1, 1):
+                    for sy in (-1, 1):
+                        pygame.draw.lines(surf, col, False, [(x + sx * q, y + sy * (q - 8)), (x + sx * q, y + sy * q), (x + sx * (q - 8), y + sy * q)], 2)
+    except Exception:
+        pass
+    _Player_draw_nao(self, surf)
+
+
+Player.draw = _bs_draw_nao
+_BOSS_NEXT = False
+MODE_NAMES_KR = {
+''')
