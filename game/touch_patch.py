@@ -2372,3 +2372,96 @@ rep("    def _bs_draw_extra(self):\n", r'''    def _bs_spikes(self):
 
     def _bs_draw_extra(self):
 ''')
+
+# ================= 33. 이클립스 (월식 게이지 · 일식 · 달그림자) =================
+rep('    "saber",\n    "claude",\n]\nBRAWLER_SKILL_NAMES', '    "saber",\n    "claude",\n    "eclipse",\n]\nBRAWLER_SKILL_NAMES')
+rep('    "claude": {"Q": "신중하게", "E": "검색", "DASH": "순간 이동"},', '    "claude": {"Q": "신중하게", "E": "검색", "DASH": "순간 이동"},\n    "eclipse": {"Q": "일식", "E": "달그림자", "DASH": "월보"},')
+rep('    "claude": "클로드",', '    "claude": "클로드",\n    "eclipse": "이클립스",')
+rep('    "claude": "marksman",\n', '    "claude": "marksman",\n    "eclipse": "assassin",\n', count=2)
+rep('    "claude": (1500, 150, 0.45, 600, 200),', '    "claude": (1500, 150, 0.45, 600, 200),\n    "eclipse": (1400, 130, 0.5, 520, 215),')
+rep('        elif self.archetype == "claude":\n            self.max_hp = 1500\n',
+    '        elif self.archetype == "eclipse":\n            self.max_hp = 1400\n            self.speed = 215\n            self.damage = 130\n            self.fire_rate = 0.5\n            self.range = 520\n            self.bullet_speed = 760\n'
+    '        elif self.archetype == "claude":\n            self.max_hp = 1500\n')
+rep('        if self.archetype == "claude":\n            self.skill_q = Skill(9.0)',
+    '        if self.archetype == "eclipse":\n            self.skill_q = Skill(11.0)\n            self.skill_q.mode = "q"\n            self.skill_e = Skill(6.0)\n            self.skill_e.mode = "e"\n            self.skill = self.skill_q\n'
+    '        if self.archetype == "claude":\n            self.skill_q = Skill(9.0)')
+rep("        if a == 'claude':\n            if not self.can_use(t):\n",
+    "        if a == 'eclipse':\n"
+    "            if not self.can_use(t):\n                return\n"
+    "            self.ready_at = t + self.cooldown\n"
+    "            d = aim_dir.normalize() if aim_dir.length_squared() > 0 else vec2(1, 0)\n"
+    "            if mode == 'q':\n"
+    "                w.ec_dark_until = w.time + 2.0\n                w.ec_dark_owner = user\n"
+    "                user.bs_stealth_until = w.time + 2.0\n                user.ec_boost_until = w.time + 2.0\n"
+    "                for k in range(3):\n                    w.skill_fx.append([user.pos.copy(), 0.0, 150.0 + k * 110, (120, 90, 200), 0.7])\n"
+    "                w.damage_texts.append([user.pos.copy() + vec2(0, -40), '일식', (190, 160, 255), 1.0])\n"
+    "                w.trigger_shake(8, 0.3)\n"
+    "            else:\n"
+    "                _tg, _bd = None, 480.0\n"
+    "                for e in w.players:\n"
+    "                    if e.alive and e.team != user.team:\n"
+    "                        _dd = (e.pos - user.pos).length()\n"
+    "                        if _dd < _bd:\n                            _tg, _bd = e, _dd\n"
+    "                if _tg is None:\n                    self.ready_at = t\n                    return\n"
+    "                _dir = (_tg.pos - user.pos)\n                _dir = _dir.normalize() if _dir.length_squared() > 0 else d\n"
+    "                w.skill_fx.append([user.pos.copy(), 0.0, 60.0, (120, 90, 200), 0.3])\n"
+    "                user.pos = _tg.pos + _dir * (_tg.radius + user.radius + 8)\n"
+    "                _tg.take_damage(user.damage * 1.6, user)\n"
+    "                _tg.slow_until = max(getattr(_tg, 'slow_until', 0.0), w.time + 1.2)\n"
+    "                user.ec_g = min(5, getattr(user, 'ec_g', 0) + 2)\n"
+    "                if user.ec_g >= 5:\n                    user.ec_full = True\n"
+    "                w.skill_fx.append([user.pos.copy(), 0.0, 90.0, (190, 160, 255), 0.35])\n"
+    "                w.damage_texts.append([_tg.pos.copy() + vec2(0, -34), '달그림자', (190, 160, 255), 0.8])\n"
+    "                w.trigger_shake(6, 0.2)\n"
+    "            return\n"
+    "        if a == 'claude':\n            if not self.can_use(t):\n")
+rep("        elif self.archetype == 'claude':\n            if w.time - getattr(self, 'cl_t', 0.0) > 4.0:\n",
+    "        elif self.archetype == 'eclipse':\n"
+    "            self.speed = 215 * (1.3 if w.time < getattr(self, 'ec_boost_until', 0.0) else 1.0)\n"
+    "        elif self.archetype == 'claude':\n            if w.time - getattr(self, 'cl_t', 0.0) > 4.0:\n")
+rep("        if _ok and self.next_fire != _nf and self.archetype == 'claude':\n",
+    "        if _ok and self.next_fire != _nf and self.archetype == 'eclipse':\n"
+    "            _d = aim_dir.normalize()\n"
+    "            for _b in self.world.bullets[_nb0:]:\n                _b.color_override = (190, 160, 255)\n"
+    "            _b2 = Bullet(self, self.pos + _d * 8, _d * self.bullet_speed, self.damage * 0.75, radius=10, max_dist=self.range)\n"
+    "            _b2.color_override = (150, 120, 235)\n"
+    "            _b2.mg_delay = 0\n"
+    "            self.world.bullets.append(_b2)\n"
+    "            _b2.pos = self.pos - _d * 34\n"
+    "        if _ok and self.next_fire != _nf and self.archetype == 'claude':\n")
+rep("            if self.archetype == 'claude' and self.world.time < getattr(self, 'cl_guard_until', 0.0):\n                dmg *= 0.4\n            if getattr(attacker, 'archetype', None) in",
+    "            if getattr(attacker, 'archetype', None) == 'eclipse' and dmg >= 20:\n"
+    "                if getattr(attacker, 'ec_full', False):\n"
+    "                    attacker.ec_full = False\n                    attacker.ec_g = 0\n"
+    "                    self.ec_blind_until = self.world.time + 3.0\n"
+    "                    dmg *= 1.3\n"
+    "                    self.world.skill_fx.append([self.pos.copy(), 0.0, 130.0, (120, 90, 200), 0.5])\n"
+    "                    self.world.damage_texts.append([self.pos.copy() + vec2(0, -34), '월식!', (190, 160, 255), 1.0])\n"
+    "                else:\n"
+    "                    attacker.ec_g = min(5, getattr(attacker, 'ec_g', 0) + 1)\n"
+    "                    if attacker.ec_g >= 5:\n                        attacker.ec_full = True\n"
+    "            if self.archetype == 'claude' and self.world.time < getattr(self, 'cl_guard_until', 0.0):\n                dmg *= 0.4\n            if getattr(attacker, 'archetype', None) in")
+rep('        if self.alive and self.archetype == "claude":\n',
+    '        if self.alive and self.archetype == "eclipse":\n'
+    '            x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)\n'
+    '            pygame.draw.circle(surf, (36, 28, 70), (x, y), r)\n'
+    '            pygame.draw.circle(surf, (190, 160, 255), (x, y), r, 3)\n'
+    '            pygame.draw.circle(surf, (14, 10, 30), (x + 5, y - 3), int(r * 0.78))\n'
+    '            for k in range(5):\n'
+    '                _c = (255, 235, 150) if k < getattr(self, "ec_g", 0) else (70, 60, 110)\n'
+    '                pygame.draw.circle(surf, _c, (x - 20 + k * 10, y - r - 12), 4)\n'
+    '            if getattr(self, "ec_full", False):\n'
+    '                pygame.draw.circle(surf, (255, 235, 150), (x, y), r + 8, 2)\n'
+    '        if self.alive and self.archetype == "claude":\n')
+# 어둠 / 실명 연출
+rep("    def _bs_draw_extra(self):\n        now = self.time\n        sc = self.screen\n",
+    "    def _bs_draw_extra(self):\n        now = self.time\n        sc = self.screen\n"
+    "        _hu = getattr(self, 'human', None)\n"
+    "        if _hu is not None and _hu.alive:\n"
+    "            _dk = now < getattr(self, 'ec_dark_until', 0.0) and getattr(self, 'ec_dark_owner', None) is not _hu\n"
+    "            _bl = now < getattr(_hu, 'ec_blind_until', 0.0)\n"
+    "            if _dk or _bl:\n"
+    "                _ov = pygame.Surface(sc.get_size(), pygame.SRCALPHA)\n"
+    "                _ov.fill((6, 4, 20, 150 if _dk and not _bl else 215))\n"
+    "                pygame.draw.circle(_ov, (0, 0, 0, 0), (int(_hu.pos.x), int(_hu.pos.y)), 190 if _dk and not _bl else 110)\n"
+    "                sc.blit(_ov, (0, 0))\n")
