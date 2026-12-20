@@ -1805,3 +1805,54 @@ def _bs_stun_avoid(self, mv):
 rep("def _bs_pro_target(self, target, enemies):", _STUN_SRC + "\ndef _bs_pro_target(self, target, enemies):")
 rep("        move_vec = _bs_pro_move(self, move_vec, target, dist, los_to_target, dt)\n",
     "        move_vec = _bs_pro_move(self, move_vec, target, dist, los_to_target, dt)\n        move_vec = _bs_stun_avoid(self, move_vec)\n")
+
+
+# ---- 54. 승리 집중: 회피·견제가 목표를 덮지 않게, 이길 때는 몰아붙이기 ----
+_WIN_SRC = """
+def _bs_win_push(self, mv, target, dist, enemies):
+    if not _bs_pro_on(self):
+        return mv
+    w = self.world
+    mode = getattr(w, "mode", "")
+    if target is not None and target.alive and dist > 1:
+        tn = (target.pos - self.pos) / dist
+        mine = [p for p in w.players if p.alive and p.team == self.team]
+        theirs = [p for p in enemies if p.alive and p.archetype not in ("heist_safe", "sandbag")]
+        adv = len(mine) - len(theirs)
+        thp = target.hp / max(1.0, target.max_hp)
+        shp = self.hp / max(1.0, self.max_hp)
+        if thp < 0.35 or adv >= 1 or (shp - thp) > 0.25:
+            if dist > self.range * 0.7:
+                mv = mv + tn * 1.6
+        elif shp < 0.3 and adv <= 0 and mode not in ("hotzone",):
+            mv = mv - tn * 1.2
+    if mode in ("gemgrab", "hotzone", "heist"):
+        mv = _bs_obj_move(self, mv, target, dist, enemies)
+    return mv
+
+"""
+rep("def _bs_pro_target(self, target, enemies):", _WIN_SRC + "\ndef _bs_pro_target(self, target, enemies):")
+rep("        move_vec = _bs_stun_avoid(self, move_vec)\n",
+    "        if getattr(self.world, 'mode', '') not in ('gemgrab', 'hotzone', 'heist') or self.hp < self.max_hp * 0.4:\n            move_vec = _bs_stun_avoid(self, move_vec)\n        move_vec = _bs_win_push(self, move_vec, target, dist, enemies)\n")
+rep("    if thr.length_squared() > 0:\n        mv = mv + thr * 2.4\n", "    if thr.length_squared() > 0:\n        mv = mv + thr * 1.5\n")
+
+
+# ---- 55. A/B 결과: 탄궤적 회피·스트레이핑·스킬 경계 이동층은 목표 모드에서 손해 → 끔 (집중 사격·스킬·승리 집중은 유지) ----
+rep("        move_vec = _bs_pro_move(self, move_vec, target, dist, los_to_target, dt)\n", "")
+rep("        if getattr(self.world, 'mode', '') not in ('gemgrab', 'hotzone', 'heist') or self.hp < self.max_hp * 0.4:\n            move_vec = _bs_stun_avoid(self, move_vec)\n", "")
+
+
+# ---- 56. 모드별 3대3 실측(2700판) 기반 픽: 지금 모드에서 이기는 브롤러를 우선 ----
+_PICK_MODE_SRC = """
+_BS_MODE_STR = {'knockout': {'sacrifice': 51, 'magma': 44, 'villain': 53, 'gojo': 56, 'full_rage': 60, 'hakari': 60, 'warigari': 65, 'yoin': 57, 'alphamale': 32, 'trickster': 34, 'shockworld': 68, 'reguard': 41, 'death_creator': 53, 'storm': 65, 'nytrom': 41, 'eclipse': 38, 'subaru': 47, 'rainbowking': 61, 'saber': 64, 'okinawa': 35, 'sukuna': 51, 'bunnyhop': 63, 'cheater': 31, 'aoni': 44, 'aizen': 53, 'reze': 37, 'denji': 49, 'coco': 44, 'spiderman': 60, 'higuruma': 38, 'yuta': 42, 'shadow': 42, 'ranger': 41, 'alea': 43, 'nonbreath': 55, 'claude': 45, 'jogo': 74, 'yokai': 52, 'sans': 58, 'trapper': 57, 'crashno': 37, 'leesin_corrupted': 48, 'frost': 61, 'soul_master': 53, 'akani': 34, 'medic': 50, 'zeropang': 66, 'baldwin_iv': 63, 'marionettist': 43, 'ragdoller': 55, 'slasher': 63, 'bibimmyeon': 61, 'nebulloid': 66, 'gojo_shibuya': 48, 'infinity_detector': 41, 'grenadier': 50, 'reaper': 54, 'tokyo_madness': 57, 'avantgarde': 38, 'voltrix': 74, 'makima': 39, 'warden': 67, 'ember': 48, 'gundevil': 32, 'bruiser': 46, 'rewinder': 45, 'charger': 61, 'hitman': 33, 'tank': 37, 'perfect_face': 41, 'shield_counter': 42, 'red_dragon_apocalypse': 45, 'yoon_suk_yeol': 64, 'scout': 32, 'aizo': 44, 'oblivion': 50, 'psyker': 65, 'guardian': 43, 'inferno': 56, 'yoru': 52, 'sheep_eat_human': 40, 'assassin': 50, 'naoya': 59, 'saitama': 63, 'reinhard': 50, 'indominus': 54, 'mahoraga': 57, 'midorini': 70, 'artillery': 63, 'mocobomb': 54, 'despair': 42, 'toji': 48, 'corrupted_toxic': 41, 'grabber': 54, 'mogger': 49, 'vanguard': 61, 'nebula': 48, 'leesin': 36, 'erceus': 34, 'toxic': 61, 'shironi': 44, 'chunram': 29}, 'hotzone': {'yokai': 51, 'denji': 50, 'artillery': 59, 'villain': 60, 'magma': 56, 'psyker': 59, 'saitama': 58, 'higuruma': 41, 'grabber': 52, 'claude': 38, 'slasher': 48, 'assassin': 52, 'alphamale': 45, 'subaru': 45, 'nytrom': 50, 'infinity_detector': 43, 'zeropang': 76, 'sukuna': 41, 'yoon_suk_yeol': 79, 'coco': 52, 'shironi': 58, 'trickster': 37, 'yoru': 50, 'nonbreath': 51, 'tank': 46, 'despair': 35, 'saber': 52, 'guardian': 41, 'aizo': 44, 'hakari': 52, 'cheater': 32, 'ember': 52, 'charger': 62, 'okinawa': 50, 'shadow': 43, 'sans': 64, 'gundevil': 35, 'death_creator': 48, 'yuta': 54, 'spiderman': 56, 'red_dragon_apocalypse': 45, 'mogger': 58, 'chunram': 45, 'rainbowking': 47, 'akani': 45, 'aoni': 54, 'yoin': 49, 'sacrifice': 47, 'perfect_face': 45, 'bruiser': 62, 'warigari': 59, 'gojo_shibuya': 57, 'medic': 46, 'nebula': 55, 'corrupted_toxic': 42, 'eclipse': 41, 'soul_master': 42, 'mocobomb': 52, 'baldwin_iv': 51, 'scout': 44, 'gojo': 56, 'nebulloid': 59, 'storm': 66, 'avantgarde': 45, 'inferno': 58, 'reaper': 53, 'vanguard': 48, 'warden': 63, 'trapper': 57, 'shockworld': 53, 'mahoraga': 56, 'full_rage': 61, 'marionettist': 54, 'reguard': 44, 'leesin_corrupted': 47, 'oblivion': 50, 'crashno': 38, 'hitman': 33, 'ragdoller': 40, 'jogo': 43, 'grenadier': 54, 'midorini': 57, 'makima': 38, 'reinhard': 67, 'shield_counter': 44, 'bunnyhop': 57, 'indominus': 41, 'reze': 44, 'naoya': 44, 'tokyo_madness': 57, 'aizen': 49, 'ranger': 39, 'alea': 43, 'sheep_eat_human': 35, 'erceus': 52, 'bibimmyeon': 52, 'toxic': 64, 'leesin': 36, 'rewinder': 41, 'frost': 75, 'voltrix': 52, 'toji': 45}, 'gemgrab': {'hakari': 74, 'toji': 55, 'red_dragon_apocalypse': 40, 'reze': 48, 'corrupted_toxic': 49, 'gojo': 59, 'assassin': 54, 'scout': 49, 'magma': 58, 'sans': 62, 'villain': 56, 'grabber': 62, 'okinawa': 42, 'higuruma': 30, 'akani': 48, 'alea': 41, 'shockworld': 76, 'grenadier': 43, 'indominus': 61, 'aizen': 47, 'spiderman': 60, 'shield_counter': 32, 'sheep_eat_human': 39, 'slasher': 53, 'toxic': 83, 'psyker': 69, 'coco': 44, 'saitama': 52, 'sacrifice': 46, 'yuta': 40, 'aizo': 31, 'inferno': 49, 'despair': 41, 'nytrom': 40, 'ranger': 30, 'erceus': 46, 'voltrix': 59, 'gojo_shibuya': 53, 'ragdoller': 61, 'shironi': 47, 'tokyo_madness': 55, 'bibimmyeon': 61, 'yokai': 51, 'denji': 38, 'jogo': 54, 'infinity_detector': 45, 'nebulloid': 71, 'yoon_suk_yeol': 62, 'claude': 47, 'perfect_face': 51, 'midorini': 52, 'avantgarde': 49, 'reaper': 58, 'marionettist': 53, 'bunnyhop': 47, 'gundevil': 31, 'baldwin_iv': 46, 'rainbowking': 41, 'leesin_corrupted': 54, 'oblivion': 66, 'crashno': 40, 'soul_master': 44, 'warigari': 66, 'hitman': 40, 'trapper': 58, 'yoin': 49, 'mogger': 61, 'medic': 51, 'death_creator': 44, 'eclipse': 42, 'frost': 53, 'sukuna': 62, 'chunram': 28, 'trickster': 26, 'naoya': 40, 'aoni': 40, 'charger': 55, 'makima': 42, 'ember': 39, 'saber': 47, 'bruiser': 60, 'reguard': 50, 'alphamale': 49, 'vanguard': 65, 'rewinder': 46, 'artillery': 71, 'subaru': 39, 'zeropang': 71, 'leesin': 38, 'yoru': 48, 'guardian': 35, 'cheater': 31, 'mahoraga': 48, 'full_rage': 53, 'shadow': 44, 'mocobomb': 56, 'storm': 57, 'nonbreath': 57, 'warden': 64, 'nebula': 45, 'reinhard': 55, 'tank': 38}, 'heist': {'oblivion': 53, 'death_creator': 40, 'cheater': 33, 'inferno': 53, 'warden': 69, 'baldwin_iv': 63, 'gojo_shibuya': 53, 'okinawa': 39, 'yokai': 58, 'ranger': 34, 'jogo': 50, 'midorini': 87, 'medic': 53, 'grabber': 47, 'makima': 27, 'gundevil': 41, 'subaru': 41, 'full_rage': 72, 'denji': 59, 'saber': 53, 'claude': 36, 'guardian': 37, 'nebulloid': 72, 'infinity_detector': 38, 'reaper': 76, 'reinhard': 48, 'nonbreath': 43, 'sans': 74, 'spiderman': 46, 'tank': 45, 'coco': 43, 'mocobomb': 60, 'yoin': 54, 'yuta': 33, 'shadow': 42, 'zeropang': 78, 'yoru': 49, 'crashno': 41, 'magma': 50, 'tokyo_madness': 52, 'grenadier': 61, 'despair': 38, 'hakari': 52, 'storm': 46, 'ragdoller': 60, 'ember': 33, 'hitman': 38, 'shockworld': 57, 'sukuna': 51, 'reguard': 39, 'rewinder': 38, 'indominus': 56, 'trapper': 60, 'psyker': 63, 'eclipse': 39, 'corrupted_toxic': 53, 'villain': 56, 'leesin_corrupted': 58, 'slasher': 68, 'yoon_suk_yeol': 70, 'scout': 48, 'perfect_face': 56, 'gojo': 48, 'chunram': 33, 'bruiser': 62, 'artillery': 59, 'toxic': 74, 'reze': 34, 'alea': 47, 'shironi': 47, 'akani': 38, 'toji': 34, 'alphamale': 49, 'mogger': 58, 'vanguard': 50, 'assassin': 34, 'charger': 51, 'voltrix': 64, 'bibimmyeon': 53, 'mahoraga': 64, 'trickster': 32, 'nebula': 52, 'erceus': 41, 'bunnyhop': 51, 'aoni': 60, 'higuruma': 47, 'shield_counter': 38, 'warigari': 58, 'aizen': 38, 'rainbowking': 42, 'nytrom': 33, 'aizo': 46, 'saitama': 71, 'frost': 64, 'red_dragon_apocalypse': 29, 'sheep_eat_human': 51, 'leesin': 50, 'avantgarde': 48, 'naoya': 42, 'soul_master': 39, 'sacrifice': 46, 'marionettist': 51}}
+_BS_CUR_MODE = ["knockout"]
+
+
+def _bs_mode_str(a):
+    t = _BS_MODE_STR.get(_BS_CUR_MODE[0]) or _BS_MODE_STR.get("knockout") or {}
+    return t.get(a, 50) / 100.0
+
+""" 
+rep("def _bs_pair_wr(a, b):", _PICK_MODE_SRC + "\n\ndef _bs_pair_wr(a, b):")
+rep("    return base - 0.03 * dup\n", "    return 0.45 * base + 0.55 * _bs_mode_str(a) - 0.03 * dup\n")
+rep("                    commit_selection(_bs_ai_pick(phase == 1,", "                    _BS_CUR_MODE[0] = (comp_mode if comp_mode in ('knockout', 'gemgrab', 'hotzone', 'heist') else 'knockout')\n                    commit_selection(_bs_ai_pick(phase == 1,")
