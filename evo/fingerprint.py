@@ -6,6 +6,7 @@ import os, re, json, hashlib, ast, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import game_dir, DATA, EXCLUDE
 
+_SKIP = ("_TL_", "_V70_T", "_V71_JSON", "_BS_PAIR", "_BS_MODE_STR", "_BS_STR", "_DR_", "BRAWLER_KO_NAME", "_bs_official")
 _TOK = re.compile(r"""['"]([a-z][a-z0-9_]{1,40})['"]""")
 
 
@@ -22,6 +23,8 @@ def compute(gd=None):
     idset = set(ids)
     acc = {a: hashlib.sha1() for a in ids}
     for line in src.split("\n"):
+        if len(line) > 3000 or any(k in line for k in _SKIP):
+            continue        # 티어표·밴픽 실력표 같은 데이터 줄은 게임 동작이 아니라서 제외
         toks = set(_TOK.findall(line)) & idset
         if toks:
             s = line.strip().encode("utf-8")

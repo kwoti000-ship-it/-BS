@@ -33,6 +33,18 @@ def _policy(B, name):
             finally:
                 B._V71_T[0] = old
         return f
+    if name.startswith("v71:"):
+        kv = dict(x.split("=") for x in name[4:].split(","))
+
+        def g(ban, un, pool, my, en, mode):
+            old = dict(B._V71_W)
+            B._V71_W.update({k: float(v) for k, v in kv.items()})
+            try:
+                return B._v71_pick(ban, un, pool, my, en, pool[0])
+            finally:
+                B._V71_W.clear()
+                B._V71_W.update(old)
+        return g
     if name == "v69":
         return lambda ban, un, pool, my, en, mode: B._bs_ai_pick(ban, un, pool, my, en, pool[0])
     fn = getattr(B, "_%s_pick" % name)
@@ -63,6 +75,11 @@ def _job(t):
             pols = {t["new_team"]: _policy(B, t["new"]), 1 - t["new_team"]: _policy(B, t["base"])}
             bans, picks = _draft(B, pols, t["first"], t["pool"], mode)
             la, lb = B._v69_order(picks[0], mode), B._v69_order(picks[1], mode)
+            if t.get("new_order") == "v72":
+                if t["new_team"] == 0:
+                    la = B._v72_order(picks[0], lb, mode)
+                else:
+                    lb = B._v72_order(picks[1], la, mode)
             knobs = None
         else:
             la, lb = B._v69_order(t["pool"][:3], mode), B._v69_order(t["pool"][3:6], mode)
@@ -93,6 +110,7 @@ def main():
     ap.add_argument("--seed0", type=int, default=1000)
     ap.add_argument("--workers", type=int, default=os.cpu_count() or 2)
     ap.add_argument("--tag", default=None)
+    ap.add_argument("--new-order", default=None, help="v72 = 새 쪽만 상대 라인업 보고 출전 순서 최적화")
     a = ap.parse_args()
     import common
     B0 = common.load_game()
@@ -109,7 +127,7 @@ def main():
             for nt in (0, 1):
                 for first in ((0, 1) if a.kind == "draft" else (0,)):
                     tasks.append({"kind": a.kind, "mode": m, "seed": a.seed0 * 1000 + s, "new_team": nt, "first": first,
-                                  "new_first": nt == first, "new": a.new, "base": a.base, "knobs": knobs, "pool": pool})
+                                  "new_first": nt == first, "new": a.new, "base": a.base, "knobs": knobs, "pool": pool, "new_order": a.new_order})
     tag = a.tag or "%s_%s_vs_%s_%d" % (a.kind, a.new if a.kind == "draft" else "+".join(a.knob), a.base, a.seed0)
     os.makedirs(os.path.join(DATA, "ab"), exist_ok=True)
     path = os.path.join(DATA, "ab", tag.replace("/", "_") + ".jsonl")

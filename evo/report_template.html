@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>유준스타즈 AI 진화 분석</title>
+<style>
+:root{--bg:#0d1016;--pn:#151a23;--pn2:#1c2330;--ln:#2a3342;--tx:#e6ebf2;--mu:#8b97a8;--ac:#5cc8ff;--gd:#4fd18b;--bd:#ff6b6b;--wn:#ffc857}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.5 system-ui,-apple-system,"Segoe UI","Malgun Gothic",sans-serif}
+header{padding:18px 20px 8px;border-bottom:1px solid var(--ln)}h1{margin:0;font-size:20px}h2{font-size:16px;margin:22px 0 10px}
+.sub{color:var(--mu);font-size:12px}
+nav{display:flex;gap:4px;flex-wrap:wrap;padding:10px 20px;position:sticky;top:0;background:var(--bg);z-index:5;border-bottom:1px solid var(--ln)}
+nav button{background:var(--pn);color:var(--mu);border:1px solid var(--ln);border-radius:6px;padding:6px 11px;cursor:pointer;font:inherit}
+nav button.on{color:var(--tx);border-color:var(--ac)}
+main{padding:14px 20px 60px;max-width:1300px}
+.card{background:var(--pn);border:1px solid var(--ln);border-radius:10px;padding:14px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.kpi{background:var(--pn2);border-radius:8px;padding:10px 12px}.kpi b{display:block;font-size:20px}.kpi span{color:var(--mu);font-size:12px}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:6px 8px;border-bottom:1px solid var(--ln);text-align:left;white-space:nowrap}
+th{color:var(--mu);font-weight:600;cursor:pointer;user-select:none;position:sticky;top:0;background:var(--pn)}
+tr:hover td{background:var(--pn2)}.tw{overflow:auto;max-height:560px}
+.pos{color:var(--gd)}.neg{color:var(--bd)}.hold{color:var(--wn)}.mu{color:var(--mu)}
+input,select{background:var(--pn2);color:var(--tx);border:1px solid var(--ln);border-radius:6px;padding:6px 8px;font:inherit}
+.tag{display:inline-block;padding:1px 7px;border-radius:10px;font-size:11px;border:1px solid var(--ln)}
+.tag.ok{color:var(--gd);border-color:#2f6b4c}.tag.no{color:var(--bd);border-color:#6b2f2f}.tag.hd{color:var(--wn);border-color:#6b5a2f}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.btn{background:var(--pn2);color:var(--tx);border:1px solid var(--ln);border-radius:6px;padding:6px 10px;cursor:pointer}
+canvas{max-width:100%;image-rendering:pixelated;border:1px solid var(--ln);border-radius:6px;cursor:crosshair}
+.legend{display:flex;gap:10px;font-size:12px;color:var(--mu);align-items:center}
+.sw{display:inline-block;width:12px;height:12px;border-radius:2px;vertical-align:middle;margin-right:4px}
+.um li{color:var(--wn)}
+.note{color:var(--mu);font-size:12px}
+@media(max-width:640px){main{padding:10px}th,td{padding:5px}h1{font-size:17px}}
+</style>
+</head>
+<body>
+<header><h1>유준스타즈 BS · AI 진화 분석</h1><div class="sub" id="hdr"></div></header>
+<nav id="nav"></nav>
+<main id="main"></main>
+<script>
+const D=/*__DATA__*/null;
+const T=[["ov","개요"],["ver","버전 진화"],["br","브롤러 102"],["mu","매치업"],["dr","밴픽"],["rl","릴레이 순서"],["dq","데이터 검증"],["dl","원본·내보내기"]];
+const $=s=>document.querySelector(s);const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const pct=x=>x==null?'<span class="mu">미측정</span>':(x*100).toFixed(1)+'%';
+const ci=c=>c?`${(c[0]*100).toFixed(0)}–${(c[1]*100).toFixed(0)}%`:'<span class="mu">판정 보류</span>';
+const name=id=>(D.ko&&D.ko[id])?`${D.ko[id]} <span class="mu">${id}</span>`:id;
+function verdict(e){if(!e.ci)return '<span class="tag hd">판정 보류</span>';if(e.ci[0]>0.5)return '<span class="tag ok">우위 확인</span>';if(e.ci[1]<0.5)return '<span class="tag no">열세</span>';return '<span class="tag hd">차이 불분명</span>'}
+function ciBar(e,w=220){if(!e.ci)return '';const x=v=>Math.round(v*w);const p=e.wr_dec;return `<svg width="${w}" height="16"><rect x="0" y="7" width="${w}" height="2" fill="#2a3342"/><line x1="${x(.5)}" y1="2" x2="${x(.5)}" y2="14" stroke="#8b97a8" stroke-dasharray="2,2"/><rect x="${x(e.ci[0])}" y="5" width="${Math.max(2,x(e.ci[1])-x(e.ci[0]))}" height="6" fill="${e.ci[0]>.5?'#4fd18b':(e.ci[1]<.5?'#ff6b6b':'#ffc857')}" opacity=".55"/><circle cx="${x(p)}" cy="8" r="3.5" fill="#e6ebf2"/></svg>`}
+function sortable(tbl){tbl.querySelectorAll('th').forEach((th,i)=>th.onclick=()=>{const tb=tbl.tBodies[0];const rows=[...tb.rows];const asc=th.dataset.s!=='a';th.dataset.s=asc?'a':'d';rows.sort((a,b)=>{const A=a.cells[i].dataset.v??a.cells[i].innerText,Bv=b.cells[i].dataset.v??b.cells[i].innerText;const na=parseFloat(A),nb=parseFloat(Bv);const r=(!isNaN(na)&&!isNaN(nb))?na-nb:String(A).localeCompare(String(Bv));return asc?r:-r});rows.forEach(r=>tb.appendChild(r))})}
+function nav(){$('#nav').innerHTML=T.map(([k,v])=>`<button data-k="${k}">${v}</button>`).join('');$('#nav').onclick=e=>{if(e.target.dataset.k)show(e.target.dataset.k)}}
+function show(k){document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.k===k));({ov,ver,br,mu,dr,rl,dq,dl})[k]();location.hash=k}
+function ov(){const fin=[...D.versions].reverse().find(v=>v.adopted===true)||D.versions[0];const e=D.exps.filter(x=>x.raw);const tot=D.integrity.games;
+$('#main').innerHTML=`<div class="card"><div class="grid">
+<div class="kpi"><b>${fin.id.toUpperCase()}</b><span>현재 최종 채택 버전</span></div>
+<div class="kpi"><b>${tot.toLocaleString()}</b><span>원본 경기 기록 수</span></div>
+<div class="kpi"><b>${D.brawlers.length}</b><span>분석 브롤러</span></div>
+<div class="kpi"><b>${Object.keys(D.matchups).length.toLocaleString()}</b><span>방향별 매치업</span></div>
+<div class="kpi"><b>${D.exps.length}</b><span>A/B 실험</span></div></div>
+<p class="note">전부 AI 대 AI 결과야. 사람 상대 승률이 아니야. 무승부는 승률 계산(이긴 판 비율)에서 빼고 따로 표시했어.</p></div>
+<div class="card"><h2>실험별 결과 (새 버전 승 / 무 / 기준 버전 승)</h2><div class="tw">${expTable(D.exps)}</div></div>
+<div class="card"><h2>측정하지 못한 항목</h2><ul class="um">${D.unmeasured.map(x=>`<li>${esc(x)} — 미측정</li>`).join('')}</ul></div>`;sortable($('#main table'))}
+function expTable(E){return `<table><thead><tr><th>실험</th><th>새</th><th>기준</th><th>단계</th><th>판</th><th>승</th><th>무</th><th>패</th><th>이긴 판 비율</th><th>95% 신뢰구간</th><th></th><th>판정</th><th>원본</th></tr></thead><tbody>${E.map(e=>`<tr><td>${esc(e.name)}<div class="note">${esc(e.desc||'')}</div></td><td>${e.new}</td><td>${e.base}</td><td>${esc(e.stage||'')}</td><td>${e.n}</td><td class="pos">${e.w}</td><td>${e.d}</td><td class="neg">${e.l}</td><td data-v="${e.wr_dec}">${pct(e.wr_dec)}</td><td>${ci(e.ci)}</td><td>${ciBar(e)}</td><td>${verdict(e)}</td><td>${e.raw?'경기별 기록':'<span class="mu">합계만</span>'}</td></tr>`).join('')}</tbody></table>`}
+function ver(){const V=D.versions;$('#main').innerHTML=`<div class="card"><h2>버전 진화 기록</h2><div class="tw"><table><thead><tr><th>버전</th><th>주요 변경</th><th>직전 대비 결과</th><th>채택</th></tr></thead><tbody>${V.map(v=>`<tr><td><b>${v.id}</b></td><td style="white-space:normal">${esc(v.change)}</td><td style="white-space:normal">${esc(v.result)}</td><td>${v.adopted===true?'<span class="tag ok">채택</span>':v.adopted===false?'<span class="tag no">폐기</span>':'<span class="tag hd">기준</span>'}</td></tr>`).join('')}</tbody></table></div></div>
+<div class="card"><h2>버전별 실험 신뢰구간</h2>${V.map(v=>{const E=D.exps.filter(e=>e.new===v.id);if(!E.length)return '';return `<h3 style="font-size:14px;margin:12px 0 4px">${v.id}</h3>`+E.map(e=>`<div class="row"><span style="min-width:220px">${esc(e.name)} <span class="mu">(${e.n}판)</span></span>${ciBar(e,300)}<span>${pct(e.wr_dec)}</span>${verdict(e)}</div>`).join('')}).join('')}<p class="note">점은 이긴 판 비율, 막대는 95% 신뢰구간(Wilson), 점선은 50%. 같은 시드에서 진영만 바꾼 경기들은 서로 독립이 아니라 신뢰구간이 실제보다 좁게 나올 수 있어.</p></div>`}
+function br(){const B=D.brawlers;const modes=['knockout','gemgrab','hotzone','heist'];const mk={knockout:'녹아웃',gemgrab:'젬그랩',hotzone:'핫존',heist:'하이스트'};const tv={'S+':6,'S':5,'A':4,'B':3,'C':2,'D':1};
+$('#main').innerHTML=`<div class="card"><div class="row"><input id="q" placeholder="브롤러 검색"><span class="note">헤더 클릭으로 정렬 · 행 클릭으로 상세 · 예상 승률 = 평균 상대 상대 1대1 (모드별 Bradley–Terry, 평지)</span></div><div class="tw"><table id="bt"><thead><tr><th>브롤러</th><th>전체 티어</th><th>전체 예상 승률</th>${modes.map(m=>`<th>${mk[m]}</th>`).join('')}<th>시뮬 판 수</th><th>밴픽 실험 픽</th><th>밴</th></tr></thead><tbody>${B.map(b=>`<tr data-id="${b.id}"><td data-v="${esc(b.ko)}">${name(b.id)}</td><td data-v="${tv[b.tier]||0}"><b>${b.tier||'미측정'}</b></td><td data-v="${b.p_all??-1}">${pct(b.p_all)}</td>${modes.map(m=>{const r=b.modes[m];return `<td data-v="${r?r.p:-1}">${r?`${(r.p*100).toFixed(0)}% <span class="mu">${r.tier} · ${r.n}판</span>`:'<span class=mu>미측정</span>'}</td>`}).join('')}<td>${b.games}</td><td>${b.picked}</td><td>${b.banned}</td></tr>`).join('')}</tbody></table></div></div><div class="card" id="bd"><span class="note">브롤러를 누르면 모드별 신뢰구간·상성이 여기 나와.</span></div>`;
+sortable($('#bt'));$('#q').oninput=e=>{const q=e.target.value.toLowerCase();[...$('#bt').tBodies[0].rows].forEach(r=>r.style.display=r.innerText.toLowerCase().includes(q)?'':'none')};
+$('#bt').tBodies[0].onclick=e=>{const tr=e.target.closest('tr');if(tr)bdet(tr.dataset.id)}}
+function bdet(id){const b=D.brawlers.find(x=>x.id===id);const mk={knockout:'녹아웃',gemgrab:'젬그랩',hotzone:'핫존',heist:'하이스트'};let ms=[];const mm=(D.mu_mode||'knockout');for(const k in D.matchups[mm]||{}){const [a,c]=k.split('|');if(a===id){const v=D.matchups[mm][k];ms.push({o:c,w:v[0],l:v[1],d:v[2],n:v[0]+v[1]+v[2]})}}
+ms.sort((x,y)=>(y.w-y.l)-(x.w-x.l));const row=m=>`<tr><td>${name(m.o)}</td><td>${m.n}</td><td class="pos">${m.w}</td><td class="neg">${m.l}</td><td>${m.d}</td><td>${m.n<5?'<span class="tag hd">저표본</span>':''}</td></tr>`;
+$('#bd').innerHTML=`<h2>${name(id)} — 전체 ${b.tier} · ${pct(b.p_all)}</h2><div class="grid">${Object.entries(b.modes).map(([m,r])=>`<div class="kpi"><b>${(r.p*100).toFixed(0)}% · ${r.tier}</b><span>${mk[m]} · 95% ${(r.ci[0]*100).toFixed(0)}–${(r.ci[1]*100).toFixed(0)}% · ${r.n}판</span></div>`).join('')}</div>
+<h2 style="margin-top:16px">녹아웃 상대별 기록</h2><p class="note">쌍마다 표본이 적어서(대부분 1~3판) 확정 상성으로 보면 안 돼. 밴픽 AI는 이걸 표본 수만큼만 믿어.</p><div class="tw" style="max-height:340px"><table><thead><tr><th>상대</th><th>판</th><th>승</th><th>패</th><th>무</th><th></th></tr></thead><tbody>${ms.map(row).join('')||'<tr><td colspan=6 class=mu>미측정</td></tr>'}</tbody></table></div>`;$('#bd').scrollIntoView({behavior:'smooth'})}
+function mu(){const ty=D.types;const mm=D.mu_mode||'knockout';const MU=D.matchups[mm]||{};const n=ty.length;const cs=Math.max(4,Math.min(8,Math.floor(Math.min(900,innerWidth-60)/n)));
+$('#main').innerHTML=`<div class="card"><h2>1대1 매치업 히트맵 (행이 열을 상대로)</h2><div class="row"><select id="mm">${["knockout","gemgrab","hotzone","heist"].map(m=>`<option value="${m}" ${m===mm?"selected":""}>${({knockout:"녹아웃",gemgrab:"젬그랩",hotzone:"핫존",heist:"하이스트"})[m]}</option>`).join("")}</select></div><div class="legend"><span><i class="sw" style="background:#4fd18b"></i>행 승</span><span><i class="sw" style="background:#ff6b6b"></i>행 패</span><span><i class="sw" style="background:#ffc857"></i>무</span><span><i class="sw" style="background:#1c2330"></i>미측정</span><span>진할수록 표본 많음</span></div><div class="row" style="margin-top:8px"><canvas id="hm" width="${n*cs}" height="${n*cs}"></canvas></div><div id="hi" class="note">셀을 누르면 상세가 나와. 데이터: 평지 1대1 AI 대결 (evo 시뮬). 쌍마다 표본이 적어서 상성 확정 불가.</div></div>`;
+$('#mm').onchange=e=>{D.mu_mode=e.target.value;mu()};const c=$('#hm').getContext('2d');c.fillStyle='#1c2330';c.fillRect(0,0,n*cs,n*cs);
+ty.forEach((a,i)=>ty.forEach((b,j)=>{const v=MU[a+'|'+b];if(!v)return;const t=v[0]+v[1]+v[2];const al=Math.min(1,.35+.3*t);c.globalAlpha=al;c.fillStyle=v[0]>v[1]?'#4fd18b':(v[1]>v[0]?'#ff6b6b':'#ffc857');c.fillRect(j*cs,i*cs,cs-1,cs-1)}));c.globalAlpha=1;
+$('#hm').onclick=e=>{const r=e.target.getBoundingClientRect();const sx=e.target.width/r.width;const j=Math.floor((e.clientX-r.left)*sx/cs),i=Math.floor((e.clientY-r.top)*sx/cs);const a=ty[i],b=ty[j];if(!a||!b)return;const v=MU[a+'|'+b];$('#hi').innerHTML=`<b>${name(a)}</b> 대 <b>${name(b)}</b> — ${v?`${v[0]+v[1]+v[2]}판 · 승 ${v[0]} / 패 ${v[1]} / 무 ${v[2]} <span class="tag hd">저표본</span>`:'<span class="mu">미측정</span>'}`}}
+function dr(){const G=D.draft_games.filter(g=>g.version===D.draft_focus);const f=s=>{const w=G.filter(s).filter(g=>g.new_won).length,d=G.filter(s).filter(g=>g.draw).length,n=G.filter(s).length;return {n,w,d,l:n-w-d,wr_dec:(n-d)?w/(n-d):null,ci:wil(w,n-d)}};
+const all=f(g=>1),fi=f(g=>g.new_first),se=f(g=>!g.new_first);const pk={},bn={};G.forEach(g=>{const t=String(g.new_team);(g.picks[t]||g.picks[+t]).forEach((x,i)=>{pk[x]=(pk[x]||0)+1});(g.bans[t]||g.bans[+t]).forEach(x=>bn[x]=(bn[x]||0)+1)});
+const top=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]).slice(0,15);const bar=(arr)=>{const m=Math.max(...arr.map(x=>x[1]),1);return arr.map(([k,v])=>`<div class="row" style="margin:2px 0"><span style="min-width:260px;max-width:260px;overflow:hidden;text-overflow:ellipsis">${name(k)}</span><svg width="200" height="10"><rect width="${200*v/m}" height="10" fill="#5cc8ff" opacity=".7"/></svg><span class="mu">${v}</span></div>`).join('')};
+$('#main').innerHTML=`<div class="card"><h2>${D.draft_focus.toUpperCase()} 밴픽 대 이전 버전 밴픽 (전투 AI 동일, 4개 모드, 경기 끝까지)</h2><div class="grid">${[['전체',all],['새 버전이 선픽일 때',fi],['새 버전이 후픽일 때',se]].map(([k,e])=>`<div class="kpi"><b>${pct(e.wr_dec)}</b><span>${k} · ${e.w}승 ${e.d}무 ${e.l}패 · ${ci(e.ci)}</span></div>`).join('')}</div>
+<p class="note">공개된 밴·픽 정보만 쓰는 공정한 밴픽이야. 선픽·후픽을 나눠서 기록했어.</p></div>
+<div class="card"><h2>새 밴픽이 자주 고른 브롤러</h2>${bar(top(pk))}<h2>새 밴픽이 자주 밴한 브롤러</h2>${bar(top(bn))}</div>
+<div class="card"><h2>밴픽 경기 기록</h2><div class="row"><select id="pf"><option value="">전체</option><option value="1">새 쪽 선픽</option><option value="0">새 쪽 후픽</option></select><span class="note" id="pc"></span></div><div class="tw" id="dt"></div><div class="row"><button class="btn" id="pp">이전</button><button class="btn" id="pn">다음</button></div></div>
+<div class="card note">미측정: 픽 단계 기대 승률과 실제 승률 비교, 대안 후보 목록, 상대 예상 밖 픽 대응력 — 이번 실험은 최종 픽과 결과만 기록했어.</div>`;
+let page=0;const draw=()=>{const fv=$('#pf').value;const L=G.filter(g=>fv===''||String(+g.new_first)===fv);const P=L.slice(page*25,page*25+25);$('#pc').textContent=`${L.length}경기 · ${page+1}/${Math.max(1,Math.ceil(L.length/25))}쪽`;
+$('#dt').innerHTML=`<table><thead><tr><th>경기 ID</th><th>맵</th><th>모드</th><th>새 쪽 진영</th><th>선픽</th><th>새 쪽 밴</th><th>새 쪽 픽</th><th>이전 쪽 픽</th><th>결과</th></tr></thead><tbody>${P.map(g=>{const t=String(g.new_team),o=String(1-g.new_team);const gp=(x,k)=>(x[k]||x[+k]).map(a=>D.ko[a]||a).join(', ');return `<tr><td>${g.id}</td><td>${g.map}</td><td>${({knockout:'녹아웃',gemgrab:'젬그랩',hotzone:'핫존',heist:'하이스트'})[g.mode]||g.mode}</td><td>${t}</td><td>${g.new_first?'새 쪽':'이전 쪽'}</td><td>${gp(g.bans,t)}</td><td>${gp(g.picks,t)}</td><td>${gp(g.picks,o)}</td><td>${g.draw?'무':(g.new_won?'<span class=pos>새 쪽 승</span>':'<span class=neg>이전 쪽 승</span>')}</td></tr>`}).join('')}</tbody></table>`};
+$('#pf').onchange=()=>{page=0;draw()};$('#pp').onclick=()=>{page=Math.max(0,page-1);draw()};$('#pn').onclick=()=>{page++;draw()};draw()}
+function wil(w,n){if(!n)return null;const z=1.96,p=w/n,d=1+z*z/n,c=(p+z*z/(2*n))/d,h=z*Math.sqrt(p*(1-p)/n+z*z/(4*n*n))/d;return [c-h,c+h]}
+function rl(){const E=D.exps.filter(e=>e.new==='v71');const G=D.relay_games;const byMap={};G.forEach(g=>{const m=g.map;byMap[m]=byMap[m]||{w:0,d:0,n:0};byMap[m].n++;if(g.new_won)byMap[m].w++;if(g.draw)byMap[m].d++});
+$('#main').innerHTML=`<div class="card"><h2>V71 릴레이 출전 순서 (상대 라인업 기반) 대 V70 (강한 순)</h2>${E.map(e=>`<div class="row"><span style="min-width:220px">${esc(e.name)} (${e.n}판)</span>${ciBar(e,300)}<span>${pct(e.wr_dec)} · ${e.w}승 ${e.d}무 ${e.l}패</span>${verdict(e)}</div>`).join('')}
+<h2>맵별</h2><table><thead><tr><th>녹아웃 맵</th><th>판</th><th>V71 승</th><th>무</th><th>이긴 판 비율</th></tr></thead><tbody>${Object.entries(byMap).map(([m,v])=>`<tr><td>${m}</td><td>${v.n}</td><td>${v.w}</td><td>${v.d}</td><td>${pct((v.n-v.d)?v.w/(v.n-v.d):null)}</td></tr>`).join('')}</tbody></table>
+<p class="note">모델은 이어싸움에서 살아남은 쪽의 다음 승률이 깎이는(×0.72) 단순 모델이야. 상대 출전 순서는 공개된 픽 순서를 써.</p></div>`}
+function dq(){const q=D.integrity;$('#main').innerHTML=`<div class="card"><h2>데이터 무결성 검사</h2><table><tbody><tr><td>원본 경기 수</td><td>${q.games}</td></tr><tr><td>중복 경기 ID</td><td class="${q.dup_ids?'neg':'pos'}">${q.dup_ids}</td></tr><tr><td>승+무+패 ≠ 전체 경기 수</td><td class="${q.bad_totals?'neg':'pos'}">${q.bad_totals}</td></tr><tr><td>NaN/Inf</td><td class="${q.nan?'neg':'pos'}">${q.nan}</td></tr></tbody></table><p class="note">빈 맵 스윕 데이터(1대1 1552판, 릴레이 2748판)는 V69 이전 AI로 수집한 거야. V69 이전 A/B 일부는 합계만 남아 있어서 '합계만'으로 표시했어.</p></div>`}
+function dl(){$('#main').innerHTML=`<div class="card"><h2>내보내기</h2><div class="row"><button class="btn" id="j">분석 데이터 JSON</button><button class="btn" id="c1">브롤러 CSV</button><button class="btn" id="c2">실험 CSV</button><button class="btn" id="c3">밴픽 경기 CSV</button></div><p class="note">경기별 원본 전체는 같은 폴더의 games.json에 있어.</p></div>`;
+const sv=(n,t,m)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:m}));a.download=n;a.click()};const csv=r=>r.map(x=>x.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\n');
+$('#j').onclick=()=>sv('analytics.json',JSON.stringify(D),'application/json');
+$('#c1').onclick=()=>sv('brawlers.csv','\ufeff'+csv([['id','이름','1대1판','승','패','무','승률','CI하','CI상','평균남은체력','평균시간','픽','밴']].concat(D.brawlers.map(b=>[b.id,b.ko,b.duel.n,b.duel.w,b.duel.l,b.duel.d,b.duel.wr,b.duel.ci&&b.duel.ci[0],b.duel.ci&&b.duel.ci[1],b.avg_hp,b.avg_t,b.picked,b.banned]))),'text/csv');
+$('#c2').onclick=()=>sv('experiments.csv','\ufeff'+csv([['실험','새','기준','판','승','무','패','이긴판비율','CI하','CI상']].concat(D.exps.map(e=>[e.name,e.new,e.base,e.n,e.w,e.d,e.l,e.wr_dec,e.ci&&e.ci[0],e.ci&&e.ci[1]]))),'text/csv');
+$('#c3').onclick=()=>sv('drafts.csv','\ufeff'+csv([['id','seed','map','new_team','new_first','new_won','draw','picks0','picks1','bans0','bans1']].concat(D.draft_games.map(g=>[g.id,g.seed,g.map,g.new_team,g.new_first,g.new_won,g.draw,(g.picks['0']||g.picks[0]).join('/'),(g.picks['1']||g.picks[1]).join('/'),(g.bans['0']||g.bans[0]).join('/'),(g.bans['1']||g.bans[1]).join('/')]))),'text/csv')}
+$('#hdr').textContent=(D.focus?`${D.focus.toUpperCase()} 보고서 · `:'')+`생성 ${D.generated} · 전부 AI 대 AI 결과`;
+nav();show((location.hash||'#ov').slice(1)in{ov:1,ver:1,br:1,mu:1,dr:1,rl:1,dq:1,dl:1}?(location.hash||'#ov').slice(1):'ov');
+</script>
+</body>
+</html>

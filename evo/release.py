@@ -88,6 +88,9 @@ def publish(version, notes, title, items, public=True):
     open(os.path.join(V, "VERSION"), "w").write("version: v%d\nBUILD: %d\napk_md5: %s\napk_bytes: %d\n" % (version, version, md5, os.path.getsize(apk)))
     open(os.path.join(V, "CHANGELOG.md"), "w", encoding="utf-8").write("# V%d — %s\n" % (version, title) + "".join("- [%s] %s\n" % (k, t) for k, t in items))
     if public:
+        os.makedirs(os.path.join(REPO, "final_release"), exist_ok=True)
+        open(os.path.join(REPO, "final_release", "README.md"), "w", encoding="utf-8").write(
+            "# 현재 공식 릴리스: V%d (BUILD %d)\n\n파일은 ../v%d/ (APK, PC용 PY, 전체 소스, VERSION, CHANGELOG).\n공개 최신 APK: ../apk/yujun-stars-BS-latest.apk · latest.json\n분석: ../analytics/index.html\n" % (version, version, version))
         shutil.copy(apk, os.path.join(REPO, "apk", "yujun-stars-BS-latest.apk"))
         json.dump({"build": version, "url": "https://github.com/kwoti000-ship-it/-BS/raw/refs/heads/main/apk/yujun-stars-BS-latest.apk", "notes": notes},
                   open(os.path.join(REPO, "latest.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
