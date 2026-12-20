@@ -874,3 +874,92 @@ Player.draw = _bs_draw_av
 _BOSS_NEXT = False
 MODE_NAMES_KR = {
 ''')
+
+# ================= 41. 맵 이탈 방지: 대시·순간이동·넉백·벽 파괴로 테두리 밖으로 못 나감 =================
+rep("_BOSS_NEXT = False\nMODE_NAMES_KR = {\n", '''_World_update_bb = World.update
+
+
+def _bs_bounds(w):
+    g = getattr(w, "grid", None)
+    if g is None:
+        return None
+    bb = getattr(g, "_bs_bb", None)
+    if bb is not None and bb[0] is g.grid:
+        return bb
+    xs = []
+    ys = []
+    for y, row in enumerate(g.grid):
+        for x, v in enumerate(row):
+            if v == 0:
+                xs.append(x)
+                ys.append(y)
+    if not xs:
+        return None
+    x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
+    ring = []                                    # 바닥 영역 바깥 한 겹의 벽 = 맵 테두리 (처음부터 벽이었던 칸만)
+    for y in range(max(0, y0 - 1), min(MAP_H, y1 + 2)):
+        for x in range(max(0, x0 - 1), min(MAP_W, x1 + 2)):
+            if (x < x0 or x > x1 or y < y0 or y > y1) and g.grid[y][x] == 1:
+                ring.append((x, y))
+    bb = (g.grid, x0, x1, y0, y1, ring)
+    g._bs_bb = bb
+    return bb
+
+
+def _bs_world_update_bb(self, dt):
+    r = _World_update_bb(self, dt)
+    try:
+        bb = _bs_bounds(self)
+        if bb is None:
+            return r
+        _, x0, x1, y0, y1, ring = bb
+        g = self.grid
+        fixed = False
+        for (cx, cy) in ring:                    # 부서진 테두리 벽 복구
+            if g.grid[cy][cx] != 1:
+                g.grid[cy][cx] = 1
+                try:
+                    g.covers.discard((cx, cy))
+                    g.bushes.discard((cx, cy))
+                except Exception:
+                    pass
+                fixed = True
+        if fixed:
+            try:
+                g._bake()
+            except Exception:
+                pass
+        t = self.time
+        for p in self.players:
+            if not p.alive:
+                continue
+            rr = p.radius
+            lo_x, hi_x = x0 * TILE + rr, (x1 + 1) * TILE - rr
+            lo_y, hi_y = y0 * TILE + rr, (y1 + 1) * TILE - rr
+            if p.pos.x < lo_x:
+                p.pos.x = lo_x
+            elif p.pos.x > hi_x:
+                p.pos.x = hi_x
+            if p.pos.y < lo_y:
+                p.pos.y = lo_y
+            elif p.pos.y > hi_y:
+                p.pos.y = hi_y
+            gx, gy = int(p.pos.x // TILE), int(p.pos.y // TILE)
+            if 0 <= gx < MAP_W and 0 <= gy < MAP_H and g.grid[gy][gx] == 1:       # 벽 속에 박힌 채 0.6초 넘으면 마지막 정상 위치로
+                if not hasattr(p, "_bs_wall_t") or p._bs_wall_t is None:
+                    p._bs_wall_t = t
+                elif t - p._bs_wall_t > 0.6 and getattr(p, "_bs_ok_pos", None) is not None:
+                    p.pos = p._bs_ok_pos.copy()
+                    p._bs_wall_t = None
+            else:
+                p._bs_wall_t = None
+                p._bs_ok_pos = p.pos.copy()
+    except Exception:
+        pass
+    return r
+
+
+World.update = _bs_world_update_bb
+_BOSS_NEXT = False
+MODE_NAMES_KR = {
+''')

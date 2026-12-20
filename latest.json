@@ -1,5 +1,5 @@
 {
- "build": 59,
+ "build": 60,
  "url": "https://github.com/kwoti000-ship-it/-BS/raw/refs/heads/main/apk/yujun-stars-BS-latest.apk",
- "notes": "입력 지연 고착 수정(핑 낮은데 450ms 나오던 것) · 시작 3초 끊김/FPS 0 완화"
+ "notes": "나오야·아방가르드 개편 · 하이퍼 보라 불꽃 · 맵 이탈 방지 · 지연 수정 · 티어표 갱신"
 }

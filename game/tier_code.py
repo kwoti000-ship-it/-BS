@@ -3,15 +3,16 @@ _TL_ORDER = ["S+", "S", "A", "B", "C", "D"]
 _TL_COL = {"S+": (255, 77, 109), "S": (255, 159, 67), "A": (255, 217, 61), "B": (123, 237, 159), "C": (116, 185, 255), "D": (178, 190, 195)}
 _TL_DESC = {"S+": "사기", "S": "강캐", "A": "쓸만함", "B": "무난", "C": "애매함", "D": "눈물"}
 _TL_NOW = {
-    "S+": "reguard gojo gojo_shibuya gundevil",
-    "S": "sans aizen toji alphamale nebula warigari jogo saitama infinity_detector cheater soul_master makima oblivion trickster full_rage",
-    "A": "hitman avantgarde indominus saber claude eclipse hakari yuta ranger reaper mahoraga sukuna reze voltrix yoin ember spiderman perfect_face tokyo_madness erceus shadow yokai red_dragon_apocalypse bunnyhop shockworld charger yoru marionettist death_creator baldwin_iv villain nytrom",
-    "B": "medic yoon_suk_yeol aizo alea rewinder okinawa bruiser storm frost magma despair chunram psyker leesin inferno grabber sacrifice scout toxic grenadier artillery trapper coco denji higuruma midorini zeropang mocobomb crashno nebulloid assassin naoya",
-    "C": "mogger corrupted_toxic leesin_corrupted aoni shironi vanguard subaru sheep_eat_human guardian warden akani reinhard",
-    "D": "tank shield_counter",
+    "S+": "gojo gojo_shibuya",
+    "S": "reguard gundevil sans alphamale jogo saitama oblivion trickster full_rage",
+    "A": "aizen toji nebula warigari infinity_detector cheater soul_master makima hitman avantgarde indominus saber claude eclipse hakari ranger reaper mahoraga sukuna voltrix yoin tokyo_madness erceus red_dragon_apocalypse bunnyhop shockworld charger yoru marionettist death_creator nytrom yoon_suk_yeol alea bruiser magma psyker leesin grabber toxic artillery zeropang",
+    "B": "yuta reze ember spiderman perfect_face shadow yokai baldwin_iv villain medic aizo frost despair chunram inferno sacrifice scout grenadier trapper denji higuruma midorini mocobomb crashno nebulloid assassin naoya leesin_corrupted shironi vanguard warden",
+    "C": "rewinder okinawa storm coco mogger corrupted_toxic aoni subaru sheep_eat_human guardian akani reinhard shield_counter",
+    "D": "tank",
 }
 # 패치마다 맨 앞에 추가: (버전, 라벨, {브롤러: 그 패치 직전 티어})  — 현재 티어(_TL_NOW)도 같이 고치면 ▲▼ 가 자동 표시됨
 _TL_DELTAS = [   # 티어가 실제로 바뀐 버전만 기록 (변동 없는 버전은 넣지 않음)
+    (60, "메타 갱신 (1대1 AI 시뮬 승률 반영)", {"reguard": "S+", "gundevil": "S+", "aizen": "S", "toji": "S", "nebula": "S", "warigari": "S", "infinity_detector": "S", "cheater": "S", "soul_master": "S", "makima": "S", "yuta": "A", "reze": "A", "ember": "A", "spiderman": "A", "perfect_face": "A", "shadow": "A", "yokai": "A", "baldwin_iv": "A", "villain": "A", "yoon_suk_yeol": "B", "alea": "B", "rewinder": "B", "okinawa": "B", "bruiser": "B", "storm": "B", "magma": "B", "psyker": "B", "leesin": "B", "grabber": "B", "toxic": "B", "artillery": "B", "coco": "B", "zeropang": "B", "leesin_corrupted": "C", "shironi": "C", "vanguard": "C", "warden": "C", "shield_counter": "D"}),
     (57, "신규 이클립스", {"eclipse": None}),
     (55, "신규 세이버·클로드", {"saber": None, "claude": None}),
     (54, "신규 히트맨·아방가르드·인도미누스", {"hitman": None, "avantgarde": None, "indominus": None}),
