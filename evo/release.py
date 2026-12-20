@@ -96,8 +96,9 @@ def publish(version, notes, title, items, public=True):
                   open(os.path.join(REPO, "latest.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
         shutil.copy(apk, os.path.join(REPO, "test", "yujun-stars-BS-test.apk"))
         shutil.copy(PC_OUT, os.path.join(REPO, "test", "yujun_stars_BS_test.py"))
-    rc, o = sh("git add -A && git -c user.name=Claude -c user.email=noreply@anthropic.com commit -qm %s && git push -q origin HEAD:main" %
-               json.dumps("V%d: %s" % (version, title), ensure_ascii=False), REPO, 300)
+    rc, o = sh("git add -A && git -c user.name=Claude -c user.email=noreply@anthropic.com commit -qm %s && "
+               "git fetch -q origin main:refs/remotes/origin/main && git -c user.name=Claude -c user.email=noreply@anthropic.com rebase -q refs/remotes/origin/main && "
+               "git push -q origin HEAD:main" % json.dumps("V%d: %s" % (version, title), ensure_ascii=False), REPO, 300)   # 깃허브 봇 커밋을 먼저 받아서 위에 얹음
     rc2, head = sh("git rev-parse --short HEAD", REPO)
     rc3, remote = sh("git ls-remote origin main | cut -c1-7", REPO)
     step("깃허브 푸시 %s" % head.strip(), head.strip() == remote.strip(), o)

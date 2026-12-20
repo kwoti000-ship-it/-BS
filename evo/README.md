@@ -35,8 +35,8 @@ python3 evo/release.py --version 72 --title "제목" --item "개선|내용" --no
 
 ## 깃허브에서 돌리기 (여러 대 병렬)
 
-`.github/workflows/evo-sweep.yml`: Actions 탭에서 **evo-sweep → Run workflow**를 누르면 16대가 나눠서 시뮬하고, 실력표를 다시 계산해서 저장소에 커밋해.
-`game/brawl.py`가 바뀌어 푸시되면 자동으로 돌아. (APK 빌드는 로컬 `release.py`)
+`.github/workflows/evo-sweep.yml`: `game/brawl.py`가 바뀌어 푸시될 때(= 릴리스할 때마다)와 6시간마다 자동으로 16대가 나눠서 시뮬하고, 실력표를 다시 계산해서 evo-bot 이 저장소에 커밋해. 수동 실행은 Actions 탭 → evo-sweep → Run workflow.
+바뀐 브롤러가 없고 데이터가 충분하면 시뮬할 게 없어서 금방 끝남. APK 빌드·공식 릴리스는 로컬 `release.py`/`run.py auto` (푸시 전에 봇 커밋을 먼저 받아옴).
 
 ## 신규 브롤러·패치가 들어오면
 
