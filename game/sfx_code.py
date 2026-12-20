@@ -151,6 +151,7 @@ def _sfx_get(name, var=0):
 
 def _sfx(name, vol=1.0, pos=None, world=None, gap=0.045):
     """효과음 재생. pos 가 있으면 내 캐릭터(또는 화면 중앙)와의 거리로 작아짐."""
+    return                                   # 효과음 완전 제거 (요청)
     try:
         sv = _BS_SET["sfx"]
         if sv <= 0.001:
@@ -185,13 +186,55 @@ except Exception:
 _VIB = [None, 0.0]
 
 
-def _vib(ms):
+_VIB_ERR = [""]
+_VIB_JNI = [None]
+
+
+def _vib_jni(ms):
+    """SDL 햅틱이 안 될 때: SDL 이 들고 있는 JNI 로 Vibrator.vibrate(long) 직접 호출."""
+    import ctypes as C
+    if _VIB_JNI[0] is None:
+        L = C.CDLL("libSDL2.so")
+        L.SDL_AndroidGetJNIEnv.restype = C.c_void_p
+        L.SDL_AndroidGetActivity.restype = C.c_void_p
+        env = L.SDL_AndroidGetJNIEnv()
+        act = L.SDL_AndroidGetActivity()
+        tbl = C.cast(C.cast(env, C.POINTER(C.c_void_p))[0], C.POINTER(C.c_void_p))
+        P = C.c_void_p
+        FindClass = C.CFUNCTYPE(P, P, C.c_char_p)(tbl[6])
+        GetObjectClass = C.CFUNCTYPE(P, P, P)(tbl[31])
+        GetMethodID = C.CFUNCTYPE(P, P, P, C.c_char_p, C.c_char_p)(tbl[33])
+        NewStringUTF = C.CFUNCTYPE(P, P, C.c_char_p)(tbl[167])
+        CallObj = C.CFUNCTYPE(P, P, P, P, P)(tbl[34])
+        cls = GetObjectClass(env, act)
+        gss = GetMethodID(env, cls, b"getSystemService", b"(Ljava/lang/String;)Ljava/lang/Object;")
+        vib = CallObj(env, act, gss, NewStringUTF(env, b"vibrator"))
+        if not vib:
+            raise RuntimeError("vibrator 서비스 없음")
+        vcls = GetObjectClass(env, vib)
+        mid = GetMethodID(env, vcls, b"vibrate", b"(J)V")
+        CallVoid = C.CFUNCTYPE(None, P, P, P, C.c_int64)(tbl[61])
+        _VIB_JNI[0] = (env, vib, mid, CallVoid)
+    env, vib, mid, CallVoid = _VIB_JNI[0]
+    CallVoid(env, vib, mid, int(ms))
+
+
+def _vib(ms, force=False):
     """폰 진동: SDL 햅틱(안드로이드 시스템 진동기)을 ctypes 로 호출. 실패하면 조용히 포기."""
     try:
-        if _VIB[0] is False or not TOUCHUI.ANDROID or not _BS_SET.get("vib", True):
+        if not TOUCHUI.ANDROID or not _BS_SET.get("vib", True):
             return
         now = _bs_time.time()
-        if now - _VIB[1] < 0.05:
+        if now - _VIB[1] < 0.05 and not force:
+            return
+        if _VIB[0] is False:
+            if _VIB_JNI[0] is not False:
+                try:
+                    _vib_jni(ms)
+                    _VIB_ERR[0] = "JNI 진동 사용 중"
+                except Exception as _ej:
+                    _VIB_JNI[0] = False
+                    _VIB_ERR[0] = "진동 실패(JNI): %s" % _ej
             return
         _VIB[1] = now
         import ctypes
@@ -202,6 +245,8 @@ def _vib(ms):
             n = L.SDL_NumHaptics()
             if n <= 0:
                 _VIB[0] = False
+                _VIB_ERR[0] = "SDL 햅틱 장치 없음 → JNI 시도"
+                _vib(ms, True)
                 return
             L.SDL_HapticName.restype = ctypes.c_char_p
             L.SDL_HapticName.argtypes = [ctypes.c_int]
@@ -218,12 +263,20 @@ def _vib(ms):
             h = L.SDL_HapticOpen(idx)
             if not h or L.SDL_HapticRumbleInit(h) != 0:
                 _VIB[0] = False
+                _VIB_ERR[0] = "SDL 햅틱 열기 실패 → JNI 시도"
+                _vib(ms, True)
                 return
             _VIB[0] = (L, h)
         L, h = _VIB[0]
         L.SDL_HapticRumblePlay(h, min(1.0, 0.45 + ms / 160.0), int(ms))
-    except Exception:
+        _VIB_ERR[0] = "SDL 햅틱 사용 중"
+    except Exception as _ev:
         _VIB[0] = False
+        _VIB_ERR[0] = "SDL 햅틱 예외: %s" % _ev
+        try:
+            _vib(ms, True)
+        except Exception:
+            pass
 
 
 def _sfx_timbre(arch):
@@ -449,15 +502,11 @@ def _bs_settings_screen(screen, font):
                     if _BS_SET["vib"]:
                         _vib(60)
                 if tst.collidepoint(p):
-                    _SFX_LAST.clear()
-                    for nm in ("shot0", "skq", "boom", "win"):
-                        _SFX_LAST.pop(nm, None)
-                    _sfx("shot3", 1.0, None, None, 0.0)
-                    _sfx("boom", 1.0, None, None, 0.0)
+                    _vib(300, True)
         ui.update_mouse()
         ui.background(screen)
         ui.text(screen, "설정", (cx, 48), 52, (255, 255, 255), center=True, shadow=False)
-        ui.text(screen, "소리와 화면 표시를 조절해요", (cx, 112), 26, (139, 149, 161), center=True, bold=False, shadow=False)
+        ui.text(screen, "표시와 진동을 조절해요", (cx, 112), 26, (139, 149, 161), center=True, bold=False, shadow=False)
         ui.button(screen, back, "← 뒤로", "st_back", (52, 54, 66), size=30)
         for key, lab, m, pl, bar in rows:
             ui.text(screen, "%s  %d%%" % (lab, int(_BS_SET[key] * 100 + 0.5)), (cx, bar.y - 36), 34, (255, 255, 255), center=True, shadow=False)
@@ -471,12 +520,9 @@ def _bs_settings_screen(screen, font):
         ui.button(screen, tg, "데미지 숫자 표시:  " + ("켜짐" if on else "꺼짐"), "st_dmg", (49, 130, 246) if on else (52, 54, 66), size=34)
         von = _BS_SET["vib"]
         ui.button(screen, vg, "진동 (맞히고 맞을 때):  " + ("켜짐" if von else "꺼짐") + ("" if TOUCHUI.ANDROID else "  · 폰 전용"), "st_vib", (49, 130, 246) if von else (52, 54, 66), size=34)
-        ui.button(screen, tst, "소리 테스트", "st_test", (0, 150, 100), size=32)
+        ui.button(screen, tst, "진동 테스트", "st_test", (0, 150, 100), size=32)
         try:
-            _mi = pygame.mixer.get_init()
-            _stt = ("믹서 OK %s" % (_mi,)) if _mi else "믹서 꺼짐"
-            if _SFX_ERR[0]:
-                _stt += " · 오류: " + _SFX_ERR[0][:60]
+            _stt = ("진동: " + (_VIB_ERR[0] or "테스트 버튼을 눌러보세요")) if TOUCHUI.ANDROID else "진동은 폰에서만 돼요"
         except Exception as _e:
             _stt = "믹서 확인 실패: %s" % _e
         ui.text(screen, _stt, (cx, 975), 22, (139, 149, 161), center=True, bold=False, shadow=False)

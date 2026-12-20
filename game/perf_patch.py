@@ -1317,3 +1317,27 @@ rep("""            if enemies:
             if aim.length_squared() > 0 and _can:
                 h.fire(self.time, aim)
 """)
+
+# ---- 46: 아이젠 오브 획득(훈련장·젬그랩) · 평타 항상 발사 · 효과음 제거 ----
+rep("""        if self.mode == "gemgrab":
+            return
+            
+        if self.time_in_round > 2.0 and self.time >= self.next_powerup_time:
+            self.spawn_powerup()
+""", """        if self.mode != "gemgrab" and not self.is_training and self.time_in_round > 2.0 and self.time >= self.next_powerup_time:
+            self.spawn_powerup()
+""")
+rep("""            if not self.is_training:
+                self.update_powerups(dt)
+                self.update_gems(dt)
+                self.update_hotzone(dt)
+""", """            if not self.is_training:
+                self.update_powerups(dt)
+                self.update_gems(dt)
+                self.update_hotzone(dt)
+            elif self.powerups:
+                self.update_powerups(dt)
+""")
+rep("""            if aim.length_squared() > 0 and _can:
+                h.fire(self.time, aim)""", """            if aim.length_squared() > 0:
+                h.fire(self.time, aim)""")
