@@ -2162,3 +2162,213 @@ rep("                    p.frozen_until = max(getattr(p, 'frozen_until', 0.0), s
 rep("                w.damage_texts.append([self.pos.copy() + vec2(0, -44), '광폭화!', (255, 60, 60), 1.0])\n",
     "                w.damage_texts.append([self.pos.copy() + vec2(0, -44), '광폭화!', (255, 60, 60), 1.0])\n"
     "                w._bs_burst(self.pos, [(255, 60, 60), (160, 0, 0)], 26, 760, 9, 0.6, int(w.time * 60))\n                w.trigger_shake(10.0, 0.3)\n")
+
+# ================= 32. 모거 처형 · 톡식 가시 · 마그마 · 코코 =================
+rep("'aoni', 'sukuna')", "'aoni', 'sukuna', 'magma')", count=4)
+rep("        _nb0 = len(self.world.bullets)\n        self._fire_orig(t, aim_dir)\n",
+    "        _nb0 = len(self.world.bullets)\n"
+    "        _mm = [x for x in self.world.bullets if getattr(x, 'coco_mine', False) and x.alive] if self.archetype == 'coco' else []\n"
+    "        self._fire_orig(t, aim_dir)\n"
+    "        for _x in _mm:\n            if not _x.alive and not _x.hit_targets:\n                _x._nopop = True\n")
+rep("        if _ok and self.next_fire != _nf and self.archetype == 'claude':\n",
+    "        if _ok and self.next_fire != _nf and self.archetype == 'coco':\n"
+    "            for _b in self.world.bullets[_nb0:]:\n                _b.life = 30.0\n"
+    "        if _ok and self.next_fire != _nf and self.archetype == 'magma':\n"
+    "            _d = aim_dir.normalize()\n"
+    "            _pp = vec2(-_d.y, _d.x)\n"
+    "            for _b in self.world.bullets[_nb0:]:\n                _b.mg_trail = True\n"
+    "            _cx = self.pos + _d * 340\n"
+    "            for _sg in (-1, 1):\n"
+    "                _sp = self.pos + _d * 22 + _pp * (48 * _sg)\n"
+    "                _vv = (_cx - _sp).normalize() * self.bullet_speed\n"
+    "                _nb = Bullet(self, _sp, _vv, self.damage * 0.55, radius=12, explosive=True, max_dist=640)\n"
+    "                _nb.color_override = (255, 160, 40)\n                _nb.explosion_radius = 70.0\n                _nb.explosion_damage = self.damage * 0.3\n                _nb.mg_trail = True\n"
+    "                self.world.bullets.append(_nb)\n"
+    "        if _ok and self.next_fire != _nf and self.archetype == 'claude':\n")
+# 총알 사망 훅 (불길 · 초코 장판)
+rep("                if not b.alive and _oa == 'frost' and not getattr(b, 'fr_zone', False):\n",
+    "                if getattr(b, 'mg_trail', False):\n"
+    "                    if b.alive:\n"
+    "                        if self.time >= getattr(b, '_mg_t', 0.0):\n"
+    "                            b._mg_t = self.time + 0.06\n"
+    "                            if sum(1 for _z in self.bs_zones if _z[0] == 'fire') < 70:\n                                self.bs_zones.append(['fire', b.pos.copy(), 30.0, 0.0, self.time + 1.4, _ow])\n"
+    "                    elif not getattr(b, '_mg_end', False):\n"
+    "                        b._mg_end = True\n"
+    "                        self.bs_zones.append(['fire', b.pos.copy(), 62.0, 0.0, self.time + 2.4, _ow])\n"
+    "                        self._bs_burst(b.pos, [(255, 120, 0), (255, 200, 60)], 8, 320, 6, 0.35, int(b.pos.x))\n"
+    "                if getattr(b, 'coco_mine', False) and not b.alive and not getattr(b, '_cz', False):\n"
+    "                    b._cz = True\n"
+    "                    if not getattr(b, '_nopop', False):\n"
+    "                        self.bs_zones.append(['choco', b.pos.copy(), 105.0, 0.0, self.time + 3.5, _ow, self.time])\n"
+    "                        self._bs_burst(b.pos, [(110, 60, 30), (170, 100, 55), (230, 190, 140)], 20, 560, 8, 0.5, int(b.pos.x))\n"
+    "                        self.skill_fx.append([b.pos.copy(), 0.0, 110.0, (120, 70, 35), 0.35])\n"
+    "                        self.trigger_shake(5.0, 0.12)\n"
+    "                if not b.alive and _oa == 'frost' and not getattr(b, 'fr_zone', False):\n")
+rep("            elif kind == 'paint':\n",
+    "            elif kind == 'fire':\n"
+    "                for e in self.players:\n"
+    "                    if e.alive and e.team != ow.team and (e.pos - pos).length() < r + e.radius:\n"
+    "                        e.take_damage(ow.damage * 0.15 * dt, ow)\n"
+    "            elif kind == 'choco':\n"
+    "                _re = r * min(1.0, (now - z[6]) / 0.25)\n"
+    "                for e in self.players:\n"
+    "                    if e.alive and e.team != ow.team and (e.pos - pos).length() < _re + e.radius:\n"
+    "                        _dn = e.vel.normalize() if e.vel.length_squared() > 25 else None\n"
+    "                        if _dn is None:\n"
+    "                            _kk = e.pos - pos\n                            _dn = _kk.normalize() if _kk.length_squared() > 0 else vec2(1, 0)\n"
+    "                        e.knockback_dir = _dn\n                        e.knockback_speed = 330.0\n                        e.knockback_until = now + 0.12\n"
+    "            elif kind == 'spike':\n"
+    "                if z[4] - now <= dt * 1.5:\n"
+    "                    for e in self.players:\n"
+    "                        if e.alive and e.team != ow.team and (e.pos - pos).length() < r + e.radius:\n"
+    "                            e.take_damage(v, ow)\n"
+    "                            e.slow_until = max(getattr(e, 'slow_until', 0.0), now + 1.0)\n"
+    "                    zs.append(['spikefx', pos.copy(), r, 0.0, now + 0.4, ow])\n"
+    "                    self._bs_burst(pos, [(160, 70, 230), (220, 150, 255)], 10, 420, 6, 0.4, int(pos.x))\n"
+    "                    self.trigger_shake(3.0, 0.08)\n"
+    "                    z[4] = 0.0\n"
+    "            elif kind == 'worm':\n"
+    "                _tg = z[6]\n"
+    "                if not _tg.alive:\n                    z[4] = 0.0\n                    continue\n"
+    "                z[1] = _tg.pos.copy()\n"
+    "                if int(now * 30) % 4 == 0:\n                    self._bs_burst(pos, [(110, 80, 50), (150, 110, 70)], 3, 180, 6, 0.3, int(now * 60))\n"
+    "                if z[4] - now <= dt * 1.5:\n"
+    "                    _tg.shield_until = 0.0\n                    _tg.invulnerable_until = 0.0\n"
+    "                    _tg._bs_exec = False\n"
+    "                    _tg.take_damage(max(1.0, _tg.max_hp * 10.0), ow)\n"
+    "                    self.damage_texts.append([pos.copy() + vec2(0, -40), '즉사!', (255, 120, 140), 1.2])\n"
+    "                    self._bs_burst(pos, [(110, 80, 50), (225, 150, 150), (170, 40, 60)], 28, 640, 9, 0.6, int(now * 60))\n"
+    "                    self.trigger_shake(12.0, 0.3)\n"
+    "                    z[4] = 0.0\n"
+    "            elif kind == 'paint':\n")
+# 모거 처형
+rep("                    attacker._bs_juice(self, dmg)\n                except Exception:\n                    pass\n",
+    "                    attacker._bs_juice(self, dmg)\n                except Exception:\n                    pass\n"
+    "            if getattr(attacker, 'archetype', None) == 'mogger' and dmg >= 20 and not getattr(self, '_bs_exec', False) and 0 < self.hp - dmg <= self.max_hp * 0.15:\n"
+    "                self._bs_exec = True\n"
+    "                _w = self.world\n"
+    "                self.frozen_until = max(getattr(self, 'frozen_until', 0.0), _w.time + 0.85)\n"
+    "                _w.bs_zones.append(['worm', self.pos.copy(), 60.0, 0.0, _w.time + 0.8, attacker, self])\n"
+    "                _w.damage_texts.append([self.pos.copy() + vec2(0, -40), '땅지렁이 등장!', (230, 150, 150), 1.0])\n")
+# 마그마 슬라이딩 폭발
+rep("            elif _a == 'sukuna':\n                for _sg in (-0.12, 0.12):\n",
+    "            elif _a == 'magma':\n"
+    "                for e in w.players:\n"
+    "                    if e.alive and e.team != self.team and (e.pos - self.pos).length() < 215 + e.radius:\n"
+    "                        e.take_damage(self.damage * 1.9, self)\n"
+    "                        _k = e.pos - self.pos\n"
+    "                        if _k.length_squared() > 0:\n                            e.knockback_dir = _k.normalize()\n                            e.knockback_speed = 680.0\n                            e.knockback_until = now + 0.35\n"
+    "                w.bs_zones.append(['fire', self.pos.copy(), 120.0, 0.0, now + 3.0, self])\n"
+    "                w._bs_burst(self.pos, [(110, 90, 70), (255, 120, 0), (255, 210, 80)], 32, 780, 9, 0.6, int(now * 60))\n"
+    "                for _k2 in range(3):\n                    w.skill_fx.append([self.pos.copy(), 0.0, 90.0 + 60 * _k2, (255, 110 + 40 * _k2, 20), 0.4 + 0.1 * _k2])\n"
+    "                w.trigger_shake(13.0, 0.3)\n"
+    "                w.damage_texts.append([self.pos.copy() + vec2(0, -50), '파이어볼!', (255, 170, 60), 1.0])\n"
+    "                self.magma_heat = min(100.0, getattr(self, 'magma_heat', 0.0) + 25.0)\n"
+    "            elif _a == 'sukuna':\n                for _sg in (-0.12, 0.12):\n")
+rep("        if _a == 'guardian' and int(now * 60) % 5 == 0:\n",
+    "        if _a == 'magma' and int(now * 60) % 3 == 0:\n"
+    "            w._bs_burst(self.pos - d * 8, (120, 95, 70), 2, 140, 7, 0.3, int(now * 60))\n"
+    "        if _a == 'guardian' and int(now * 60) % 5 == 0:\n")
+# 그리기: 마그마 슬라이딩(암석+불덩이) 오버레이
+rep('        if self.alive and self.archetype == "claude":\n',
+    '        if self.alive and self.archetype == "magma" and getattr(self, "slide_until", 0.0) > self.world.time and not getattr(self, "slide_end_done", True):\n'
+    '            x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)\n'
+    '            _now = self.world.time\n'
+    '            _u = max(0.0, min(1.0, (_now - self.slide_start) / 0.55))\n'
+    '            for k in range(8):\n'
+    '                _an = _now * 14 + k * 0.7854\n'
+    '                _rr = (r + 85) * (1.0 - _u * 0.85) + r * 0.3\n'
+    '                _rx, _ry = x + math.cos(_an) * _rr, y + math.sin(_an) * _rr\n'
+    '                _sz = 7 + int(4 * math.sin(k * 1.7 + _now * 6))\n'
+    '                pygame.draw.polygon(surf, (105, 85, 68), [(_rx - _sz, _ry), (_rx - _sz * 0.3, _ry - _sz), (_rx + _sz, _ry - _sz * 0.4), (_rx + _sz * 0.6, _ry + _sz)])\n'
+    '                pygame.draw.polygon(surf, (255, 120, 20), [(_rx - _sz, _ry), (_rx - _sz * 0.3, _ry - _sz), (_rx + _sz, _ry - _sz * 0.4), (_rx + _sz * 0.6, _ry + _sz)], 1)\n'
+    '            pygame.draw.circle(surf, (255, 90, 10), (x, y), int(r * (0.5 + _u * 0.9)))\n'
+    '            pygame.draw.circle(surf, (255, 220, 90), (x, y), int(r * (0.25 + _u * 0.5)))\n'
+    '        if self.alive and self.archetype == "claude":\n')
+# 장판 · 가시 · 지렁이 그리기
+rep("    def draw_bs_parts(self):\n        ps = getattr(self, 'bs_parts', None)\n        if not ps:\n            return\n", r'''    def _bs_draw_extra(self):
+        now = self.time
+        sc = self.screen
+        for z in getattr(self, 'bs_zones', []):
+            k = z[0]
+            if k == 'fire':
+                p = z[1]
+                rr = int(z[2] * (0.75 + 0.25 * math.sin(now * 22 + p.x * 0.05)))
+                pygame.draw.circle(sc, (255, 110, 20), (int(p.x), int(p.y)), rr, 3)
+                pygame.draw.circle(sc, (255, 200, 60), (int(p.x), int(p.y - 3 * math.sin(now * 17 + p.y))), max(3, int(rr * 0.4)))
+            elif k == 'choco':
+                p = z[1]
+                _re = int(z[2] * min(1.0, (now - z[6]) / 0.25))
+                if _re < 4:
+                    continue
+                _s = pygame.Surface((_re * 2 + 6, _re * 2 + 6), pygame.SRCALPHA)
+                c = (_re + 3, _re + 3)
+                pygame.draw.circle(_s, (85, 45, 22, 190), c, _re)
+                pygame.draw.circle(_s, (150, 95, 50, 230), c, _re, 4)
+                pygame.draw.ellipse(_s, (210, 160, 110, 150), (c[0] - _re * 0.55, c[1] - _re * 0.6, _re * 0.7, _re * 0.35))
+                for j in range(4):
+                    _a = now * 1.5 + j * 1.57
+                    pygame.draw.circle(_s, (190, 130, 80, 200), (int(c[0] + math.cos(_a) * _re * 0.5), int(c[1] + math.sin(_a) * _re * 0.5)), 5, 2)
+                sc.blit(_s, (int(p.x) - _re - 3, int(p.y) - _re - 3))
+            elif k == 'spike':
+                p = z[1]
+                _g = max(0.0, min(1.0, 1.0 - (z[4] - now) / 0.45))
+                pygame.draw.circle(sc, (170, 80, 240), (int(p.x), int(p.y)), int(z[2]), 3)
+                pygame.draw.circle(sc, (210, 140, 255), (int(p.x), int(p.y)), max(3, int(z[2] * _g)), 2)
+            elif k == 'spikefx':
+                p = z[1]
+                _pr = 1.0 - (z[4] - now) / 0.4
+                _h = 90.0 * math.sin(math.pi * max(0.0, min(1.0, _pr)))
+                for j in range(7):
+                    _a = j * 0.8976 + 0.4
+                    bx = p.x + math.cos(_a) * z[2] * 0.6 * (0 if j == 6 else 1)
+                    by = p.y + math.sin(_a) * z[2] * 0.6 * (0 if j == 6 else 1)
+                    hh = _h * (1.0 if j == 6 else 0.75)
+                    pygame.draw.polygon(sc, (150, 60, 220), [(bx - 8, by), (bx + 8, by), (bx, by - hh)])
+                    pygame.draw.polygon(sc, (225, 170, 255), [(bx - 8, by), (bx + 8, by), (bx, by - hh)], 2)
+            elif k == 'worm':
+                p = z[1]
+                _left = z[4] - now
+                _t = 0.8 - _left
+                _sh = math.sin(now * 55) * (3 + 4 * min(1.0, _t / 0.5))
+                pygame.draw.circle(sc, (70, 50, 35), (int(p.x + _sh), int(p.y + 8)), int(46 + 6 * math.sin(now * 20)), 4)
+                pygame.draw.circle(sc, (40, 28, 20), (int(p.x), int(p.y + 8)), 28)
+                if _t > 0.5:
+                    _h = 150.0 * min(1.0, (_t - 0.5) / 0.12)
+                    n = 9
+                    for j in range(n):
+                        yy = p.y + 8 - _h * j / (n - 1)
+                        xx = p.x + math.sin(now * 12 + j * 0.7) * 7
+                        rr = 22 - j * 0.9 if j < n - 1 else 25
+                        pygame.draw.circle(sc, (228, 150, 150) if j % 2 == 0 else (200, 118, 125), (int(xx), int(yy)), int(rr))
+                    hx, hy = p.x + math.sin(now * 12 + 8 * 0.7) * 7, p.y + 8 - _h
+                    pygame.draw.circle(sc, (110, 25, 45), (int(hx), int(hy)), 16)
+                    for j in range(6):
+                        _a = j * 1.0472
+                        pygame.draw.polygon(sc, (255, 255, 255), [(hx + math.cos(_a) * 16, hy + math.sin(_a) * 16), (hx + math.cos(_a + 0.3) * 16, hy + math.sin(_a + 0.3) * 16), (hx + math.cos(_a + 0.15) * 8, hy + math.sin(_a + 0.15) * 8)])
+
+    def draw_bs_parts(self):
+        try:
+            self._bs_draw_extra()
+        except Exception:
+            pass
+        ps = getattr(self, 'bs_parts', None)
+        if not ps:
+            return
+''')
+# 톡식 가시 스포너
+rep("            self._bs_zone_tick(dt)\n            try:\n                self._bs_kc_record()\n",
+    "            self._bs_zone_tick(dt)\n            self._bs_spikes()\n            try:\n                self._bs_kc_record()\n")
+rep("    def _bs_draw_extra(self):\n", r'''    def _bs_spikes(self):
+        now = self.time
+        zs = self.bs_zones
+        for _p in self.players:
+            if _p.alive and _p.archetype == 'corrupted_toxic' and now < getattr(_p, 'corrupted_aura_until', 0.0):
+                for _e in self.players:
+                    if _e.alive and _e.team != _p.team and (_e.pos - _p.pos).length() <= 230 + _e.radius and now >= getattr(_e, '_sp_until', 0.0):
+                        _e._sp_until = now + 0.85
+                        _low = 1.0 + (1.0 - _p.hp / max(1, _p.max_hp)) * 1.2
+                        zs.append(['spike', _e.pos.copy(), 46.0, _p.damage * 0.9 * _low, now + 0.45, _p])
+
+    def _bs_draw_extra(self):
+''')
