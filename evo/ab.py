@@ -12,6 +12,7 @@ _W = {}
 
 def _init():
     import common
+    time.sleep(random.random() * 3)      # 일꾼들이 통계 DB를 동시에 열지 않게
     _W["B"] = common.load_game()
 
 
