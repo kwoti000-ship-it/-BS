@@ -26,7 +26,7 @@ BROKERS = [
     ("test.mosquitto.org", 1883),
 ]
 TOPIC_ROOT = "yjbs1"
-BUILD = 58                  # 새 빌드마다 올림: 빌드 번호가 다르면 같은 방에 못 들어간다 (구버전 차단)
+BUILD = 59                  # 새 빌드마다 올림: 빌드 번호가 다르면 같은 방에 못 들어간다 (구버전 차단)
 HOST_ID = "h00000000"       # 모든 id 는 9글자 고정 (UDP 패킷 헤더/ S 메시지 목록에서 사용)
 TICK_HZ = 60
 KEEP_TICKS = 900           # 입력 기록 보관(15초): 지연이 커도 재전송이 항상 진짜 입력을 담도록
@@ -943,6 +943,8 @@ class Session:
             self.rtt_samples.setdefault(sid, []).append(r)
             h = self.rtt_hist.setdefault(sid, [])
             h.append(r)
+            if len(h) >= 4 and r < 0.4 * sorted(h[-6:])[len(h[-6:]) // 2] and r < 60:
+                del h[:-2]                     # 경로가 릴레이→P2P로 바뀌어 핑이 확 줄면 옛 표본 버림
             if len(h) > 48:
                 del h[0]
         elif kind == b"G":
@@ -1209,23 +1211,23 @@ class Session:
         self.last_adapt = now
         worst = 0.0
         for g in self.guests:
-            h = sorted(self.rtt_hist.get(g, []))
+            h = sorted(self.rtt_hist.get(g, [])[-12:])     # 최근 12개만: 릴레이 시절 옛 핑이 섞여 지연이 안 내려오던 문제
             if len(h) >= 6:
                 _p90 = h[min(len(h) - 1, int(len(h) * 0.9))]
                 worst = max(worst, _p90 + 0.5 * max(0.0, _p90 - h[len(h) // 2]))       # 상위 10% 핑 + 흔들림 여유 → 튐에도 멈춤 없이
         if worst <= 0:
             return
         _pf = [self.my_frame_ms] + [v[1] for v in self.peer_stat.values() if now - v[2] < 3.0]
-        worst += 2.0 * (max(0.0, min(60.0, max(_pf)) - 16.7) + 2.0)   # 60fps 못 내는 기기는 입력이 프레임 단위로 늦게 나감 → 그만큼 여유 (왕복 기준이라 ×2)
+        worst += 2.0 * (max(0.0, min(30.0, max(_pf)) - 16.7) + 2.0)   # 60fps 못 내는 기기는 입력이 프레임 단위로 늦게 나감 → 그만큼 여유 (왕복 기준이라 ×2)
         base = delay_for_rtt(worst)
         tgt = base
         _ps = max([0] + [v[0] for v in self.peer_stat.values() if now - v[2] < 3.0])
         if len([x for x in self.stall_marks if now - x < 4.0]) >= 2 or _ps >= 2:     # 드문 튐 한 번엔 지연을 올리지 않는다
             tgt = max(tgt, min(self.D + 1, base + 3))      # 끊김이 반복돼도 핑 기준 +3틱 이상은 안 키움
-        tgt = max(2, min(60, tgt))
+        tgt = max(2, min(base + 4 if base < 20 else 60, tgt))     # 핑이 낮으면 지연도 낮게 고정 상한
         recent_stall = any(now - x < 6.0 for x in self.stall_marks) or _ps > 0
         up = tgt > self.D and (now - self.last_dchg > 1.0)
-        down = tgt <= self.D - 1 and (now - self.last_dchg > 3.0) and not recent_stall
+        down = tgt <= self.D - 1 and (now - self.last_dchg > 3.0) and (not recent_stall or self.D > tgt + 3)     # 목표보다 4틱 넘게 높으면 멈춤 기록이 있어도 내림 (지연 450ms 고착 방지)
         if up or down:
             self.last_dchg = now
             T = self.tick + 90
@@ -1990,8 +1992,12 @@ def _tier_deco(screen, card, body, _rt, ti, tt, a):
         bx = card.x - 60 + (cw + 120) * sw
         band = pygame.Surface((cw, ch), pygame.SRCALPHA)
         pygame.draw.polygon(band, (255, 255, 255, int(50 + 60 * k)), [(bx - card.x, 0), (bx - card.x + 50, 0), (bx - card.x - 10, ch), (bx - card.x - 60, ch)])
-        mk = pygame.Surface((cw, ch), pygame.SRCALPHA)
-        pygame.draw.polygon(mk, (255, 255, 255, 255), [(px - card.x, py - card.y) for px, py in body])
+        _mkk = ("mk", cw, ch)
+        mk = _MU_CACHE.get(_mkk)
+        if mk is None:
+            mk = pygame.Surface((cw, ch), pygame.SRCALPHA)
+            pygame.draw.polygon(mk, (255, 255, 255, 255), [(px - card.x, py - card.y) for px, py in body])
+            _MU_CACHE[_mkk] = mk
         band.blit(mk, (0, 0), special_flags=pygame.BLEND_RGBA_MIN)
         screen.blit(band, card.topleft)
     # 솟아오르는 불꽃/별가루
@@ -2077,15 +2083,20 @@ def preview_matchup(screen, ti):
         clk.tick(60)
 
 
+_MU_CACHE = {}
+
+
 def draw_matchup(sess, world, screen, t, total):
     """t: 연출 시작 후 초, total: 전체 길이(초)"""
     import rating as _rt
     W, H = screen.get_size()
     out = max(0.0, (t - (total - 0.4)) / 0.4)            # 끝나기 0.4초 전부터 빠져나감
     alpha_bg = min(1.0, t / 0.25) * (1.0 - out)
-    ov = pygame.Surface((W, H), pygame.SRCALPHA)
-    ov.fill((4, 6, 16, int(185 * alpha_bg)))
-    screen.blit(ov, (0, 0))
+    _ck = _MU_CACHE.get("ov")
+    if _ck is None or _ck.get_size() != (W, H):
+        _ck = pygame.Surface((W, H)); _ck.fill((4, 6, 16)); _MU_CACHE["ov"] = _ck          # 매 프레임 새로 만들던 전체화면 투명판 → 한 번만 만들고 투명도만 바꿔 씀
+    _ck.set_alpha(int(185 * alpha_bg))
+    screen.blit(_ck, (0, 0))
     teams = {}
     for p in getattr(world, "players", []):
         teams.setdefault(p.team, []).append(p)
@@ -2139,19 +2150,33 @@ def draw_matchup(sess, world, screen, t, total):
             # 평행사변형 카드
             sk = 22
             body = [(card.x + sk, card.y), (card.right, card.y), (card.right - sk, card.bottom), (card.x, card.bottom)]
-            sh = pygame.Surface((cw + 60, ch + 60), pygame.SRCALPHA)
-            pygame.draw.polygon(sh, (0, 0, 0, 110), [(px - card.x + 36, py - card.y + 38) for px, py in body])
+            _sk = ("sh", cw, ch)
+            sh = _MU_CACHE.get(_sk)
+            if sh is None:
+                sh = pygame.Surface((cw + 60, ch + 60), pygame.SRCALPHA)
+                _b0 = [(card.x + sk, card.y), (card.right, card.y), (card.right - sk, card.bottom), (card.x, card.bottom)]
+                pygame.draw.polygon(sh, (0, 0, 0, 110), [(px - card.x + 36, py - card.y + 38) for px, py in _b0])
+                _MU_CACHE[_sk] = sh
             screen.blit(sh, (card.x - 30, card.y - 30))
-            cs = pygame.Surface((cw, ch), pygame.SRCALPHA)
-            for j in range(ch):
-                fr = j / ch
-                col = tuple(int(c_top[k] * (1 - fr) + c_bot[k] * fr) for k in range(3))
-                pygame.draw.line(cs, col, (0, j), (cw, j))
+            _gk = ("bg", tm, cw, ch)
+            _gb = _MU_CACHE.get(_gk)
+            if _gb is None:                                   # 그라데이션 + 평행사변형 마스크는 매 프레임 같으므로 캐시
+                _gb = pygame.Surface((cw, ch), pygame.SRCALPHA)
+                for j in range(ch):
+                    fr = j / ch
+                    col = tuple(int(c_top[k] * (1 - fr) + c_bot[k] * fr) for k in range(3))
+                    pygame.draw.line(_gb, col, (0, j), (cw, j))
+                _MU_CACHE[_gk] = _gb
+            cs = _gb.copy()
             for q in range(5):                            # 빛줄기 무늬
                 bx = int(((t * 60 + q * 120) % (cw + 200)) - 100)
                 pygame.draw.polygon(cs, (*c_hi, 34), [(bx, 0), (bx + 40, 0), (bx - 30, ch), (bx - 70, ch)])
-            mk = pygame.Surface((cw, ch), pygame.SRCALPHA)
-            pygame.draw.polygon(mk, (255, 255, 255, 255), [(px - card.x, py - card.y) for px, py in body])
+            _mkk = ("mk", cw, ch)
+            mk = _MU_CACHE.get(_mkk)
+            if mk is None:
+                mk = pygame.Surface((cw, ch), pygame.SRCALPHA)
+                pygame.draw.polygon(mk, (255, 255, 255, 255), [(px - card.x, py - card.y) for px, py in body])
+                _MU_CACHE[_mkk] = mk
             cs.blit(mk, (0, 0), special_flags=pygame.BLEND_RGBA_MIN)
             # 초상화
             ps_ = int(ch * 0.92)

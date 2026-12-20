@@ -477,3 +477,14 @@ _pat2 = _re.compile(
 _n_ring2 = len(_pat2.findall(src))
 assert _n_ring2 >= 6, _n_ring2
 src = _pat2.sub(lambda m: "%sbase_surf.blit(_bs_ring(%s, %s), (int(%s) - 2, int(%s) - 2))\n" % (m.group("ind"), m.group("sh"), m.group("a"), m.group("x"), m.group("y")), src)
+
+# ---- 36-9. 판 시작 직후 FPS 가 0 으로 보이던 것: 30프레임을 모을 때까지 갱신 안 해서 → 처음엔 바로, 이후 10프레임마다 갱신 ----
+rep("""        if self.fps_frame_count % 30 == 0:
+            self.fps_display = self.fps_accumulator / 30.0
+            self.fps_accumulator = 0.0
+            self.fps_frame_count = 0""", """        if not self.fps_display and self.fps_frame_count >= 2:
+            self.fps_display = self.fps_accumulator / self.fps_frame_count
+        if self.fps_frame_count % 30 == 0:
+            self.fps_display = self.fps_accumulator / 30.0
+            self.fps_accumulator = 0.0
+            self.fps_frame_count = 0""")

@@ -1,5 +1,5 @@
 {
- "build": 58,
+ "build": 59,
  "url": "https://github.com/kwoti000-ship-it/-BS/raw/refs/heads/main/apk/yujun-stars-BS-latest.apk",
- "notes": "렉 대폭 감소 · 폰 프레임 최적화(고속 확대·이펙트) · 온라인 시간 동기화 · IPv6 직접연결"
+ "notes": "입력 지연 고착 수정(핑 낮은데 450ms 나오던 것) · 시작 3초 끊김/FPS 0 완화"
 }
