@@ -1,0 +1,479 @@
+# -*- coding: utf-8 -*-
+# ================= 36. 인게임 성능 (모바일 프레임) =================
+# apply_patches.py 에서 touch_patch.py 다음에 exec 된다 (rep / src 공유)
+
+# ---- 36-1. 모듈 헬퍼: SDL 내장 스케일러(NEON/SSE)로 카메라 확대 ----
+rep("class World:\n", r'''import time as _bs_time
+try:
+    import pygame.gfxdraw as _GFX
+except Exception:
+    _GFX = None
+
+_SDLZ = {"tried": False, "lib": None, "R": None, "w": {}}
+
+
+def _sdlz_lib():
+    """안드로이드: libSDL2.so 의 SDL_SoftStretchLinear (NEON 쌍선형) 를 ctypes 로 쓴다. 실패하면 None."""
+    if _SDLZ["tried"]:
+        return _SDLZ["lib"]
+    _SDLZ["tried"] = True
+    if os.environ.get("BS_NO_SDLZOOM") == "1":
+        return None
+    try:
+        import ctypes
+        import glob
+        cands = ["libSDL2.so"] if TOUCHUI.ANDROID else []
+        _pd = os.path.dirname(pygame.__file__)
+        cands += glob.glob(os.path.join(_pd, "SDL2.dll"))
+        cands += glob.glob(os.path.join(_pd, "..", "pygame.libs", "libSDL2-2*.so*"))
+        cands += glob.glob(os.path.join(_pd, ".dylibs", "libSDL2*.dylib"))
+        L = None
+        for c in cands:
+            try:
+                L = ctypes.CDLL(c)
+                break
+            except Exception:
+                L = None
+        if L is None:
+            return None
+
+        class _R(ctypes.Structure):
+            _fields_ = [("x", ctypes.c_int), ("y", ctypes.c_int), ("w", ctypes.c_int), ("h", ctypes.c_int)]
+        L.SDL_CreateRGBSurfaceFrom.restype = ctypes.c_void_p
+        L.SDL_CreateRGBSurfaceFrom.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+                                               ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint32]
+        L.SDL_FreeSurface.argtypes = [ctypes.c_void_p]
+        L.SDL_FreeSurface.restype = None
+        for _fn in ("SDL_SoftStretchLinear", "SDL_SoftStretch"):
+            _f = getattr(L, _fn)
+            _f.argtypes = [ctypes.c_void_p, ctypes.POINTER(_R), ctypes.c_void_p, ctypes.POINTER(_R)]
+            _f.restype = ctypes.c_int
+        _SDLZ["R"] = _R
+        _SDLZ["byref"] = ctypes.byref
+        _SDLZ["lib"] = L
+    except Exception:
+        _SDLZ["lib"] = None
+    return _SDLZ["lib"]
+
+
+def _sdlz_wrap(L, s, slot):
+    k = (s._pixels_address, s.get_width(), s.get_height(), s.get_pitch())
+    e = _SDLZ["w"].get(slot)
+    if e is not None and e[2] is s and e[0] == k:
+        return e[1]
+    if e is not None:
+        _SDLZ["w"].pop(slot, None)
+        try:
+            L.SDL_FreeSurface(e[1])
+        except Exception:
+            pass
+    m = s.get_masks()
+    p = L.SDL_CreateRGBSurfaceFrom(k[0], k[1], k[2], 32, k[3], m[0] & 0xFFFFFFFF, m[1] & 0xFFFFFFFF, m[2] & 0xFFFFFFFF, m[3] & 0xFFFFFFFF)
+    if not p:
+        return None
+    _SDLZ["w"][slot] = (k, p, s)
+    return p
+
+
+_DISC = {"m": {}, "px": 0}
+
+
+def _bs_disc(r, cr, cg, cb, a):
+    """반투명 원 스프라이트 캐시 (알파를 미리 구워 둔 SRCALPHA → SIMD 합성 한 번이면 끝). 페이드 중 알파는 12단위로 묶음."""
+    a = max(0, min(255, (int(a) + 6) // 12 * 12))
+    k = (r, cr, cg, cb, a)
+    m = _DISC["m"]
+    s = m.get(k)
+    if s is None:
+        n = (2 * r + 2) * (2 * r + 2)
+        if _DISC["px"] + n > 6000000:          # 약 24MB 넘으면 비움
+            m.clear()
+            _DISC["px"] = 0
+        s = pygame.Surface((2 * r + 2, 2 * r + 2), pygame.SRCALPHA)
+        pygame.draw.circle(s, (cr, cg, cb, a), (r + 1, r + 1), r)
+        m[k] = s
+        _DISC["px"] += n
+    return s
+
+
+def _bs_zoom(src, rect, dst, linear):
+    """src 의 rect 영역을 dst 전체로 확대. SDL 스케일러(쌍선형/최근접) → 실패하면 pygame 최근접."""
+    L = _sdlz_lib()
+    if L is not None and src.get_bitsize() == 32 and dst.get_bitsize() == 32 and src.get_masks() == dst.get_masks():
+        try:
+            ps = _sdlz_wrap(L, src, "src")
+            pd = _sdlz_wrap(L, dst, "dst")
+            if ps and pd:
+                R = _SDLZ["R"]
+                br = _SDLZ["byref"]
+                fn = L.SDL_SoftStretchLinear if linear else L.SDL_SoftStretch
+                if fn(ps, br(R(rect.x, rect.y, rect.w, rect.h)), pd, br(R(0, 0, dst.get_width(), dst.get_height()))) == 0:
+                    return True
+        except Exception:
+            _SDLZ["lib"] = None
+    sub = src.subsurface(rect)
+    if dst.get_size() == sub.get_size():
+        dst.blit(sub, (0, 0))
+    else:
+        try:
+            pygame.transform.scale(sub, dst.get_size(), dst)
+        except Exception:
+            dst.blit(pygame.transform.scale(sub, dst.get_size()), (0, 0))
+    return False
+
+
+class World:
+''')
+
+# ---- 36-2. 카메라 확대: 소프트웨어 smoothscale(ARM 에선 SIMD 없음) 대신 SDL 스케일러 + 화면 흔들림 지원 ----
+rep('''    def _cam_apply(self, target):
+        # world 버퍼(self._cam_buf)의 보이는 부분만 확대해서 실제 화면에 그린다
+        self._cam_buf.set_clip(None)
+        src = self._cam_buf.subsurface(self._cam_rect)
+        dst = self._real_screen
+        import time as _tm
+        _t0 = _tm.perf_counter()
+        if getattr(self, "_zoom_hq", True):
+            big = pygame.transform.smoothscale(src, (WIDTH, HEIGHT))
+            dst.blit(big, (0, 0))
+            _dt = _tm.perf_counter() - _t0
+            self._zoom_avg = getattr(self, "_zoom_avg", _dt) * 0.9 + _dt * 0.1
+            if getattr(self, "_zoom_n", 0) > 40 and self._zoom_avg > 0.018:
+                self._zoom_hq = False             # 기기가 못 버티면 빠른 방식으로
+            self._zoom_n = getattr(self, "_zoom_n", 0) + 1
+        elif dst.get_size() == (WIDTH, HEIGHT):
+            pygame.transform.scale(src, (WIDTH, HEIGHT), dst)
+        else:
+            dst.blit(pygame.transform.scale(src, (WIDTH, HEIGHT)), (0, 0))
+        self.screen = self._real_screen
+''', '''    def _cam_apply(self, target):
+        # world 버퍼(self._cam_buf)의 보이는 부분만 확대해서 실제 화면에 그린다 (SDL 내장 스케일러: NEON 쌍선형)
+        self._cam_buf.set_clip(None)
+        r = self._cam_rect
+        if self.time < self.screen_shake_until and self.screen_shake_mag > 0:
+            _rem = max(0.0, self.screen_shake_until - self.time)
+            _cur = max(1, int(self.screen_shake_mag * min(1.0, _rem / 0.25) / self.CAM_ZOOM))
+            r = r.move(random.randint(-_cur, _cur), random.randint(-_cur, _cur)).clamp(self._cam_buf.get_rect())
+        import time as _tm
+        _t0 = _tm.perf_counter()
+        _hq = getattr(self, "_zoom_hq", True)
+        _sdl = _bs_zoom(self._cam_buf, r, self._real_screen, _hq)
+        _dt = _tm.perf_counter() - _t0
+        self._zoom_avg = getattr(self, "_zoom_avg", _dt) * 0.92 + _dt * 0.08
+        self._zoom_n = getattr(self, "_zoom_n", 0) + 1
+        if _hq and (not _sdl or (self._zoom_n > 50 and getattr(self, "_draw_ema", 0.0) > 0.009 and self._zoom_avg > 0.0012)):
+            self._zoom_hq = False                 # 프레임이 빠듯한 기기면 최근접 확대로 (훨씬 가벼움)
+        self.screen = self._real_screen
+''')
+
+# ---- 36-3. 카메라 모드에선 쓰지도 않는 전체화면 버퍼를 매 프레임 지우지 않는다 ----
+rep('''    def draw(self):
+        # 내부 버퍼를 먼저 클리어 (흔들림 오프셋으로 인한 미노출 영역 잔상 방지)
+        _direct = TOUCHUI.ANDROID and not (self.time < self.screen_shake_until)
+''', '''    def draw(self):
+        # 내부 버퍼를 먼저 클리어 (흔들림 오프셋으로 인한 미노출 영역 잔상 방지)
+        _camT0 = self._cam_target() if TOUCHUI.ANDROID else None
+        _direct = TOUCHUI.ANDROID and (_camT0 is not None or not (self.time < self.screen_shake_until))
+''')
+rep("        _camT = self._cam_target() if TOUCHUI.ANDROID else None\n", "        _camT = _camT0\n")
+
+# ---- 36-4. 스킬 이펙트 / 장판: 임시 투명 서피스(지우기+그리기+합성 3단계) 대신 화면에 바로 반투명 원 + 화면 밖이면 생략 ----
+rep('''    def draw_skill_fx(self):
+        for fx in self.skill_fx[-26:]:''', '''    def draw_skill_fx(self):
+        if _GFX is not None:
+            return self._draw_skill_fx_fast()
+        for fx in self.skill_fx[-26:]:''')
+rep('''    def draw_hazards(self):
+        for h in self.hazards:''', '''    def _draw_skill_fx_fast(self):
+        scr = self.screen
+        cl = scr.get_clip()
+        L0, T0, R0, B0 = cl.left, cl.top, cl.right, cl.bottom
+        t4 = self.time * 4.0
+        _fc, _ac = _GFX.filled_circle, _GFX.aacircle
+        for fx in self.skill_fx[-26:]:
+            pos, radius, max_r, color, life = fx
+            if radius <= 0:
+                continue
+            if len(color) == 4:
+                rgb = (color[0], color[1], color[2])
+                ca = int(max(0, min(255, color[3])))
+            else:
+                rgb = color
+                ca = 255
+            alpha = int(220 * max(0.0, min(1.0, life)))
+            if alpha <= 0:
+                continue
+            r = int(radius)
+            x, y = int(pos.x), int(pos.y)
+            if x + r + 4 < L0 or x - r - 4 > R0 or y + r + 4 < T0 or y - r - 4 > B0:
+                continue
+            a_fill = int(max(0, min(255, (ca * 0.35 + alpha * 0.65) * 0.35)))
+            a_edge = int(max(0, min(255, (ca * 0.5 + alpha * 0.5))))
+            a_orb = int(max(0, min(255, (ca * 0.3 + alpha * 0.7) * 0.6)))
+            cr, cg, cb = rgb[0], rgb[1], rgb[2]
+            if a_fill > 0 and r > 0:
+                _fc(scr, x, y, r, (cr, cg, cb, a_fill))
+            _ac(scr, x, y, r, (cr, cg, cb, a_edge))
+            if r > 2:
+                _ac(scr, x, y, r - 1, (cr, cg, cb, a_edge))
+            _ac(scr, x, y, max(4, int(r * 0.55)), (255, 255, 255, int(alpha * 0.4)))
+            for i in range(4):
+                ang = t4 + i * 1.5707963
+                _fc(scr, x + int(math.cos(ang) * r), y + int(math.sin(ang) * r), 3, (cr, cg, cb, a_orb))
+
+    def draw_hazards(self):
+        if _GFX is not None:
+            scr = self.screen
+            cl = scr.get_clip()
+            for h in self.hazards:
+                pos, radius, value, team, remaining, color, kind = h[:7]
+                alpha = int(120 * max(0.0, min(1.0, remaining)))
+                if alpha <= 0:
+                    continue
+                r = int(radius)
+                x, y = int(pos.x), int(pos.y)
+                if x + r + 3 < cl.left or x - r - 3 > cl.right or y + r + 3 < cl.top or y - r - 3 > cl.bottom:
+                    continue
+                if r > 0:
+                    if r >= 40:
+                        scr.blit(_bs_disc(r, color[0], color[1], color[2], alpha), (x - r - 1, y - r - 1))
+                    else:
+                        _GFX.filled_circle(scr, x, y, r, (color[0], color[1], color[2], alpha))
+                pygame.draw.circle(scr, (80, 180, 255) if team == 0 else (255, 80, 120), (x, y), r, 2)
+                if kind == 3:
+                    for p in self.players:
+                        if not p.alive or p.team == team:
+                            continue
+                        if (p.pos - pos).length() > radius:
+                            continue
+                        pygame.draw.line(scr, (255, 220, 220), (x, y), (int(p.pos.x), int(p.pos.y)), 3)
+            return
+        for h in self.hazards:''')
+
+# ---- 36-5. 이클립스 어둠 / 초코 장판: 매 프레임 전체화면 투명 서피스 생성 제거 ----
+rep('''        if getattr(self, 'boss_hunt', False):
+            _f = self.get_font(22, True)
+            _t = _f.render('보스 사냥 · 막타를 치면 +34점 · 100점이면 승리', True, (255, 220, 160))
+            sc.blit(_t, (sc.get_width() // 2 - _t.get_width() // 2, 100))
+        _hu = getattr(self, 'human', None)
+        if _hu is not None and _hu.alive:
+            _dk = now < getattr(self, 'ec_dark_until', 0.0) and getattr(self, 'ec_dark_owner', None) is not _hu
+            _bl = now < getattr(_hu, 'ec_blind_until', 0.0)
+            if _dk or _bl:
+                _ov = pygame.Surface(sc.get_size(), pygame.SRCALPHA)
+                _ov.fill((6, 4, 20, 150 if _dk and not _bl else 215))
+                pygame.draw.circle(_ov, (0, 0, 0, 0), (int(_hu.pos.x), int(_hu.pos.y)), 190 if _dk and not _bl else 110)
+                sc.blit(_ov, (0, 0))
+''', '''        _hu = None
+        try:
+            _hu = self._find_me() if getattr(self, '_cam_on', False) else None
+        except Exception:
+            _hu = None
+        if _hu is None:
+            _hu = getattr(self, 'human', None)
+        if _hu is not None and _hu.alive:
+            _dk = now < getattr(self, 'ec_dark_until', 0.0) and getattr(self, 'ec_dark_owner', None) is not _hu
+            _bl = now < getattr(_hu, 'ec_blind_until', 0.0)
+            if _dk or _bl:
+                _al, _rad = (150, 190) if (_dk and not _bl) else (215, 110)
+                self._bs_dark(sc, int(_hu.pos.x), int(_hu.pos.y), _rad, _al)
+''')
+rep('''                _s = pygame.Surface((_re * 2 + 6, _re * 2 + 6), pygame.SRCALPHA)
+                c = (_re + 3, _re + 3)
+                pygame.draw.circle(_s, (85, 45, 22, 190), c, _re)''', '''                _ck = getattr(self, '_choco_cache', None)
+                if _ck is None:
+                    _ck = self._choco_cache = {}
+                _s = _ck.get(_re)
+                if _s is None:
+                    if len(_ck) > 40:
+                        _ck.clear()
+                    _s = _ck[_re] = pygame.Surface((_re * 2 + 6, _re * 2 + 6), pygame.SRCALPHA)
+                else:
+                    _s.fill((0, 0, 0, 0))
+                c = (_re + 3, _re + 3)
+                pygame.draw.circle(_s, (85, 45, 22, 190), c, _re)''')
+rep("    def draw_bs_parts(self):\n", '''    def _bs_dark(self, sc, px, py, rad, al):
+        """화면 전체를 어둡게 + (px,py) 둘레 rad 만 보이게. 전체화면 투명 서피스 없이: 곱하기 채우기 4장 + 작은 구멍 스프라이트."""
+        k = max(0, min(255, 255 - al))
+        cache = self.__dict__.setdefault('_dark_cache', {})
+        hole = cache.get((rad, al))
+        if hole is None:
+            hole = pygame.Surface((rad * 2, rad * 2), pygame.SRCALPHA)
+            hole.fill((0, 0, 0, al))
+            pygame.draw.circle(hole, (0, 0, 0, 0), (rad, rad), rad)
+            cache[(rad, al)] = hole
+        W, H = sc.get_size()
+        x0, y0, x1, y1 = px - rad, py - rad, px + rad, py + rad
+        mul = (k, k, k)
+        if y0 > 0:
+            sc.fill(mul, (0, 0, W, y0), special_flags=pygame.BLEND_MULT)
+        if y1 < H:
+            sc.fill(mul, (0, y1, W, H - y1), special_flags=pygame.BLEND_MULT)
+        if x0 > 0:
+            sc.fill(mul, (0, max(0, y0), x0, min(H, y1) - max(0, y0)), special_flags=pygame.BLEND_MULT)
+        if x1 < W:
+            sc.fill(mul, (x1, max(0, y0), W - x1, min(H, y1) - max(0, y0)), special_flags=pygame.BLEND_MULT)
+        sc.blit(hole, (x0, y0))
+
+    def draw_bs_parts(self):
+''')
+# 보스 사냥 안내는 화면 고정 HUD 로 (카메라 확대 안에 그려져 잘리던 문제) + 글자 캐시
+rep("    def draw_hud(self):\n        teams = ", '''    def draw_hud(self):
+        if getattr(self, 'boss_hunt', False):
+            _bt = self.__dict__.get('_boss_hint')
+            if _bt is None:
+                _bt = self._boss_hint = self.get_font(22, True).render('보스 사냥 · 막타를 치면 +34점 · 100점이면 승리', True, (255, 220, 160))
+            self.screen.blit(_bt, (WIDTH // 2 - _bt.get_width() // 2, 100))
+        teams = ''')
+
+# ---- 36-6. 그리기 시간 측정 (확대 품질 자동 조절용) ----
+rep("_BOSS_NEXT = False\nMODE_NAMES_KR = {\n", '''def _bs_timed_draw(self):
+    _t0 = _bs_time.perf_counter()
+    try:
+        return _World_draw_raw(self)
+    finally:
+        _d = _bs_time.perf_counter() - _t0
+        self._draw_ema = getattr(self, "_draw_ema", _d) * 0.93 + _d * 0.07
+
+
+_World_draw_raw = World.draw
+World.draw = _bs_timed_draw
+_BOSS_NEXT = False
+MODE_NAMES_KR = {
+''')
+
+# ---- 36-7. 대미지 숫자 외곽선: 반지름 안 모든 점(최대 수백 번 합성) 대신 원 둘레 24점 ----
+rep('''def fit_text_to_width(font, text, max_width):
+    if font.size(text)[0] <= max_width:''', '''_OL_OFFS = {}
+
+
+def _ol_offsets(th):
+    o = _OL_OFFS.get(th)
+    if o is None:
+        if th <= 2:
+            o = [(dx, dy) for dx in range(-th, th + 1) for dy in range(-th, th + 1) if dx * dx + dy * dy <= th * th + 1 and (dx or dy)]
+        else:
+            s = set()
+            for rr, n in ((th, 16), (th * 0.55, 8)):
+                for i in range(n):
+                    a = i * 6.2831853 / n
+                    s.add((int(round(rr * math.cos(a))), int(round(rr * math.sin(a)))))
+            s.discard((0, 0))
+            o = sorted(s)
+        _OL_OFFS[th] = o
+    return o
+
+
+_FIT_MEMO = {}
+
+
+def fit_text_to_width(font, text, max_width):
+    k = (font, text, int(max_width))
+    r = _FIT_MEMO.get(k)
+    if r is None:
+        if len(_FIT_MEMO) > 2000:
+            _FIT_MEMO.clear()
+        r = _FIT_MEMO[k] = _fit_text_to_width_raw(font, text, max_width)
+    return r
+
+
+def _fit_text_to_width_raw(font, text, max_width):
+    if font.size(text)[0] <= max_width:''')
+rep('''                for dx in range(-th, th + 1):
+                    for dy in range(-th, th + 1):
+                        if dx * dx + dy * dy <= th * th + 1 and (dx or dy):
+                            srf.blit(ink, (th + 3 + dx, th + 3 + dy))''', '''                for dx, dy in _ol_offsets(th):
+                    srf.blit(ink, (th + 3 + dx, th + 3 + dy))''')
+rep('''                    for dx in range(-th, th + 1):
+                        for dy in range(-th, th + 1):
+                            if dx * dx + dy * dy <= th * th + 1 and (dx or dy):
+                                srf.blit(ink, (ox + dx, oy + dy))''', '''                    for dx, dy in _ol_offsets(th):
+                        srf.blit(ink, (ox + dx, oy + dy))''')
+
+# ---- 36-8. 판 도중 GC 멈춤 줄이기: 판 시작 때 기존 객체를 얼려(gc.freeze) 수집 대상에서 빼고, 판이 끝나면 풀어 준다 ----
+rep("""            running = True
+            back_to_menu = False
+            TOUCHUI.in_match = True
+            while running:
+                if online_sess is not None:""", """            running = True
+            back_to_menu = False
+            TOUCHUI.in_match = True
+            try:
+                import gc as _gc
+                _gc.collect()
+                _gc.freeze()
+            except Exception:
+                pass
+            while running:
+                if online_sess is not None:""")
+rep("""                pygame.display.flip()
+            
+            TOUCHUI.in_match = False
+""", """                pygame.display.flip()
+            
+            TOUCHUI.in_match = False
+            try:
+                import gc as _gc
+                _gc.unfreeze()
+            except Exception:
+                pass
+""")
+rep("""        except Exception as game_exc:
+            import traceback
+            tb_str = traceback.format_exc()
+""", """        except Exception as game_exc:
+            import traceback
+            tb_str = traceback.format_exc()
+            try:
+                import gc as _gc
+                _gc.unfreeze()
+            except Exception:
+                pass
+""")
+
+# ---- 36-9. 캐릭터 체력 숫자·이름의 검은 테두리: 매 프레임 복사+20번 합성 → 미리 합성해 둔 테두리 한 장 ----
+import re as _re
+_pat = _re.compile(
+    r"(?P<ind>[ ]+)(?P<cp>\w+) = (?P<sh>\w+)\.copy\(\); (?P=cp)\.set_alpha\((?P<a>\d+)\)\n"
+    r"(?P=ind)for ox in \(-2,-1,0,1,2\):\n"
+    r"(?P=ind)    for oy in \(-2,-1,0,1,2\):\n"
+    r"(?P=ind)        if ox==0 and oy==0: continue\n"
+    r"(?P=ind)        if abs\(ox\)\+abs\(oy\) > 3: continue\n"
+    r"(?P=ind)        base_surf\.blit\((?P=cp), \(int\((?P<x>\w+)\+ox\), int\((?P<y>\w+)\+oy\)\)\)\n")
+_n_ring = len(_pat.findall(src))
+assert _n_ring >= 8, _n_ring
+src = _pat.sub(lambda m: "%sbase_surf.blit(_bs_ring(%s, %s), (int(%s) - 2, int(%s) - 2))\n" % (m.group("ind"), m.group("sh"), m.group("a"), m.group("x"), m.group("y")), src)
+rep("def _bs_zoom(src, rect, dst, linear):", '''_RING = {}
+
+
+def _bs_ring(sh, a):
+    """그림자 글자(sh)를 둘레 20칸에 깔아 만든 테두리 한 장 (캐시: 원본 서피스가 같으면 재사용)."""
+    k = (id(sh), a)
+    e = _RING.get(k)
+    if e is not None and e[0] is sh:
+        return e[1]
+    if len(_RING) > 700:
+        _RING.clear()
+    w, h = sh.get_size()
+    out = pygame.Surface((w + 4, h + 4), pygame.SRCALPHA)
+    cp = sh.copy()
+    cp.set_alpha(a)
+    for ox in (-2, -1, 0, 1, 2):
+        for oy in (-2, -1, 0, 1, 2):
+            if (ox or oy) and abs(ox) + abs(oy) <= 3:
+                out.blit(cp, (2 + ox, 2 + oy))
+    _RING[k] = (sh, out)
+    return out
+
+
+def _bs_zoom(src, rect, dst, linear):''')
+_pat2 = _re.compile(
+    r"(?P<ind>[ ]+)(?P<cp>\w+) = (?P<sh>\w+)\.copy\(\)(?:; |\n(?P=ind))(?P=cp)\.set_alpha\((?P<a>\w+)\)\n"
+    r"(?P=ind)for ox in \(-2, ?-1, ?0, ?1, ?2\):\n"
+    r"(?P=ind)    for oy in \(-2, ?-1, ?0, ?1, ?2\):\n"
+    r"(?P=ind)        if ox ?== ?0 and oy ?== ?0:(?: continue\n|\n(?P=ind)            continue\n)"
+    r"(?P=ind)        if abs\(ox\) ?\+ ?abs\(oy\) > 3:(?: continue\n|\n(?P=ind)            continue\n)"
+    r"(?P=ind)        base_surf\.blit\((?P=cp), \(int\((?P<x>\w+) ?\+ ?ox\), int\((?P<y>\w+) ?\+ ?oy\)\)\)\n")
+_n_ring2 = len(_pat2.findall(src))
+assert _n_ring2 >= 6, _n_ring2
+src = _pat2.sub(lambda m: "%sbase_surf.blit(_bs_ring(%s, %s), (int(%s) - 2, int(%s) - 2))\n" % (m.group("ind"), m.group("sh"), m.group("a"), m.group("x"), m.group("y")), src)

@@ -26,7 +26,7 @@ BROKERS = [
     ("test.mosquitto.org", 1883),
 ]
 TOPIC_ROOT = "yjbs1"
-BUILD = 57                  # 새 빌드마다 올림: 빌드 번호가 다르면 같은 방에 못 들어간다 (구버전 차단)
+BUILD = 58                  # 새 빌드마다 올림: 빌드 번호가 다르면 같은 방에 못 들어간다 (구버전 차단)
 HOST_ID = "h00000000"       # 모든 id 는 9글자 고정 (UDP 패킷 헤더/ S 메시지 목록에서 사용)
 TICK_HZ = 60
 KEEP_TICKS = 900           # 입력 기록 보관(15초): 지연이 커도 재전송이 항상 진짜 입력을 담도록
@@ -207,6 +207,23 @@ class MqttTransport:
         except Exception:
             return
         self.usock = s
+        self.usock6 = None
+        if os.environ.get("BS_NO_V6") != "1":
+            try:                                    # IPv6: 통신사 망(LTE/5G)은 대부분 IPv6 라 NAT 없이 바로 직접연결되는 경우가 많다
+                s6 = socket.socket(socket.AF_INET6, socket.SOCK_DGRAM)
+                try:
+                    s6.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 1)
+                except Exception:
+                    pass
+                s6.bind(("::", 0))
+                try:
+                    s6.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 1 << 20)
+                    s6.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 1 << 20)
+                except Exception:
+                    pass
+                self.usock6 = s6
+            except Exception:
+                self.usock6 = None
         self.p2p_on = True
         try:
             sys.setswitchinterval(0.0005)
@@ -214,6 +231,8 @@ class MqttTransport:
             pass
         threading.Thread(target=self._p2p_setup, daemon=True).start()
         threading.Thread(target=self._udp_rx, daemon=True).start()
+        if self.usock6 is not None:
+            threading.Thread(target=self._udp_rx, args=(6,), daemon=True).start()
         threading.Thread(target=self._udp_punch, daemon=True).start()
 
     def _local_ip(self):
@@ -227,12 +246,30 @@ class MqttTransport:
         except Exception:
             return None
 
+    def _local_ip6(self):
+        import socket
+        try:
+            t = socket.socket(socket.AF_INET6, socket.SOCK_DGRAM)
+            t.connect(("2001:4860:4860::8888", 80))
+            ip = t.getsockname()[0].split("%")[0]
+            t.close()
+            h = ip.lower()
+            if h[:1] in ("2", "3") and ":" in h:          # 전역 유니캐스트(2000::/3)만
+                return ip
+        except Exception:
+            pass
+        return None
+
     def _p2p_setup(self):
         import json
         import socket
         port = self.usock.getsockname()[1]
         lip = self._local_ip()
         self.my_cands = [[lip, port]] if lip else []
+        if getattr(self, "usock6", None) is not None:
+            ip6 = self._local_ip6()
+            if ip6:
+                self.my_cands.append([ip6, self.usock6.getsockname()[1]])
         self._stun_res = None
         self._stun_evt = threading.Event()
         threading.Thread(target=self._stun_job, daemon=True).start()
@@ -305,18 +342,22 @@ class MqttTransport:
                 i += 4 + ((l + 3) & ~3)
         return False
 
-    def _udp_rx(self):
+    def _udp_rx(self, fam=4):
         idb = self.my_id.encode()
-        while not self._stop and self.usock is not None:
+        while not self._stop:
+            sk = self.usock if fam == 4 else getattr(self, "usock6", None)
+            if sk is None:
+                return
             try:
-                data, addr = self.usock.recvfrom(2048)
+                data, addr = sk.recvfrom(2048)
             except Exception:
                 if self._stop:
                     return
                 time.sleep(0.01)
                 continue
             if data[:1] != b"Y":
-                self._parse_stun(data)
+                if fam == 4:
+                    self._parse_stun(data)
                 continue
             if len(data) < 1 + 9 + 1:
                 continue
@@ -325,18 +366,22 @@ class MqttTransport:
                 continue
             pl = data[10:]
             p = self.peers.setdefault(sid, {"cands": [], "addr": None, "last": 0.0})
-            p["addr"] = addr
-            p["last"] = time.time()
+            if fam == 4:
+                p["addr"] = addr
+                p["last"] = time.time()
+            else:
+                p["addr6"] = addr
+                p["last6"] = time.time()
             kind = pl[:1]
             if kind == b"K":                      # 펀칭 패킷: 답장
                 try:
-                    self.usock.sendto(b"Y" + idb + b"K", addr)
+                    sk.sendto(b"Y" + idb + b"K", addr)
                 except Exception:
                     pass
                 continue
             if kind == b"P":                      # 핑: 즉시 답장
                 try:
-                    self.usock.sendto(b"Y" + idb + b"O" + pl[1:], addr)
+                    sk.sendto(b"Y" + idb + b"O" + pl[1:], addr)
                 except Exception:
                     pass
                 continue
@@ -348,9 +393,27 @@ class MqttTransport:
             now = time.time()
             for sid, p in list(self.peers.items()):
                 fresh = p["addr"] is not None and now - p["last"] < 2.0
+                s6 = getattr(self, "usock6", None)
+                fresh6 = p.get("addr6") is not None and now - p.get("last6", 0.0) < 2.0
+                if s6 is not None:
+                    if not fresh6:
+                        for c in p["cands"]:
+                            if ":" in str(c[0]):
+                                try:
+                                    s6.sendto(b"Y" + idb + b"K", (c[0], int(c[1])))
+                                except Exception:
+                                    pass
+                    elif now - p.get("ka6", 0) > 0.4:
+                        p["ka6"] = now
+                        try:
+                            s6.sendto(b"Y" + idb + b"K", p["addr6"])
+                        except Exception:
+                            pass
                 if not fresh:
-                    pub = [c for c in p["cands"] if not str(c[0]).startswith(("10.", "192.168.", "172."))]
+                    pub = [c for c in p["cands"] if ":" not in str(c[0]) and not str(c[0]).startswith(("10.", "192.168.", "172."))]
                     for c in p["cands"]:
+                        if ":" in str(c[0]):
+                            continue
                         try:
                             self.usock.sendto(b"Y" + idb + b"K", (c[0], int(c[1])))
                         except Exception:
@@ -387,22 +450,34 @@ class MqttTransport:
         if not self.peers:
             return False
         now = time.time()
-        return all(p["addr"] is not None and now - p["last"] < 2.0 for p in self.peers.values())
+        return all((p["addr"] is not None and now - p["last"] < 2.0) or (p.get("addr6") is not None and now - p.get("last6", 0.0) < 2.0) for p in self.peers.values())
 
     def path_name(self):
-        return "직접(P2P)" if self.p2p_on and self.p2p_all_ready() else "릴레이"
+        if not (self.p2p_on and self.p2p_all_ready()):
+            return "릴레이"
+        now = time.time()
+        if all(not (p["addr"] is not None and now - p["last"] < 2.0) for p in self.peers.values()):
+            return "직접(P2P·v6)"
+        return "직접(P2P)"
 
     def send(self, payload, reliable=False):
         if self.p2p_on and self.usock is not None and self.peers:
             now = time.time()
             all_fresh = True
             idb = self.my_id.encode()
+            s6 = getattr(self, "usock6", None)
             for sid, p in list(self.peers.items()):
-                if p["addr"] is not None and now - p["last"] < 0.3:
+                f4 = p["addr"] is not None and now - p["last"] < 0.3
+                f6 = s6 is not None and p.get("addr6") is not None and now - p.get("last6", 0.0) < 0.3
+                if f4 or f6:
+                    pk = b"Y" + idb + payload
                     try:
-                        self.usock.sendto(b"Y" + idb + payload, p["addr"])
-                        if not reliable:
-                            self.usock.sendto(b"Y" + idb + payload, p["addr"])     # 같은 패킷을 한 번 더 (무작위 유실 대비)
+                        if f4:
+                            self.usock.sendto(pk, p["addr"])
+                        if f6:
+                            s6.sendto(pk, p["addr6"])
+                        if not reliable and not (f4 and f6):               # 경로가 하나뿐이면 같은 패킷을 한 번 더 (무작위 유실 대비)
+                            (self.usock if f4 else s6).sendto(pk, p["addr"] if f4 else p["addr6"])
                     except Exception:
                         pass
                 else:
@@ -433,6 +508,12 @@ class MqttTransport:
         if u is not None:
             try:
                 u.close()
+            except Exception:
+                pass
+        u6, self.usock6 = getattr(self, "usock6", None), None
+        if u6 is not None:
+            try:
+                u6.close()
             except Exception:
                 pass
         c, self.client = self.client, None
@@ -499,7 +580,7 @@ def make_loopback_pair(latency=0.0, loss=0.0):
 def delay_for_rtt(rtt_ms):
     """왕복 지연(ms) -> 입력 지연(틱). 편도 지연 + 여유."""
     import math
-    return max(2, min(80, int(math.ceil((rtt_ms / 2.0 + 1.0) / (1000.0 / TICK_HZ)))))
+    return max(2, min(80, int(math.ceil((rtt_ms / 2.0 + 4.0) / (1000.0 / TICK_HZ)))))
 
 
 class Session:
@@ -571,6 +652,11 @@ class Session:
         self.pendD = None          # (적용 틱, 새 D)
         self.rtt_hist = {}         # sid -> 최근 핑 표본
         self.stall_marks = []
+        self.peer_stat = {}        # sid -> (최근 6초 멈춤 수, 프레임 ms, 받은 시각)
+        self.my_frame_ms = 16.7
+        self.last_gstat = 0.0
+        self.stall_frames = 0
+        self.stall_time = 0.0
         self.last_dchg = 0.0
         self.last_adapt = 0.0
 
@@ -670,6 +756,8 @@ class Session:
         self.sim_rng = None
         self.rs_buf, self.rs_pending, self.rs_want = {}, None, []
         self.snap_hist, self.host_snaps = {}, {}
+        self.peer_stat = {}
+        self.stall_frames, self.stall_time = 0, 0.0
         self._cmp_done = set()
         self._bad = 0
         self.closed_reason = None
@@ -857,6 +945,9 @@ class Session:
             h.append(r)
             if len(h) > 48:
                 del h[0]
+        elif kind == b"G":
+            if len(body) >= 4 and body[0] == (self.epoch & 255):
+                self.peer_stat[sid] = (body[1], float(body[2]), time.time(), body[3])
         elif kind == b"X" and not self.host:
             self.closed_reason = "방장이 추방했어요"
         elif kind == b"D" and not self.host:
@@ -890,6 +981,7 @@ class Session:
         if self.started:
             return
         self.started = True
+        self.last_dchg = time.time()          # 시작 직후엔 지연을 바로 줄이지 않음
         for t in range(self.D):
             self.local[t] = 0
             for p in range(self.n):
@@ -960,8 +1052,12 @@ class Session:
                         worst = 0.0
                         for g in self.guests:
                             sm = sorted(self.rtt_samples.get(g, [120.0]))
-                            worst = max(worst, sm[int(len(sm) * 0.75)] if sm else 120.0)
-                        self.D = delay_for_rtt(worst)
+                            if sm:
+                                _p9 = sm[min(len(sm) - 1, int(len(sm) * 0.9))]
+                                worst = max(worst, _p9 + 0.5 * max(0.0, _p9 - sm[len(sm) // 2]))
+                            else:
+                                worst = max(worst, 120.0)
+                        self.D = delay_for_rtt(worst) + 1          # 시작은 1틱 넉넉하게 → 첫 몇 초 끊김 방지 (멈춤 없으면 곧 다시 줄어듦)
                         self.ready = True
                 elif now - self.last_ctrl > 0.5:
                     self.last_ctrl = now
@@ -1064,6 +1160,19 @@ class Session:
         self.desync_at = None if len(self.rs_times) < 6 else self.desync_at
         return True
 
+    def input_margin(self, cap=40):
+        t0 = self.tick
+        m = cap
+        for p in range(self.n):
+            if p == self.pid:
+                continue
+            rem = self.remote.get(p, {})
+            k = 0
+            while k < m and (t0 + k) in rem:
+                k += 1
+            m = k
+        return m
+
     def can_step(self):
         t = self.tick
         if t not in self.local:
@@ -1090,10 +1199,11 @@ class Session:
     def adapt(self, stalled_now):
         """(방장) 진행 중에도 핑 변동을 보고 입력 지연 D 를 조절한다. 양쪽이 같은 틱에 같이 바꾼다."""
         now = time.time()
-        if stalled_now and self.stall_since is not None and now - self.stall_since > 0.15:
-            if not self.stall_marks or now - self.stall_marks[-1] > 0.8:
+        if stalled_now and not getattr(self, "_was_stalled", False):      # 멈춤이 새로 시작될 때마다 (짧은 것도) 기록
+            if not self.stall_marks or now - self.stall_marks[-1] > 0.25:
                 self.stall_marks.append(now)
-        self.stall_marks = [x for x in self.stall_marks if now - x < 6.0]
+        self._was_stalled = stalled_now
+        self.stall_marks = [x for x in self.stall_marks if now - x < 8.0]
         if not self.host or not self.started or self.pendD is not None or now - self.last_adapt < 0.3:
             return
         self.last_adapt = now
@@ -1101,17 +1211,21 @@ class Session:
         for g in self.guests:
             h = sorted(self.rtt_hist.get(g, []))
             if len(h) >= 6:
-                worst = max(worst, h[min(len(h) - 1, int(len(h) * 0.8))] + 0.35 * max(0.0, h[min(len(h) - 1, int(len(h) * 0.8))] - h[len(h) // 2]))       # 상위 10% 핑 + 흔들림 여유 → 튐에도 멈춤 없이
+                _p90 = h[min(len(h) - 1, int(len(h) * 0.9))]
+                worst = max(worst, _p90 + 0.5 * max(0.0, _p90 - h[len(h) // 2]))       # 상위 10% 핑 + 흔들림 여유 → 튐에도 멈춤 없이
         if worst <= 0:
             return
+        _pf = [self.my_frame_ms] + [v[1] for v in self.peer_stat.values() if now - v[2] < 3.0]
+        worst += 2.0 * (max(0.0, min(60.0, max(_pf)) - 16.7) + 2.0)   # 60fps 못 내는 기기는 입력이 프레임 단위로 늦게 나감 → 그만큼 여유 (왕복 기준이라 ×2)
         base = delay_for_rtt(worst)
         tgt = base
-        if len(self.stall_marks) >= 3:      # 드문 튐 한두 번엔 지연을 올리지 않는다
-            tgt = max(tgt, min(self.D + 1, base + 3))      # 끊김이 반복돼도 핑 기준 +7틱(약 120ms) 이상은 안 키움
+        _ps = max([0] + [v[0] for v in self.peer_stat.values() if now - v[2] < 3.0])
+        if len([x for x in self.stall_marks if now - x < 4.0]) >= 2 or _ps >= 2:     # 드문 튐 한 번엔 지연을 올리지 않는다
+            tgt = max(tgt, min(self.D + 1, base + 3))      # 끊김이 반복돼도 핑 기준 +3틱 이상은 안 키움
         tgt = max(2, min(60, tgt))
-        recent_stall = any(now - x < 2.5 for x in self.stall_marks)
-        up = tgt > self.D and (now - self.last_dchg > 1.2)
-        down = tgt <= self.D - 1 and (now - self.last_dchg > 1.0) and not recent_stall
+        recent_stall = any(now - x < 6.0 for x in self.stall_marks) or _ps > 0
+        up = tgt > self.D and (now - self.last_dchg > 1.0)
+        down = tgt <= self.D - 1 and (now - self.last_dchg > 3.0) and not recent_stall
         if up or down:
             self.last_dchg = now
             T = self.tick + 90
@@ -1303,10 +1417,16 @@ class _RSUnpickler(_pickle.Unpickler):
         return super().find_class(module, name)
 
 
-def _rs_filter(world, d, skip, bad):
+def _rs_filter(world, d, skip, bad, good=None):
     out = {}
     for k, v in d.items():
-        if not isinstance(k, str) or k in bad or any(x in k.lower() for x in skip):
+        if not isinstance(k, str) or k in bad:
+            continue
+        if good is not None and k in good:
+            out[k] = v
+            continue
+        if any(x in k.lower() for x in skip):
+            bad.add(k)
             continue
         try:
             pk = _RSPickler(_io.BytesIO(), world)
@@ -1318,17 +1438,37 @@ def _rs_filter(world, d, skip, bad):
             bad.add(k)
             continue
         out[k] = v
+        if good is not None:
+            good.add(k)
     return out
 
 
+_RS_GOOD = {"w": set(), "p": set()}
+
+
 def rs_pack(world, extra, bad_w, bad_p):
-    wd = _rs_filter(world, world.__dict__, _RS_SKIP_W, bad_w)
-    pds = []
-    for p in world.players:
-        pds.append(_rs_filter(world, p.__dict__, _RS_SKIP_P, bad_p))
-    bio = _io.BytesIO()
-    _RSPickler(bio, world).dump({"w": wd, "p": pds, "x": extra})
-    return zlib.compress(bio.getvalue(), 1)
+    for fast in (True, False):
+        gw = _RS_GOOD["w"] if fast else None
+        gp = _RS_GOOD["p"] if fast else None
+        if not fast:
+            _RS_GOOD["w"].clear()
+            _RS_GOOD["p"].clear()
+        wd = _rs_filter(world, world.__dict__, _RS_SKIP_W, bad_w, gw)
+        pds = []
+        for p in world.players:
+            pds.append(_rs_filter(world, p.__dict__, _RS_SKIP_P, bad_p, gp))
+        bio = _io.BytesIO()
+        pk = _RSPickler(bio, world)
+        try:
+            pk.dump({"w": wd, "p": pds, "x": extra})
+        except Exception:
+            if fast:
+                continue
+            raise
+        if pk.hit_x and fast:
+            continue
+        return zlib.compress(bio.getvalue(), 1)
+    raise RuntimeError("pack")
 
 
 def rs_unpack(world, blob):
@@ -1440,7 +1580,21 @@ def run_frame(sess, world, screen, font, clock):
         sess.last_t = now
     elapsed = min(0.25, now - sess.last_t)
     sess.last_t = now
-    sess.acc += elapsed * TICK_HZ
+    sess.pump()
+    # 시간 맞추기(GGPO 방식): 내가 상대보다 앞서 있으면(내 입력 버퍼가 상대 것보다 얇으면) 살짝만 늦춰서
+    # 상대가 따라오게 한다 → 버퍼가 바닥나 '딱' 멈추는 대신 부드럽게 맞춰짐. 실제 시간보다 빨라지진 않음.
+    _spd = 1.0
+    if sess.started:
+        _mg = sess.input_margin()
+        _me = getattr(sess, "my_margin", None)
+        sess.my_margin = float(_mg) if _me is None else _me * 0.88 + _mg * 0.12
+        _tn = time.time()
+        _rm = [v[3] / 4.0 for v in sess.peer_stat.values() if _tn - v[2] < 1.2 and len(v) > 3]
+        if _rm:
+            _adv = (max(_rm) - sess.my_margin) / 2.0
+            if _adv > 0.7:
+                _spd = 1.0 - min(0.10, 0.035 * (_adv - 0.45))
+    sess.acc += elapsed * TICK_HZ * _spd
 
     if getattr(world, "cam_control", None) is None:
         world.cam_control = _pctl(sess.pid)
@@ -1478,6 +1632,10 @@ def run_frame(sess, world, screen, font, clock):
     if t_now >= sess.next_ping:
         sess.next_ping = t_now + 0.06
         sess._tx(b"P", struct.pack("<d", t_now))
+    if t_now - sess.last_gstat > 0.25 and sess.started:
+        sess.last_gstat = t_now
+        _st = len([x for x in sess.stall_marks if t_now - x < 6.0])
+        sess._tx(b"G", bytes([sess.epoch & 255, min(255, _st), int(max(0, min(255, sess.my_frame_ms))), int(max(0, min(250, 4.0 * (getattr(sess, "my_margin", 0) or 0))))]))
     if sess.closed_reason:
         _fr = _forfeit(sess, world, False) if sess.closed_reason == "상대가 방을 나갔어요" else None
         sess.close(notify=False)
@@ -1545,7 +1703,9 @@ def run_frame(sess, world, screen, font, clock):
                     sess.result = {"skip": True}
     sess.adapt(stalled)
     if stalled:
-        sess.acc = min(sess.acc, 3.0)
+        sess.acc = min(sess.acc, 1.5)
+        sess.stall_frames += 1
+        sess.stall_time += elapsed
         if t_now - sess.last_resend > 0.05 and sess.sent_upto >= 0:
             sess.last_resend = t_now
             sess.send_inputs(sess.sent_upto, min(250, 2 * sess.D + 24))
@@ -1562,11 +1722,22 @@ def run_frame(sess, world, screen, font, clock):
     # 뒤처졌으면(틱이 밀림) 이번 프레임 그리기는 건너뛰어 따라잡는다 (단, 0.12초 넘게 안 그리진 않음)
     if sess.acc >= 2.0 and (time.time() - sess.last_draw) < 0.12:
         return "run"
+    _since = time.time() - sess.last_draw
+    if steps == 0 and world.state != "match_over" and _since < (0.05 if stalled else 0.1):
+        _w = (1.0 - sess.acc) / (TICK_HZ * max(0.5, _spd)) if not stalled else 0.002
+        time.sleep(max(0.0, min(0.004, _w - 0.0005)))
+        return "run"
+    _fs = time.perf_counter()
     sess.last_draw = time.time()
     # 그리기 (그리기에서 쓰는 random 이 시뮬레이션 난수열을 건드리지 않게 보존)
     st = random.getstate()
     screen.fill((0, 0, 0))
     _PIN_IN_NET[0] = True
+    _dn = time.perf_counter()
+    _di = _dn - getattr(sess, "_last_dn", _dn - 1.0 / 60)
+    sess._last_dn = _dn
+    sess.render_fps = getattr(sess, "render_fps", 60.0) * 0.9 + (1.0 / max(1e-3, _di)) * 0.1
+    world.fps = min(240.0, sess.render_fps)          # 화면 FPS 표시용 (시뮬은 step_world 에서 매번 60 으로 되돌림)
     world.draw()
     _PIN_IN_NET[0] = False
     random.setstate(st)
@@ -1610,6 +1781,8 @@ def run_frame(sess, world, screen, font, clock):
             pass
     pygame.display.flip()
     clock.tick(0)                 # 프레임 제한 없음
+    _fd = (time.perf_counter() - now) * 1000.0         # 이번 프레임 전체(시뮬+그리기+화면 전송)
+    sess.my_frame_ms = sess.my_frame_ms * 0.9 + min(80.0, _fd) * 0.1
     return "run"
 
 
@@ -2080,7 +2253,26 @@ def _face(c, P, k, base, rim, edge=(40, 24, 10)):
     pygame.draw.ellipse(c, _lerpc(base, (255, 255, 255), 0.55), pygame.Rect(*P(-27, -37), int(28 * k), int(12 * k)))
 
 
+_PIC = {}
+
+
 def draw_pin_icon(surf, i, cx, cy, s, t=None):
+    """핀 아이콘 (그림 결과를 1/15초 단위로 캐시 → 매 프레임 벡터 그리기·회전·축소를 안 함)."""
+    if t is None:
+        t = time.time()
+    q = int(t * 15)
+    k = (i, int(s), q)
+    out = _PIC.get(k)
+    if out is None:
+        if len(_PIC) > 160:
+            _PIC.clear()
+        out = _draw_pin_icon_raw(None, i, 0, 0, s, q / 15.0)
+        _PIC[k] = out
+    if out is not None:
+        surf.blit(out, out.get_rect(center=(cx, cy)))
+
+
+def _draw_pin_icon_raw(surf, i, cx, cy, s, t=None):
     """4배 아니라 2배 확대해서 그린 뒤 줄여 계단 현상 없이 부드럽게. t = 애니메이션 시간(초)"""
     if t is None:
         t = time.time()
@@ -2208,6 +2400,8 @@ def draw_pin_icon(surf, i, cx, cy, s, t=None):
     if abs(ang) > 0.01 or abs(sc - 1.0) > 0.001:
         c = pygame.transform.rotozoom(c, ang, sc)
     out = pygame.transform.smoothscale(c, (max(1, int(c.get_width() / 2)), max(1, int(c.get_height() / 2))))
+    if surf is None:
+        return out
     surf.blit(out, out.get_rect(center=(cx, cy)))
 
 
