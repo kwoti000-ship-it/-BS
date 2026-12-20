@@ -1,0 +1,6 @@
+version: v70
+BUILD: 70
+date: 2026-12-21
+base: v69
+apk: yujun-stars-BS-v70.apk (20997188 bytes, md5 cc1a13136ceb)
+pc: yujun_stars_BS_v70.py
