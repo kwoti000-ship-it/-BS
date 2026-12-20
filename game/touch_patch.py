@@ -2605,3 +2605,521 @@ rep("            self.score.get(attacker.team, 0)\n            self.score[attack
 # 10) 모바일 3팀 난전: 라인업 패널을 왼쪽 위에 세로로 (조작 버튼 안 가림)
 rep("                elif not self.is_3p:\n                    x = 20 if team == 0 else WIDTH - _pw - 20\n                    y = HEIGHT - 70\n",
     "                elif TOUCHUI.ANDROID and self.is_3p:\n                    x = 12\n                    y = 66 + team * (_ph + 6)\n                elif not self.is_3p:\n                    x = 20 if team == 0 else WIDTH - _pw - 20\n                    y = HEIGHT - 70\n")
+
+
+# ================= 34. 슬래셔 (상처 누적 · 갈고리 사슬 · 그림자 걸음 · 불사 살인마) =================
+rep('    "eclipse",\n]\nBRAWLER_SKILL_NAMES', '    "eclipse",\n    "slasher",\n]\nBRAWLER_SKILL_NAMES')
+rep('    "eclipse": {"Q": "일식", "E": "달그림자", "DASH": "월보"},', '    "eclipse": {"Q": "일식", "E": "달그림자", "DASH": "월보"},\n    "slasher": {"Q": "갈고리 사슬", "E": "그림자 걸음", "DASH": "도살 질주"},')
+rep('    "eclipse": "이클립스",\n', '    "eclipse": "이클립스",\n    "slasher": "슬래셔",\n')
+rep('    "eclipse": "assassin",\n', '    "eclipse": "assassin",\n    "slasher": "assassin",\n', count=2)
+rep('    "eclipse": (1400, 130, 0.5, 520, 215),', '    "eclipse": (1400, 130, 0.5, 520, 215),\n    "slasher": (2000, 140, 0.5, 190, 210),')
+rep('        elif self.archetype == "eclipse":\n            self.max_hp = 1400\n',
+    '        elif self.archetype == "slasher":\n            self.max_hp = 2000\n            self.speed = 210\n            self.damage = 140\n            self.fire_rate = 0.5\n            self.range = 190\n            self.bullet_speed = 800\n'
+    '        elif self.archetype == "eclipse":\n            self.max_hp = 1400\n')
+rep('        if self.archetype == "eclipse":\n            self.skill_q = Skill(11.0)',
+    '        if self.archetype == "slasher":\n            self.skill_q = Skill(8.0)\n            self.skill_q.mode = "q"\n            self.skill_e = Skill(9.0)\n            self.skill_e.mode = "e"\n            self.skill = self.skill_q\n'
+    '        if self.archetype == "eclipse":\n            self.skill_q = Skill(11.0)')
+# 스킬
+rep("        if a == 'eclipse':\n            if not self.can_use(t):\n",
+    "        if a == 'slasher':\n"
+    "            if not self.can_use(t):\n                return\n"
+    "            self.ready_at = t + self.cooldown\n"
+    "            d = aim_dir.normalize() if aim_dir.length_squared() > 0 else (getattr(user, '_aim_d', None) or vec2(1, 0))\n"
+    "            if mode == 'q':\n"
+    "                _tg, _bs = None, -9.0\n"
+    "                for e in w.players:\n"
+    "                    if not e.alive or e.team == user.team:\n                        continue\n"
+    "                    rel = e.pos - user.pos\n                    L = rel.length()\n"
+    "                    if L > 560.0 or L < 1:\n                        continue\n"
+    "                    dt_ = rel.normalize().dot(d)\n"
+    "                    if dt_ < 0.8:\n                        continue\n"
+    "                    sc = dt_ * 2.0 - L / 560.0\n"
+    "                    if sc > _bs:\n                        _tg, _bs = e, sc\n"
+    "                if _tg is None:\n"
+    "                    self.ready_at = t + self.cooldown * 0.35\n"
+    "                    user._sl_chain = (w.time, user.pos + d * 520.0, None)\n"
+    "                    w.damage_texts.append([user.pos.copy() + vec2(0, -34), '허공...', (200, 120, 120), 0.6])\n"
+    "                else:\n"
+    "                    _pd = user.pos - _tg.pos\n                    _pd = _pd.normalize() if _pd.length_squared() > 0 else d * -1\n"
+    "                    _tg.knockback_dir = _pd\n                    _tg.knockback_speed = 1700.0\n                    _tg.knockback_until = w.time + 0.26\n"
+    "                    _tg.take_damage(user.damage * 0.8, user)\n"
+    "                    _tg.frozen_until = max(getattr(_tg, 'frozen_until', 0.0), w.time + 0.45)\n"
+    "                    user._sl_wound(_tg, 2)\n"
+    "                    user.next_fire = 0.0\n                    user.sl_n = 2\n                    user.sl_t = w.time\n"
+    "                    user._sl_chain = (w.time, _tg.pos.copy(), _tg)\n"
+    "                    w.damage_texts.append([_tg.pos.copy() + vec2(0, -34), '이리 와', (255, 110, 110), 0.9])\n"
+    "                    w.trigger_shake(6, 0.2)\n"
+    "            elif w.time < getattr(user, 'sl_ambush_until', 0.0) and getattr(user, 'sl_e_phase', 0) == 1:\n"
+    "                self.ready_at = t + self.cooldown\n                user.sl_e_phase = 0\n"
+    "                _sd = getattr(user, 'sl_mdir', None)\n"
+    "                if _sd is None or _sd.length_squared() < 0.01 or not getattr(user, 'is_human', False) or getattr(user, 'net_ai', False):\n                    _sd = d\n"
+    "                user.sl_n = 2\n                user.sl_t = w.time\n"
+    "                user.bs_inv_until = max(getattr(user, 'bs_inv_until', 0.0), w.time + 0.25)\n"
+    "                user._sl_swing(t, _sd)\n"
+    "                user.knockback_dir = _sd\n                user.knockback_speed = 1500.0\n                user.knockback_until = w.time + 0.15\n"
+    "                w.damage_texts.append([user.pos.copy() + vec2(0, -40), '기습!', (255, 70, 80), 0.9])\n"
+    "            else:\n"
+    "                self.ready_at = t + 0.7\n                user.sl_e_phase = 1\n"
+    "                user.bs_stealth_until = w.time + 2.4\n                user.sl_ambush_until = w.time + 2.4\n"
+    "                for k in range(2):\n                    w.skill_fx.append([user.pos.copy(), 0.0, 90.0 + k * 60, (60, 20, 30), 0.6])\n"
+    "                w.damage_texts.append([user.pos.copy() + vec2(0, -40), '...', (150, 150, 160), 0.9])\n"
+    "            return\n"
+    "        if a == 'eclipse':\n            if not self.can_use(t):\n")
+# 메서드
+rep("    def fire_unused(self):\n        pass\n\n", r'''    def _sl_wound(self, e, n):
+        w = self.world
+        now = w.time
+        c0 = getattr(e, 'sl_wd', 0)
+        c = min(5, c0 + n)
+        e.sl_wd = c
+        e.sl_wd_t = now
+        e.sl_wd_by = self
+        e.sl_bleed_at = max(getattr(e, 'sl_bleed_at', 0.0), now + 0.5)
+        if c >= 5:
+            e.sl_wd = 0
+            e.sl_prey_until = now + 6.0
+            e.take_damage(self.damage * 1.2, self)
+            for k in range(3):
+                w.skill_fx.append([e.pos.copy(), 0.0, 60.0 + k * 40, (220, 30, 40), 0.4 + k * 0.1])
+            w.damage_texts.append([e.pos.copy() + vec2(0, -44), '사냥 개시!', (255, 70, 80), 1.1])
+            if hasattr(w, 'trigger_shake'):
+                w.trigger_shake(8, 0.25)
+        else:
+            w.damage_texts.append([e.pos.copy() + vec2(0, -30 - 6 * c), '상처 %d' % c, (255, 120, 120), 0.6])
+
+    def _sl_swing(self, t, aim_dir):
+        w = self.world
+        now = w.time
+        d = aim_dir.normalize()
+        _md = getattr(self, 'sl_mdir', None)
+        if _md is not None and _md.length_squared() > 0.01 and getattr(self, 'is_human', False) and not getattr(self, 'net_ai', False):
+            d = _md
+        if now - getattr(self, 'sl_t', -9.0) > 1.5:
+            self.sl_n = 0
+        n = getattr(self, 'sl_n', 0) % 3
+        self.sl_t = now
+        self._aim_d = d
+        self._sl_fx = (now, d, n)
+        amb = now < getattr(self, 'sl_ambush_until', 0.0)
+        if n == 2:
+            reach, cosv, mul, lunge, wd = 235.0, 0.7, 1.7, 820.0, 2
+            self.next_fire = t + 0.7
+        else:
+            reach, cosv, mul, lunge, wd = 190.0, 0.3, 1.0, 520.0, 1
+            self.next_fire = t + 0.5
+        if amb:
+            mul *= 2.2
+            wd += 2
+            self.sl_ambush_until = 0.0
+            self.bs_stealth_until = 0.0
+        self.knockback_dir = d
+        self.knockback_speed = lunge
+        self.knockback_until = now + 0.12
+        reach += lunge * 0.06
+        for e in w.players:
+            if not e.alive or e.team == self.team:
+                continue
+            rel = e.pos - self.pos
+            L = rel.length()
+            if L < reach + e.radius and (L < e.radius + 40 or rel.normalize().dot(d) > cosv):
+                st = getattr(e, 'sl_wd', 0)
+                m = mul * (1.2 if now < getattr(e, 'sl_prey_until', 0.0) else 1.0)
+                if e.hp <= e.max_hp * 0.22 and (st >= 3 or now < getattr(e, 'sl_prey_until', 0.0)):
+                    e.take_damage(e.max_hp * 10.0, self)
+                    if not e.alive:
+                        self.skill_q.ready_at = now
+                        self.skill_e.ready_at = min(self.skill_e.ready_at, now + 2.0)
+                        self.hp = min(self.max_hp, self.hp + self.max_hp * 0.12)
+                        for k in range(3):
+                            w.skill_fx.append([e.pos.copy(), 0.0, 70.0 + k * 45, (230, 20, 30), 0.45 + k * 0.1])
+                        w.damage_texts.append([e.pos.copy() + vec2(0, -46), '처형!', (255, 40, 50), 1.2])
+                        if hasattr(w, 'trigger_shake'):
+                            w.trigger_shake(10, 0.3)
+                        continue
+                e.take_damage(self.damage * m, self)
+                self.hp = min(self.max_hp, self.hp + 14.0 * st)
+                self._sl_wound(e, wd)
+                w.skill_fx.append([e.pos.copy(), 0.0, 44.0 + n * 18, (230, 70, 80), 0.25])
+                if n == 2:
+                    e.knockback_dir = d
+                    e.knockback_speed = 650.0
+                    e.knockback_until = now + 0.16
+        if n == 2:
+            w.damage_texts.append([self.pos.copy() + vec2(0, -40), '쪼개기', (255, 90, 100), 0.7])
+        self.sl_n = (n + 1) % 3
+
+    def _sl_tick(self, dt):
+        w = self.world
+        now = w.time
+        prey = False
+        for e in w.players:
+            if not e.alive or e.team == self.team:
+                continue
+            if now < getattr(e, 'sl_prey_until', 0.0) and getattr(e, 'sl_wd_by', None) is self:
+                prey = True
+                if int(now * 4) != int((now - dt) * 4):
+                    w.skill_fx.append([e.pos.copy(), 0.0, e.radius + 22, (255, 40, 50), 0.22])
+            c = getattr(e, 'sl_wd', 0)
+            if c and getattr(e, 'sl_wd_by', None) is self:
+                if now - getattr(e, 'sl_wd_t', 0.0) > 6.0:
+                    e.sl_wd = 0
+                    continue
+                if now >= getattr(e, 'sl_bleed_at', 0.0):
+                    e.sl_bleed_at = now + 0.5
+                    e.take_damage(self.damage * 0.03 * c, self)
+                    w.skill_fx.append([e.pos.copy(), 0.0, 14.0 + c * 5, (190, 20, 30), 0.3])
+        if self.vel.length_squared() > 900 and now >= getattr(self, 'knockback_until', 0.0) and now >= getattr(self, 'slide_until', 0.0):
+            self.sl_mdir = self.vel.normalize()
+        if getattr(self, 'sl_e_phase', 0) == 1 and now >= getattr(self, 'sl_ambush_until', 0.0):
+            self.sl_e_phase = 0
+            self.skill_e.ready_at = max(self.skill_e.ready_at, now + self.skill_e.cooldown * 0.6)
+        m = 1.0
+        if now < getattr(self, 'sl_ambush_until', 0.0):
+            m *= 1.3
+        if prey:
+            m *= 1.2
+        if now < getattr(self, 'sl_rage_until', 0.0):
+            m *= 1.25
+        self.speed = 210.0 * m
+
+    def fire_unused(self):
+        pass
+
+''')
+rep("        elif self.archetype == 'eclipse':\n            self.speed = 215",
+    "        elif self.archetype == 'slasher':\n            self._sl_tick(dt)\n        elif self.archetype == 'eclipse':\n            self.speed = 215")
+rep("        if _ok and self.next_fire != _nf and self.archetype == 'eclipse':\n",
+    "        if _ok and self.next_fire != _nf and self.archetype == 'slasher':\n"
+    "            for _b in self.world.bullets[_nb0:]:\n                _b.alive = False\n"
+    "            self._sl_swing(t, aim_dir)\n"
+    "        if _ok and self.next_fire != _nf and self.archetype == 'eclipse':\n")
+rep("        if self.hp <= 0:\n            # 샌즈: 마지막 회피",
+    "        if self.hp <= 0:\n"
+    "            if self.archetype == 'ragdoller' and not getattr(self, 'rg_faked', False):\n"
+    "                self.rg_faked = True\n                self.hp = self.max_hp * 0.3\n                self.alive = True\n"
+    "                self.bs_inv_until = max(getattr(self, 'bs_inv_until', 0.0), self.world.time + 1.7)\n"
+    "                self.rg_spin_until = self.world.time + 1.6\n                self.rg_boom_at = self.world.time + 1.6\n"
+    "                self.world.damage_texts.append([self.pos.copy() + vec2(0, -40), '...죽은 척', (230, 220, 210), 1.6])\n"
+    "                return 0.0\n"
+    "            if self.archetype == 'slasher' and not getattr(self, 'sl_revived', False):\n"
+    "                self.sl_revived = True\n"
+    "                self.hp = self.max_hp * 0.4\n"
+    "                self.alive = True\n"
+    "                self.bs_inv_until = max(getattr(self, 'bs_inv_until', 0.0), self.world.time + 1.2)\n"
+    "                self.sl_rage_until = self.world.time + 5.0\n"
+    "                for _e in self.world.players:\n"
+    "                    if _e.alive and _e.team != self.team:\n"
+    "                        self._sl_wound(_e, 3)\n"
+    "                self.world.damage_texts.append([self.pos.copy() + vec2(0, -40), '아직 안 끝났어...', (255, 60, 70), 1.8])\n"
+    "                for _k in range(3):\n                    self.world.skill_fx.append([self.pos.copy(), 0.0, 100.0 + _k * 70, (200, 20, 30), 0.6])\n"
+    "                return 0.0\n"
+    "            # 샌즈: 마지막 회피")
+rep('        if self.alive and self.archetype == "eclipse":\n',
+    '        if self.alive and self.archetype == "slasher":\n'
+    '            x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)\n'
+    '            _now = self.world.time\n'
+    '            a = getattr(self, "_aim_d", None) or (self.vel.normalize() if self.vel.length_squared() > 1 else vec2(1, 0))\n'
+    '            pp = vec2(-a.y, a.x)\n'
+    '            pygame.draw.circle(surf, (26, 24, 30), (x, y), r)\n'
+    '            pygame.draw.circle(surf, (110, 20, 28), (x, y), r, 3)\n'
+    '            pygame.draw.circle(surf, (226, 226, 214), (x, y - 1), int(r * 0.62))\n'
+    '            for sx in (-1, 1):\n'
+    '                pygame.draw.circle(surf, (14, 12, 16), (x + sx * int(r * 0.24), y - int(r * 0.1)), max(2, int(r * 0.12)))\n'
+    '            for k in range(3):\n'
+    '                pygame.draw.line(surf, (190, 20, 30), (x - int(r * 0.4) + k * int(r * 0.2), y - int(r * 0.55)), (x - int(r * 0.2) + k * int(r * 0.2), y + int(r * 0.3)), 2)\n'
+    '            _bx, _by = x + a.x * (r + 18), y + a.y * (r + 18)\n'
+    '            pygame.draw.line(surf, (90, 60, 40), (x + a.x * r * 0.3, y + a.y * r * 0.3), (_bx, _by), 6)\n'
+    '            _bl = [(_bx - pp.x * 7, _by - pp.y * 7), (_bx + pp.x * 7, _by + pp.y * 7), (_bx + a.x * 46 + pp.x * 14, _by + a.y * 46 + pp.y * 14), (_bx + a.x * 46 - pp.x * 7, _by + a.y * 46 - pp.y * 7)]\n'
+    '            pygame.draw.polygon(surf, (190, 196, 204), _bl)\n'
+    '            pygame.draw.polygon(surf, (120, 10, 20), _bl, 2)\n'
+    '            _fx = getattr(self, "_sl_fx", None)\n'
+    '            if _fx and _now - _fx[0] < 0.2:\n'
+    '                _p = min(1.0, (_now - _fx[0]) / 0.14)\n'
+    '                _b0 = math.atan2(_fx[1].y, _fx[1].x)\n'
+    '                _a0, _a1 = (_b0 - 1.2, _b0 + 1.2) if _fx[2] != 1 else (_b0 + 1.2, _b0 - 1.2)\n'
+    '                _R = r + (95 if _fx[2] == 2 else 70)\n'
+    '                _pts = [(x + math.cos(_a0 + (_a1 - _a0) * _p * i / 10) * _R, y + math.sin(_a0 + (_a1 - _a0) * _p * i / 10) * _R) for i in range(11)]\n'
+    '                pygame.draw.lines(surf, (240, 60, 70), False, _pts, 9 if _fx[2] == 2 else 6)\n'
+    '            _ch = getattr(self, "_sl_chain", None)\n'
+    '            if _ch and _now - _ch[0] < 0.35:\n'
+    '                _tp = _ch[2].pos if _ch[2] is not None and _ch[2].alive else _ch[1]\n'
+    '                pygame.draw.line(surf, (150, 150, 160), (x, y), (int(_tp.x), int(_tp.y)), 4)\n'
+    '                for k in range(1, 8):\n'
+    '                    pygame.draw.circle(surf, (210, 210, 220), (int(x + (_tp.x - x) * k / 8), int(y + (_tp.y - y) * k / 8)), 4)\n'
+    '            if _now < getattr(self, "sl_rage_until", 0.0):\n'
+    '                pygame.draw.circle(surf, (230, 30, 40), (x, y), r + 10 + int(3 * math.sin(_now * 20)), 3)\n'
+    '        if self.alive and self.archetype == "eclipse":\n')
+
+
+# ---- 슬래셔 추가: 도살 질주(대시) · 은신 중 자동 평타 금지 · 적 시점 완전 은신 ----
+_n_t = src.count("'sukuna', 'magma')")
+assert _n_t == 4, _n_t
+src = src.replace("'sukuna', 'magma')", "'sukuna', 'magma', 'slasher')")
+rep("        if _a == 'guardian' and int(now * 60) % 5 == 0:\n",
+    "        if _a == 'slasher':\n"
+    "            for e in w.players:\n"
+    "                if e.alive and e.team != self.team and id(e) not in self.slide_hit and (e.pos - self.pos).length() < self.radius + e.radius + 34:\n"
+    "                    self.slide_hit.add(id(e))\n"
+    "                    e.take_damage(self.damage * 0.7, self)\n"
+    "                    e.slow_until = max(getattr(e, 'slow_until', 0.0), now + 1.5)\n"
+    "                    self._sl_wound(e, 1)\n"
+    "                    w.skill_fx.append([e.pos.copy(), 0.0, 50.0, (230, 40, 50), 0.3])\n"
+    "        if _a == 'guardian' and int(now * 60) % 5 == 0:\n")
+rep("class World:\n",
+    "def _bs_view_team(world):\n"
+    "    cc = getattr(world, 'cam_control', None)\n"
+    "    if cc is not None:\n"
+    "        for p in world.players:\n"
+    "            if getattr(p, 'control', None) == cc and getattr(p, 'is_human', False):\n"
+    "                return p.team\n"
+    "    h = getattr(world, 'human', None)\n"
+    "    return getattr(h, 'team', 0)\n\n\nclass World:\n")
+rep("    def draw(self, surf):\n        if self.alive and (self.world.time < getattr(self, \"bs_stealth_until\", 0.0) or (self.archetype == \"hitman\"",
+    "    def draw(self, surf):\n"
+    "        if self.alive and self.archetype == 'slasher' and self.world.time < getattr(self, 'bs_stealth_until', 0.0) and _bs_view_team(self.world) != self.team:\n"
+    "            return\n"
+    "        if self.alive and (self.world.time < getattr(self, \"bs_stealth_until\", 0.0) or (self.archetype == \"hitman\"")
+
+# 방어: 첫 프레임에 아방가르드 Q 를 쓰면 bs_zones 가 아직 없어 터지던 문제
+rep("            if a == 'avantgarde' and mode == 'q':\n                _ps = [z for z in w.bs_zones",
+    "            if not hasattr(w, 'bs_zones'):\n                w.bs_zones = []\n            if a == 'avantgarde' and mode == 'q':\n                _ps = [z for z in w.bs_zones")
+
+
+# ================= 35. 래그돌러 (날려 보내고 · 벽에 쾅 · 볼링 연쇄) =================
+rep('    "slasher",\n]\nBRAWLER_SKILL_NAMES', '    "slasher",\n    "ragdoller",\n]\nBRAWLER_SKILL_NAMES')
+rep('    "slasher": {"Q": "갈고리 사슬", "E": "그림자 걸음", "DASH": "도살 질주"},', '    "slasher": {"Q": "갈고리 사슬", "E": "그림자 걸음", "DASH": "도살 질주"},\n    "ragdoller": {"Q": "인간 포탄", "E": "인형 지뢰", "DASH": "털썩 구르기"},')
+rep('    "slasher": "슬래셔",\n', '    "slasher": "슬래셔",\n    "ragdoller": "래그돌러",\n')
+rep('    "slasher": "assassin",\n', '    "slasher": "assassin",\n    "ragdoller": "fighter",\n', count=2)
+rep('    "slasher": (2000, 140, 0.5, 190, 210),', '    "slasher": (2000, 140, 0.5, 190, 210),\n    "ragdoller": (2400, 220, 0.5, 420, 215),')
+rep('        elif self.archetype == "slasher":\n            self.max_hp = 2000\n',
+    '        elif self.archetype == "ragdoller":\n            self.max_hp = 2400\n            self.speed = 215\n            self.damage = 220\n            self.fire_rate = 0.5\n            self.range = 420\n            self.bullet_speed = 900\n'
+    '        elif self.archetype == "slasher":\n            self.max_hp = 2000\n')
+rep('        if self.archetype == "slasher":\n            self.skill_q = Skill(8.0)',
+    '        if self.archetype == "ragdoller":\n            self.skill_q = Skill(9.0)\n            self.skill_q.mode = "q"\n            self.skill_e = Skill(7.0)\n            self.skill_e.mode = "e"\n            self.skill = self.skill_q\n'
+    '        if self.archetype == "slasher":\n            self.skill_q = Skill(8.0)')
+rep("        if a == 'slasher':\n            if not self.can_use(t):\n",
+    "        if a == 'ragdoller':\n"
+    "            if not self.can_use(t):\n                return\n"
+    "            self.ready_at = t + self.cooldown\n"
+    "            d = aim_dir.normalize() if aim_dir.length_squared() > 0 else (getattr(user, '_aim_d', None) or vec2(1, 0))\n"
+    "            user._aim_d = d\n"
+    "            if mode == 'q':\n"
+    "                user.rg_q_until = w.time + 1.15\n                user.rg_q_dir = d\n                user.rg_q_bounces = 0\n                user.rg_q_last = user.pos.copy()\n                user.rg_q_t0 = w.time\n                user.rg_q_hit = set()\n"
+    "                user.bs_inv_until = max(getattr(user, 'bs_inv_until', 0.0), w.time + 1.2)\n"
+    "                user.rg_spin_until = w.time + 1.15\n"
+    "                w.skill_fx.append([user.pos.copy(), 0.0, 60.0, (240, 200, 170), 0.3])\n"
+    "                w.damage_texts.append([user.pos.copy() + vec2(0, -40), '인간 포탄!', (255, 220, 190), 0.9])\n"
+    "            else:\n"
+    "                _dl = getattr(user, 'rg_dolls', None)\n"
+    "                if _dl is None:\n                    _dl = user.rg_dolls = []\n"
+    "                while len(_dl) >= 3:\n                    _dl.pop(0)\n"
+    "                _pp = user.pos + d * 170.0\n"
+    "                if w.grid.blocked(int(_pp.x // TILE), int(_pp.y // TILE)):\n                    _pp = user.pos.copy()\n"
+    "                _dl.append([_pp, w.time])\n"
+    "                self.ready_at = t + (self.cooldown if len(_dl) >= 3 else 1.6)\n"
+    "                w.skill_fx.append([_pp.copy(), 0.0, 40.0, (255, 210, 170), 0.3])\n"
+    "                w.damage_texts.append([_pp.copy() + vec2(0, -30), '인형 지뢰', (255, 190, 200), 0.8])\n"
+    "            return\n"
+    "        if a == 'slasher':\n            if not self.can_use(t):\n")
+rep("    def _sl_wound(self, e, n):\n", r'''    def _rg_launch(self, e, d, speed, dur):
+        w = self.world
+        now = w.time
+        e.knockback_dir = d
+        e.knockback_speed = speed
+        e.knockback_until = now + dur
+        e.rg_by = self
+        e.rg_until = now + dur
+        e.rg_start = now
+        e.rg_speed = speed
+        e.rg_dir = d
+        e.rg_last = e.pos.copy()
+        e.rg_slammed = False
+        e.rg_hit = set()
+
+    def _rg_tick(self, dt):
+        w = self.world
+        now = w.time
+        if getattr(self, 'rg_land_at', 0.0) and now >= self.rg_land_at:
+            self.rg_land_at = 0.0
+            for k in range(3):
+                w.skill_fx.append([self.pos.copy(), 0.0, 70.0 + k * 55, (255, 210, 170), 0.35 + k * 0.08])
+            w.damage_texts.append([self.pos.copy() + vec2(0, -44), '쿵!', (255, 230, 190), 0.8])
+            if hasattr(w, 'trigger_shake'):
+                w.trigger_shake(9, 0.25)
+            for e in w.players:
+                if e.alive and e.team != self.team and e.archetype != 'heist_safe':
+                    rel = e.pos - self.pos
+                    L = rel.length()
+                    if L < 200 + e.radius:
+                        e.take_damage(self.damage * 2.0, self)
+                        self._rg_launch(e, rel.normalize() if L > 1 else vec2(1, 0), 950.0, 0.3)
+        if now < getattr(self, 'rg_q_until', 0.0):
+            _qd = self.rg_q_dir
+            self.knockback_dir = _qd
+            self.knockback_speed = 1400.0
+            self.knockback_until = now + 0.1
+            _mv = (self.pos - self.rg_q_last).length()
+            self.rg_q_last = self.pos.copy()
+            if int(now * 40) != int((now - dt) * 40):
+                w.skill_fx.append([self.pos.copy(), 0.0, self.radius * 0.9, (255, 220, 190), 0.2])
+            for e in w.players:
+                if e.alive and e.team != self.team and e.archetype != 'heist_safe' and id(e) not in self.rg_q_hit and (e.pos - self.pos).length() < self.radius + e.radius + 10:
+                    self.rg_q_hit.add(id(e))
+                    e.take_damage(self.damage * 0.9, self)
+                    _sd = vec2(-_qd.y, _qd.x)
+                    if _sd.dot(e.pos - self.pos) < 0:
+                        _sd = _sd * -1
+                    self._rg_launch(e, (_sd * 0.8 + _qd * 0.5).normalize(), 900.0, 0.3)
+                    w.damage_texts.append([e.pos.copy() + vec2(0, -34), '쿵!', (255, 220, 160), 0.7])
+            if now - self.rg_q_t0 > 0.06 and _mv < 1400.0 * dt * 0.3:
+                _px, _py = self.pos.x, self.pos.y
+                _rr = self.radius + 14
+                _nx = w.grid.blocked(int((_px + (_rr if _qd.x > 0 else -_rr)) // TILE), int(_py // TILE))
+                _ny = w.grid.blocked(int(_px // TILE), int((_py + (_rr if _qd.y > 0 else -_rr)) // TILE))
+                if _nx or not _ny:
+                    _qd = vec2(-_qd.x, _qd.y)
+                if _ny or (not _nx and not _ny):
+                    _qd = vec2(_qd.x, -_qd.y)
+                self.rg_q_dir = _qd.normalize() if _qd.length_squared() > 0 else vec2(1, 0)
+                self.rg_q_bounces += 1
+                self.rg_q_t0 = now
+                self.rg_q_hit = set()
+                for k in range(2):
+                    w.skill_fx.append([self.pos.copy(), 0.0, 60.0 + k * 40, (255, 235, 200), 0.3])
+                w.damage_texts.append([self.pos.copy() + vec2(0, -40), '통통!', (255, 230, 170), 0.6])
+                if hasattr(w, 'trigger_shake'):
+                    w.trigger_shake(5, 0.15)
+                for e in w.players:
+                    if e.alive and e.team != self.team and e.archetype != 'heist_safe':
+                        rel = e.pos - self.pos
+                        L = rel.length()
+                        if L < 140 + e.radius:
+                            e.take_damage(self.damage * 0.8, self)
+                            self._rg_launch(e, rel.normalize() if L > 1 else vec2(1, 0), 900.0, 0.28)
+                if self.rg_q_bounces >= 3:
+                    self.rg_q_until = now
+                    self.rg_land_at = now
+            if now >= self.rg_q_until and getattr(self, 'rg_q_until', 0.0) > 0.0:
+                self.rg_q_until = 0.0
+                self.rg_land_at = now
+        _dl = getattr(self, 'rg_dolls', None)
+        if _dl:
+            for _d in list(_dl):
+                _boom = now - _d[1] > 12.0
+                if not _boom:
+                    for e in w.players:
+                        if e.alive and e.team != self.team and e.archetype != 'heist_safe' and (e.pos - _d[0]).length() < 55 + e.radius:
+                            _boom = True
+                            break
+                if _boom:
+                    _dl.remove(_d)
+                    for k in range(3):
+                        w.skill_fx.append([_d[0].copy(), 0.0, 60.0 + k * 45, (255, 200, 200), 0.35 + k * 0.08])
+                    w.damage_texts.append([_d[0].copy() + vec2(0, -34), '펑!', (255, 170, 190), 0.8])
+                    if hasattr(w, 'trigger_shake'):
+                        w.trigger_shake(6, 0.2)
+                    for e in w.players:
+                        if e.alive and e.team != self.team and e.archetype != 'heist_safe':
+                            rel = e.pos - _d[0]
+                            L = rel.length()
+                            if L < 170 + e.radius:
+                                e.take_damage(self.damage * 1.2, self)
+                                self._rg_launch(e, rel.normalize() if L > 1 else vec2(1, 0), 1150.0, 0.34)
+        if getattr(self, 'rg_boom_at', 0.0) and now >= self.rg_boom_at:
+            self.rg_boom_at = 0.0
+            for k in range(4):
+                w.skill_fx.append([self.pos.copy(), 0.0, 80.0 + k * 55, (255, 230, 200), 0.4 + k * 0.08])
+            w.damage_texts.append([self.pos.copy() + vec2(0, -46), '짜잔!', (255, 240, 170), 1.2])
+            if hasattr(w, 'trigger_shake'):
+                w.trigger_shake(12, 0.35)
+            for e in w.players:
+                if e.alive and e.team != self.team and e.archetype != 'heist_safe':
+                    rel = e.pos - self.pos
+                    L = rel.length()
+                    if L < 330 + e.radius:
+                        e.take_damage(self.damage * 1.8, self)
+                        self._rg_launch(e, rel.normalize() if L > 1 else vec2(1, 0), 1400.0, 0.4)
+        for e in w.players:
+            if not e.alive or e.team == self.team:
+                continue
+            if now < getattr(e, 'rg_until', 0.0) and getattr(e, 'rg_by', None) is self:
+                moved = (e.pos - e.rg_last).length()
+                e.rg_last = e.pos.copy()
+                if int(now * 30) != int((now - dt) * 30):
+                    w.skill_fx.append([e.pos.copy(), 0.0, e.radius * 0.8, (255, 220, 190), 0.18])
+                if not e.rg_slammed and now - e.rg_start > 0.06 and moved < e.rg_speed * dt * 0.25:
+                    e.rg_slammed = True
+                    e.rg_until = 0.0
+                    e.take_damage(self.damage * 2.0, self)
+                    e.frozen_until = max(getattr(e, 'frozen_until', 0.0), now + 0.6)
+                    e.knockback_dir = e.rg_dir * -1
+                    e.knockback_speed = 450.0
+                    e.knockback_until = now + 0.14
+                    for k in range(2):
+                        w.skill_fx.append([e.pos.copy(), 0.0, 50.0 + k * 35, (255, 240, 200), 0.3])
+                    w.damage_texts.append([e.pos.copy() + vec2(0, -40), '쾅!', (255, 230, 120), 0.9])
+                    if hasattr(w, 'trigger_shake'):
+                        w.trigger_shake(7, 0.2)
+                    continue
+                for f in w.players:
+                    if f is e or not f.alive or f.team == self.team or f.archetype == 'heist_safe' or id(f) in e.rg_hit:
+                        continue
+                    if (f.pos - e.pos).length() < e.radius + f.radius + 6:
+                        e.rg_hit.add(id(f))
+                        f.take_damage(self.damage * 0.7, self)
+                        self._rg_launch(f, e.rg_dir, 1000.0, 0.26)
+                        f.rg_hit.add(id(e))
+                        w.skill_fx.append([f.pos.copy(), 0.0, 60.0, (255, 200, 150), 0.3])
+                        w.damage_texts.append([f.pos.copy() + vec2(0, -36), '볼링!', (255, 200, 120), 0.8])
+
+    def _sl_wound(self, e, n):
+''')
+rep("        elif self.archetype == 'slasher':\n            self._sl_tick(dt)\n",
+    "        elif self.archetype == 'ragdoller':\n            self._rg_tick(dt)\n        elif self.archetype == 'slasher':\n            self._sl_tick(dt)\n")
+rep("        if _ok and self.next_fire != _nf and self.archetype == 'slasher':\n",
+    "        if _ok and self.next_fire != _nf and self.archetype == 'ragdoller':\n"
+    "            for _b in self.world.bullets[_nb0:]:\n                _b.color_override = (236, 196, 160)\n                _b.rg_doll = True\n"
+    "        if _ok and self.next_fire != _nf and self.archetype == 'slasher':\n")
+rep("                # === 스파이더맨 거미줄 적중 효과 ===\n",
+    "                if getattr(self, 'rg_doll', False) and self.owner is not None and self.owner.alive and hasattr(self.owner, '_rg_launch'):\n"
+    "                    _rd = self.vel.normalize() if self.vel.length_squared() > 0 else vec2(1, 0)\n"
+    "                    self.owner._rg_launch(p, _rd, 380.0, 0.14)\n"
+    "                # === 스파이더맨 거미줄 적중 효과 ===\n")
+rep('        if self.alive and self.archetype == "slasher":\n            x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)\n',
+    '        if self.alive and self.archetype == "ragdoller":\n'
+    '            x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)\n'
+    '            _now = self.world.time\n'
+    '            _v = self.vel if self.vel.length_squared() > 1 else vec2(0, 0)\n'
+    '            _sp = _now < getattr(self, "rg_spin_until", 0.0)\n'
+    '            for _dd in getattr(self, "rg_dolls", []):\n'
+    '                _dx, _dy = int(_dd[0].x), int(_dd[0].y)\n'
+    '                pygame.draw.circle(surf, (255, 150, 170), (_dx, _dy), 55 + int(4 * math.sin(_now * 6)), 1)\n'
+    '                pygame.draw.circle(surf, (214, 170, 132), (_dx, _dy), 13)\n'
+    '                pygame.draw.circle(surf, (214, 170, 132), (_dx - 9, _dy - 11), 6)\n'
+    '                pygame.draw.circle(surf, (214, 170, 132), (_dx + 9, _dy - 11), 6)\n'
+    '                pygame.draw.line(surf, (40, 30, 30), (_dx - 6, _dy - 4), (_dx - 2, _dy), 2)\n'
+    '                pygame.draw.line(surf, (40, 30, 30), (_dx - 2, _dy - 4), (_dx - 6, _dy), 2)\n'
+    '                pygame.draw.line(surf, (40, 30, 30), (_dx + 2, _dy - 4), (_dx + 6, _dy), 2)\n'
+    '                pygame.draw.line(surf, (40, 30, 30), (_dx + 6, _dy - 4), (_dx + 2, _dy), 2)\n'
+    '            for k in range(4):\n'
+    '                _ang = (k * 1.57 + 0.78) + (_now * 18 if _sp else 0.0) + 0.5 * math.sin(_now * 6 + k * 1.7)\n'
+    '                _ex = x + math.cos(_ang) * (r + 14) - _v.x * 0.05\n'
+    '                _ey = y + math.sin(_ang) * (r + 14) - _v.y * 0.05\n'
+    '                pygame.draw.line(surf, (200, 150, 120), (x, y), (int(_ex), int(_ey)), 7)\n'
+    '                pygame.draw.circle(surf, (225, 175, 140), (int(_ex), int(_ey)), 6)\n'
+    '            pygame.draw.circle(surf, (214, 170, 132), (x, y), r)\n'
+    '            pygame.draw.circle(surf, (120, 80, 60), (x, y), r, 3)\n'
+    '            pygame.draw.rect(surf, (200, 90, 110), (x - int(r * 0.7), y + int(r * 0.15), int(r * 0.55), int(r * 0.5)))\n'
+    '            pygame.draw.line(surf, (90, 60, 50), (x, y - r), (x, y + r), 2)\n'
+    '            for sx in (-1, 1):\n'
+    '                _cx, _cy = x + sx * int(r * 0.34), y - int(r * 0.2)\n'
+    '                pygame.draw.line(surf, (40, 30, 30), (_cx - 4, _cy - 4), (_cx + 4, _cy + 4), 3)\n'
+    '                pygame.draw.line(surf, (40, 30, 30), (_cx - 4, _cy + 4), (_cx + 4, _cy - 4), 3)\n'
+    '            _mp = [(x - int(r * 0.4) + i * int(r * 0.2), y + int(r * 0.32) + (3 if i % 2 else -3)) for i in range(5)]\n'
+    '            pygame.draw.lines(surf, (60, 40, 40), False, _mp, 2)\n'
+    '        if self.alive and self.archetype == "slasher":\n            x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)\n')
+
+
+# 슬래셔·래그돌러 무적: 게임 기본의 invulnerable_until 은 어디서도 읽히지 않아서 따로 만든 bs_inv_until 을 피해 처리 맨 앞에서 확인
+rep("    def take_damage(self, dmg, attacker):\n        if dmg > 0 and attacker is not None and attacker is not self and getattr(attacker, 'team', None) != self.team:\n            self._bs_hit_t",
+    "    def take_damage(self, dmg, attacker):\n        if self.world.time < getattr(self, 'bs_inv_until', 0.0):\n            return 0.0\n        if dmg > 0 and attacker is not None and attacker is not self and getattr(attacker, 'team', None) != self.team:\n            self._bs_hit_t")

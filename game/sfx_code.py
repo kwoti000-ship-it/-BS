@@ -628,7 +628,7 @@ _BS_MAN = {
  "coco": ("aoe", "shield"), "inferno": ("aoe", "ult"), "charger": ("move", "shield"), "yoin": ("invis", "move"),
  "sans": ("shot", "cc"), "full_rage": ("aoe", "blink"), "tokyo_madness": ("aoe", "cc"), "yoru": ("buff", "shot"),
  "yoon_suk_yeol": ("heal", "summon"), "villain": ("aoe", "blink"), "hitman": ("shot", "invis"), "avantgarde": ("trap", "aoe"),
- "indominus": ("buff", "move"), "saber": ("shield", "move"), "claude": ("heal", "shot"), "eclipse": ("aoe", "blink"),
+ "indominus": ("buff", "move"), "saber": ("shield", "move"), "claude": ("heal", "shot"), "eclipse": ("aoe", "blink"), "slasher": ("pull", "invis"), "ragdoller": ("blink", "pull"),
  "death_creator": ("summon", "aoe"), "alphamale": ("buff", "aoe"), "shield_counter": ("attack", "cc"),
 }
 _BS_ICON_CACHE = {}

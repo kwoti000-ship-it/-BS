@@ -1387,3 +1387,186 @@ rep("""        dr_rec = _dr_recommend(comp_mode, phase, all_bans, all_picks, dr_
                 globals()['_BS_AI_DRAFT'][0] = 0.0
 
         fx_ban_effects""")
+
+
+# 슬래셔: 은신 중에는 자동 평타 금지 (E 재사용으로 기습)
+rep("            if aim.length_squared() > 0:\n                h.fire(self.time, aim)\n",
+    "            if aim.length_squared() > 0 and not (h.archetype == 'slasher' and self.time < getattr(h, 'bs_stealth_until', 0.0)):\n                h.fire(self.time, aim)\n")
+
+
+# ============ 49. AI 가 게임모드 목표대로 움직이고, 탄을 제대로 피하고, 더 정확히 쏨 ============
+rep("class World:\n", r'''def _bs_team_gems(w):
+    tg = {}
+    for p in w.players:
+        if p.alive and p.archetype != "heist_safe":
+            tg[p.team] = tg.get(p.team, 0) + getattr(p, "gems_count", 0)
+    return tg
+
+
+def _bs_obj_target(self, target, enemies):
+    w = self.world
+    mode = getattr(w, "mode", "")
+    if mode not in ("gemgrab", "hotzone", "heist") or getattr(w, "is_training", False) or getattr(w, "boss_hunt", False):
+        return target
+    try:
+        reach = max(self.range, 220.0)
+        fighters = [e for e in enemies if e.archetype != "heist_safe"]
+        if mode == "heist":
+            safes = [e for e in enemies if e.archetype == "heist_safe"]
+            if safes:
+                es = min(safes, key=lambda e: (e.pos - self.pos).length_squared())
+                nf = min(fighters, key=lambda e: (e.pos - self.pos).length_squared()) if fighters else None
+                nfd = (nf.pos - self.pos).length() if nf is not None else 9999.0
+                if target.archetype == "heist_safe":
+                    if nf is not None and nfd < reach * 0.9:
+                        return nf
+                elif nfd > reach * 1.25:
+                    return es
+        elif mode == "gemgrab":
+            best = None
+            for e in fighters:
+                gc = getattr(e, "gems_count", 0)
+                d = (e.pos - self.pos).length()
+                if gc >= 3 and d < reach * 1.5 and (best is None or gc > getattr(best, "gems_count", 0)):
+                    best = e
+            if best is not None and (target.pos - self.pos).length() > reach * 0.45:
+                return best
+        elif mode == "hotzone":
+            c, R = w.hotzone_center, w.hotzone_radius
+            if (target.pos - c).length() > R:
+                for e in fighters:
+                    if (e.pos - c).length() <= R and (e.pos - self.pos).length() < reach * 1.5:
+                        return e
+    except Exception:
+        pass
+    return target
+
+
+def _bs_obj_move(self, mv, target, dist, enemies):
+    w = self.world
+    mode = getattr(w, "mode", "")
+    if mode not in ("gemgrab", "hotzone", "heist") or getattr(w, "is_training", False) or getattr(w, "boss_hunt", False):
+        return mv
+    try:
+        fighters = [e for e in enemies if e.archetype != "heist_safe"]
+        ne = min(((e.pos - self.pos).length() for e in fighters), default=9999.0)
+        reach = max(self.range, 220.0)
+        fight = ne < reach * 1.15
+        goal = None
+        s_idle, s_fight = 0.85, 0.28
+        hold = False
+        allies = [p for p in w.players if p.alive and p.team == self.team and p.archetype != "heist_safe"]
+        if mode == "hotzone":
+            c, R = w.hotzone_center, w.hotzone_radius
+            dz = (c - self.pos).length()
+            en_in = sum(1 for e in fighters if (e.pos - c).length() <= R)
+            my_in = sum(1 for p in allies if (p.pos - c).length() <= R)
+            my_prog = w.hotzone_progress.get(self.team, 0.0)
+            en_prog = max([v for t, v in w.hotzone_progress.items() if t != self.team] or [0.0])
+            if en_prog > my_prog + 10 or (en_in > 0 and my_in == 0):
+                goal, s_idle, s_fight = c, 0.95, (0.85 if ne > reach * 0.4 else 0.4)
+            elif dz > R * 0.55:
+                goal, s_idle, s_fight = c, 0.95, (0.75 if dz > R * 1.0 else 0.5)
+            elif not fight and my_in > 0 and en_in == 0:
+                hold = True
+            elif fight and dz > R * 0.8:
+                goal, s_idle, s_fight = c, 0.9, 0.55
+        elif mode == "gemgrab":
+            tg = _bs_team_gems(w)
+            cd = getattr(w, "gem_countdown_active", False)
+            cteam = getattr(w, "gem_countdown_team", None)
+            if cd and cteam == self.team:
+                mine_g = getattr(self, "gems_count", 0)
+                if mine_g > 0 or ne < reach * 1.6:
+                    away = vec2()
+                    for e in fighters:
+                        dd = (self.pos - e.pos)
+                        L = dd.length()
+                        if 1 < L < 800:
+                            away += dd / (L * L) * 800
+                    if away.length_squared() > 0:
+                        goal = self.pos + away.normalize() * 300
+                        s_idle, s_fight = 0.9, 0.75 if mine_g > 0 else 0.35
+                else:
+                    car = [p for p in allies if getattr(p, "gems_count", 0) > 0]
+                    if car and fighters:
+                        cp = min(car, key=lambda p: (p.pos - self.pos).length_squared())
+                        ep = min(fighters, key=lambda e: (e.pos - cp.pos).length_squared())
+                        dv = ep.pos - cp.pos
+                        goal = cp.pos + (dv.normalize() * 130 if dv.length_squared() > 0 else vec2())
+                        s_idle, s_fight = 0.8, 0.4
+            elif cd and cteam != self.team:
+                car = [e for e in fighters if e.team == cteam and getattr(e, "gems_count", 0) > 0] or [e for e in fighters if e.team == cteam]
+                if car:
+                    cp = min(car, key=lambda e: (e.pos - self.pos).length_squared())
+                    goal, s_idle, s_fight = cp.pos, 0.95, 0.7
+            else:
+                gems = list(getattr(w, "gems", []))
+                if gems:
+                    g = min(gems, key=lambda p: (p - self.pos).length_squared())
+                    mine_d = (g - self.pos).length()
+                    en_d = min(((e.pos - g).length() for e in fighters), default=9999.0)
+                    if mine_d < en_d + 170 or ne > reach * 2:
+                        goal, s_idle, s_fight = g, 0.95, (0.55 if mine_d < 300 else 0.35)
+                if goal is None:
+                    cx = w.hotzone_center if hasattr(w, "hotzone_center") else vec2(WIDTH // 2, HEIGHT // 2)
+                    if (cx - self.pos).length() > 260:
+                        goal, s_idle, s_fight = cx, 0.6, 0.15
+        elif mode == "heist":
+            safes_e = [e for e in enemies if e.archetype == "heist_safe"]
+            safes_m = [p for p in w.players if p.alive and p.team == self.team and p.archetype == "heist_safe"]
+            es = min(safes_e, key=lambda e: (e.pos - self.pos).length_squared()) if safes_e else None
+            ms = safes_m[0] if safes_m else None
+            order = [p for p in w.players if p.team == self.team and p.archetype != "heist_safe"]
+            idx = order.index(self) if self in order else 0
+            threat = None
+            if ms is not None:
+                near = [e for e in fighters if (e.pos - ms.pos).length() < 520]
+                if near:
+                    threat = min(near, key=lambda e: (e.pos - ms.pos).length_squared())
+            defender = ms is not None and len(order) >= 3 and idx == 0
+            if ms is not None and threat is not None and (defender or ms.hp < ms.max_hp * 0.5 or (threat.pos - ms.pos).length() < 300):
+                goal, s_idle, s_fight = threat.pos, 0.9, 0.6
+            elif defender:
+                if es is not None and (ms.pos - self.pos).length() > 280:
+                    goal, s_idle, s_fight = ms.pos, 0.85, 0.3
+                else:
+                    hold = True
+            elif es is not None:
+                if (es.pos - self.pos).length() > reach * 0.7:
+                    goal, s_idle, s_fight = es.pos, 0.95, 0.5
+                elif not fight:
+                    hold = True
+        if hold and not fight:
+            return vec2()
+        if goal is None:
+            return mv
+        v = goal - self.pos
+        if v.length_squared() < 4:
+            return mv
+        sw = s_fight if fight else s_idle
+        vn = v.normalize()
+        if mv.length_squared() > 0:
+            return mv.normalize() * (1.0 - sw) + vn * sw
+        return vn * sw
+    except Exception:
+        return mv
+
+
+class World:
+''')
+rep("            target = enemies[0]\n        self.target = target\n",
+    "            target = enemies[0]\n        target = _bs_obj_target(self, target, enemies)\n        self.target = target\n")
+rep("        dodge = vec2()\n        for b in self.world.bullets:\n",
+    "        move_vec = _bs_obj_move(self, move_vec, target, dist, enemies)\n        dodge = vec2()\n        for b in self.world.bullets:\n")
+rep("            side = vec2(-dir_b.y, dir_b.x)\n            if random.random() < 0.5:\n                side = -side\n            dodge += side * (1.0 - t_hit/0.6)\n",
+    "            side = vec2(-dir_b.y, dir_b.x)\n"
+    "            _lat = to_me.dot(side)\n"
+    "            if abs(_lat) < 8:\n                _lat = getattr(self, '_bs_dsign', 1.0)\n"
+    "            if _lat < 0:\n                side = -side\n"
+    "            _pp = self.pos + side * 48\n"
+    "            if self.world.grid.blocked(int(_pp.x // TILE), int(_pp.y // TILE)):\n                side = -side\n"
+    "            self._bs_dsign = 1.0 if side.dot(vec2(-dir_b.y, dir_b.x)) > 0 else -1.0\n"
+    "            dodge += side * (1.0 - t_hit/0.6) * 1.6\n")
+rep("            move_vec += dodge * 0.9\n", "            move_vec += dodge * 1.4\n")
+rep("    mixed_aim = aim * 0.85 + to * 0.15\n", "    mixed_aim = aim * 0.96 + to * 0.04\n")
