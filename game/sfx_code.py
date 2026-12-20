@@ -24,6 +24,7 @@ _SFX_SR = 16000
 _SFX_CACHE = {}
 _SFX_LAST = {}
 _SFX_OK = [None]
+_SFX_ERR = [""]
 
 
 def _sfx_synth(parts):
@@ -90,7 +91,11 @@ def _sfx_get(name):
         return s
     try:
         if not pygame.mixer.get_init():
-            return None
+            try:
+                pygame.mixer.init(48000, -16, 2, 512)
+            except Exception as _e0:
+                _SFX_ERR[0] = "믹서 초기화 실패: %s" % _e0
+                return None
         fr, sz, ch = pygame.mixer.get_init()
         if not _SFX_OK[0]:
             _SFX_OK[0] = True
@@ -110,10 +115,21 @@ def _sfx_get(name):
             v = int(max(-1.0, min(1.0, samp[j if j < L else L - 1] * g)) * 30000)
             for _c in range(ch):
                 a.append(v)
-        snd = pygame.mixer.Sound(buffer=a.tobytes())
+        try:
+            snd = pygame.mixer.Sound(buffer=a.tobytes())
+        except Exception as _e1:
+            import wave as _wv
+            _p = os.path.join(BASE_DIR, "sfx_%s.wav" % name)
+            with _wv.open(_p, "wb") as _w:
+                _w.setnchannels(ch)
+                _w.setsampwidth(2)
+                _w.setframerate(fr)
+                _w.writeframes(a.tobytes())
+            snd = pygame.mixer.Sound(_p)
         _SFX_CACHE[name] = snd
         return snd
-    except Exception:
+    except Exception as _e:
+        _SFX_ERR[0] = "%s: %s" % (name, _e)
         _SFX_CACHE[name] = None
         return None
 
@@ -381,6 +397,14 @@ def _bs_settings_screen(screen, font):
         on = _BS_SET["dmgtxt"]
         ui.button(screen, tg, "데미지 숫자 표시:  " + ("켜짐" if on else "꺼짐"), "st_dmg", (49, 130, 246) if on else (52, 54, 66), size=34)
         ui.button(screen, tst, "소리 테스트", "st_test", (0, 150, 100), size=32)
+        try:
+            _mi = pygame.mixer.get_init()
+            _stt = ("믹서 OK %s" % (_mi,)) if _mi else "믹서 꺼짐"
+            if _SFX_ERR[0]:
+                _stt += " · 오류: " + _SFX_ERR[0][:60]
+        except Exception as _e:
+            _stt = "믹서 확인 실패: %s" % _e
+        ui.text(screen, _stt, (cx, 910), 22, (139, 149, 161), center=True, bold=False, shadow=False)
         ui.draw_toasts(screen)
         pygame.display.flip()
 

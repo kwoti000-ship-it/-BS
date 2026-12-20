@@ -151,10 +151,10 @@ def _bs_pick(screen, title, sub="", exclude=(), random_token=False):
 
 
 def select_practice_pair(screen, font):
-    a = _bs_pick(screen, "1대1 연습장", "내가 플레이할 브롤러를 골라요")
+    a = _bs_pick(screen, "1대1 연습장", "내가 플레이할 브롤러를 골라요 · 랜덤: 매 라운드 새로 뽑아요", random_token=True)
     if a is None:
         return None
-    b = _bs_pick(screen, "1대1 연습장", "상대 브롤러를 골라요 · 내 브롤러: " + _tl_name(a))
+    b = _bs_pick(screen, "1대1 연습장", "상대 브롤러를 골라요 · 내 브롤러: " + _tl_name(a) + " · 랜덤: 매 라운드 새로 뽑아요", random_token=True)
     if b is None:
         return None
     return (a, b)
