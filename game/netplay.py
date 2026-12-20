@@ -499,7 +499,7 @@ def make_loopback_pair(latency=0.0, loss=0.0):
 def delay_for_rtt(rtt_ms):
     """왕복 지연(ms) -> 입력 지연(틱). 편도 지연 + 여유."""
     import math
-    return max(2, min(80, int(math.ceil((rtt_ms / 2.0 + 2.0) / (1000.0 / TICK_HZ)))))
+    return max(2, min(80, int(math.ceil((rtt_ms / 2.0 + 1.0) / (1000.0 / TICK_HZ)))))
 
 
 class Session:
@@ -1101,7 +1101,7 @@ class Session:
         for g in self.guests:
             h = sorted(self.rtt_hist.get(g, []))
             if len(h) >= 6:
-                worst = max(worst, h[min(len(h) - 1, int(len(h) * 0.9))] + 0.5 * max(0.0, h[min(len(h) - 1, int(len(h) * 0.9))] - h[len(h) // 2]))       # 상위 10% 핑 + 흔들림 여유 → 튐에도 멈춤 없이
+                worst = max(worst, h[min(len(h) - 1, int(len(h) * 0.8))] + 0.35 * max(0.0, h[min(len(h) - 1, int(len(h) * 0.8))] - h[len(h) // 2]))       # 상위 10% 핑 + 흔들림 여유 → 튐에도 멈춤 없이
         if worst <= 0:
             return
         base = delay_for_rtt(worst)
@@ -1110,11 +1110,11 @@ class Session:
             tgt = max(tgt, min(self.D + 1, base + 3))      # 끊김이 반복돼도 핑 기준 +7틱(약 120ms) 이상은 안 키움
         tgt = max(2, min(60, tgt))
         recent_stall = any(now - x < 2.5 for x in self.stall_marks)
-        up = tgt > self.D and (now - self.last_dchg > 2.5)
-        down = tgt <= self.D - 2 and (now - self.last_dchg > 1.5) and not recent_stall
+        up = tgt > self.D and (now - self.last_dchg > 1.2)
+        down = tgt <= self.D - 1 and (now - self.last_dchg > 1.0) and not recent_stall
         if up or down:
             self.last_dchg = now
-            T = self.tick + 150
+            T = self.tick + 90
             self.pendD = (T, tgt)
             self._tx(b"D", struct.pack("<IB", T, tgt), True)
 
