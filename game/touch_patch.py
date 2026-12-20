@@ -2466,9 +2466,137 @@ rep("    def _bs_draw_extra(self):\n        now = self.time\n        sc = self.s
     "                pygame.draw.circle(_ov, (0, 0, 0, 0), (int(_hu.pos.x), int(_hu.pos.y)), 190 if _dk and not _bl else 110)\n"
     "                sc.blit(_ov, (0, 0))\n")
 
-# ================= 34. 밸런스 (D티어 탱크 · 방패 반격수 상향, 1대1 기준) =================
-rep('            self.max_hp = 720  # 상향: 몸빵 강화\n            self.speed = 135   # 상향: 조금 더 움직이기 쉽게\n            self.damage = 110  # 조정: 적당한 딜러\n',
-    '            self.max_hp = 1900  # 1대1 기준 상향\n            self.speed = 150\n            self.damage = 150\n')
-rep('            self.max_hp = 1050\n            self.speed = 185\n            self.damage = 150\n            self.fire_rate = 0.45\n            self.range = 540\n            self.bullet_speed = 560\n',
-    '            self.max_hp = 1500\n            self.speed = 190\n            self.damage = 175\n            self.fire_rate = 0.42\n            self.range = 560\n            self.bullet_speed = 580\n')
-rep('"tank": (720,110,0.58,480,135),', '"tank": (1900,150,0.58,480,150),')
+
+# ================= 35. 보스 사냥 (핫 존 틀 위에 중립 보스) =================
+rep("MODE_NAMES_KR = {\n", "_BOSS_NEXT = False\nMODE_NAMES_KR = {\n    \"boss\": \"보스 사냥\",\n")
+rep("        self.mode = mode\n        self.two_players = two_players\n        self.is_3p = is_3p\n",
+    "        self.mode = mode\n        self.boss_hunt = bool(globals().get('_BOSS_NEXT')) and mode == 'hotzone' and not is_training and not is_3p\n"
+    "        globals()['_BOSS_NEXT'] = False\n        self.boss_next_spawn = 3.0\n        self.boss_kills = 0\n"
+    "        self.two_players = two_players\n        self.is_3p = is_3p\n")
+rep("        if len(nonzero_teams) == 1:\n            t = nonzero_teams[0]\n", "        if len(nonzero_teams) == 1 and not getattr(self, 'boss_hunt', False):\n            t = nonzero_teams[0]\n")
+rep("        # 핫존 그리기\n        if self.mode == \"hotzone\":\n", "        # 핫존 그리기\n        if self.mode == \"hotzone\" and not getattr(self, 'boss_hunt', False):\n")
+rep('            duel_mode = random.choice(["gemgrab", "knockout", "hotzone", "heist"])\n',
+    '            duel_mode = random.choice(["gemgrab", "knockout", "hotzone", "heist", "boss"])\n'
+    '            if duel_mode == "boss":\n                duel_mode = "hotzone"\n                globals()["_BOSS_NEXT"] = True\n')
+rep("            self._bs_spikes()\n", "            self._bs_spikes()\n            self._bs_boss_tick(dt)\n")
+rep("    def _bs_spikes(self):\n", r"""    def _bs_boss_tick(self, dt):
+        if not getattr(self, 'boss_hunt', False) or self.state != 'playing':
+            return
+        now = self.time
+        _rk = sum(self.rounds_won.values())
+        if _rk != getattr(self, '_boss_rk', 0):
+            self._boss_rk = _rk
+            self.boss_kills = 0
+            self.boss_next_spawn = now + 3.0
+            for _p in list(self.players):
+                if getattr(_p, 'is_boss', False):
+                    self.players.remove(_p)
+        boss = None
+        for p in self.players:
+            if getattr(p, 'is_boss', False):
+                boss = p
+                break
+        if boss is not None and not boss.alive:
+            who = getattr(boss, 'boss_last', None)
+            who = getattr(who, 'owner', who)
+            try:
+                self.players.remove(boss)
+            except ValueError:
+                pass
+            self.boss_kills += 1
+            self.boss_next_spawn = now + 9.0
+            if who is not None and getattr(who, 'team', None) in (0, 1):
+                self.hotzone_progress[who.team] = min(100.0, self.hotzone_progress.get(who.team, 0.0) + 34.0)
+                who.boss_buff_until = now + 20.0
+                who.hp = min(who.max_hp, who.hp + who.max_hp * 0.35)
+                self.damage_texts.append([who.pos.copy() + vec2(0, -50), '막타! 보스 강화 +25%', (255, 220, 90), 1.6])
+                self.skill_fx.append([who.pos.copy(), 0.0, 170.0, (255, 210, 80), 0.6])
+            self.skill_fx.append([boss.pos.copy(), 0.0, 260.0, (255, 120, 60), 0.7])
+            self.trigger_shake(14, 0.5)
+            return
+        if boss is None:
+            if now >= self.boss_next_spawn and any(p.alive and p.team in (0, 1) for p in self.players):
+                b = self.create_player('보스', 2, self.hotzone_center.copy(), 'sandbag', is_human=False)
+                b.is_boss = True
+                b.lane = 0
+                b.control = None
+                b.max_hp = int(9000 * (1.0 + 0.25 * self.boss_kills))
+                b.hp = b.max_hp
+                b.radius = 44
+                b.boss_n = 0
+                b.boss_ring = now + 2.5
+                b.boss_fan = now + 5.0
+                self.players.append(b)
+                self.skill_fx.append([b.pos.copy(), 0.0, 200.0, (255, 80, 60), 0.6])
+                self.damage_texts.append([b.pos.copy() + vec2(0, -70), '보스 등장!', (255, 110, 80), 1.6])
+            return
+        _lh = getattr(boss, 'boss_lasthp', boss.hp)
+        if boss.hp > _lh:
+            boss.hp = _lh
+        boss.boss_lasthp = boss.hp
+        rage = boss.hp < boss.max_hp * 0.5
+        tg = [p for p in self.players if p.alive and p.team in (0, 1)]
+        if now >= boss.boss_ring - 0.5 and not getattr(boss, 'boss_tele', False):
+            boss.boss_tele = True
+            self.skill_fx.append([boss.pos.copy(), 0.0, 110.0, (255, 90, 60), 0.5])
+        if now >= boss.boss_ring:
+            boss.boss_tele = False
+            n = 18 if rage else 14
+            boss.boss_n += 1
+            a0 = boss.boss_n * 0.41
+            for k in range(n):
+                an = a0 + k * 6.2832 / n
+                d = vec2(math.cos(an), math.sin(an))
+                bl = Bullet(boss, boss.pos + d * 50, d * 340, 105.0, radius=13, max_dist=620)
+                bl.color_override = (255, 110, 70)
+                self.bullets.append(bl)
+            boss.boss_ring = now + (1.9 if rage else 2.7)
+            self.trigger_shake(5, 0.2)
+        if now >= boss.boss_fan and tg:
+            tt = min(tg, key=lambda p: (p.pos - boss.pos).length_squared())
+            dd = tt.pos - boss.pos
+            dd = dd.normalize() if dd.length_squared() > 0 else vec2(1, 0)
+            base = math.atan2(dd.y, dd.x)
+            for k in range(-2, 3):
+                an = base + k * 0.17
+                d = vec2(math.cos(an), math.sin(an))
+                bl = Bullet(boss, boss.pos + d * 50, d * 560, 130.0, radius=11, max_dist=760)
+                bl.color_override = (255, 190, 70)
+                self.bullets.append(bl)
+            boss.boss_fan = now + (3.2 if rage else 4.6)
+
+    def _bs_spikes(self):
+""")
+# 막타 추적 + 강화 데미지
+rep("            if getattr(attacker, 'archetype', None) == 'eclipse' and dmg >= 20:\n",
+    "            if getattr(self, 'is_boss', False):\n                self.boss_last = attacker\n"
+    "            if getattr(attacker, 'boss_buff_until', 0.0) > self.world.time:\n                dmg *= 1.25\n"
+    "            if getattr(attacker, 'archetype', None) == 'eclipse' and dmg >= 20:\n")
+# 보스 몸 + 체력바
+rep('        if self.alive and self.archetype == "eclipse":\n',
+    '        if self.alive and getattr(self, "is_boss", False):\n'
+    '            x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)\n'
+    '            _rg = self.hp < self.max_hp * 0.5\n'
+    '            pygame.draw.circle(surf, (90, 20, 20) if not _rg else (140, 20, 20), (x, y), r + 6)\n'
+    '            pygame.draw.circle(surf, (200, 60, 50), (x, y), r)\n'
+    '            for k in range(6):\n'
+    '                _an = k * 1.0472 + self.world.time * (1.6 if _rg else 0.8)\n'
+    '                pygame.draw.polygon(surf, (255, 200, 90), [(x + math.cos(_an) * (r + 16), y + math.sin(_an) * (r + 16)), (x + math.cos(_an + 0.2) * (r - 2), y + math.sin(_an + 0.2) * (r - 2)), (x + math.cos(_an - 0.2) * (r - 2), y + math.sin(_an - 0.2) * (r - 2))])\n'
+    '            pygame.draw.circle(surf, (255, 240, 200), (x - 12, y - 8), 8)\n'
+    '            pygame.draw.circle(surf, (255, 240, 200), (x + 12, y - 8), 8)\n'
+    '            pygame.draw.circle(surf, (30, 0, 0), (x - 12, y - 8), 3)\n'
+    '            pygame.draw.circle(surf, (30, 0, 0), (x + 12, y - 8), 3)\n'
+    '            pygame.draw.rect(surf, (40, 10, 10), (x - 60, y - r - 24, 120, 10))\n'
+    '            pygame.draw.rect(surf, (255, 90, 60), (x - 60, y - r - 24, int(120 * max(0.0, self.hp / max(1, self.max_hp))), 10))\n'
+    '        if self.alive and getattr(self, "boss_buff_until", 0.0) > self.world.time:\n'
+    '            pygame.draw.circle(surf, (255, 210, 80), (int(self.pos.x), int(self.pos.y)), int(self.radius) + 7, 3)\n'
+    '        if self.alive and self.archetype == "eclipse":\n')
+# 점수 HUD 안내
+rep("        _hu = getattr(self, 'human', None)\n        if _hu is not None and _hu.alive:\n            _dk",
+    "        if getattr(self, 'boss_hunt', False):\n"
+    "            _f = self.get_font(22, True)\n"
+    "            _t = _f.render('보스 사냥 · 막타를 치면 +34점 · 100점이면 승리', True, (255, 220, 160))\n"
+    "            sc.blit(_t, (sc.get_width() // 2 - _t.get_width() // 2, 100))\n"
+    "        _hu = getattr(self, 'human', None)\n        if _hu is not None and _hu.alive:\n            _dk")
+
+rep("            self.score.get(attacker.team, 0)\n            self.score[attacker.team] += 1\n", "            self.score[attacker.team] = self.score.get(attacker.team, 0) + 1\n")

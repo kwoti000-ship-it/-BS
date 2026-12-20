@@ -3,15 +3,15 @@ def play_roulette_animation(screen, font):
     clock = pygame.time.Clock()
     ui = _ui_for_screen()
     ui.enter()
-    modes = ["heist", "gemgrab", "knockout", "hotzone"]
-    names = {"heist": "하이스트", "gemgrab": "젬 그랩", "knockout": "녹아웃", "hotzone": "핫 존"}
-    descs = {"heist": "상대 금고를 먼저 부숴요", "gemgrab": "보석 10개를 모아 버텨요", "knockout": "한 명도 안 남기면 승리", "hotzone": "구역을 오래 차지해요"}
-    cols = {"heist": (240, 82, 82), "gemgrab": (160, 100, 255), "knockout": (255, 150, 60), "hotzone": (0, 196, 113)}
+    modes = ["heist", "gemgrab", "knockout", "hotzone", "boss"]
+    names = {"heist": "하이스트", "gemgrab": "젬 그랩", "knockout": "녹아웃", "hotzone": "핫 존", "boss": "보스 사냥"}
+    descs = {"heist": "상대 금고를 먼저 부숴요", "gemgrab": "보석 10개를 모아 버텨요", "knockout": "한 명도 안 남기면 승리", "hotzone": "구역을 오래 차지해요", "boss": "보스 막타를 노려요"}
+    cols = {"heist": (240, 82, 82), "gemgrab": (160, 100, 255), "knockout": (255, 150, 60), "hotzone": (0, 196, 113), "boss": (200, 60, 60)}
     target = random.choice(modes)
     total = 1.8
     t = 0.0
-    cw, ch, gap = 380, 300, 28
-    x0 = WIDTH // 2 - (cw * 4 + gap * 3) // 2
+    cw, ch, gap = 300, 300, 20
+    x0 = WIDTH // 2 - (cw * 5 + gap * 4) // 2
     while t < total + 0.9:
         dt = clock.tick(60) / 1000.0
         t += dt
@@ -20,7 +20,7 @@ def play_roulette_animation(screen, font):
                 pygame.quit(); raise SystemExit
         if t < total:
             spd = 0.06 + (t / total) ** 2 * 0.35
-            cur = int(t / spd) % 4
+            cur = int(t / spd) % len(modes)
             if t > total - 0.4:
                 cur = modes.index(target)
         else:
@@ -49,6 +49,9 @@ def play_roulette_animation(screen, font):
             s.set_alpha(fade)
             screen.blit(s, r.topleft)
         pygame.display.flip()
+    if target == "boss":
+        globals()["_BOSS_NEXT"] = True
+        target = "hotzone"
     return target, "평지", generate_empty_map()
 
 
