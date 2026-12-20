@@ -1055,8 +1055,9 @@ class Session:
                         for g in self.guests:
                             sm = sorted(self.rtt_samples.get(g, [120.0]))
                             if sm:
-                                _p9 = sm[min(len(sm) - 1, int(len(sm) * 0.9))]
-                                worst = max(worst, _p9 + 0.5 * max(0.0, _p9 - sm[len(sm) // 2]))
+                                _sl = sm[:max(3, int(len(sm) * 0.6))]          # 느린 길(릴레이) 답은 제외, 빠른 길 기준
+                                _p9 = _sl[-1]
+                                worst = max(worst, _p9 + 0.5 * max(0.0, _p9 - _sl[len(_sl) // 2]))
                             else:
                                 worst = max(worst, 120.0)
                         self.D = delay_for_rtt(worst) + 1          # 시작은 1틱 넉넉하게 → 첫 몇 초 끊김 방지 (멈춤 없으면 곧 다시 줄어듦)
@@ -1213,8 +1214,11 @@ class Session:
         for g in self.guests:
             h = sorted(self.rtt_hist.get(g, [])[-12:])     # 최근 12개만: 릴레이 시절 옛 핑이 섞여 지연이 안 내려오던 문제
             if len(h) >= 6:
-                _p90 = h[min(len(h) - 1, int(len(h) * 0.9))]
-                worst = max(worst, _p90 + 0.5 * max(0.0, _p90 - h[len(h) // 2]))       # 상위 10% 핑 + 흔들림 여유 → 튐에도 멈춤 없이
+                # 핑은 P2P·릴레이 두 길로 다 보내서 답이 둘 다 표본에 섞인다 (릴레이 답은 수백ms). 입력은 빠른 길로 먼저 도착하므로
+                # 느린 쪽 표본(상위)은 버리고 빠른 쪽 60% 안에서만 계산 → 지연이 500↔30 널뛰던 것 방지
+                _lo = h[:max(4, int(len(h) * 0.6))]
+                _p90 = _lo[-1]
+                worst = max(worst, _p90 + 0.5 * max(0.0, _p90 - _lo[len(_lo) // 2]))
         if worst <= 0:
             return
         _pf = [self.my_frame_ms] + [v[1] for v in self.peer_stat.values() if now - v[2] < 3.0]
