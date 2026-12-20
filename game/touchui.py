@@ -425,6 +425,18 @@ def draw_icon(surf, kind, cx, cy, s, col=(255, 255, 255), dim=False):
         for (ox, oy) in ((0, -s * 0.5), (-s * 0.6, s * 0.5), (s * 0.6, s * 0.5)):
             pygame.draw.circle(surf, ol, (int(cx + ox), int(cy + oy)), int(s * 0.5) + 2)
             pygame.draw.circle(surf, c, (int(cx + ox), int(cy + oy)), int(s * 0.5))
+    elif kind == "skull":                                  # 자멸/처형: 해골
+        pygame.draw.circle(surf, ol, (int(cx), int(cy - s * 0.15)), int(s * 0.85) + 2)
+        pygame.draw.circle(surf, (235, 235, 240), (int(cx), int(cy - s * 0.15)), int(s * 0.85))
+        pygame.draw.rect(surf, ol, (cx - s * 0.45 - 2, cy + s * 0.35 - 2, s * 0.9 + 4, s * 0.6 + 4), border_radius=3)
+        pygame.draw.rect(surf, (235, 235, 240), (cx - s * 0.45, cy + s * 0.35, s * 0.9, s * 0.6), border_radius=3)
+        for ex in (-0.35, 0.35):
+            pygame.draw.circle(surf, (30, 30, 40), (int(cx + s * ex), int(cy - s * 0.15)), max(2, int(s * 0.24)))
+    elif kind == "gas":                                    # 자기장: 독구름
+        for (ox, oy, rr) in ((-0.5, 0.1, 0.5), (0.1, -0.25, 0.62), (0.55, 0.15, 0.45), (0.0, 0.3, 0.5)):
+            pygame.draw.circle(surf, ol, (int(cx + s * ox), int(cy + s * oy)), int(s * rr) + 2)
+        for (ox, oy, rr) in ((-0.5, 0.1, 0.5), (0.1, -0.25, 0.62), (0.55, 0.15, 0.45), (0.0, 0.3, 0.5)):
+            pygame.draw.circle(surf, (190, 90, 255), (int(cx + s * ox), int(cy + s * oy)), int(s * rr))
     elif kind == "shot":                                   # 사격: 과녁 + 십자선
         pygame.draw.circle(surf, ol, (int(cx), int(cy)), int(s) + 2)
         pygame.draw.circle(surf, c, (int(cx), int(cy)), int(s), w)

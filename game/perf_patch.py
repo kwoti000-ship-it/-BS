@@ -1341,3 +1341,49 @@ rep("""            if not self.is_training:
 rep("""            if aim.length_squared() > 0 and _can:
                 h.fire(self.time, aim)""", """            if aim.length_squared() > 0:
                 h.fire(self.time, aim)""")
+
+# ---- 47: 킬로그 + 모드별 상단 HUD ----
+_old_top = '        # 1. 상단 중앙 시간 및 라운드 정보\n        time_str = f"{int(self.remaining)}s"\n        time_col = (255, 255, 255) if self.remaining > 10 else (255, 100, 100)\n        self.blit_text_with_outline(time_str, (WIDTH//2, 10), time_col, center=True)\n        \n        # 젬 그랩 카운트다운 표시\n        if self.mode == "gemgrab" and self.gem_countdown_active:\n            cd_str = f"COUNTDOWN: {int(self.gem_countdown_timer)}"\n            cd_col = team_color.get(self.gem_countdown_team, (255, 255, 255))\n            font_large = self.get_font(64, True)\n            self.blit_text_with_outline(cd_str, (WIDTH//2, 70), cd_col, center=True, font=font_large)\n            \n        # 핫존 게이지 표시\n        if self.mode == "hotzone":\n            bar_w, bar_h = 300, 20\n            # P1 게이지 (왼쪽 상단)\n            pygame.draw.rect(self.screen, (100, 100, 100), (20, 20, bar_w, bar_h))\n            if self.hotzone_progress.get(0, 0.0) > 0:\n                pygame.draw.rect(self.screen, team_color[0], (20, 20, int(bar_w * (self.hotzone_progress[0]/100.0)), bar_h))\n            pygame.draw.rect(self.screen, (255, 255, 255), (20, 20, bar_w, bar_h), 2)\n            self.blit_text_with_outline(f"P1 {int(self.hotzone_progress.get(0,0))}%", (20 + bar_w//2, 27), (255, 255, 255), center=True)\n            \n            # P2 게이지 (오른쪽 상단)\n            pygame.draw.rect(self.screen, (100, 100, 100), (WIDTH - 20 - bar_w, 20, bar_w, bar_h))\n            if self.hotzone_progress.get(1, 0.0) > 0:\n                pygame.draw.rect(self.screen, team_color[1], (WIDTH - 20 - bar_w, 20, int(bar_w * (self.hotzone_progress[1]/100.0)), bar_h))\n            pygame.draw.rect(self.screen, (255, 255, 255), (WIDTH - 20 - bar_w, 20, bar_w, bar_h), 2)\n            self.blit_text_with_outline(f"P2 {int(self.hotzone_progress.get(1,0))}%", (WIDTH - 20 - bar_w//2, 27), (255, 255, 255), center=True)\n            \n            # 3P 게이지 (위쪽 중앙, 시간 표시 아래)\n            if self.is_3p:\n                p3_bar_w = 260\n                pygame.draw.rect(self.screen, (100, 100, 100), (WIDTH//2 - p3_bar_w//2, 48, p3_bar_w, bar_h))\n                if self.hotzone_progress.get(2, 0.0) > 0:\n                    pygame.draw.rect(self.screen, team_color[2], (WIDTH//2 - p3_bar_w//2, 48, int(p3_bar_w * (self.hotzone_progress[2]/100.0)), bar_h))\n                pygame.draw.rect(self.screen, (255, 255, 255), (WIDTH//2 - p3_bar_w//2, 48, p3_bar_w, bar_h), 2)\n                self.blit_text_with_outline(f"P3 {int(self.hotzone_progress.get(2,0))}%", (WIDTH//2, 55), (255, 255, 255), center=True)\n            \n        # 하이스트 모드 금고 체력바 표시\n        if self.mode == "heist":\n            safe0 = next((p for p in self.players if p.team == 0 and p.archetype == "heist_safe"), None)\n            safe1 = next((p for p in self.players if p.team == 1 and p.archetype == "heist_safe"), None)\n            safe2 = next((p for p in self.players if p.team == 2 and p.archetype == "heist_safe"), None) if self.is_3p else None\n            bar_w, bar_h = 250, 15\n                \n            # 왼쪽 금고 (P1 진영)\n            if safe0:\n                s0_ratio = getattr(safe0, "display_hp", safe0.hp) / safe0.max_hp\n                pygame.draw.rect(self.screen, (100, 100, 100), (20, 20, bar_w, bar_h))\n                if s0_ratio > 0:\n                    pygame.draw.rect(self.screen, team_color[0], (20, 20, int(bar_w * s0_ratio), bar_h))\n                pygame.draw.rect(self.screen, (255, 255, 255), (20, 20, bar_w, bar_h), 2)\n                self.blit_text_with_outline(f"P1 {int(safe0.hp)}", (20 + bar_w//2, 27), (255, 255, 255), center=True)\n                \n            # 오른쪽 금고 (P2 진영)\n            if safe1:\n                s1_ratio = getattr(safe1, "display_hp", safe1.hp) / safe1.max_hp\n                pygame.draw.rect(self.screen, (100, 100, 100), (WIDTH - 20 - bar_w, 20, bar_w, bar_h))\n                if s1_ratio > 0:\n                    pygame.draw.rect(self.screen, team_color[1], (WIDTH - 20 - bar_w, 20, int(bar_w * s1_ratio), bar_h))\n                pygame.draw.rect(self.screen, (255, 255, 255), (WIDTH - 20 - bar_w, 20, bar_w, bar_h), 2)\n                self.blit_text_with_outline(f"P2 {int(safe1.hp)}", (WIDTH - 20 - bar_w//2, 27), (255, 255, 255), center=True)\n            \n            # 중앙 위쪽 금고 (P3 진영) - 3p 모드\n            if self.is_3p and safe2:\n                s2_ratio = getattr(safe2, "display_hp", safe2.hp) / safe2.max_hp\n                p3_bar_w = 260\n                pygame.draw.rect(self.screen, (100, 100, 100), (WIDTH//2 - p3_bar_w//2, 48, p3_bar_w, bar_h))\n                if s2_ratio > 0:\n                    pygame.draw.rect(self.screen, team_color[2], (WIDTH//2 - p3_bar_w//2, 48, int(p3_bar_w * s2_ratio), bar_h))\n                pygame.draw.rect(self.screen, (255, 255, 255), (WIDTH//2 - p3_bar_w//2, 48, p3_bar_w, bar_h), 2)\n                self.blit_text_with_outline(f"P3 {int(safe2.hp)}", (WIDTH//2, 55), (255, 255, 255), center=True)\n        else:\n            # 2. 스코어 표시 (하이스트 모드가 아닐 때만)\n            if self.is_3p:\n                score_str = f"{self.rounds_won.get(0,0)} : {self.rounds_won.get(2,0)} : {self.rounds_won.get(1,0)}"\n            else:\n                score_str = f"{self.rounds_won[0]} : {self.rounds_won[1]}"\n            self.blit_text_with_outline(score_str, (WIDTH//2, 40), (200, 200, 200), center=True)\n        \n'
+rep(_old_top, "        _bs_top_hud(self, teams, team_color)\n        \n")
+
+# ---- 48: 경쟁전 로컬 — AI(P2) 밴/픽 ----
+rep("""        _cn = _CN()
+        if _cn is not None and not _remote and not _cn.my_turn(phase, current_picker):
+            temp_select_idx = None
+            return
+""", """        _cn = _CN()
+        if _cn is not None and not _remote and not _cn.my_turn(phase, current_picker):
+            temp_select_idx = None
+            return
+        if _cn is None and not _remote and (phase == 1 or (phase == 3 and current_picker == 1)):
+            temp_select_idx = None                       # 로컬: P2 차례는 AI 가 알아서 함
+            return
+""")
+rep("""        dr_rec = _dr_recommend(comp_mode, phase, all_bans, all_picks, dr_my, dr_enemy)
+
+        fx_ban_effects""", """        dr_rec = _dr_recommend(comp_mode, phase, all_bans, all_picks, dr_my, dr_enemy)
+        if _cn is None and not coin_phase and choosing and (phase == 1 or (phase == 3 and current_picker == 1)):
+            _ai_wait = globals().get('_BS_AI_DRAFT', [0.0])
+            _ai_wait[0] += dt
+            globals()['_BS_AI_DRAFT'] = _ai_wait
+            if _ai_wait[0] > 1.2:
+                _ai_wait[0] = 0.0
+                _lst = dr_rec.get("bans" if phase == 1 else "picks") or []
+                _lst = [x[0] for x in _lst if x[0] not in unavailable]
+                if not _lst:
+                    _lst = [a for a in archetypes if a not in unavailable]
+                if _lst:
+                    _sv = idx
+                    idx = -5
+                    temp_select_idx = -5
+                    commit_selection(_lst[0], fx_t=0.9, _remote=True)
+                    idx = _sv
+                    temp_select_idx = None
+                    all_bans = p1_bans + p2_bans
+                    all_picks = p1_picks + p2_picks
+                    unavailable = all_bans + all_picks
+        else:
+            if '_BS_AI_DRAFT' in globals():
+                globals()['_BS_AI_DRAFT'][0] = 0.0
+
+        fx_ban_effects""")

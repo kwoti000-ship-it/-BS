@@ -834,3 +834,203 @@ try:
         pygame.mixer.music.stop()
 except Exception:
     pass
+
+
+# ======================= 킬로그 + 모드별 상단 HUD =======================
+_BS_KF_CAUSE = {                       # 사유 → (아이콘, 한글, 색)
+    "basic": ("attack", "평타", (255, 255, 255)),
+    "skill": ("aoe", "스킬", (255, 200, 90)),
+    "hyper": ("ult", "하이퍼", (210, 130, 255)),
+    "gas": ("gas", "자기장", (200, 110, 255)),
+    "self": ("skull", "자멸", (220, 220, 230)),
+    "env": ("skull", "사망", (220, 220, 230)),
+}
+_BS_NOKF = ("heist_safe", "sandbag", "bruiser_turret", "zeropang_summon")
+
+_Player_take_dmg_kf = Player.take_damage
+
+
+def _bs_take_dmg_kf(self, dmg, attacker):
+    try:
+        self._bs_ld = (dmg, attacker, self.world.time)
+    except Exception:
+        pass
+    return _Player_take_dmg_kf(self, dmg, attacker)
+
+
+Player.take_damage = _bs_take_dmg_kf
+_World_ktk = World.trigger_kill_effect
+
+
+def _bs_trigger_kill_effect(self, attacker, victim):
+    try:
+        if victim.archetype not in _BS_NOKF:
+            ld = getattr(victim, "_bs_ld", None)
+            att = attacker if attacker is not None else (ld[1] if ld and self.time - ld[2] < 1.0 else None)
+            if att is victim:
+                cause = "self"
+            elif att is None or getattr(att, "archetype", "") in _BS_NOKF:
+                cause = "gas" if self.time >= self.gas_start else "env"
+                if att is not None:
+                    att = None
+            else:
+                big = ld is not None and ld[0] > max(1.0, getattr(att, "damage", 1.0)) * 1.5
+                cause = "hyper" if (getattr(att, "hyper_charge_active", False) and big) else ("skill" if big else "basic")
+            kf = self.__dict__.setdefault("_bs_kf", [])
+            kf.append([self.time, att, victim, cause])
+            del kf[:-8]
+    except Exception:
+        pass
+    return _World_ktk(self, attacker, victim)
+
+
+World.trigger_kill_effect = _bs_trigger_kill_effect
+_BS_BGC = {}
+
+
+def _bs_panel(w, h, col=(14, 18, 32), alpha=205, border=None, r=None):
+    key = (w, h, col, alpha, border)
+    s = _BS_BGC.get(key)
+    if s is None:
+        s = pygame.Surface((w, h), pygame.SRCALPHA)
+        rr = h // 2 if r is None else r
+        pygame.draw.rect(s, col + (alpha,), (0, 0, w, h), border_radius=rr)
+        if border:
+            pygame.draw.rect(s, border + (255,), (0, 0, w, h), 2, border_radius=rr)
+        _BS_BGC[key] = s
+    return s
+
+
+def _bs_bar(self, x, y, w, h, ratio, col, label, rtl=False):
+    sc = self.screen
+    sc.blit(_bs_panel(w, h, (14, 18, 32), 215, (255, 255, 255)), (x, y))
+    fw = int((w - 8) * max(0.0, min(1.0, ratio)))
+    if fw > 0:
+        fx = x + 4 if not rtl else x + w - 4 - fw
+        pygame.draw.rect(sc, col, (fx, y + 4, fw, h - 8), border_radius=max(2, (h - 8) // 2))
+        pygame.draw.rect(sc, tuple(min(255, c + 70) for c in col), (fx + 2, y + 5, max(1, fw - 4), 3), border_radius=2)   # 하이라이트
+    f = self.get_font(int(h * 0.62), True)
+    self.blit_text_with_outline(label, (x + w // 2, y + h // 2 - int(h * 0.40)), (255, 255, 255), font=f, center=True)
+
+
+def _bs_top_hud(self, teams, team_color):
+    sc = self.screen
+    k = 1.45 if TOUCHUI.ANDROID else 1.0
+    cx = WIDTH // 2
+    # --- 시간 알약 ---
+    rem = max(0, int(self.remaining))
+    tcol = (255, 255, 255) if rem > 10 else (255, 110, 110)
+    pw, ph = int(150 * k), int(46 * k)
+    sc.blit(_bs_panel(pw, ph, (14, 18, 32), 215, (255, 110, 110) if rem <= 10 else (150, 160, 190)), (cx - pw // 2, 8))
+    self.blit_text_with_outline("%d:%02d" % (rem // 60, rem % 60), (cx, 8 + int(ph * 0.5) - int(15 * k)), tcol, font=self.get_font(int(30 * k), True), center=True)
+    # --- 라운드 스코어 ---
+    y2 = 8 + ph + 4
+    if self.mode != "heist":
+        order = (0, 2, 1) if self.is_3p else (0, 1)
+        sw, sh = int((92 if not self.is_3p else 130) * k), int(28 * k)
+        sc.blit(_bs_panel(sw, sh, (14, 18, 32), 190), (cx - sw // 2, y2))
+        n = len(order)
+        for i, tm in enumerate(order):
+            xx = cx - sw // 2 + int(sw * (i + 0.5) / n)
+            self.blit_text_with_outline(str(self.rounds_won.get(tm, 0)), (xx, y2 + sh // 2 - int(11 * k)), team_color[tm], font=self.get_font(int(22 * k), True), center=True)
+        y2 += sh + 4
+    # --- 모드별 ---
+    bw, bh = int(320 * k), int(30 * k)
+    gap = pw // 2 + 14
+    if self.mode == "hotzone":
+        for tm in teams:
+            pr = self.hotzone_progress.get(tm, 0.0)
+            lab = "P%d  %d%%" % (tm + 1, int(pr))
+            if tm == 0:
+                _bs_bar(self, cx - gap - bw, 12, bw, bh, pr / 100.0, team_color[0], lab, False)
+            elif tm == 1:
+                _bs_bar(self, cx + gap, 12, bw, bh, pr / 100.0, team_color[1], lab, True)
+            else:
+                _bs_bar(self, cx - bw // 2, y2, bw, bh, pr / 100.0, team_color[2], lab, False)
+                y2 += bh + 4
+    elif self.mode == "heist":
+        for tm in teams:
+            sf = next((p for p in self.players if p.team == tm and p.archetype == "heist_safe"), None)
+            if sf is None:
+                continue
+            ratio = getattr(sf, "display_hp", sf.hp) / max(1.0, sf.max_hp)
+            lab = "금고 %d" % int(sf.hp)
+            if tm == 0:
+                _bs_bar(self, cx - gap - bw, 12, bw, bh, ratio, team_color[0], lab, False)
+            elif tm == 1:
+                _bs_bar(self, cx + gap, 12, bw, bh, ratio, team_color[1], lab, True)
+            else:
+                _bs_bar(self, cx - bw // 2, y2, bw, bh, ratio, team_color[2], lab, False)
+                y2 += bh + 4
+    elif self.mode == "gemgrab":
+        gw, gh = int(120 * k), int(34 * k)
+        for tm in teams:
+            cnt = sum(getattr(p, "gems_count", 0) for p in self.players if p.team == tm and p.alive)
+            if tm == 0:
+                gx = cx - gap - gw
+            elif tm == 1:
+                gx = cx + gap
+            else:
+                gx = cx - gw // 2
+                gy = y2
+            gy2 = 12 if tm != 2 else y2
+            sc.blit(_bs_panel(gw, gh, (14, 18, 32), 215, team_color[tm]), (gx, gy2))
+            ds = int(11 * k)
+            gcx, gcy = gx + int(24 * k), gy2 + gh // 2
+            pts = [(gcx, gcy - ds), (gcx + ds, gcy), (gcx, gcy + ds), (gcx - ds, gcy)]
+            pygame.draw.polygon(sc, (0, 0, 0), [(gcx + (x - gcx) * 1.25, gcy + (y - gcy) * 1.25) for x, y in pts])
+            pygame.draw.polygon(sc, (225, 90, 255), pts)
+            pygame.draw.polygon(sc, (255, 200, 255), [(gcx, gcy - ds), (gcx + ds, gcy), (gcx, gcy)])
+            self.blit_text_with_outline("%d / 10" % min(cnt, 99), (gx + int(gw * 0.64), gy2 + gh // 2 - int(11 * k)), (255, 255, 255), font=self.get_font(int(22 * k), True), center=True)
+            if tm == 2:
+                y2 += gh + 4
+        if self.gem_countdown_active:
+            ccol = team_color.get(self.gem_countdown_team, (255, 255, 255))
+            cw, ch = int(300 * k), int(54 * k)
+            sc.blit(_bs_panel(cw, ch, (14, 18, 32), 225, ccol), (cx - cw // 2, y2))
+            self.blit_text_with_outline("젬 %d초 후 승리" % int(self.gem_countdown_timer + 0.99), (cx, y2 + 6), ccol, font=self.get_font(int(26 * k), True), center=True)
+            fr = max(0.0, min(1.0, self.gem_countdown_timer / 15.0))
+            pygame.draw.rect(sc, (50, 55, 75), (cx - cw // 2 + 14, y2 + ch - int(14 * k), cw - 28, int(7 * k)), border_radius=4)
+            pygame.draw.rect(sc, ccol, (cx - cw // 2 + 14, y2 + ch - int(14 * k), int((cw - 28) * fr), int(7 * k)), border_radius=4)
+    # --- 킬로그 (왼쪽 위) ---
+    kf = self.__dict__.get("_bs_kf")
+    if kf:
+        now = self.time
+        kf[:] = [e for e in kf if now - e[0] < 6.5]
+        fnt = self.get_font(int(17 * k), True)
+        rh = int(30 * k)
+        y = 12
+        for ent in kf[-5:]:
+            tt, att, vic, cause = ent
+            ic, kr, ccol = _BS_KF_CAUSE.get(cause, _BS_KF_CAUSE["env"])
+            an = BRAWLER_KO_NAME.get(att.archetype, att.archetype) if att is not None else ""
+            vn = BRAWLER_KO_NAME.get(vic.archetype, vic.archetype)
+            acol = team_color.get(att.team, (255, 255, 255)) if att is not None else (170, 170, 185)
+            vcol = team_color.get(vic.team, (255, 255, 255))
+            sa = self.get_cached_text(an, acol, fnt) if an else None
+            sv = self.get_cached_text(vn, vcol, fnt)
+            sk = self.get_cached_text(kr, ccol, self.get_font(int(13 * k), True))
+            isz = int(rh * 0.7)
+            w = 14 + (sa.get_width() + 10 if sa else 0) + isz + 6 + sk.get_width() + 10 + sv.get_width() + 14
+            age = now - tt
+            alpha = 255 if age < 5.2 else int(255 * max(0.0, (6.5 - age) / 1.3))
+            slide = int(min(1.0, age / 0.18) * 0 + (1.0 - min(1.0, age / 0.18)) * -40)
+            panel = _bs_panel(w, rh, (14, 18, 32), 215, (acol if att is not None else vcol), 10)
+            if alpha < 255:
+                panel = panel.copy()
+                panel.set_alpha(alpha)
+            x = 14 + slide
+            sc.blit(panel, (x, y))
+            xx = x + 14
+            if sa:
+                sc.blit(sa, (xx, y + (rh - sa.get_height()) // 2))
+                xx += sa.get_width() + 10
+            try:
+                TOUCHUI.draw_icon(sc, ic, xx + isz // 2, y + rh // 2, isz * 0.48)
+            except Exception:
+                pass
+            xx += isz + 6
+            sc.blit(sk, (xx, y + (rh - sk.get_height()) // 2))
+            xx += sk.get_width() + 10
+            sc.blit(sv, (xx, y + (rh - sv.get_height()) // 2))
+            y += rh + 5
