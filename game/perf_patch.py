@@ -1158,7 +1158,7 @@ def _aih_decide(self):
                 best = (tt, v, cx, cy)
         except Exception:
             continue
-    if best is not None and _aih_h(t + self.pos.x) > 0.22:      # 사람처럼 가끔은 못 피함
+    if best is not None:                                        # 항상 최선으로 회피
         tt, v, cx, cy = best
         vl = (v.x * v.x + v.y * v.y) ** 0.5
         px, py = -v.y / vl, v.x / vl
@@ -1237,7 +1237,7 @@ def _bs_update_ai_aih(self, dt):
     if self.alive and not getattr(self, "_aih_off", False) and self.archetype not in ("sandbag", "heist_safe", "bruiser_turret"):
         t = self.world.time
         if t >= getattr(self, "_aih_next", 0.0):
-            self._aih_next = t + 0.1
+            self._aih_next = t + 0.05
             try:
                 _aih_decide(self)
             except Exception:
