@@ -3123,3 +3123,151 @@ rep('        if self.alive and self.archetype == "slasher":\n            x, y, r
 # 슬래셔·래그돌러 무적: 게임 기본의 invulnerable_until 은 어디서도 읽히지 않아서 따로 만든 bs_inv_until 을 피해 처리 맨 앞에서 확인
 rep("    def take_damage(self, dmg, attacker):\n        if dmg > 0 and attacker is not None and attacker is not self and getattr(attacker, 'team', None) != self.team:\n            self._bs_hit_t",
     "    def take_damage(self, dmg, attacker):\n        if self.world.time < getattr(self, 'bs_inv_until', 0.0):\n            return 0.0\n        if dmg > 0 and attacker is not None and attacker is not self and getattr(attacker, 'team', None) != self.team:\n            self._bs_hit_t")
+
+
+# ================= 36. 논브레스 (숨 게이지 · 오블리주 희생 · 고음 샤우트) =================
+rep('    "ragdoller",\n]\nBRAWLER_SKILL_NAMES', '    "ragdoller",\n    "nonbreath",\n]\nBRAWLER_SKILL_NAMES')
+rep('    "ragdoller": {"Q": "인간 포탄", "E": "인형 지뢰", "DASH": "털썩 구르기"},', '    "ragdoller": {"Q": "인간 포탄", "E": "인형 지뢰", "DASH": "털썩 구르기"},\n    "nonbreath": {"Q": "오블리주", "E": "고음 샤우트", "DASH": "숨 고르기"},')
+rep('    "ragdoller": "래그돌러",\n', '    "ragdoller": "래그돌러",\n    "nonbreath": "논브레스",\n')
+rep('    "ragdoller": "fighter",\n', '    "ragdoller": "fighter",\n    "nonbreath": "fighter",\n', count=2)
+rep('    "ragdoller": (2400, 220, 0.5, 420, 215),', '    "ragdoller": (2400, 220, 0.5, 420, 215),\n    "nonbreath": (2200, 110, 0.3, 400, 230),')
+rep('        elif self.archetype == "ragdoller":\n            self.max_hp = 2400\n',
+    '        elif self.archetype == "nonbreath":\n            self.max_hp = 2200\n            self.speed = 230\n            self.damage = 110\n            self.fire_rate = 0.3\n            self.range = 400\n            self.bullet_speed = 950\n'
+    '        elif self.archetype == "ragdoller":\n            self.max_hp = 2400\n')
+rep('        if self.archetype == "ragdoller":\n            self.skill_q = Skill(9.0)',
+    '        if self.archetype == "nonbreath":\n            self.skill_q = Skill(10.0)\n            self.skill_q.mode = "q"\n            self.skill_e = Skill(7.0)\n            self.skill_e.mode = "e"\n            self.skill = self.skill_q\n'
+    '        if self.archetype == "ragdoller":\n            self.skill_q = Skill(9.0)')
+rep("        if a == 'ragdoller':\n            if not self.can_use(t):\n",
+    "        if a == 'nonbreath':\n"
+    "            if not self.can_use(t):\n                return\n"
+    "            self.ready_at = t + self.cooldown\n"
+    "            d = aim_dir.normalize() if aim_dir.length_squared() > 0 else (getattr(user, '_aim_d', None) or vec2(1, 0))\n"
+    "            user._aim_d = d\n"
+    "            if not hasattr(user, 'nb_breath'):\n                user.nb_breath = 100.0\n"
+    "            if mode == 'q':\n"
+    "                _cost = max(0.0, min(user.max_hp * 0.15, user.hp - 1.0))\n"
+    "                user.hp -= _cost\n"
+    "                user.nb_breath = 100.0\n                user.nb_suf_until = 0.0\n                user.nb_hi_until = w.time + 3.5\n"
+    "                for e in w.players:\n"
+    "                    if not e.alive or e.archetype == 'heist_safe':\n                        continue\n"
+    "                    rel = e.pos - user.pos\n                    L = rel.length()\n"
+    "                    if e.team != user.team:\n"
+    "                        if L < 360 + e.radius:\n"
+    "                            e.take_damage(user.damage * 2.2 + _cost * 1.5, user)\n"
+    "                            e.knockback_dir = rel.normalize() if L > 1 else vec2(1, 0)\n                            e.knockback_speed = 800.0\n                            e.knockback_until = w.time + 0.25\n"
+    "                    elif e is not user and L < 420:\n"
+    "                        e.hp = min(e.max_hp, e.hp + _cost * 1.2)\n"
+    "                        w.damage_texts.append([e.pos.copy() + vec2(0, -34), '+%d' % int(_cost * 1.2), (150, 255, 190), 0.8])\n"
+    "                for k in range(4):\n                    w.skill_fx.append([user.pos.copy(), 0.0, 90.0 + k * 70, (190, 235, 255), 0.4 + k * 0.08])\n"
+    "                w.damage_texts.append([user.pos.copy() + vec2(0, -46), '오블리주...', (200, 235, 255), 1.0])\n"
+    "                if hasattr(w, 'trigger_shake'):\n                    w.trigger_shake(8, 0.25)\n"
+    "            else:\n"
+    "                user.nb_chg_until = w.time + 0.9\n                user.nb_chg_dir = d\n                user.nb_chg_breath = user.nb_breath\n                user.nb_chg_done = False\n"
+    "                w.damage_texts.append([user.pos.copy() + vec2(0, -40), '...(숨 참는 중)', (200, 220, 255), 0.9])\n"
+    "            return\n"
+    "        if a == 'ragdoller':\n            if not self.can_use(t):\n")
+rep("    def _sl_wound(self, e, n):\n", r'''    def _nb_tick(self, dt):
+        w = self.world
+        now = w.time
+        if not hasattr(self, 'nb_breath'):
+            self.nb_breath = 100.0
+        if not hasattr(self, 'nb_base_speed'):
+            self.nb_base_speed = self.speed
+            self.nb_suf_until = 0.0
+            self.nb_hi_until = 0.0
+            self.nb_chg_until = 0.0
+            self.nb_chg_done = True
+            self.nb_last_fire = -9.0
+            self.nb_suf_flag = False
+        suf = now < self.nb_suf_until
+        chg = now < self.nb_chg_until
+        if self.nb_suf_flag and not suf:
+            self.nb_suf_flag = False
+            self.nb_breath = 40.0
+            w.damage_texts.append([self.pos.copy() + vec2(0, -40), '후...', (200, 235, 255), 0.7])
+        if not suf and not chg and now - self.nb_last_fire > 0.5:
+            self.nb_breath = min(100.0, self.nb_breath + 30.0 * dt)
+        self.speed = self.nb_base_speed * (0.5 if suf else (0.3 if chg else 1.0))
+        if not self.nb_chg_done and not chg:
+            self.nb_chg_done = True
+            d = self.nb_chg_dir
+            pw = 0.6 + self.nb_chg_breath / 100.0 * 0.8
+            dm = self.damage * 6.0 * pw * (1.3 if self.hp < self.max_hp * 0.35 else 1.0)
+            for e in w.players:
+                if e.alive and e.team != self.team and e.archetype != 'heist_safe':
+                    rel = e.pos - self.pos
+                    al = rel.dot(d)
+                    pr = abs(rel.x * d.y - rel.y * d.x)
+                    if 0 < al < 760 and pr < 80 + e.radius:
+                        e.take_damage(dm, self)
+                        e.knockback_dir = d
+                        e.knockback_speed = 950.0
+                        e.knockback_until = now + 0.25
+            for k in range(9):
+                w.skill_fx.append([self.pos + d * (k * 85 + 40), 0.0, 45.0 + k * 7, (190, 240, 255), 0.35])
+            w.damage_texts.append([self.pos.copy() + vec2(0, -44), '아————!', (220, 245, 255), 1.0])
+            if hasattr(w, 'trigger_shake'):
+                w.trigger_shake(11, 0.3)
+            self.nb_breath = 0.0
+            self.nb_suf_until = now + 1.0
+            self.nb_suf_flag = True
+
+    def _sl_wound(self, e, n):
+''')
+rep("        elif self.archetype == 'ragdoller':\n            self._rg_tick(dt)\n",
+    "        elif self.archetype == 'nonbreath':\n            self._nb_tick(dt)\n        elif self.archetype == 'ragdoller':\n            self._rg_tick(dt)\n")
+rep("        if _ok and self.next_fire != _nf and self.archetype == 'ragdoller':\n",
+    "        if _ok and self.next_fire != _nf and self.archetype == 'nonbreath' and hasattr(self, 'nb_breath'):\n"
+    "            _now = self.world.time\n"
+    "            if _now < self.nb_suf_until or _now < self.nb_chg_until:\n"
+    "                for _b in self.world.bullets[_nb0:]:\n                    _b.alive = False\n"
+    "            else:\n"
+    "                _hi = _now < self.nb_hi_until\n"
+    "                for _b in self.world.bullets[_nb0:]:\n"
+    "                    if self.nb_breath >= 60 or _hi:\n                        _b.damage *= 1.35\n                        _b.color_override = (255, 240, 170)\n"
+    "                    else:\n                        _b.color_override = (170, 230, 255)\n"
+    "                    if self.hp < self.max_hp * 0.35:\n                        _b.damage *= 1.25\n"
+    "                self.nb_last_fire = _now\n"
+    "                if not _hi:\n                    self.nb_breath -= 4.0\n"
+    "                if self.nb_breath <= 0:\n"
+    "                    self.nb_breath = 0.0\n                    self.nb_suf_until = _now + 1.5\n                    self.nb_suf_flag = True\n"
+    "                    self.world.damage_texts.append([self.pos.copy() + vec2(0, -40), '헉... 숨이...', (160, 190, 255), 0.9])\n"
+    "        if _ok and self.next_fire != _nf and self.archetype == 'ragdoller':\n")
+rep('        if self.alive and self.archetype == "ragdoller":\n',
+    '        if self.alive and self.archetype == "nonbreath":\n'
+    '            x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)\n'
+    '            _now = self.world.time\n'
+    '            _br = getattr(self, "nb_breath", 100.0)\n'
+    '            _suf = _now < getattr(self, "nb_suf_until", 0.0)\n'
+    '            _chg = _now < getattr(self, "nb_chg_until", 0.0)\n'
+    '            _hi = _now < getattr(self, "nb_hi_until", 0.0)\n'
+    '            for sx in (-1, 1):\n'
+    '                _tx = x + sx * (r + 6)\n'
+    '                _pts = [(x + sx * int(r * 0.6), y - int(r * 0.4))]\n'
+    '                for k in range(1, 6):\n'
+    '                    _pts.append((_tx + sx * k * 3 + int(5 * math.sin(_now * 4 + k + sx)), y - int(r * 0.4) + k * int(r * 0.45)))\n'
+    '                pygame.draw.lines(surf, (150, 120, 230) if not _suf else (110, 120, 190), False, _pts, 6)\n'
+    '            pygame.draw.circle(surf, (236, 238, 250) if not _suf else (170, 190, 235), (x, y), r)\n'
+    '            pygame.draw.circle(surf, (110, 90, 190), (x, y), r, 3)\n'
+    '            pygame.draw.arc(surf, (60, 60, 90), (x - r - 9, y - r - 9, 2 * r + 18, 2 * r + 18), 0, 6.283, 4)\n'
+    '            if _br > 0:\n'
+    '                pygame.draw.arc(surf, (255, 235, 140) if (_hi or _br >= 60) else (140, 220, 255), (x - r - 9, y - r - 9, 2 * r + 18, 2 * r + 18), 1.5708, 1.5708 + 6.283 * _br / 100.0, 4)\n'
+    '            pygame.draw.line(surf, (90, 80, 160), (x - r, y - int(r * 0.15)), (x + r, y - int(r * 0.15)), 4)\n'
+    '            pygame.draw.circle(surf, (90, 80, 160), (x - r, y - int(r * 0.15)), 7)\n'
+    '            pygame.draw.circle(surf, (90, 80, 160), (x + r, y - int(r * 0.15)), 7)\n'
+    '            for sx in (-1, 1):\n'
+    '                _cx, _cy = x + sx * int(r * 0.34), y + int(r * 0.1)\n'
+    '                if _suf:\n'
+    '                    pygame.draw.line(surf, (50, 40, 90), (_cx - 4, _cy - 4), (_cx + 4, _cy + 4), 3)\n'
+    '                    pygame.draw.line(surf, (50, 40, 90), (_cx - 4, _cy + 4), (_cx + 4, _cy - 4), 3)\n'
+    '                else:\n'
+    '                    pygame.draw.line(surf, (50, 40, 90), (_cx - 5, _cy), (_cx + 5, _cy), 3)\n'
+    '            if _chg:\n'
+    '                pygame.draw.circle(surf, (255, 255, 255), (x, y + int(r * 0.45)), 6)\n'
+    '                _ch = 1.0 - max(0.0, (self.nb_chg_until - _now)) / 0.9\n'
+    '                pygame.draw.circle(surf, (190, 240, 255), (x, y), int(r + 20 + 50 * (1.0 - _ch)), 2)\n'
+    '            elif _suf:\n'
+    '                pygame.draw.line(surf, (80, 60, 120), (x - 8, y + int(r * 0.45)), (x + 8, y + int(r * 0.45)), 3)\n'
+    '            else:\n'
+    '                pygame.draw.circle(surf, (210, 90, 130), (x, y + int(r * 0.45)), 4)\n'
+    '        if self.alive and self.archetype == "ragdoller":\n')
