@@ -2465,3 +2465,10 @@ rep("    def _bs_draw_extra(self):\n        now = self.time\n        sc = self.s
     "                _ov.fill((6, 4, 20, 150 if _dk and not _bl else 215))\n"
     "                pygame.draw.circle(_ov, (0, 0, 0, 0), (int(_hu.pos.x), int(_hu.pos.y)), 190 if _dk and not _bl else 110)\n"
     "                sc.blit(_ov, (0, 0))\n")
+
+# ================= 34. 밸런스 (D티어 탱크 · 방패 반격수 상향, 1대1 기준) =================
+rep('            self.max_hp = 720  # 상향: 몸빵 강화\n            self.speed = 135   # 상향: 조금 더 움직이기 쉽게\n            self.damage = 110  # 조정: 적당한 딜러\n',
+    '            self.max_hp = 1900  # 1대1 기준 상향\n            self.speed = 150\n            self.damage = 150\n')
+rep('            self.max_hp = 1050\n            self.speed = 185\n            self.damage = 150\n            self.fire_rate = 0.45\n            self.range = 540\n            self.bullet_speed = 560\n',
+    '            self.max_hp = 1500\n            self.speed = 190\n            self.damage = 175\n            self.fire_rate = 0.42\n            self.range = 560\n            self.bullet_speed = 580\n')
+rep('"tank": (720,110,0.58,480,135),', '"tank": (1900,150,0.58,480,150),')
