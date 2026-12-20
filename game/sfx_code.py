@@ -409,3 +409,30 @@ def _bs_snr_tr(self):
 
 
 World.start_new_round = _bs_snr_tr
+
+
+# ---- 온라인 제외 모든 모드: 나(팀 0) 말고는 전부 AI ----
+_BS_OFF = [False]
+_World_create_player_off = World.create_player
+
+
+def _bs_create_player_off(self, name, team, pos, archetype, is_human=False, loadout=None):
+    if _BS_OFF[0] and is_human and team != 0:
+        is_human = False
+    return _World_create_player_off(self, name, team, pos, archetype, is_human=is_human, loadout=loadout)
+
+
+World.create_player = _bs_create_player_off
+_World_update_off = World.update
+
+
+def _bs_world_update_off(self, dt):
+    if _BS_OFF[0] and len(self.humans) > 1:
+        try:
+            self.humans[:] = [p for p in self.humans if p.team == 0 and getattr(p, "is_human", False)] or self.humans[:1]
+        except Exception:
+            pass
+    return _World_update_off(self, dt)
+
+
+World.update = _bs_world_update_off

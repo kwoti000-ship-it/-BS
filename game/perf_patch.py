@@ -1283,3 +1283,5 @@ rep("f\"[3] 2P 모드 토글 (현재: {'ON' if two_players else 'OFF'})\",", "\"
 rep('"[6] 설정 (점멸 키 배치)",', '"[6] 설정 (소리 · 표시)",')
 rep('(pygame.K_6, "설정", "점멸 키 배치", (90, 90, 110)),', '(pygame.K_6, "설정", "소리 · 표시", (90, 90, 110)),')
 rep('pygame.mixer.music.set_volume(0.1)  # 전체 BGM 볼륨의 10%로 재생', 'pygame.mixer.music.set_volume(max(0.0, min(1.0, _BS_SET["bgm"] * 0.3)))')
+rep("        try:\n            world = World(screen, font, mode=target_mode, two_players=two_players, \n", "        try:\n            _BS_OFF[0] = online_sess is None\n            world = World(screen, font, mode=target_mode, two_players=two_players, \n")
+rep("                                world = World(screen, font, mode=target_mode, two_players=two_players, \n", "                                _BS_OFF[0] = online_sess is None\n                                world = World(screen, font, mode=target_mode, two_players=two_players, \n")
