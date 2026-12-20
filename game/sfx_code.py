@@ -667,16 +667,12 @@ _BS_LOB = ("artillery", "grenadier", "rewinder", "mocobomb", "storm", "ember", "
 def _bs_pick_target(world, h, enemies):
     """(표적, 쏠지 여부). 사거리 안 + 시야 있는 적 중 '가깝고 약한' 적 우선, 한번 잡으면 쉽게 안 바꿈."""
     t = world.time
-    reach = float(getattr(h, "range", 400)) * 1.12 + 30.0
+    reach = max(320.0, float(getattr(h, "range", 400) or 0)) * 1.12 + 30.0
     gr = world.grid
     cand = []
     for e in enemies:
-        if getattr(e, "archetype", "") in ("heist_safe",):
-            continue
         d = (e.pos - h.pos).length()
         if d > reach + e.radius:
-            continue
-        if t < getattr(e, "invulnerable_until", 0.0):
             continue
         los = True
         try:
@@ -688,14 +684,21 @@ def _bs_pick_target(world, h, enemies):
         cand.append((e, d))
     if not cand:
         near = min(enemies, key=lambda e: (e.pos - h.pos).length_squared())
-        return near, False
+        dn = (near.pos - h.pos).length()
+        fire = dn <= reach * 1.5 + near.radius          # 사거리 값이 부정확한 브롤러 대비: 넉넉히 쏨
+        if fire:
+            try:
+                fire = gr.los((h.pos.x, h.pos.y), (near.pos.x, near.pos.y)) or h.archetype in _BS_LOB
+            except Exception:
+                pass
+        return near, fire
 
     def score(e, d):
         s = d / reach + (e.hp / max(1.0, e.max_hp)) * 0.55
         if e.hp <= h.damage * 2.2:
             s -= 0.45                                       # 마무리 가능한 적 우선
-        if getattr(e, "archetype", "") == "sandbag":
-            s += 0.2
+        if getattr(e, "archetype", "") == "heist_safe":
+            s += 0.12                                       # 같은 거리면 사람 먼저, 금고도 때림
         return s
     best = min(cand, key=lambda c: score(c[0], c[1]))
     cur = getattr(h, "_bs_tg", None)
