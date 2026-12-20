@@ -26,9 +26,10 @@ BROKERS = [
     ("test.mosquitto.org", 1883),
 ]
 TOPIC_ROOT = "yjbs1"
-BUILD = 55                  # 새 빌드마다 올림: 빌드 번호가 다르면 같은 방에 못 들어간다 (구버전 차단)
+BUILD = 56                  # 새 빌드마다 올림: 빌드 번호가 다르면 같은 방에 못 들어간다 (구버전 차단)
 HOST_ID = "h00000000"       # 모든 id 는 9글자 고정 (UDP 패킷 헤더/ S 메시지 목록에서 사용)
 TICK_HZ = 60
+KEEP_TICKS = 900           # 입력 기록 보관(15초): 지연이 커도 재전송이 항상 진짜 입력을 담도록
 DT = 1.0 / TICK_HZ
 
 # 입력 비트
@@ -138,7 +139,7 @@ class MqttTransport:
             import paho.mqtt.client as mqtt
         except Exception:
             return False
-        cid = "yjbs-%s-%08x" % (self.my_id, random.getrandbits(32))
+        cid = "yjbs-%s-%s" % (self.my_id, os.urandom(4).hex())
         try:
             c = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=cid, protocol=mqtt.MQTTv311)
         except AttributeError:
@@ -519,6 +520,7 @@ class Session:
         self.hashes = {}
         self.peer_hashes = {}
         self.desync_at = None
+        self.sim_rng = None
         self.started = False
         self.closed_reason = None
         self.last_rx = time.time()
@@ -662,6 +664,7 @@ class Session:
         self.sent_upto = -1
         self.hashes, self.peer_hashes = {}, {}
         self.desync_at = None
+        self.sim_rng = None
         self.snap_hist, self.host_snaps = {}, {}
         self._cmp_done = set()
         self._bad = 0
@@ -1057,7 +1060,7 @@ class Session:
             if ph != mine:
                 self._bad = getattr(self, "_bad", 0) + 1
                 self.bad_total = getattr(self, "bad_total", 0) + 1
-                if self._bad >= 3 and self.desync_at is None:
+                if self._bad >= 6 and self.desync_at is None:
                     self.desync_at = t
             else:
                 self._bad = 0
@@ -1130,9 +1133,9 @@ class Session:
                 self._tx(b"Z", pl)
             else:
                 self._fix_from_host(world)
-        self.local.pop(t - 40, None)
+        self.local.pop(t - KEEP_TICKS, None)
         for p in self.remote:
-            self.remote[p].pop(t - 40, None)
+            self.remote[p].pop(t - KEEP_TICKS, None)
         if t % 60 == 59:
             h = state_hash(world)
             self.hashes[t] = h
@@ -1148,7 +1151,7 @@ class Session:
 def state_hash(world):
     sig = []
     for p in world.players:
-        sig.append((int(round(p.pos.x / 3.0)), int(round(p.pos.y / 3.0)), int(round(p.hp / 4.0)), bool(p.alive)))  # 기기별 부동소수 오차에 둔감하게
+        sig.append((int(round(p.pos.x / 8.0)), int(round(p.pos.y / 8.0)), int(round(p.hp / 24.0)), bool(p.alive)))  # 기기별 부동소수 오차에 둔감하게
     sig.append(int(world.time * 1000))
     sig.append(len(world.bullets))
     return zlib.crc32(repr(sig).encode()) & 0xFFFFFFFF
@@ -1218,12 +1221,19 @@ def step_world(sess, world):
         bl = _b
     orig = pygame.key.get_pressed
     pygame.key.get_pressed = lambda: keys_from_bits(world, bl)
+    _out = random.getstate()
+    _sim = sess.__dict__.get("sim_rng")
+    if _sim is None:
+        _sim = random.Random((sess.seed or 0) ^ 0x51D7).getstate()
+    random.setstate(_sim)
     try:
         world.fps = float(TICK_HZ)
         if sess.tick >= getattr(sess, "intro_until", 0):
             world.update(DT)
     finally:
         pygame.key.get_pressed = orig
+        sess.sim_rng = random.getstate()
+        random.setstate(_out)
     rd = getattr(world, "round", None)
     _lr = getattr(sess, "_last_round", None)
     if rd != _lr:
@@ -2450,7 +2460,7 @@ def draw_hud(sess, world, screen, font, stalled):
         _txt_out(screen, f, m, (255, 225, 140), (r2.x + 30, r2.y + 4))
     if sess.desync_at is not None:
         a = 0.6 + 0.4 * math.sin(now * 6.0)
-        m = "⚠ 동기화가 어긋났어요 · ESC로 나가서 다시 만들어주세요"
+        m = "⚠ 동기화가 어긋났어요 (t%d 보정%d) · ESC로 나가서 다시 만들어주세요" % (sess.tick, getattr(sess, "fixes", 0))
         wv = f.size(m)[0] + 60
         r3 = pygame.Rect(0, 126, wv, 48)
         r3.centerx = W // 2
