@@ -779,3 +779,53 @@ Player.draw = _bs_draw_nao
 _BOSS_NEXT = False
 MODE_NAMES_KR = {
 ''')
+
+# ================= 39. 도트딜·장판딜 숫자: 소수점이라 '-0' 으로 뜨던 것 → 소수 누적(캐리) 후 정수로 표시, '-0' 은 안 띄움 =================
+rep("_BOSS_NEXT = False\nMODE_NAMES_KR = {\n", '''_NCARRY = [0.0]
+
+
+def _bs_n(x):
+    """대미지 표시용 정수. 소수 부분은 버리지 않고 쌓아 두었다가 1 넘으면 같이 표시 → 틱 대미지 합이 숫자에 반영됨"""
+    try:
+        x = float(x)
+    except Exception:
+        return 0
+    if x <= 0:
+        return 0
+    _NCARRY[0] += x
+    n = int(_NCARRY[0])
+    if n > 0:
+        _NCARRY[0] -= n
+    if _NCARRY[0] > 50:
+        _NCARRY[0] = 0.0
+    return n
+
+
+def _bs_zero_txt(s):
+    return isinstance(s, str) and (s in ("-0", "0", "+0") or s.startswith("-0 ") or s.startswith("-0)"))
+
+
+_BOSS_NEXT = False
+MODE_NAMES_KR = {
+''')
+_pz = _re.compile(r"""(f(?P<q>["'])-\{)int\(""")
+_nz = len(_pz.findall(src))
+assert _nz >= 20, _nz
+src = _pz.sub(lambda m: m.group(1) + "_bs_n(", src)
+rep("""    def draw_damage_texts(self):
+        lst = self.damage_texts
+        if not lst:
+            return
+""", """    def draw_damage_texts(self):
+        lst = self.damage_texts
+        if not lst:
+            return
+        if any(_bs_zero_txt(_e[1]) for _e in lst):
+            lst[:] = [_e for _e in lst if not _bs_zero_txt(_e[1])]
+            if not lst:
+                return
+""")
+_pz2 = _re.compile(r"""(damage_texts\.append\(\[[^\n]*?f")\{int\((\w+)\)\}(")""")
+_nz2 = len(_pz2.findall(src))
+src = _pz2.sub(lambda m: m.group(1) + "{_bs_n(" + m.group(2) + ")}" + m.group(3), src)
+print("bs_n sites:", _nz, _nz2)
