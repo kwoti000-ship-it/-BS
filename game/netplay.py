@@ -1744,10 +1744,25 @@ def run_frame(sess, world, screen, font, clock):
     sess._last_dn = _dn
     sess.render_fps = getattr(sess, "render_fps", 60.0) * 0.9 + (1.0 / max(1e-3, _di)) * 0.1
     world.fps = min(240.0, sess.render_fps)          # 화면 FPS 표시용 (시뮬은 step_world 에서 매번 60 으로 되돌림)
-    world.draw()
-    _PIN_IN_NET[0] = False
-    random.setstate(st)
-    draw_hud(sess, world, screen, font, stalled)
+    _in_intro = sess.n == 2 and sess.tick < getattr(sess, "intro_until", 0) and world.state != "match_over"
+    _ic = getattr(sess, "_intro_cache", None)
+    sess._intro_n = getattr(sess, "_intro_n", 0) + 1
+    if _in_intro and _ic is not None and _ic.get_size() == screen.get_size() and sess._intro_n % 2 == 0:
+        screen.blit(_ic, (0, 0))               # 시작 VS 연출 중엔 뒤 배경(월드)을 2프레임에 1번만 새로 그림 → 초반 FPS 저하 완화
+        _PIN_IN_NET[0] = False
+        random.setstate(st)
+    else:
+        world.draw()
+        _PIN_IN_NET[0] = False
+        random.setstate(st)
+        draw_hud(sess, world, screen, font, stalled)
+        if _in_intro:
+            try:
+                sess._intro_cache = screen.copy()
+            except Exception:
+                sess._intro_cache = None
+        elif _ic is not None:
+            sess._intro_cache = None
     if sess.n == 2 and sess.tick < getattr(sess, "intro_until", 0) and world.state != "match_over":
         if sess.intro_t0 is None:
             sess.intro_t0 = time.time()

@@ -156,11 +156,16 @@ rep('''    def _cam_apply(self, target):
             r = r.move(random.randint(-_cur, _cur), random.randint(-_cur, _cur)).clamp(self._cam_buf.get_rect())
         import time as _tm
         _t0 = _tm.perf_counter()
-        _hq = getattr(self, "_zoom_hq", True)
+        if not hasattr(self, "_zoom_hq"):
+            self._zoom_hq = False                 # 처음엔 가벼운 최근접 확대로 시작 (초반 FPS 한 자릿수 방지) → 여유 있으면 나중에 부드러운 확대로 올림
+        _hq = self._zoom_hq
         _sdl = _bs_zoom(self._cam_buf, r, self._real_screen, _hq)
         _dt = _tm.perf_counter() - _t0
         self._zoom_avg = getattr(self, "_zoom_avg", _dt) * 0.92 + _dt * 0.08
         self._zoom_n = getattr(self, "_zoom_n", 0) + 1
+        if (not _hq) and not getattr(self, "_zoom_up_done", False) and self._zoom_n > 150 and getattr(self, "_draw_ema", 1.0) < 0.0065:
+            self._zoom_up_done = True
+            self._zoom_hq = True                  # 프레임이 충분히 빠르면 부드러운 확대로
         if _hq and (not _sdl or (self._zoom_n > 50 and getattr(self, "_draw_ema", 0.0) > 0.009 and self._zoom_avg > 0.0012)):
             self._zoom_hq = False                 # 프레임이 빠듯한 기기면 최근접 확대로 (훨씬 가벼움)
         self.screen = self._real_screen
