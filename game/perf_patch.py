@@ -1312,7 +1312,7 @@ rep("""            if enemies:
             if enemies:
                 target, _can = _bs_pick_target(self, h, enemies)
                 bullet_speed = getattr(h, "bullet_speed", 360.0)
-                aim = smart_aim(h.pos, target.pos, target.vel, bullet_speed) or (target.pos - h.pos)
+                aim = _bs_aim(h, target, bullet_speed)
             
             if aim.length_squared() > 0 and _can:
                 h.fire(self.time, aim)

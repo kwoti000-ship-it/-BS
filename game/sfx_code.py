@@ -151,7 +151,7 @@ def _sfx(name, vol=1.0, pos=None, world=None, gap=0.045):
         sv = _BS_SET["sfx"]
         if sv <= 0.001:
             return
-        now = time.time()
+        now = _bs_time.time()
         if now - _SFX_LAST.get(name, 0.0) < gap:
             return
         _SFX_N[0] += 1
@@ -186,7 +186,7 @@ def _vib(ms):
     try:
         if _VIB[0] is False or not TOUCHUI.ANDROID or not _BS_SET.get("vib", True):
             return
-        now = time.time()
+        now = _bs_time.time()
         if now - _VIB[1] < 0.05:
             return
         _VIB[1] = now
@@ -537,14 +537,19 @@ World.update = _bs_world_update_off
 
 # ======================= 스킬 종류 아이콘 =======================
 _BS_KW = (
-    ("heal", ("회복", "치유", "치료", "힐", "재생", "흡혈", "생명", "부활", "수혈", "heal", "regen", "rebirth", "revive", "섭취", "흡수")),
-    ("shield", ("방패", "방어", "방벽", "철벽", "보호", "가호", "무적", "수호", "쉴드", "장벽", "갑옷", "결계", "버블", "shield", "bubble", "guard", "barrier", "무한", "반사", "패링", "카운터")),
-    ("move", ("돌진", "질주", "이동", "도약", "점멸", "순간", "걸음", "대시", "스텝", "워프", "슬라이", "활강", "땅굴", "구르기", "점프", "회피", "후퇴", "미끄러", "스윙", "텔레포", "전광", "순보", "행진", "롤", "dash", "roll", "jump", "rush", "step", "warp", "move", "run", "sprint", "tele", "블링크", "시간 도약", "역행")),
-    ("trap", ("함정", "지뢰", "설치", "매설", "독가스", "덫", "장판", "제단", "트랩", "mine", "trap", "대지", "늪", "균열", "포자")),
-    ("summon", ("소환", "분신", "군단", "병사", "드론", "포탑", "터렛", "소대", "부하", "미니언", "환영", "인형", "사역", "summon", "minion", "목장", "도깨비", "귀환", "군")),
-    ("cc", ("도발", "기절", "속박", "빙결", "동결", "침묵", "봉인", "둔화", "감속", "공포", "수면", "포박", "끌어", "당기", "묶", "얼음", "눈보라", "스턴", "넉백", "밀치", "추방", "정지", "시간 정지", "stun", "freeze", "slow", "taunt", "pull", "get over", "주박", "빙")),
-    ("buff", ("강화", "각성", "폭주", "가속", "광전", "광폭", "분노", "변신", "모드", "해방", "전개", "하이퍼", "오라", "증폭", "집중", "의 힘", "과부하", "고양", "충전", "영역", "은신", "시야", "포효", "함성", "외침", "buff", "rage", "boost", "overload", "aura", "ult", "awaken", "transform", "시간 가속", "가호")),
-    ("aoe", ("폭발", "폭격", "폭풍", "낙하", "운석", "포격", "포화", "난사", "충격", "강타", "회전", "펄스", "웨이브", "파동", "붕괴", "폭탄", "수류탄", "미사일", "광선", "블라스트", "wave", "burst", "blast", "bomb", "nova", "explosion", "meteor", "storm", "quake", "slam")),
+    ("heal", ("회복", "치유", "치료", "힐", "재생", "흡혈", "생명", "부활", "수혈", "섭취", "흡수", "heal", "regen", "revive")),
+    ("invis", ("은신", "투명", "그림자 속", "잠복", "위장", "invis", "stealth")),
+    ("blink", ("순간이동", "점멸", "워프", "텔레포", "순보", "블링크", "시간 도약", "역행", "귀환", "tele", "warp", "blink", "전이")),
+    ("shield", ("방패", "방어", "방벽", "철벽", "보호", "가호", "무적", "수호", "쉴드", "장벽", "갑옷", "결계", "버블", "반사", "패링", "카운터", "무한", "shield", "bubble", "guard", "barrier")),
+    ("stun", ("기절", "스턴", "마비", "감전", "충격파", "침묵", "봉인", "공포", "수면", "정지", "stun", "shock")),
+    ("pull", ("끌어", "당기", "끌기", "흡인", "견인", "pull", "get over", "갈고리", "훅")),
+    ("cc", ("도발", "속박", "빙결", "동결", "둔화", "감속", "포박", "묶", "얼음", "눈보라", "넉백", "밀치", "추방", "주박", "빙", "freeze", "slow", "taunt")),
+    ("move", ("돌진", "질주", "이동", "도약", "걸음", "대시", "스텝", "슬라이", "활강", "땅굴", "구르기", "점프", "회피", "후퇴", "미끄러", "스윙", "전광", "행진", "롤", "dash", "roll", "jump", "rush", "step", "move", "run", "sprint")),
+    ("trap", ("함정", "지뢰", "설치", "매설", "독가스", "덫", "장판", "제단", "트랩", "대지", "늪", "균열", "포자", "mine", "trap")),
+    ("summon", ("소환", "분신", "군단", "병사", "드론", "포탑", "터렛", "소대", "부하", "미니언", "환영", "인형", "사역", "목장", "도깨비", "summon", "minion")),
+    ("buff", ("강화", "각성", "폭주", "가속", "광전", "광폭", "분노", "변신", "모드", "해방", "전개", "하이퍼", "오라", "증폭", "집중", "과부하", "고양", "충전", "영역", "시야", "포효", "함성", "외침", "buff", "rage", "boost", "overload", "aura", "awaken", "transform")),
+    ("aoe", ("폭발", "폭격", "폭풍", "낙하", "운석", "포격", "포화", "강타", "회전", "펄스", "웨이브", "파동", "붕괴", "폭탄", "수류탄", "미사일", "블라스트", "wave", "burst", "blast", "bomb", "nova", "explosion", "meteor", "storm", "quake", "slam")),
+    ("shot", ("사격", "저격", "난사", "발사", "광선", "화살", "총", "탄", "레이저", "빔", "샷", "포", "shot", "snipe", "beam", "arrow", "laser", "bullet")),
 )
 _BS_ICON_CACHE = {}
 
@@ -588,7 +593,16 @@ def _bs_hud_icon(self, p, label, bx, by, bs):
     try:
         ic = _bs_icons_for(p.archetype)
         kind = ic.get("q" if label == "Q" else ("e" if label == "E" else "f"), "move" if label not in ("Q", "E") else "attack")
-        TOUCHUI.draw_icon(self.screen, kind, int(bx + bs - bs * 0.26), int(by + bs * 0.26), max(7, int(bs * 0.14)))
+        _cd = max(0.0, (p.skill_q if label == "Q" else p.skill_e).ready_at - self.time) if label in ("Q", "E") else 1
+        if _cd <= 0:
+            pygame.draw.rect(self.screen, (40, 40, 60), (bx + 2, by + 2, bs - 4, bs - 4))
+            _lt = self.get_cached_text(label, (255, 240, 150), self.get_font(max(10, int(bs * 0.2)), True))
+            self.screen.blit(_lt, (bx + 4, by + 2))
+        else:
+            return
+        TOUCHUI.draw_icon(self.screen, kind, int(bx + bs * 0.5), int(by + bs * 0.34), max(8, int(bs * 0.2)))
+        _kt = self.get_cached_text(TOUCHUI.KIND_KR.get(kind, ""), (255, 255, 255), self.get_font(max(10, int(bs * 0.2)), True))
+        self.screen.blit(_kt, (bx + bs * 0.5 - _kt.get_width() / 2, by + bs * 0.62))
     except Exception:
         pass
 
@@ -691,3 +705,37 @@ def _bs_pick_target(world, h, enemies):
             break
     h._bs_tg = best[0]
     return best[0], True
+
+
+def _bs_aim(h, tg, speed):
+    """평타 에임: 반복 보정으로 이동 예측, 벽 뒤로 예측되면 현재 위치로 대체, 가까우면 직사."""
+    try:
+        sp = max(60.0, float(speed))
+        p0 = vec2(h.pos.x, h.pos.y)
+        tp = vec2(tg.pos.x, tg.pos.y)
+        v = vec2(getattr(tg, "vel", vec2(0, 0)))
+        if v.length() > 650:
+            v.scale_to_length(650)
+        if v.length_squared() < 100 or (tp - p0).length() < 60:
+            return tp - p0
+        t = (tp - p0).length() / sp
+        for _ in range(5):
+            pp = tp + v * t
+            t = max(0.0, (pp - p0).length() - h.radius) / sp
+        t = min(t, 0.9)
+        pp = tp + v * t
+        pp.x = max(20, min(WIDTH - 20, pp.x))
+        pp.y = max(20, min(HEIGHT - 20, pp.y))
+        gr = getattr(h, "world", None)
+        gr = getattr(gr, "grid", None)
+        if gr is not None:
+            try:
+                if not gr.los((tp.x, tp.y), (pp.x, pp.y)):
+                    pp = tp + (pp - tp) * 0.4          # 벽에 막힐 경로면 절반 이하만 예측
+                if not gr.los((p0.x, p0.y), (pp.x, pp.y)):
+                    pp = tp
+            except Exception:
+                pass
+        return pp - p0
+    except Exception:
+        return tg.pos - h.pos

@@ -115,6 +115,8 @@ _drag = {"y": None, "acc": 0.0}
 _joy = {"id": None, "base": JOY_HOME, "cur": JOY_HOME}
 _btn_fingers = {}      # finger_id -> button name
 _sprites = {}
+KIND_KR = {"attack": "베기", "shot": "사격", "aoe": "폭발", "heal": "회복", "shield": "방어", "move": "돌진", "blink": "순간이동",
+           "buff": "강화", "trap": "설치", "summon": "소환", "cc": "속박", "stun": "기절", "pull": "끌기", "invis": "은신", "ult": "궁극"}
 ICON = {}             # {'q': 'attack', 'e': 'heal', ...} 브롤이 채운다 → 버튼에 알아보기 쉬운 아이콘
 _orig_get_pressed = None
 CD = None             # {'q': (남은초, 전체초, 사용가능), 'e': ..., 'f': ...} 브롤이 매 프레임 채운다 (None=정보없음)
@@ -423,6 +425,38 @@ def draw_icon(surf, kind, cx, cy, s, col=(255, 255, 255), dim=False):
         for (ox, oy) in ((0, -s * 0.5), (-s * 0.6, s * 0.5), (s * 0.6, s * 0.5)):
             pygame.draw.circle(surf, ol, (int(cx + ox), int(cy + oy)), int(s * 0.5) + 2)
             pygame.draw.circle(surf, c, (int(cx + ox), int(cy + oy)), int(s * 0.5))
+    elif kind == "shot":                                   # 사격: 과녁 + 십자선
+        pygame.draw.circle(surf, ol, (int(cx), int(cy)), int(s) + 2)
+        pygame.draw.circle(surf, c, (int(cx), int(cy)), int(s), w)
+        pygame.draw.circle(surf, c, (int(cx), int(cy)), int(s * 0.45), max(2, w - 1))
+        L((cx - s * 1.25, cy), (cx - s * 0.5, cy), w - 1)
+        L((cx + s * 0.5, cy), (cx + s * 1.25, cy), w - 1)
+        L((cx, cy - s * 1.25), (cx, cy - s * 0.5), w - 1)
+        L((cx, cy + s * 0.5), (cx, cy + s * 1.25), w - 1)
+    elif kind == "blink":                                  # 순간이동: 점선 원 + 화살
+        for i in range(8):
+            a0 = i * math.pi / 4
+            pygame.draw.circle(surf, ol, (int(cx + math.cos(a0) * s), int(cy + math.sin(a0) * s)), w + 2)
+            pygame.draw.circle(surf, (200, 150, 255), (int(cx + math.cos(a0) * s), int(cy + math.sin(a0) * s)), w)
+        pygame.draw.circle(surf, ol, (int(cx), int(cy)), int(s * 0.38) + 2)
+        pygame.draw.circle(surf, (255, 255, 255), (int(cx), int(cy)), int(s * 0.38))
+    elif kind == "stun":                                   # 기절: 번개
+        c = (255, 235, 90)
+        pts = [(cx + s * 0.2, cy - s), (cx - s * 0.65, cy + s * 0.1), (cx - s * 0.05, cy + s * 0.1), (cx - s * 0.25, cy + s), (cx + s * 0.7, cy - s * 0.15), (cx + s * 0.1, cy - s * 0.15)]
+        pygame.draw.polygon(surf, ol, [(cx + (x - cx) * 1.18, cy + (y - cy) * 1.1) for x, y in pts], 0)
+        pygame.draw.polygon(surf, c, pts, 0)
+    elif kind == "pull":                                   # 끌기: 안쪽으로 향하는 화살
+        c = (255, 170, 200)
+        for sx_ in (-1, 1):
+            L((cx + sx_ * s, cy), (cx + sx_ * s * 0.2, cy), w)
+            L((cx + sx_ * s * 0.2, cy), (cx + sx_ * s * 0.55, cy - s * 0.35), w - 1)
+            L((cx + sx_ * s * 0.2, cy), (cx + sx_ * s * 0.55, cy + s * 0.35), w - 1)
+    elif kind == "invis":                                  # 은신: 점선 사람 모양
+        c = (190, 190, 210)
+        pygame.draw.circle(surf, ol, (int(cx), int(cy - s * 0.5)), int(s * 0.42) + 2)
+        pygame.draw.circle(surf, c, (int(cx), int(cy - s * 0.5)), int(s * 0.42), max(2, w - 1))
+        pygame.draw.arc(surf, ol, (cx - s * 0.85, cy - s * 0.05, s * 1.7, s * 1.5), 0, math.pi, w + 3)
+        pygame.draw.arc(surf, c, (cx - s * 0.85, cy - s * 0.05, s * 1.7, s * 1.5), 0, math.pi, max(2, w - 1))
     elif kind == "cc":                                     # 제어(눈꽃)
         c = (170, 235, 255)
         for i in range(3):
@@ -450,9 +484,14 @@ def _sprite(kind, r=0, label="", color=(255, 255, 255), size=0, icon=""):
         pygame.draw.circle(s, (255, 255, 255, 170), (r + 2, r + 2), r, 4)
         if icon:
             draw_icon(s, icon, r + 2, r + 2 - int(r * 0.16), r * 0.42, (255, 255, 255))
-            f2 = _sysfont(None, 30 if len(label) <= 2 else 24, True)
-            t = f2.render(label, True, (255, 255, 255))
-            s.blit(t, (r + 2 - t.get_width() // 2, r + 2 + int(r * 0.42)))
+            f2 = _sysfont(None, 28, True)
+            kr = KIND_KR.get(icon, "")
+            t = f2.render(kr, True, (255, 255, 255))
+            s.blit(t, (r + 2 - t.get_width() // 2, r + 2 + int(r * 0.5)))
+            f3 = _sysfont(None, 26, True)
+            t3 = f3.render(label, True, (255, 255, 255))
+            pygame.draw.circle(s, (0, 0, 0, 150), (int(r * 0.38), int(r * 0.38)), 17)
+            s.blit(t3, (int(r * 0.38) - t3.get_width() // 2, int(r * 0.38) - t3.get_height() // 2))
         else:
             t = f.render(label, True, (255, 255, 255))
             s.blit(t, (r + 2 - t.get_width() // 2, r + 2 - t.get_height() // 2))
@@ -463,8 +502,8 @@ def _sprite(kind, r=0, label="", color=(255, 255, 255), size=0, icon=""):
         if icon and color != (90, 90, 100):
             draw_icon(s, icon, r + 2, r + 2 - int(r * 0.5), r * 0.26, (190, 190, 205), True)
             f2 = _sysfont(None, 26, True)
-            t = f2.render(label, True, (150, 150, 165))
-            s.blit(t, (r + 2 - t.get_width() // 2, r + 2 + int(r * 0.5)))
+            t = f2.render(KIND_KR.get(icon, "") or label, True, (150, 150, 165))
+            s.blit(t, (r + 2 - t.get_width() // 2, r + 2 + int(r * 0.45)))
         elif label:
             t = f.render(label, True, (150, 150, 165))
             s.blit(t, (r + 2 - t.get_width() // 2, r + 2 - t.get_height() // 2 - (0 if color == (90, 90, 100) else r // 2 + 14)))
