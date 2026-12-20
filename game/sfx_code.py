@@ -187,6 +187,7 @@ _VIB = [None, 0.0]
 
 
 _VIB_ERR = [""]
+_VIB_HIT = [0.0]
 _VIB_JNI = [None]
 
 
@@ -268,7 +269,7 @@ def _vib(ms, force=False):
                 return
             _VIB[0] = (L, h)
         L, h = _VIB[0]
-        L.SDL_HapticRumblePlay(h, min(1.0, 0.45 + ms / 160.0), int(ms))
+        L.SDL_HapticRumblePlay(h, min(1.0, 0.22 + ms / 110.0), int(ms))
         _VIB_ERR[0] = "SDL 햅틱 사용 중"
     except Exception as _ev:
         _VIB[0] = False
@@ -327,14 +328,16 @@ def _bs_take_dmg_sfx(self, dmg, attacker):
         if was and not self.alive:
             _sfx("ko", 1.0, self.pos, w, 0.1)
             if self is mine:
-                _vib(160)
+                _vib(130)
             elif attacker is mine:
-                _vib(90)
+                _vib(55)
         elif lost > 0.5:
             if self is mine:
-                _vib(min(80, 25 + lost * 0.12))              # 맞았을 때: 세게 맞을수록 길게
+                _vib(int(10 + 55 * min(1.0, (lost / max(1.0, self.max_hp)) * 4.0)))   # 맞았을 때: 피해 비율만큼 부드럽게 세졌다 길어짐
             elif attacker is mine:
-                _vib(16)                                      # 내가 맞혔을 때: 짧게 톡
+                if _bs_time.time() - _VIB_HIT[0] > 0.14:       # 내가 맞혔을 때: 아주 짧고 약하게, 연타는 솎아냄
+                    _VIB_HIT[0] = _bs_time.time()
+                    _vib(8)
             big = lost > 0.2 * self.max_hp or lost > 260
             _sfx("hit_h" if big else "hit", (0.95 if (mine is self or attacker is mine) else 0.5), self.pos, w, 0.05)
         elif lost < -0.5 and self.alive:
@@ -601,6 +604,33 @@ _BS_KW = (
     ("aoe", ("폭발", "폭격", "폭풍", "낙하", "운석", "포격", "포화", "강타", "회전", "펄스", "웨이브", "파동", "붕괴", "폭탄", "수류탄", "미사일", "블라스트", "wave", "burst", "blast", "bomb", "nova", "explosion", "meteor", "storm", "quake", "slam")),
     ("shot", ("사격", "저격", "난사", "발사", "광선", "화살", "총", "탄", "레이저", "빔", "샷", "포", "shot", "snipe", "beam", "arrow", "laser", "bullet")),
 )
+_BS_MAN = {
+ "ranger": ("shot", "move"), "tank": ("move", "shield"), "assassin": ("attack", "invis"), "toji": ("buff", "move"),
+ "medic": ("heal", "heal"), "grenadier": ("aoe", "trap"), "guardian": ("shield", "aoe"), "artillery": ("aoe", "aoe"),
+ "vanguard": ("move", "aoe"), "trapper": ("trap", "cc"), "storm": ("shot", "aoe"), "scout": ("buff", "attack"),
+ "bruiser": ("aoe", "buff"), "toxic": ("shot", "trap"), "frost": ("cc", "cc"), "warden": ("attack", "shield"),
+ "ember": ("shot", "aoe"), "zeropang": ("aoe", "trap"), "voltrix": ("aoe", "buff"), "spiderman": ("pull", "move"),
+ "mocobomb": ("aoe", "aoe"), "crashno": ("attack", "aoe"), "nebulloid": ("shot", "pull"), "gojo": ("shot", "move"),
+ "gojo_shibuya": ("shot", "heal"), "sukuna": ("attack", "aoe"), "reaper": ("heal", "attack"), "leesin": ("shot", "shield"),
+ "psyker": ("cc", "aoe"), "higuruma": ("aoe", "attack"), "hakari": ("aoe", "heal"), "grabber": ("pull", "aoe"),
+ "rewinder": ("blink", "buff"), "bunnyhop": ("aoe", "aoe"), "sacrifice": ("buff", "shot"), "shockworld": ("stun", "aoe"),
+ "reze": ("aoe", "aoe"), "nytrom": ("move", "aoe"), "magma": ("shot", "aoe"), "despair": ("shot", "aoe"),
+ "chunram": ("attack", "ult"), "mahoraga": ("buff", "attack"), "jogo": ("shot", "aoe"), "makima": ("cc", "shot"),
+ "naoya": ("buff", "move"), "yuta": ("buff", "summon"), "erceus": ("aoe", "ult"), "denji": ("buff", "shot"),
+ "reinhard": ("shield", "aoe"), "shadow": ("attack", "aoe"), "aizen": ("blink", "aoe"), "gundevil": ("shot", "aoe"),
+ "yokai": ("summon", "blink"), "reguard": ("shield", "trap"), "okinawa": ("aoe", "attack"), "perfect_face": ("buff", "blink"),
+ "subaru": ("buff", "aoe"), "infinity_detector": ("aoe", "summon"), "mogger": ("attack", "move"), "oblivion": ("aoe", "blink"),
+ "red_dragon_apocalypse": ("aoe", "ult"), "trickster": ("blink", "buff"), "cheater": ("buff", "shield"), "aizo": ("stun", "blink"),
+ "nebula": ("aoe", "blink"), "soul_master": ("summon", "aoe"), "warigari": ("blink", "summon"), "alea": ("buff", "ult"),
+ "aoni": ("move", "attack"), "akani": ("buff", "shield"), "midorini": ("trap", "cc"), "shironi": ("shield", "cc"),
+ "marionettist": ("summon", "cc"), "sheep_eat_human": ("pull", "summon"), "baldwin_iv": ("move", "shield"),
+ "corrupted_toxic": ("trap", "trap"), "leesin_corrupted": ("shot", "shield"), "saitama": ("attack", "move"),
+ "coco": ("aoe", "shield"), "inferno": ("aoe", "ult"), "charger": ("move", "shield"), "yoin": ("invis", "move"),
+ "sans": ("shot", "cc"), "full_rage": ("aoe", "blink"), "tokyo_madness": ("aoe", "cc"), "yoru": ("buff", "shot"),
+ "yoon_suk_yeol": ("heal", "summon"), "villain": ("aoe", "blink"), "hitman": ("shot", "invis"), "avantgarde": ("trap", "aoe"),
+ "indominus": ("buff", "move"), "saber": ("shield", "move"), "claude": ("heal", "shot"), "eclipse": ("aoe", "blink"),
+ "death_creator": ("summon", "aoe"), "alphamale": ("buff", "aoe"), "shield_counter": ("attack", "cc"),
+}
 _BS_ICON_CACHE = {}
 
 
@@ -617,7 +647,8 @@ def _bs_icons_for(arch):
     r = _BS_ICON_CACHE.get(arch)
     if r is None:
         nm = BRAWLER_SKILL_NAMES.get(arch, {})
-        r = {"q": _bs_skill_kind(nm.get("Q", "")), "e": _bs_skill_kind(nm.get("E", "")), "f": "move", "s": "move"}
+        m = _BS_MAN.get(arch)
+        r = {"q": m[0] if m else _bs_skill_kind(nm.get("Q", "")), "e": m[1] if m else _bs_skill_kind(nm.get("E", "")), "f": "blink" if arch in ("rewinder", "aizen") else "move", "s": "move"}
         _BS_ICON_CACHE[arch] = r
     return r
 
