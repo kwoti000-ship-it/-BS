@@ -100,10 +100,15 @@ def score(w, t, mode):
     return left + (cur[0].hp / max(1, cur[0].max_hp) if cur else 0)
 
 
-def run_round(B, mode, a, b, seed, knobs=None):
-    """1대1 한 라운드 (경쟁전 각 라운드와 같은 단위). 반환 (승자 0/1/-1, 판정방식, 시간)"""
+def run_round(B, mode, a, b, seed, knobs=None, loadouts=None, info=None):
+    """1대1 한 라운드 (경쟁전 각 라운드와 같은 단위). 반환 (승자 0/1/-1, 판정방식, 시간). info 에 장비 기록"""
     random.seed(seed)
-    w = new_world(B, mode, [a], [b])
+    if loadouts is None:
+        loadouts = {0: [B.random_loadout_for_brawler(a)], 1: [B.random_loadout_for_brawler(b)]}
+    if info is not None:
+        info["la"] = [loadouts[0][0].get("star_power", 0), loadouts[0][0].get("gadget", 0)]
+        info["lb"] = [loadouts[1][0].get("star_power", 0), loadouts[1][0].get("gadget", 0)]
+    w = new_world(B, mode, [a], [b], loadouts)
     for _ in range(60 * ROUND_CAP[mode]):
         _prep(w, knobs)
         w.update(1 / 60)

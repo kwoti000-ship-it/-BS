@@ -14,7 +14,23 @@ NAMES = {
     "v72w_m08": ("V72 후보: 밴픽 상성 비중 0.8", "v72cand", "v71", "탐색"),
     "v72w_rk0": ("V72 후보: 카운터 위험 끔", "v72cand", "v71", "탐색"),
     "v72w_m02": ("V72 후보: 밴픽 상성 비중 0.2", "v72cand", "v71", "탐색"),
+    "v72w_m02_validate": ("V72 후보: 상성 비중 0.2 재검증", "v72cand", "v71", "재검증"),
+    "v72order_validate": ("V72 후보: 출전 순서 재검증", "v72cand", "v71", "재검증"),
+    "v72order_knockout_confirm": ("V72 후보: 녹아웃만 출전 순서 확인 1", "v72cand", "v71", "확인"),
+    "v72order_knockout_confirm2": ("V72 후보: 녹아웃만 출전 순서 확인 2", "v72cand", "v71", "확인"),
+    "v72tab_k12": ("V72 후보: 데이터 2배 + 쌍 보정 강하게(k=12)", "v72cand", "v71", "탐색"),
+    "v72tab_btonly": ("V72 후보: 데이터 2배 + 개인 실력만(쌍 무시)", "v72cand", "v71", "탐색"),
 }
+
+
+def _nm(tag):
+    if tag in NAMES:
+        return NAMES[tag]
+    if "ai_tables_next.json" in tag and tag.endswith("_11000"):
+        return ("V72 후보: 데이터 2배(15,290판) 실력표 탐색", "v72cand", "v71", "탐색")
+    if "ai_tables_next.json" in tag and tag.endswith("_23000"):
+        return ("V72 후보: 데이터 2배(15,290판) 실력표 재검증", "v72cand", "v71", "재검증")
+    return None
 
 
 def ko_names():
@@ -61,7 +77,7 @@ def build():
         R = read_jsonl(f)
         if not R:
             continue
-        nm, new, base, stage = NAMES.get(tag, (tag, R[0].get("new"), R[0].get("base"), "탐색"))
+        nm, new, base, stage = _nm(tag) or (tag, R[0].get("new"), R[0].get("base"), "탐색")
         e = summ(R)
         e.update({"name": nm, "new": new, "base": base, "stage": stage, "raw": True, "desc": "평지 · 4개 모드 · 경기 끝까지 · 진영/선픽 교대",
                   "first": summ([r for r in R if r.get("new_first")]) if R[0].get("kind") == "draft" else None,
@@ -118,6 +134,7 @@ def build():
     data = {"generated": (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=9)).strftime("%Y-%m-%d %H:%M KST"),
             "versions": vers, "exps": exps, "brawlers": brs, "matchups": mu, "mu_mode": "knockout", "types": ids, "ko": ko, "integrity": chk,
             "draft_games": draft_games, "draft_focus": "v71", "relay_games": [],
+            "tier_note": "이 표는 최신 시뮬 %s판 기준이야. 게임 안 티어표는 V71 릴리스 때 7,645판 기준 (두 배 데이터로 다시 매겨도 20명이 한 칸씩만 움직여서 따로 릴리스 안 함)." % format(T.get("games", 0), ","),
             "unmeasured": ["스킬 적중률·사용 효율", "가젯 사용 효율", "피해량·처치·사망 수", "사망 원인 분류", "전투 행동 로그", "Android 실기기 프레임",
                            "사람 상대 승률", "스타파워/가젯별 브롤러 승률"]}
     os.makedirs(OUT, exist_ok=True)

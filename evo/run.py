@@ -78,16 +78,17 @@ def auto(version, minutes, workers, seeds):
     if adopt:
         shutil.copy(nxt, cur)
         items.append("개선|밴픽 AI 실력표를 최신 시뮬로 갱신" + (" (신규 %s, 변경 %s)" % (", ".join(d["new"]) or "-", ", ".join(d["changed"]) or "-") if (d["new"] or d["changed"]) else ""))
+    fingerprint.save(fingerprint.compute())
+    subprocess.run([sys.executable, os.path.join(HERE, "report.py")])
+    if not items:
+        # 실력표가 안 바뀌면 티어 숫자만 흔들리는 릴리스는 안 함 (경계 근처 변동은 대부분 잡음)
+        print("채택된 변경이 없어서 릴리스 안 함")
+        return
     tr = subprocess.run([sys.executable, os.path.join(HERE, "tier.py"), "--version", str(version)], capture_output=True, text=True)
     print(tr.stdout.strip(), flush=True)
     moved = json.loads(tr.stdout.strip().splitlines()[-1]).get("moved", 0) if tr.stdout.strip() else 0
     if moved:
         items.append("변경|티어표 자동 갱신 (%d명 변동)" % moved)
-    fingerprint.save(fingerprint.compute())
-    subprocess.run([sys.executable, os.path.join(HERE, "report.py")])
-    if not items:
-        print("바뀐 게 없어서 릴리스 안 함")
-        return
     title = "AI 실력표·티어표 자동 갱신"
     subprocess.run([sys.executable, os.path.join(HERE, "release.py"), "--version", str(version), "--title", title, "--notes", title] +
                    sum([["--item", it] for it in items], []), check=True)

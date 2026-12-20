@@ -72,9 +72,10 @@ def _init(fp, ai):
 def _run(t):
     import common
     try:
-        rw, how, tt = common.run_round(_W["B"], t["m"], t["a"], t["b"], t["seed"])
+        info = {}
+        rw, how, tt = common.run_round(_W["B"], t["m"], t["a"], t["b"], t["seed"], info=info)
         return {"k": "%s|%s|%s|%d" % (t["m"], t["a"], t["b"], t["seed"]), "m": t["m"], "a": t["a"], "b": t["b"], "w": rw,
-                "how": how, "t": tt, "fa": _W["fp"][t["a"]], "fb": _W["fp"][t["b"]], "ai": _W["ai"]}
+                "how": how, "t": tt, "fa": _W["fp"][t["a"]], "fb": _W["fp"][t["b"]], "ai": _W["ai"], "la": info.get("la"), "lb": info.get("lb")}
     except Exception as e:
         return {"err": repr(e)[:200], "task": t}
 
