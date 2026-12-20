@@ -83,7 +83,7 @@ def load():
         _np = 23 + len(TIERS)
         d["pins"] = [x for x in d.get("pins", []) if isinstance(x, int) and 0 <= x < _np]
         if isinstance(d.get("slots"), list):
-            d["slots"] = [x if (isinstance(x, int) and 0 <= x < _np) else None for x in d["slots"]]
+            d["slots"] = [x if (isinstance(x, int) and (x == -1 or 0 <= x < _np)) else i for i, x in enumerate(d["slots"])]   # -1 = 현재 티어 핀 (예전엔 None 으로 지워져 슬롯이 통째로 기본값으로 돌아갔음)
         d["best_ti"] = min(int(d.get("best_ti", 0)), len(TIERS) - 1)
         if not d.get("pid"):
             import random as _r
@@ -130,10 +130,21 @@ def reset():
 
 def save(d):
     try:
-        with open(_PATH, "w", encoding="utf-8") as f:
+        _tmp = _PATH + ".tmp"
+        with open(_tmp, "w", encoding="utf-8") as f:           # 쓰다 꺼져도 기존 파일이 안 깨지게 임시 파일 → 교체
             json.dump(d, f)
+            f.flush()
+            try:
+                os.fsync(f.fileno())
+            except Exception:
+                pass
+        os.replace(_tmp, _PATH)
     except Exception:
-        pass
+        try:
+            with open(_PATH, "w", encoding="utf-8") as f:
+                json.dump(d, f)
+        except Exception:
+            pass
 
 
 PIN_EXTRA = list(range(7, 23))      # 랜덤으로 얻는 핀 id (티어 핀 제외)
@@ -155,7 +166,9 @@ def pin_slots():
     have = set(range(7)) | set(d.get("pins", []))
     cur = 23 + tier_of(d["rating"])
     out = []
-    for v in sl:
+    for i, v in enumerate(sl):
+        if not isinstance(v, int):
+            v = i
         if v == TIER_SLOT or v >= 23:
             out.append(cur)
         elif v in have:
