@@ -488,3 +488,90 @@ rep("""        if self.fps_frame_count % 30 == 0:
             self.fps_display = self.fps_accumulator / 30.0
             self.fps_accumulator = 0.0
             self.fps_frame_count = 0""")
+
+# ================= 37. 하이퍼차지 보라 불꽃 오라 (모든 브롤러 공통) =================
+rep("_BOSS_NEXT = False\nMODE_NAMES_KR = {\n", '''_HY_CACHE = {}
+
+
+def _bs_hy_glow(r):
+    g = _HY_CACHE.get(("g", r))
+    if g is None:
+        R = int(r * 3.4)
+        g = pygame.Surface((R * 2, R * 2), pygame.SRCALPHA)
+        for i in range(R, 0, -3):
+            k = i / float(R)
+            pygame.draw.circle(g, (130, 30, 235, int(190 * (1.0 - k) ** 1.4)), (R, R), i)
+        _HY_CACHE[("g", r)] = g
+    return g
+
+
+def _bs_hyper_aura_back(self, surf, t):
+    r = int(self.radius)
+    x, y = self.pos.x, self.pos.y
+    pulse = 0.78 + 0.22 * math.sin(t * 7.0)
+    g = _bs_hy_glow(r)
+    g.set_alpha(int(255 * pulse))
+    surf.blit(g, (x - g.get_width() / 2, y - g.get_height() / 2 - r * 0.25))
+    # 일렁이는 보라 불꽃 혀 (바깥 → 안쪽 3겹). 난수 안 씀: 시간 함수만 → 시뮬 난수열 영향 없음
+    N = 14
+    S = int(r * 7.4)
+    tmp = _HY_CACHE.get(("t", S))
+    if tmp is None:
+        tmp = _HY_CACHE[("t", S)] = pygame.Surface((S, S), pygame.SRCALPHA)
+    tmp.fill((0, 0, 0, 0))
+    cx = cy = S // 2
+    layers = ((1.0, (120, 35, 225, 200)), (0.72, (176, 80, 255, 225)), (0.44, (236, 190, 255, 245)))
+    for sc, col in layers:
+        for i in range(N):
+            ph = i * 2.399 + t * (1.6 + 0.12 * (i % 3))
+            ang = i * (2 * math.pi / N) + 0.25 * math.sin(t * 2.0 + i)
+            bx, by = cx + math.cos(ang) * r * 0.95, cy + math.sin(ang) * r * 0.75 + r * 0.3
+            ln = r * (1.9 + 0.9 * (0.5 + 0.5 * math.sin(t * 9.0 + i * 1.7))) * sc
+            up = -1.0 - 0.15 * math.cos(ang)                       # 불꽃은 위쪽으로 솟음
+            sway = math.sin(t * 6.0 + ph) * r * 0.32 * sc
+            tx, ty = bx + math.cos(ang) * r * 0.35 * sc + sway, by + up * ln
+            w = r * 0.55 * sc
+            mx, my = bx + sway * 0.45 + math.cos(ang) * r * 0.2, by + up * ln * 0.55
+            pygame.draw.polygon(tmp, col, [(bx - w, by), (mx - w * 0.55, my), (tx, ty), (mx + w * 0.55, my), (bx + w, by)])
+    surf.blit(tmp, (x - cx, y - cy))
+
+
+def _bs_hyper_aura_front(self, surf, t):
+    r = int(self.radius)
+    x, y = self.pos.x, self.pos.y
+    for i in range(9):                                        # 위로 솟는 불씨
+        k = (t * (0.7 + 0.09 * (i % 4)) + i * 0.137) % 1.0
+        ang = i * 2.1 + t * 1.3
+        px = x + math.cos(ang) * r * (0.5 + 0.6 * k) + math.sin(t * 5.0 + i) * r * 0.18
+        py = y + r * 0.35 - k * r * 2.7
+        pr = max(1, int(r * 0.12 * (1.0 - k) + 1))
+        pygame.draw.circle(surf, (236, 190, 255) if i % 2 else (190, 110, 255), (int(px), int(py)), pr)
+    pygame.draw.circle(surf, (205, 140, 255), (int(x), int(y)), r + 2 + int(1.5 * math.sin(t * 10.0)), 2)
+
+
+_Player_draw_hy = Player.draw
+
+
+def _bs_hyper_draw(self, surf):
+    try:
+        hy = self.alive and getattr(self, "hyper_charge_active", False) and self.world.time < getattr(self, "hyper_charge_until", 0.0)
+    except Exception:
+        hy = False
+    if not hy:
+        return _Player_draw_hy(self, surf)
+    t = self.world.time
+    try:
+        _bs_hyper_aura_back(self, surf, t)
+    except Exception:
+        pass
+    _Player_draw_hy(self, surf)
+    try:
+        _bs_hyper_aura_front(self, surf, t)
+    except Exception:
+        pass
+
+
+Player.draw = _bs_hyper_draw
+_BOSS_NEXT = False
+MODE_NAMES_KR = {
+''')
