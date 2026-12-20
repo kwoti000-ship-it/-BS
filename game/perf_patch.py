@@ -595,7 +595,10 @@ def _bs_bullet_draw_hy(self, surf):
             d = (v / L) if L > 1 else vec2(1, 0)
             nx, ny = -d.y, d.x
             r = max(5, self.radius)
-            ln = r * 5.0 + 6.0 * math.sin(t * 40.0 + cx * 0.05)       # 시간·위치 함수만 (난수 X)
+            sp = min(1.0, max(0.0, (L - 80.0) / 500.0))                 # 속력에 비례: 느리거나 멈춘 탄은 꼬리 없음
+            if sp <= 0.02:
+                raise ValueError("slow")
+            ln = (r * 5.0 * sp + 4.0 * math.sin(t * 40.0 + cx * 0.05) * sp) + 2.0
             for sc, col in ((1.0, (120, 35, 225)), (0.68, (176, 80, 255)), (0.38, (236, 190, 255))):
                 w = r * 1.5 * sc
                 wob = math.sin(t * 30.0 + cy * 0.07 + sc * 3.0) * r * 0.6 * sc
@@ -603,6 +606,11 @@ def _bs_bullet_draw_hy(self, surf):
                 mid = (cx - d.x * ln * 0.5 * sc + nx * wob * 0.4, cy - d.y * ln * 0.5 * sc + ny * wob * 0.4)
                 pygame.draw.polygon(surf, col, [(cx + nx * w, cy + ny * w), (mid[0] + nx * w * 0.8, mid[1] + ny * w * 0.8), tail, (mid[0] - nx * w * 0.8, mid[1] - ny * w * 0.8), (cx - nx * w, cy - ny * w)])
             pygame.draw.circle(surf, (190, 110, 255), (int(cx), int(cy)), int(r * 1.9), 3)
+        except ValueError:
+            try:
+                pygame.draw.circle(surf, (190, 110, 255), (int(self.pos.x), int(self.pos.y)), int(max(5, self.radius) * 1.6), 2)   # 멈춘 탄: 작은 보라 링만
+            except Exception:
+                pass
         except Exception:
             pass
     _Bullet_draw_hy(self, surf)
@@ -636,13 +644,44 @@ def _bs_naoya_x(self, dt):
             if (e.pos - self.pos).length() < 85 + e.radius and getattr(e, "nao_rule_until", 0.0) < t + 1.0:
                 _nao_mark(e, t)
                 w.damage_texts.append([e.pos.copy(), "규칙 부여", (255, 240, 120), 0.8])
-    if prev > 0 and fr <= 0:                                 # 투영주법 끝: 공기 프레임 파쇄 (주변 충격)
+    if fr > 0 and prev <= 0:
+        self._nq_hits = 0
+    if prev > 0 and fr <= 0:                                 # 투영주법 끝: 공기 프레임 파쇄 + 투영 중 평타 수만큼 지연 타격(프레임 카운터)
         w.skill_fx.append([self.pos.copy(), 0.0, 160.0, (255, 240, 140), 0.4])
+        nh = min(8, getattr(self, "_nq_hits", 0))
+        self._nq_hits = 0
         for e in foes:
-            if (e.pos - self.pos).length() < 160 + e.radius:
-                e.take_damage(self.damage * 0.7, self)
+            if (e.pos - self.pos).length() < 160 + e.radius or (nh and (e.pos - self.pos).length() < 300 + e.radius):
+                bonus = 0.12 * nh if (nh and getattr(e, "nao_rule_until", 0.0) > t) else 0.0
+                e.take_damage(self.damage * (0.7 + bonus), self)
+                if bonus:
+                    w.damage_texts.append([e.pos.copy() + vec2(0, -26), "프레임 카운터 x%d" % nh, (255, 200, 90), 1.0])
                 _nao_mark(e, t)
                 w.damage_texts.append([e.pos.copy(), "프레임 파쇄!", (255, 240, 140), 0.9])
+    # E(초가속) 사용 감지 → 대상에게 규칙 부여 + 0.6초 뒤 되감기 재격
+    _er = getattr(self.skill_e, "ready_at", 0)
+    _ep = getattr(self, "_ne_prev", _er)
+    self._ne_prev = _er
+    if _er > _ep + 0.5:
+        tg = None
+        bd = 170.0
+        for e in foes:
+            dd = (e.pos - self.pos).length()
+            if dd < bd:
+                bd, tg = dd, e
+        if tg is not None:
+            _nao_mark(tg, t, 4.0)
+            self.nao_echo = (t + 0.6, tg, self.pos.copy())
+            w.damage_texts.append([tg.pos.copy(), "프레임 고정", (255, 240, 120), 0.8])
+    ec = getattr(self, "nao_echo", None)
+    if ec is not None and t >= ec[0]:
+        self.nao_echo = None
+        tg = ec[1]
+        if tg.alive:
+            w.skill_fx.append([tg.pos.copy(), 0.0, 90.0, (255, 240, 120), 0.35])
+            tg.take_damage(self.damage * (1.1 if hyper else 0.8), self)
+            tg.frozen_until = max(getattr(tg, "frozen_until", 0.0), t + 0.45)
+            w.damage_texts.append([tg.pos.copy(), "되감기 재격!", (255, 220, 100), 1.0])
     dom = getattr(self, "nao_dom_until", 0.0) > t
     if dom:
         c = self.nao_dom_c
@@ -669,6 +708,20 @@ def _bs_naoya_x(self, dt):
             w.skill_fx.append([e.pos.copy(), 0.0, 60.0, (255, 240, 120), 0.3])
 
 
+_Player_take_dmg_nao = Player.take_damage
+
+
+def _bs_take_dmg_nao(self, dmg, attacker):
+    r = _Player_take_dmg_nao(self, dmg, attacker)
+    try:
+        if attacker is not None and attacker is not self and getattr(attacker, "archetype", "") == "naoya" and getattr(attacker, "naoya_frames", 0) > 0 and dmg < attacker.damage * 0.9:
+            attacker._nq_hits = getattr(attacker, "_nq_hits", 0) + 1       # 투영 중 평타(스킬 피해 제외) 횟수
+    except Exception:
+        pass
+    return r
+
+
+Player.take_damage = _bs_take_dmg_nao
 _Player_bs_tick_nao = Player._bs_tick
 
 
