@@ -22,6 +22,9 @@ _TBL = {}
 def _policy(B, name):
     if name.startswith("v71@"):
         path = name[4:]
+        if not os.path.isabs(path):
+            from common import REPO
+            path = os.path.join(REPO, path)      # 저장소 기준 상대 경로 (클라우드)
         if path not in _TBL:
             _TBL[path] = json.load(open(path, encoding="utf-8"))
         tbl = _TBL[path]
@@ -87,13 +90,16 @@ def _job(t):
         if t["kind"] == "draft":
             pols = {t["new_team"]: _policy(B, t["new"]), 1 - t["new_team"]: _policy(B, t["base"])}
             bans, picks = _draft(B, pols, t["first"], t["pool"], mode)
-            la, lb = B._v69_order(picks[0], mode), B._v69_order(picks[1], mode)
+            om = "hotzone" if mode == "boss" else mode      # 실제 게임: 보스 사냥 출전 순서는 핫존 기준
+            la, lb = B._v69_order(picks[0], om), B._v69_order(picks[1], om)
             if t.get("new_order") == "v72":
                 if t["new_team"] == 0:
                     la = B._v72_order(picks[0], lb, mode)
                 else:
                     lb = B._v72_order(picks[1], la, mode)
             knobs = None
+            if t.get("knobs") or t.get("base_knobs"):     # 밴픽 + 전투 손잡이 같이 (새 버전 vs 이전 버전 통째 비교)
+                knobs = {t["new_team"]: t.get("knobs") or {}, 1 - t["new_team"]: t.get("base_knobs") or {}}
         else:
             bans, picks = None, None
             knobs = {t["new_team"]: t["knobs"], 1 - t["new_team"]: t.get("base_knobs") or {}}
@@ -124,6 +130,7 @@ def main():
     ap.add_argument("--new", default="v71")
     ap.add_argument("--base", default="v70")
     ap.add_argument("--knob", action="append", default=[])
+    ap.add_argument("--base-knob", action="append", default=[])
     ap.add_argument("--modes", default=",".join(MODES))
     ap.add_argument("--seeds", type=int, default=10)
     ap.add_argument("--seed0", type=int, default=1000)
@@ -140,6 +147,10 @@ def main():
     for kv in a.knob:
         k, v = kv.split("=")
         knobs[k] = float(v)
+    bknobs = {}
+    for kv in a.base_knob:
+        k, v = kv.split("=")
+        bknobs[k] = float(v)
     tasks = []
     for m in a.modes.split(","):
         for s in range(a.seeds):
@@ -148,7 +159,7 @@ def main():
             for nt in (0, 1):
                 for first in ((0, 1) if a.kind == "draft" else (0,)):
                     tasks.append({"kind": a.kind, "mode": m, "seed": a.seed0 * 1000 + s, "new_team": nt, "first": first,
-                                  "new_first": nt == first, "new": a.new, "base": a.base, "knobs": knobs, "pool": pool, "new_order": a.new_order,
+                                  "new_first": nt == first, "new": a.new, "base": a.base, "knobs": knobs, "base_knobs": bknobs, "pool": pool, "new_order": a.new_order,
                                   "unit": a.unit, "mirror": a.mirror})
     tag = a.tag or "%s_%s_vs_%s_%d" % (a.kind, a.new if a.kind == "draft" else "+".join(a.knob), a.base, a.seed0)
     os.makedirs(os.path.join(DATA, "ab"), exist_ok=True)
