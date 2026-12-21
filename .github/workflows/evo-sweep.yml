@@ -31,6 +31,8 @@ jobs:
         shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main            # 다른 실행이 올린 최신 데이터 기준으로 부족분만 계획
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -54,6 +56,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -63,21 +67,23 @@ jobs:
           pattern: duels-*
           path: dl
           merge-multiple: true
-      - name: fit
+      - name: fit + commit (충돌 나면 최신 main 받아서 다시 계산)
         env:
           BS_GAME: game
           SDL_VIDEODRIVER: dummy
           SDL_AUDIODRIVER: dummy
         run: |
-          mkdir -p evo/data/duels
-          cp dl/*.jsonl evo/data/duels/ 2>/dev/null || true
-          python evo/fit.py
-          python evo/run.py status
-      - name: commit
-        run: |
           git config user.name "evo-bot"
           git config user.email "evo-bot@users.noreply.github.com"
-          git add evo/data
-          git commit -m "evo: 시뮬 데이터·실력표 갱신 (run ${{ github.run_id }})" || exit 0
-          git pull --rebase origin main
-          git push origin HEAD:main
+          for i in 1 2 3 4 5 6; do
+            git fetch -q origin main && git reset -q --hard origin/main
+            mkdir -p evo/data/duels
+            cp dl/*.jsonl evo/data/duels/ 2>/dev/null || true
+            python evo/fit.py
+            python evo/run.py status
+            git add evo/data
+            git commit -qm "evo: 시뮬 데이터·실력표 갱신 (run ${{ github.run_id }})" || exit 0
+            if git push origin HEAD:main; then exit 0; fi
+            sleep $((RANDOM % 30 + 10))
+          done
+          exit 1
