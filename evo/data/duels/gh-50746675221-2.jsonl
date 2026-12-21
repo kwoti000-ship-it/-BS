@@ -1,0 +1,8 @@
+{"k": "boss|sheep_eat_human|infinity_detector|813494174", "m": "boss", "a": "sheep_eat_human", "b": "infinity_detector", "w": 0, "how": "rule", "t": 76.3, "fa": "78fc7168fa0c", "fb": "2254a0b3d009", "ai": "v73", "la": [1, 1], "lb": [0, 0]}
+{"k": "boss|spiderman|nytrom|146788302", "m": "boss", "a": "spiderman", "b": "nytrom", "w": 0, "how": "tiebreak", "t": 120.0, "fa": "6444417779ca", "fb": "375262a03e84", "ai": "v73", "la": [1, 1], "lb": [0, 1]}
+{"k": "boss|mahoraga|warigari|731558029", "m": "boss", "a": "mahoraga", "b": "warigari", "w": 1, "how": "rule", "t": 94.0, "fa": "3448b417869b", "fb": "413a589b1d6a", "ai": "v73", "la": [0, 1], "lb": [1, 1]}
+{"k": "boss|baldwin_iv|higuruma|1068185804", "m": "boss", "a": "baldwin_iv", "b": "higuruma", "w": 1, "how": "tiebreak", "t": 120.0, "fa": "604251a7bffd", "fb": "fe7350ef3b8f", "ai": "v73", "la": [0, 1], "lb": [0, 0]}
+{"k": "boss|spiderman|erceus|919008609", "m": "boss", "a": "spiderman", "b": "erceus", "w": 1, "how": "tiebreak", "t": 120.0, "fa": "6444417779ca", "fb": "40dd8ee73de3", "ai": "v73", "la": [1, 1], "lb": [1, 0]}
+{"k": "boss|gojo|reze|463481507", "m": "boss", "a": "gojo", "b": "reze", "w": 0, "how": "rule", "t": 102.1, "fa": "bf562728a02b", "fb": "0ba149e34ffd", "ai": "v73", "la": [1, 1], "lb": [0, 0]}
+{"k": "boss|tank|ranger|402278086", "m": "boss", "a": "tank", "b": "ranger", "w": 1, "how": "rule", "t": 58.9, "fa": "1fcd6e19979b", "fb": "d3d4e3f222f1", "ai": "v73", "la": [0, 0], "lb": [0, 0]}
+{"k": "boss|warigari|yoru|924292832", "m": "boss", "a": "warigari", "b": "yoru", "w": 0, "how": "rule", "t": 99.3, "fa": "413a589b1d6a", "fb": "e3d2c317e7a8", "ai": "v73", "la": [0, 1], "lb": [0, 1]}

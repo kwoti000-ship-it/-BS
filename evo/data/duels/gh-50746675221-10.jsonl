@@ -1,0 +1,8 @@
+{"k": "boss|leesin_corrupted|nytrom|909979515", "m": "boss", "a": "leesin_corrupted", "b": "nytrom", "w": 1, "how": "rule", "t": 60.3, "fa": "4af73f7a642f", "fb": "375262a03e84", "ai": "v73", "la": [0, 0], "lb": [0, 0]}
+{"k": "boss|marionettist|denji|482571567", "m": "boss", "a": "marionettist", "b": "denji", "w": 0, "how": "rule", "t": 67.5, "fa": "5e3f25f2c50d", "fb": "722888f886f6", "ai": "v73", "la": [1, 0], "lb": [0, 1]}
+{"k": "boss|saber|sans|846919644", "m": "boss", "a": "saber", "b": "sans", "w": 1, "how": "rule", "t": 45.0, "fa": "e8ec0af4f019", "fb": "3463319774da", "ai": "v73", "la": [0, 0], "lb": [0, 1]}
+{"k": "boss|sacrifice|cheater|724101656", "m": "boss", "a": "sacrifice", "b": "cheater", "w": 0, "how": "tiebreak", "t": 120.0, "fa": "55265227a78f", "fb": "673bdcfaabca", "ai": "v73", "la": [1, 0], "lb": [1, 0]}
+{"k": "boss|mahoraga|villain|11624309", "m": "boss", "a": "mahoraga", "b": "villain", "w": 1, "how": "tiebreak", "t": 120.0, "fa": "3448b417869b", "fb": "17f88f0e6724", "ai": "v73", "la": [1, 0], "lb": [1, 0]}
+{"k": "boss|sheep_eat_human|frost|114718626", "m": "boss", "a": "sheep_eat_human", "b": "frost", "w": 1, "how": "rule", "t": 63.5, "fa": "78fc7168fa0c", "fb": "10cc948288d3", "ai": "v73", "la": [1, 1], "lb": [0, 1]}
+{"k": "boss|denji|red_dragon_apocalypse|934676784", "m": "boss", "a": "denji", "b": "red_dragon_apocalypse", "w": 1, "how": "rule", "t": 59.3, "fa": "722888f886f6", "fb": "206ab7fc0e1c", "ai": "v73", "la": [0, 0], "lb": [0, 1]}
+{"k": "boss|yokai|baldwin_iv|372530551", "m": "boss", "a": "yokai", "b": "baldwin_iv", "w": 0, "how": "rule", "t": 109.7, "fa": "94c48fee09e2", "fb": "604251a7bffd", "ai": "v73", "la": [1, 0], "lb": [0, 1]}

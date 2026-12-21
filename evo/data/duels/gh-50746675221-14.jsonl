@@ -1,0 +1,8 @@
+{"k": "boss|full_rage|marionettist|842656612", "m": "boss", "a": "full_rage", "b": "marionettist", "w": 0, "how": "rule", "t": 57.2, "fa": "f1eb2283e3bc", "fb": "5e3f25f2c50d", "ai": "v73", "la": [1, 1], "lb": [0, 0]}
+{"k": "boss|frost|villain|751664160", "m": "boss", "a": "frost", "b": "villain", "w": -1, "how": "tiebreak", "t": 120.0, "fa": "10cc948288d3", "fb": "17f88f0e6724", "ai": "v73", "la": [1, 0], "lb": [1, 1]}
+{"k": "boss|marionettist|bibimmyeon|410514306", "m": "boss", "a": "marionettist", "b": "bibimmyeon", "w": 1, "how": "tiebreak", "t": 120.0, "fa": "5e3f25f2c50d", "fb": "cc35ce9b1703", "ai": "v73", "la": [0, 0], "lb": [1, 0]}
+{"k": "boss|frost|baldwin_iv|223916403", "m": "boss", "a": "frost", "b": "baldwin_iv", "w": 0, "how": "rule", "t": 106.8, "fa": "10cc948288d3", "fb": "604251a7bffd", "ai": "v73", "la": [1, 1], "lb": [1, 1]}
+{"k": "boss|bibimmyeon|yuta|7776040", "m": "boss", "a": "bibimmyeon", "b": "yuta", "w": 0, "how": "rule", "t": 111.6, "fa": "cc35ce9b1703", "fb": "94336afd4711", "ai": "v73", "la": [1, 0], "lb": [0, 0]}
+{"k": "boss|gojo|shadow|58001385", "m": "boss", "a": "gojo", "b": "shadow", "w": 0, "how": "rule", "t": 114.5, "fa": "bf562728a02b", "fb": "b23d81946cb5", "ai": "v73", "la": [0, 1], "lb": [1, 0]}
+{"k": "boss|bunnyhop|gojo|797228171", "m": "boss", "a": "bunnyhop", "b": "gojo", "w": -1, "how": "tiebreak", "t": 120.0, "fa": "b847989fa74b", "fb": "bf562728a02b", "ai": "v73", "la": [1, 1], "lb": [0, 1]}
+{"k": "boss|inferno|crashno|208536260", "m": "boss", "a": "inferno", "b": "crashno", "w": 0, "how": "tiebreak", "t": 120.0, "fa": "8154cbd9bdb1", "fb": "39f615e990ee", "ai": "v73", "la": [1, 1], "lb": [1, 0]}

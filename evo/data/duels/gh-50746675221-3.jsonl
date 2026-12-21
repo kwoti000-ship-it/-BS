@@ -1,0 +1,8 @@
+{"k": "boss|crashno|higuruma|420564475", "m": "boss", "a": "crashno", "b": "higuruma", "w": 1, "how": "tiebreak", "t": 120.0, "fa": "39f615e990ee", "fb": "fe7350ef3b8f", "ai": "v73", "la": [1, 1], "lb": [1, 1]}
+{"k": "boss|full_rage|frost|255710202", "m": "boss", "a": "full_rage", "b": "frost", "w": 0, "how": "rule", "t": 59.3, "fa": "f1eb2283e3bc", "fb": "10cc948288d3", "ai": "v73", "la": [0, 1], "lb": [1, 0]}
+{"k": "boss|leesin_corrupted|erceus|1005516358", "m": "boss", "a": "leesin_corrupted", "b": "erceus", "w": 1, "how": "rule", "t": 70.9, "fa": "4af73f7a642f", "fb": "40dd8ee73de3", "ai": "v73", "la": [0, 1], "lb": [1, 0]}
+{"k": "boss|yoru|erceus|81575530", "m": "boss", "a": "yoru", "b": "erceus", "w": 1, "how": "rule", "t": 82.5, "fa": "e3d2c317e7a8", "fb": "40dd8ee73de3", "ai": "v73", "la": [1, 0], "lb": [1, 0]}
+{"k": "boss|baldwin_iv|despair|650673543", "m": "boss", "a": "baldwin_iv", "b": "despair", "w": 0, "how": "tiebreak", "t": 120.0, "fa": "604251a7bffd", "fb": "b4a3c63c9a88", "ai": "v73", "la": [0, 1], "lb": [0, 0]}
+{"k": "boss|infinity_detector|sans|663817828", "m": "boss", "a": "infinity_detector", "b": "sans", "w": 1, "how": "rule", "t": 44.0, "fa": "2254a0b3d009", "fb": "3463319774da", "ai": "v73", "la": [0, 1], "lb": [1, 0]}
+{"k": "boss|sans|medic|916361269", "m": "boss", "a": "sans", "b": "medic", "w": 0, "how": "rule", "t": 46.2, "fa": "3463319774da", "fb": "e86876da7475", "ai": "v73", "la": [0, 0], "lb": [1, 0]}
+{"k": "boss|erceus|inferno|1046704559", "m": "boss", "a": "erceus", "b": "inferno", "w": 0, "how": "rule", "t": 106.3, "fa": "40dd8ee73de3", "fb": "8154cbd9bdb1", "ai": "v73", "la": [1, 0], "lb": [0, 0]}

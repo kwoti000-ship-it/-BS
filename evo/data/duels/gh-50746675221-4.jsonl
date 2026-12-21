@@ -1,0 +1,8 @@
+{"k": "boss|yoin|eclipse|24481036", "m": "boss", "a": "yoin", "b": "eclipse", "w": 0, "how": "rule", "t": 64.3, "fa": "47a37603f2b8", "fb": "34f044e4c899", "ai": "v73", "la": [0, 1], "lb": [1, 0]}
+{"k": "boss|tank|frost|711596719", "m": "boss", "a": "tank", "b": "frost", "w": 1, "how": "rule", "t": 49.6, "fa": "1fcd6e19979b", "fb": "10cc948288d3", "ai": "v73", "la": [0, 0], "lb": [1, 1]}
+{"k": "boss|rewinder|mahoraga|198181888", "m": "boss", "a": "rewinder", "b": "mahoraga", "w": 0, "how": "tiebreak", "t": 120.0, "fa": "c37956a26f75", "fb": "3448b417869b", "ai": "v73", "la": [0, 1], "lb": [0, 0]}
+{"k": "boss|scout|erceus|9910149", "m": "boss", "a": "scout", "b": "erceus", "w": 0, "how": "rule", "t": 72.9, "fa": "a0269c6236f2", "fb": "40dd8ee73de3", "ai": "v73", "la": [0, 0], "lb": [0, 1]}
+{"k": "boss|rewinder|baldwin_iv|716588662", "m": "boss", "a": "rewinder", "b": "baldwin_iv", "w": 0, "how": "tiebreak", "t": 120.0, "fa": "c37956a26f75", "fb": "604251a7bffd", "ai": "v73", "la": [0, 1], "lb": [0, 0]}
+{"k": "boss|gojo|mahoraga|528087215", "m": "boss", "a": "gojo", "b": "mahoraga", "w": -1, "how": "tiebreak", "t": 120.0, "fa": "bf562728a02b", "fb": "3448b417869b", "ai": "v73", "la": [0, 0], "lb": [0, 1]}
+{"k": "boss|toji|baldwin_iv|484195523", "m": "boss", "a": "toji", "b": "baldwin_iv", "w": 1, "how": "tiebreak", "t": 120.0, "fa": "82ba63bb0d96", "fb": "604251a7bffd", "ai": "v73", "la": [0, 0], "lb": [0, 1]}
+{"k": "boss|toji|yoon_suk_yeol|547702823", "m": "boss", "a": "toji", "b": "yoon_suk_yeol", "w": 1, "how": "tiebreak", "t": 120.0, "fa": "82ba63bb0d96", "fb": "5bf755193e48", "ai": "v73", "la": [1, 0], "lb": [0, 0]}

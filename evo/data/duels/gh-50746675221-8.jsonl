@@ -1,0 +1,8 @@
+{"k": "boss|villain|baldwin_iv|337411176", "m": "boss", "a": "villain", "b": "baldwin_iv", "w": 1, "how": "rule", "t": 76.5, "fa": "17f88f0e6724", "fb": "604251a7bffd", "ai": "v73", "la": [0, 0], "lb": [1, 0]}
+{"k": "boss|shockworld|tank|644334684", "m": "boss", "a": "shockworld", "b": "tank", "w": 0, "how": "rule", "t": 70.0, "fa": "5429ca6b6715", "fb": "1fcd6e19979b", "ai": "v73", "la": [0, 0], "lb": [1, 1]}
+{"k": "boss|frost|cheater|867638948", "m": "boss", "a": "frost", "b": "cheater", "w": 0, "how": "rule", "t": 91.4, "fa": "10cc948288d3", "fb": "673bdcfaabca", "ai": "v73", "la": [0, 0], "lb": [1, 0]}
+{"k": "boss|gojo|leesin_corrupted|911473540", "m": "boss", "a": "gojo", "b": "leesin_corrupted", "w": 0, "how": "rule", "t": 93.0, "fa": "bf562728a02b", "fb": "4af73f7a642f", "ai": "v73", "la": [1, 1], "lb": [1, 0]}
+{"k": "boss|eclipse|voltrix|785319693", "m": "boss", "a": "eclipse", "b": "voltrix", "w": 1, "how": "rule", "t": 84.6, "fa": "34f044e4c899", "fb": "f8efa42475e2", "ai": "v73", "la": [0, 1], "lb": [1, 1]}
+{"k": "boss|mahoraga|trickster|762503910", "m": "boss", "a": "mahoraga", "b": "trickster", "w": -1, "how": "tiebreak", "t": 120.0, "fa": "3448b417869b", "fb": "51d8904a8b5d", "ai": "v73", "la": [1, 0], "lb": [0, 1]}
+{"k": "boss|gojo|erceus|26046236", "m": "boss", "a": "gojo", "b": "erceus", "w": 1, "how": "tiebreak", "t": 120.0, "fa": "bf562728a02b", "fb": "40dd8ee73de3", "ai": "v73", "la": [0, 1], "lb": [1, 0]}
+{"k": "boss|erceus|yuta|891902615", "m": "boss", "a": "erceus", "b": "yuta", "w": 0, "how": "tiebreak", "t": 120.0, "fa": "40dd8ee73de3", "fb": "94336afd4711", "ai": "v73", "la": [1, 0], "lb": [1, 1]}

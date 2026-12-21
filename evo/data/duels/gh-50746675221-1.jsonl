@@ -1,0 +1,9 @@
+{"k": "boss|erceus|yokai|225914206", "m": "boss", "a": "erceus", "b": "yokai", "w": 1, "how": "rule", "t": 69.0, "fa": "40dd8ee73de3", "fb": "94c48fee09e2", "ai": "v73", "la": [0, 1], "lb": [0, 1]}
+{"k": "boss|denji|crashno|208501527", "m": "boss", "a": "denji", "b": "crashno", "w": 0, "how": "rule", "t": 60.7, "fa": "722888f886f6", "fb": "39f615e990ee", "ai": "v73", "la": [1, 1], "lb": [0, 1]}
+{"k": "boss|cheater|baldwin_iv|61131151", "m": "boss", "a": "cheater", "b": "baldwin_iv", "w": -1, "how": "tiebreak", "t": 120.0, "fa": "673bdcfaabca", "fb": "604251a7bffd", "ai": "v73", "la": [0, 1], "lb": [1, 1]}
+{"k": "boss|nytrom|rewinder|309355508", "m": "boss", "a": "nytrom", "b": "rewinder", "w": -1, "how": "tiebreak", "t": 120.0, "fa": "375262a03e84", "fb": "c37956a26f75", "ai": "v73", "la": [1, 1], "lb": [1, 0]}
+{"k": "boss|shadow|artillery|189884683", "m": "boss", "a": "shadow", "b": "artillery", "w": 1, "how": "rule", "t": 59.9, "fa": "b23d81946cb5", "fb": "010ea4f2c512", "ai": "v73", "la": [1, 1], "lb": [1, 1]}
+{"k": "boss|higuruma|shadow|535697691", "m": "boss", "a": "higuruma", "b": "shadow", "w": 0, "how": "tiebreak", "t": 120.0, "fa": "fe7350ef3b8f", "fb": "b23d81946cb5", "ai": "v73", "la": [0, 1], "lb": [1, 0]}
+{"k": "boss|frost|yoru|1007927539", "m": "boss", "a": "frost", "b": "yoru", "w": 1, "how": "tiebreak", "t": 120.0, "fa": "10cc948288d3", "fb": "e3d2c317e7a8", "ai": "v73", "la": [1, 0], "lb": [1, 1]}
+{"k": "boss|cheater|erceus|574099465", "m": "boss", "a": "cheater", "b": "erceus", "w": 1, "how": "tiebreak", "t": 120.0, "fa": "673bdcfaabca", "fb": "40dd8ee73de3", "ai": "v73", "la": [1, 0], "lb": [0, 0]}
+{"k": "boss|yoon_suk_yeol|denji|236692265", "m": "boss", "a": "yoon_suk_yeol", "b": "denji", "w": 0, "how": "rule", "t": 85.5, "fa": "5bf755193e48", "fb": "722888f886f6", "ai": "v73", "la": [0, 1], "lb": [1, 0]}

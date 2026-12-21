@@ -1,0 +1,8 @@
+{"k": "boss|nytrom|frost|5369969", "m": "boss", "a": "nytrom", "b": "frost", "w": 0, "how": "rule", "t": 81.4, "fa": "375262a03e84", "fb": "10cc948288d3", "ai": "v73", "la": [1, 0], "lb": [1, 1]}
+{"k": "boss|eclipse|gundevil|597407225", "m": "boss", "a": "eclipse", "b": "gundevil", "w": 1, "how": "tiebreak", "t": 120.0, "fa": "34f044e4c899", "fb": "58c4e182fa3c", "ai": "v73", "la": [0, 1], "lb": [1, 1]}
+{"k": "boss|spiderman|villain|310023222", "m": "boss", "a": "spiderman", "b": "villain", "w": 0, "how": "tiebreak", "t": 120.0, "fa": "6444417779ca", "fb": "17f88f0e6724", "ai": "v73", "la": [1, 0], "lb": [1, 0]}
+{"k": "boss|villain|higuruma|169023965", "m": "boss", "a": "villain", "b": "higuruma", "w": 0, "how": "tiebreak", "t": 120.0, "fa": "17f88f0e6724", "fb": "fe7350ef3b8f", "ai": "v73", "la": [1, 0], "lb": [0, 1]}
+{"k": "boss|bibimmyeon|mocobomb|274375695", "m": "boss", "a": "bibimmyeon", "b": "mocobomb", "w": 0, "how": "rule", "t": 80.1, "fa": "cc35ce9b1703", "fb": "2c1cd0629934", "ai": "v73", "la": [0, 1], "lb": [0, 1]}
+{"k": "boss|full_rage|shield_counter|833040927", "m": "boss", "a": "full_rage", "b": "shield_counter", "w": 0, "how": "rule", "t": 35.2, "fa": "f1eb2283e3bc", "fb": "53399bcbe4db", "ai": "v73", "la": [1, 0], "lb": [0, 0]}
+{"k": "boss|spiderman|bibimmyeon|560665431", "m": "boss", "a": "spiderman", "b": "bibimmyeon", "w": 1, "how": "rule", "t": 104.9, "fa": "6444417779ca", "fb": "cc35ce9b1703", "ai": "v73", "la": [0, 1], "lb": [0, 1]}
+{"k": "boss|infinity_detector|marionettist|171365213", "m": "boss", "a": "infinity_detector", "b": "marionettist", "w": 1, "how": "rule", "t": 113.3, "fa": "2254a0b3d009", "fb": "5e3f25f2c50d", "ai": "v73", "la": [1, 0], "lb": [0, 0]}

@@ -1,0 +1,8 @@
+{"k": "boss|sans|spiderman|122319739", "m": "boss", "a": "sans", "b": "spiderman", "w": 0, "how": "rule", "t": 55.5, "fa": "3463319774da", "fb": "6444417779ca", "ai": "v73", "la": [1, 0], "lb": [0, 1]}
+{"k": "boss|rewinder|villain|487347973", "m": "boss", "a": "rewinder", "b": "villain", "w": 1, "how": "tiebreak", "t": 120.0, "fa": "c37956a26f75", "fb": "17f88f0e6724", "ai": "v73", "la": [1, 1], "lb": [1, 0]}
+{"k": "boss|ranger|trickster|477542817", "m": "boss", "a": "ranger", "b": "trickster", "w": 1, "how": "tiebreak", "t": 120.0, "fa": "d3d4e3f222f1", "fb": "51d8904a8b5d", "ai": "v73", "la": [1, 0], "lb": [0, 0]}
+{"k": "boss|toji|reze|732824000", "m": "boss", "a": "toji", "b": "reze", "w": 1, "how": "rule", "t": 110.7, "fa": "82ba63bb0d96", "fb": "0ba149e34ffd", "ai": "v73", "la": [1, 1], "lb": [0, 0]}
+{"k": "boss|rewinder|sans|255749620", "m": "boss", "a": "rewinder", "b": "sans", "w": 1, "how": "rule", "t": 35.5, "fa": "c37956a26f75", "fb": "3463319774da", "ai": "v73", "la": [1, 0], "lb": [0, 1]}
+{"k": "boss|cheater|ranger|901394303", "m": "boss", "a": "cheater", "b": "ranger", "w": 1, "how": "tiebreak", "t": 120.0, "fa": "673bdcfaabca", "fb": "d3d4e3f222f1", "ai": "v73", "la": [0, 1], "lb": [0, 1]}
+{"k": "boss|tank|marionettist|35489333", "m": "boss", "a": "tank", "b": "marionettist", "w": 1, "how": "rule", "t": 79.5, "fa": "1fcd6e19979b", "fb": "5e3f25f2c50d", "ai": "v73", "la": [0, 1], "lb": [0, 1]}
+{"k": "boss|infinity_detector|nebula|491308195", "m": "boss", "a": "infinity_detector", "b": "nebula", "w": 1, "how": "rule", "t": 43.3, "fa": "2254a0b3d009", "fb": "dd9c8daf3830", "ai": "v73", "la": [1, 1], "lb": [1, 0]}

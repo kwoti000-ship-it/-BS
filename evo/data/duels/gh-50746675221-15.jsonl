@@ -1,0 +1,8 @@
+{"k": "boss|toji|higuruma|51806126", "m": "boss", "a": "toji", "b": "higuruma", "w": -1, "how": "tiebreak", "t": 120.0, "fa": "82ba63bb0d96", "fb": "fe7350ef3b8f", "ai": "v73", "la": [1, 1], "lb": [1, 1]}
+{"k": "boss|toji|toxic|246299837", "m": "boss", "a": "toji", "b": "toxic", "w": 0, "how": "rule", "t": 79.8, "fa": "82ba63bb0d96", "fb": "8c40e739ff74", "ai": "v73", "la": [1, 0], "lb": [1, 0]}
+{"k": "boss|artillery|shadow|97640739", "m": "boss", "a": "artillery", "b": "shadow", "w": 1, "how": "rule", "t": 94.3, "fa": "010ea4f2c512", "fb": "b23d81946cb5", "ai": "v73", "la": [0, 1], "lb": [0, 0]}
+{"k": "boss|baldwin_iv|toxic|763387402", "m": "boss", "a": "baldwin_iv", "b": "toxic", "w": 0, "how": "rule", "t": 52.9, "fa": "604251a7bffd", "fb": "8c40e739ff74", "ai": "v73", "la": [1, 0], "lb": [1, 1]}
+{"k": "boss|eclipse|saber|819084810", "m": "boss", "a": "eclipse", "b": "saber", "w": 1, "how": "rule", "t": 73.4, "fa": "34f044e4c899", "fb": "e8ec0af4f019", "ai": "v73", "la": [1, 0], "lb": [0, 1]}
+{"k": "boss|mocobomb|leesin_corrupted|896709408", "m": "boss", "a": "mocobomb", "b": "leesin_corrupted", "w": 0, "how": "rule", "t": 112.7, "fa": "2c1cd0629934", "fb": "4af73f7a642f", "ai": "v73", "la": [1, 1], "lb": [1, 0]}
+{"k": "boss|erceus|marionettist|755564084", "m": "boss", "a": "erceus", "b": "marionettist", "w": 1, "how": "tiebreak", "t": 120.0, "fa": "40dd8ee73de3", "fb": "5e3f25f2c50d", "ai": "v73", "la": [0, 1], "lb": [1, 0]}
+{"k": "boss|soul_master|subaru|1028831921", "m": "boss", "a": "soul_master", "b": "subaru", "w": -1, "how": "tiebreak", "t": 120.0, "fa": "6f51f2fc4e24", "fb": "1d4c3adc082d", "ai": "v73", "la": [1, 0], "lb": [0, 1]}

@@ -1,0 +1,8 @@
+{"k": "boss|nonbreath|gojo|283784221", "m": "boss", "a": "nonbreath", "b": "gojo", "w": 0, "how": "rule", "t": 88.0, "fa": "5356553adb55", "fb": "bf562728a02b", "ai": "v73", "la": [1, 0], "lb": [1, 0]}
+{"k": "boss|eclipse|infinity_detector|963584026", "m": "boss", "a": "eclipse", "b": "infinity_detector", "w": 1, "how": "rule", "t": 48.4, "fa": "34f044e4c899", "fb": "2254a0b3d009", "ai": "v73", "la": [1, 1], "lb": [0, 0]}
+{"k": "boss|gojo|villain|6132219", "m": "boss", "a": "gojo", "b": "villain", "w": 0, "how": "rule", "t": 92.0, "fa": "bf562728a02b", "fb": "17f88f0e6724", "ai": "v73", "la": [0, 0], "lb": [0, 1]}
+{"k": "boss|sans|artillery|314511038", "m": "boss", "a": "sans", "b": "artillery", "w": 0, "how": "rule", "t": 47.7, "fa": "3463319774da", "fb": "010ea4f2c512", "ai": "v73", "la": [0, 0], "lb": [0, 1]}
+{"k": "boss|nytrom|gojo|756287020", "m": "boss", "a": "nytrom", "b": "gojo", "w": 1, "how": "rule", "t": 102.0, "fa": "375262a03e84", "fb": "bf562728a02b", "ai": "v73", "la": [0, 1], "lb": [0, 1]}
+{"k": "boss|erceus|crashno|245816674", "m": "boss", "a": "erceus", "b": "crashno", "w": 0, "how": "tiebreak", "t": 120.0, "fa": "40dd8ee73de3", "fb": "39f615e990ee", "ai": "v73", "la": [1, 1], "lb": [1, 1]}
+{"k": "boss|gojo|ragdoller|802736271", "m": "boss", "a": "gojo", "b": "ragdoller", "w": 0, "how": "tiebreak", "t": 120.0, "fa": "bf562728a02b", "fb": "9a69eebfa137", "ai": "v73", "la": [1, 1], "lb": [1, 0]}
+{"k": "boss|rewinder|erceus|923434946", "m": "boss", "a": "rewinder", "b": "erceus", "w": 1, "how": "tiebreak", "t": 120.0, "fa": "c37956a26f75", "fb": "40dd8ee73de3", "ai": "v73", "la": [0, 0], "lb": [0, 1]}

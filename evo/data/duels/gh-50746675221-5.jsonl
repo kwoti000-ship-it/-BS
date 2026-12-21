@@ -1,0 +1,8 @@
+{"k": "boss|reguard|sans|699266093", "m": "boss", "a": "reguard", "b": "sans", "w": 1, "how": "rule", "t": 45.7, "fa": "0db6d7a695f2", "fb": "3463319774da", "ai": "v73", "la": [0, 0], "lb": [1, 0]}
+{"k": "boss|marionettist|nytrom|941241097", "m": "boss", "a": "marionettist", "b": "nytrom", "w": 0, "how": "rule", "t": 44.5, "fa": "5e3f25f2c50d", "fb": "375262a03e84", "ai": "v73", "la": [1, 0], "lb": [0, 1]}
+{"k": "boss|tank|frost|65870998", "m": "boss", "a": "tank", "b": "frost", "w": 1, "how": "rule", "t": 55.1, "fa": "1fcd6e19979b", "fb": "10cc948288d3", "ai": "v73", "la": [0, 0], "lb": [0, 1]}
+{"k": "boss|nytrom|trickster|69576374", "m": "boss", "a": "nytrom", "b": "trickster", "w": -1, "how": "tiebreak", "t": 120.0, "fa": "375262a03e84", "fb": "51d8904a8b5d", "ai": "v73", "la": [1, 0], "lb": [0, 1]}
+{"k": "boss|yuta|nytrom|637946764", "m": "boss", "a": "yuta", "b": "nytrom", "w": 1, "how": "tiebreak", "t": 120.0, "fa": "94336afd4711", "fb": "375262a03e84", "ai": "v73", "la": [1, 0], "lb": [1, 1]}
+{"k": "boss|marionettist|spiderman|981085685", "m": "boss", "a": "marionettist", "b": "spiderman", "w": 1, "how": "tiebreak", "t": 120.0, "fa": "5e3f25f2c50d", "fb": "6444417779ca", "ai": "v73", "la": [0, 1], "lb": [0, 0]}
+{"k": "boss|infinity_detector|artillery|74405777", "m": "boss", "a": "infinity_detector", "b": "artillery", "w": -1, "how": "tiebreak", "t": 120.0, "fa": "2254a0b3d009", "fb": "010ea4f2c512", "ai": "v73", "la": [0, 0], "lb": [1, 1]}
+{"k": "boss|leesin_corrupted|erceus|4391545", "m": "boss", "a": "leesin_corrupted", "b": "erceus", "w": 1, "how": "rule", "t": 56.6, "fa": "4af73f7a642f", "fb": "40dd8ee73de3", "ai": "v73", "la": [1, 0], "lb": [0, 1]}

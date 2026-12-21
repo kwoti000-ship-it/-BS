@@ -1,0 +1,8 @@
+{"k": "boss|artillery|spiderman|849943419", "m": "boss", "a": "artillery", "b": "spiderman", "w": 0, "how": "rule", "t": 59.5, "fa": "010ea4f2c512", "fb": "6444417779ca", "ai": "v73", "la": [1, 1], "lb": [1, 0]}
+{"k": "boss|spiderman|nytrom|316336008", "m": "boss", "a": "spiderman", "b": "nytrom", "w": 1, "how": "tiebreak", "t": 120.0, "fa": "6444417779ca", "fb": "375262a03e84", "ai": "v73", "la": [0, 0], "lb": [1, 1]}
+{"k": "boss|frost|vanguard|772070453", "m": "boss", "a": "frost", "b": "vanguard", "w": 0, "how": "rule", "t": 109.5, "fa": "10cc948288d3", "fb": "ed1ee95cc956", "ai": "v73", "la": [1, 1], "lb": [0, 1]}
+{"k": "boss|sans|villain|467688536", "m": "boss", "a": "sans", "b": "villain", "w": 0, "how": "rule", "t": 49.9, "fa": "3463319774da", "fb": "17f88f0e6724", "ai": "v73", "la": [1, 0], "lb": [1, 1]}
+{"k": "boss|yuta|toxic|587374145", "m": "boss", "a": "yuta", "b": "toxic", "w": 1, "how": "rule", "t": 72.6, "fa": "94336afd4711", "fb": "8c40e739ff74", "ai": "v73", "la": [0, 1], "lb": [0, 1]}
+{"k": "boss|infinity_detector|eclipse|785136539", "m": "boss", "a": "infinity_detector", "b": "eclipse", "w": 0, "how": "rule", "t": 48.1, "fa": "2254a0b3d009", "fb": "34f044e4c899", "ai": "v73", "la": [0, 1], "lb": [1, 0]}
+{"k": "boss|erceus|yoin|402658681", "m": "boss", "a": "erceus", "b": "yoin", "w": 0, "how": "rule", "t": 69.5, "fa": "40dd8ee73de3", "fb": "47a37603f2b8", "ai": "v73", "la": [0, 1], "lb": [0, 0]}
+{"k": "boss|frost|yoon_suk_yeol|836974988", "m": "boss", "a": "frost", "b": "yoon_suk_yeol", "w": 1, "how": "rule", "t": 100.7, "fa": "10cc948288d3", "fb": "5bf755193e48", "ai": "v73", "la": [1, 0], "lb": [0, 0]}

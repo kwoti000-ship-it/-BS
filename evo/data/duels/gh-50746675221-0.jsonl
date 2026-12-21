@@ -1,0 +1,9 @@
+{"k": "boss|crashno|frost|869635114", "m": "boss", "a": "crashno", "b": "frost", "w": 1, "how": "rule", "t": 62.9, "fa": "39f615e990ee", "fb": "10cc948288d3", "ai": "v73", "la": [1, 1], "lb": [1, 0]}
+{"k": "boss|leesin_corrupted|yokai|385539501", "m": "boss", "a": "leesin_corrupted", "b": "yokai", "w": 0, "how": "rule", "t": 52.0, "fa": "4af73f7a642f", "fb": "94c48fee09e2", "ai": "v73", "la": [0, 0], "lb": [1, 1]}
+{"k": "boss|soul_master|leesin|482254927", "m": "boss", "a": "soul_master", "b": "leesin", "w": 0, "how": "tiebreak", "t": 120.0, "fa": "6f51f2fc4e24", "fb": "5c7a24f80ca2", "ai": "v73", "la": [0, 0], "lb": [1, 0]}
+{"k": "boss|saber|trickster|23516094", "m": "boss", "a": "saber", "b": "trickster", "w": 1, "how": "rule", "t": 88.6, "fa": "e8ec0af4f019", "fb": "51d8904a8b5d", "ai": "v73", "la": [1, 0], "lb": [1, 1]}
+{"k": "boss|nytrom|tokyo_madness|289342765", "m": "boss", "a": "nytrom", "b": "tokyo_madness", "w": 0, "how": "rule", "t": 107.0, "fa": "375262a03e84", "fb": "792af48a0b07", "ai": "v73", "la": [1, 0], "lb": [0, 1]}
+{"k": "boss|villain|yokai|621347311", "m": "boss", "a": "villain", "b": "yokai", "w": 1, "how": "rule", "t": 79.6, "fa": "17f88f0e6724", "fb": "94c48fee09e2", "ai": "v73", "la": [1, 1], "lb": [0, 0]}
+{"k": "boss|infinity_detector|crashno|300828764", "m": "boss", "a": "infinity_detector", "b": "crashno", "w": 0, "how": "tiebreak", "t": 120.0, "fa": "2254a0b3d009", "fb": "39f615e990ee", "ai": "v73", "la": [1, 1], "lb": [0, 0]}
+{"k": "boss|subaru|mahoraga|314543745", "m": "boss", "a": "subaru", "b": "mahoraga", "w": 0, "how": "tiebreak", "t": 120.0, "fa": "1d4c3adc082d", "fb": "3448b417869b", "ai": "v73", "la": [1, 1], "lb": [0, 1]}
+{"k": "boss|jogo|mahoraga|1062576140", "m": "boss", "a": "jogo", "b": "mahoraga", "w": 1, "how": "tiebreak", "t": 120.0, "fa": "ac6c7cd1e99f", "fb": "3448b417869b", "ai": "v73", "la": [0, 1], "lb": [0, 1]}

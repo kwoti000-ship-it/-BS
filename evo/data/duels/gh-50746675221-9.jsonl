@@ -1,0 +1,8 @@
+{"k": "boss|mahoraga|yuta|170489823", "m": "boss", "a": "mahoraga", "b": "yuta", "w": 1, "how": "tiebreak", "t": 120.0, "fa": "3448b417869b", "fb": "94336afd4711", "ai": "v73", "la": [1, 0], "lb": [1, 0]}
+{"k": "boss|marionettist|mahoraga|179128430", "m": "boss", "a": "marionettist", "b": "mahoraga", "w": 0, "how": "rule", "t": 72.1, "fa": "5e3f25f2c50d", "fb": "3448b417869b", "ai": "v73", "la": [1, 1], "lb": [1, 1]}
+{"k": "boss|tank|mahoraga|40950558", "m": "boss", "a": "tank", "b": "mahoraga", "w": -1, "how": "tiebreak", "t": 120.0, "fa": "1fcd6e19979b", "fb": "3448b417869b", "ai": "v73", "la": [0, 0], "lb": [0, 1]}
+{"k": "boss|crashno|leesin_corrupted|632107614", "m": "boss", "a": "crashno", "b": "leesin_corrupted", "w": 0, "how": "rule", "t": 63.0, "fa": "39f615e990ee", "fb": "4af73f7a642f", "ai": "v73", "la": [0, 1], "lb": [0, 0]}
+{"k": "boss|voltrix|erceus|903895760", "m": "boss", "a": "voltrix", "b": "erceus", "w": 1, "how": "rule", "t": 52.4, "fa": "f8efa42475e2", "fb": "40dd8ee73de3", "ai": "v73", "la": [0, 1], "lb": [1, 1]}
+{"k": "boss|alphamale|shadow|627142863", "m": "boss", "a": "alphamale", "b": "shadow", "w": 0, "how": "rule", "t": 61.8, "fa": "1ec794e9538e", "fb": "b23d81946cb5", "ai": "v73", "la": [1, 0], "lb": [0, 0]}
+{"k": "boss|medic|yokai|471832160", "m": "boss", "a": "medic", "b": "yokai", "w": 1, "how": "tiebreak", "t": 120.0, "fa": "e86876da7475", "fb": "94c48fee09e2", "ai": "v73", "la": [1, 1], "lb": [0, 0]}
+{"k": "boss|artillery|leesin_corrupted|383747944", "m": "boss", "a": "artillery", "b": "leesin_corrupted", "w": 0, "how": "rule", "t": 114.1, "fa": "010ea4f2c512", "fb": "4af73f7a642f", "ai": "v73", "la": [0, 0], "lb": [1, 0]}
