@@ -1,0 +1,70 @@
+# 스킬 사용 가치 학습 데이터 모으기 (깃허브 서버 16대). 수동 실행: gh workflow run evo-svl.yml -f rounds=4000 -f seed0=7
+# 결과: evo/data/svl/svl-<run>-<shard>.jsonl  → python3 evo/svl.py fit 으로 game/ai_skill.json 만듦
+name: evo-svl
+on:
+  workflow_dispatch:
+    inputs:
+      rounds:
+        default: "4000"
+      seed0:
+        default: "7"
+      minutes:
+        default: "40"
+permissions:
+  contents: write
+concurrency:
+  group: evo-svl
+  cancel-in-progress: false
+jobs:
+  svl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pygame==2.6.1
+      - name: svl
+        env:
+          BS_GAME: ${{ hashFiles('cand/brawl.py') != '' && 'cand' || 'game' }}
+          EVO_TAG: svl-${{ github.run_id }}-${{ matrix.shard }}
+          SDL_VIDEODRIVER: dummy
+          SDL_AUDIODRIVER: dummy
+        run: python evo/svl.py run --shard ${{ matrix.shard }} --nshards 16 --minutes ${{ inputs.minutes }} --workers 4 --rounds ${{ inputs.rounds }} --seed0 ${{ inputs.seed0 }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: svl-${{ matrix.shard }}
+          path: evo/data/svl/svl-*.jsonl.gz
+          if-no-files-found: ignore
+  collect:
+    needs: svl
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: svl-*
+          path: dl
+          merge-multiple: true
+      - name: commit
+        run: |
+          git config user.name "evo-bot"
+          git config user.email "evo-bot@users.noreply.github.com"
+          for i in 1 2 3 4 5 6; do
+            git fetch -q origin main && git reset -q --hard origin/main
+            mkdir -p evo/data/svl
+            cp dl/*.jsonl.gz evo/data/svl/ 2>/dev/null || true
+            git add evo/data/svl
+            git commit -qm "evo: 스킬 가치 학습 데이터 (run ${{ github.run_id }})" || exit 0
+            if git push origin HEAD:main; then exit 0; fi
+            sleep $((RANDOM % 30 + 10))
+          done
+          exit 1
