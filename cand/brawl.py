@@ -51884,7 +51884,10 @@ def _ai3_plan(self, iv):
         return cache[1]
     p0 = self.pos
     sp = _ai3_speed(self)
-    H = 0.65
+    H = float(getattr(self, '_ai3_H', 0.65))
+    WD = float(getattr(self, '_ai3_wd', 3.0))
+    MG = float(getattr(self, '_ai3_mg', 16.0))
+    WL = float(getattr(self, '_ai3_wl', 0.25))
     rr = float(getattr(self, "radius", 20) or 20)
     bl = []
     for b in w.bullets:
@@ -51972,21 +51975,21 @@ def _ai3_plan(self, iv):
             dmin = (r0 + vr * ts).length()
             if dmin < rad:
                 dang += dm * (1.0 + 0.6 * (1.0 - ts / H))
-            elif dmin < rad + 16.0:
-                dang += dm * 0.35 * (1.0 - (dmin - rad) / 16.0)
+            elif dmin < rad + MG:
+                dang += dm * 0.35 * (1.0 - (dmin - rad) / MG)
         pe = p0 + vp * 0.3
         for hp_, hr in haz:
             dd = (pe - hp_).length()
             if dd < hr + rr:
                 dang += 60.0 * (1.0 - dd / (hr + rr + 1.0)) + 30.0
-        s = -dang / 100.0 * 3.0
+        s = -dang / 100.0 * WD
         if il > 1e-6:
             s += (c.dot(inn) if (c.x or c.y) else 0.0) * (1.2 if objm else 0.8)
         if use_sp:
             d1 = (pe - foe.pos).length()
             s -= min(1.5, abs(d1 - want) / 220.0) * (0.45 if objm else 0.9)
         if perp is not None and (c.x or c.y):
-            s += c.dot(perp) * (0.25 if il > 1e-6 else 0.12)
+            s += c.dot(perp) * (WL if il > 1e-6 else WL * 0.5)
         if orb is not None and (c.x or c.y):
             s += c.dot(orb[0]) * orb[1]
         if hz is not None:
@@ -52014,7 +52017,7 @@ def _ai3_plan(self, iv):
         if random.random() < 0.5:
             self._ai3_side = -getattr(self, "_ai3_side", 1.0)
     out = best * max(1.0, il) if (best.x or best.y) else vec2(0, 0)
-    self._ai3_pc = (t + 0.033, out)
+    self._ai3_pc = (t + float(getattr(self, '_ai3_cc', 0.033)), out)
     return out
 
 
@@ -52955,6 +52958,56 @@ def _bs_boss_target(self, target, enemies):
     except Exception:
         pass
     return _ai3_bosst_prev(self, target, enemies)
+
+
+# ---- 점멸 마무리: 체력 낮은 적이 사거리 바로 밖이면 점멸로 붙어서 처치 ----
+_AI3_DEF.update({'_ai3_blk': 0.0})
+
+
+def _ai3_blink_kill(self):
+    w = self.world
+    t = w.time
+    if t < getattr(self, "blink_ready_at", 0.0):
+        return
+    foe = _ai3_foe(self)
+    if foe is None:
+        return
+    d = foe.pos - self.pos
+    L = d.length()
+    mr = float(getattr(self, "range", 300) or 300)
+    if L < mr * 0.95 or L > mr + 190:
+        return
+    if foe.hp > float(self.damage) * getattr(self, "_orb_dm", 1.0) * 1.6:
+        return
+    if self.hp < self.max_hp * 0.3:
+        return
+    q = self.pos + d / L * 180.0
+    try:
+        if w.grid.blocked(int(q.x // TILE), int(q.y // TILE)):
+            return
+    except Exception:
+        pass
+    self.last_move_dir = d / L
+    try:
+        self.aim = d / L * 100
+    except Exception:
+        pass
+    self.blink(t)
+
+
+_ai3_move_prev3 = Player.move
+
+
+def _ai3_move3(self, dt, grid, input_vec):
+    try:
+        if getattr(self, "_aih_on", False) and _ai3_k(self, '_ai3_blk') and self.alive and _ai3_is_ai(self) and self.archetype not in ("heist_safe", "sandbag", "bruiser_turret"):
+            _ai3_blink_kill(self)
+    except Exception:
+        pass
+    return _ai3_move_prev3(self, dt, grid, input_vec)
+
+
+Player.move = _ai3_move3
 
 
 if __name__ == "__main__":
