@@ -3186,3 +3186,1371 @@ rep('        if self.alive and self.archetype == "memory_patcher":\n',
     '            _pv = vec2(-_dv.y, _dv.x)\n'
     '            pygame.draw.polygon(surf, (175, 180, 190), [(_h1[0] + int(_pv.x * 10), _h1[1] + int(_pv.y * 10)), (_h1[0] - int(_pv.x * 10), _h1[1] - int(_pv.y * 10)), (_h1[0] + int(_dv.x * 18), _h1[1] + int(_dv.y * 18))])\n'
     '        if self.alive and self.archetype == "memory_patcher":\n')
+
+# ================= 72. 신캐 마르쿠스 (혁명가 · 시민 방패 · 호외 돌진 · 선동) =================
+rep('    "saptipus",\n]\nBRAWLER_SKILL_NAMES', '    "saptipus",\n    "marcus",\n]\nBRAWLER_SKILL_NAMES')
+rep('    "saptipus": {"Q": "구덩이 파기", "E": "생매장", "DASH": "땅굴 파기"},',
+    '    "saptipus": {"Q": "구덩이 파기", "E": "생매장", "DASH": "땅굴 파기"},\n    "marcus": {"Q": "시민 방패", "E": "호외 돌진", "DASH": "전단지 질주"},')
+rep('    "saptipus": "삽티푸쓰",\n', '    "saptipus": "삽티푸쓰",\n    "marcus": "마르쿠스",\n')
+rep('    "memory_patcher": "controller",\n    "saptipus": "fighter",\n',
+    '    "memory_patcher": "controller",\n    "saptipus": "fighter",\n    "marcus": "fighter",\n')
+rep('    "memory_patcher": "fighter",\n    "saptipus": "fighter",\n',
+    '    "memory_patcher": "fighter",\n    "saptipus": "fighter",\n    "marcus": "fighter",\n')
+rep('    "saptipus": (2400, 120, 0.5, 360, 230),', '    "saptipus": (2400, 120, 0.5, 360, 230),\n    "marcus": (2200, 115, 0.42, 400, 225),')
+rep('        elif self.archetype == "saptipus":\n            self.max_hp = 2400\n',
+    '        elif self.archetype == "marcus":\n            self.max_hp = 2200\n            self.speed = 225\n            self.damage = 115\n            self.fire_rate = 0.42\n            self.range = 400\n            self.bullet_speed = 800\n'
+    '        elif self.archetype == "saptipus":\n            self.max_hp = 2400\n')
+rep('        if self.archetype == "saptipus":\n            self.skill_q = Skill(8.0)',
+    '        if self.archetype == "marcus":\n            self.skill_q = Skill(8.0)\n            self.skill_q.mode = "q"\n            self.skill_e = Skill(10.0)\n            self.skill_e.mode = "e"\n            self.skill = self.skill_q\n'
+    '        if self.archetype == "saptipus":\n            self.skill_q = Skill(8.0)')
+rep("        if a == 'saptipus':\n", r'''        if a == 'marcus':
+            if not self.can_use(t):
+                return
+            self.ready_at = t + self.cooldown
+            if mode == 'q':
+                user.shield = max(getattr(user, 'shield', 0.0), user.max_hp * 0.25)
+                w.damage_texts.append([user.pos.copy() + vec2(0, -44), '시민 방패!', (120, 170, 255), 0.9])
+            else:
+                d = aim_dir.normalize() if aim_dir.length_squared() > 0 else (getattr(user, '_aim_d', None) or vec2(1, 0))
+                user._aim_d = d
+                user.mc_dash_until = w.time + 0.35
+                user.mc_dash_dir = d
+                user.mc_dash_done = False
+                user.bs_inv_until = max(getattr(user, 'bs_inv_until', 0.0), w.time + 0.35)
+                w.damage_texts.append([user.pos.copy() + vec2(0, -44), '호외!!', (255, 90, 90), 0.8])
+            return
+        if a == 'saptipus':
+''')
+rep("        elif self.archetype == 'saptipus':\n            self._sp_tick(dt)\n",
+    "        elif self.archetype == 'marcus':\n            self._mc_tick(dt)\n        elif self.archetype == 'saptipus':\n            self._sp_tick(dt)\n")
+rep("    def _sp_bury(self, e, big):\n", r'''    def _mc_tick(self, dt):
+        w = self.world
+        now = w.time
+        if now < getattr(self, 'mc_dash_until', 0.0):
+            self.knockback_dir = self.mc_dash_dir
+            self.knockback_speed = 1000.0
+            self.knockback_until = now + 0.08
+            if not self.mc_dash_done:
+                for e in w.players:
+                    if e.alive and e.team != self.team and e.archetype != 'heist_safe' and (e.pos - self.pos).length() < self.radius + e.radius + 24:
+                        self.mc_dash_done = True
+                        e.mc_mark_until = now + 4.0
+                        e.take_damage(self.damage * 0.6, self)
+                        w.skill_fx.append([e.pos.copy(), 0.0, 70.0, (255, 90, 90), 0.35])
+                        w.damage_texts.append([e.pos.copy() + vec2(0, -48), '호외! 표적', (255, 120, 120), 1.0])
+                        self.mc_dash_until = now
+                        break
+
+    def _sp_bury(self, e, big):
+''')
+rep('        if self.alive and self.archetype == "saptipus":\n', r'''        if self.alive and self.archetype == "marcus":
+            x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)
+            pygame.draw.circle(surf, (30, 45, 90), (x, y), r + 3)
+            pygame.draw.circle(surf, (235, 205, 175), (x, y), r)
+            pygame.draw.ellipse(surf, (25, 30, 40), (x - r, y - r - 2, 2 * r, r))
+            pygame.draw.line(surf, (200, 40, 50), (x - r + 4, y + 2), (x + r - 4, y + 2), 4)
+            for _sx in (-1, 1):
+                pygame.draw.circle(surf, (40, 30, 25), (x + _sx * int(r * 0.35), y - 1), 3)
+            _ad = getattr(self, "_aim_d", None) or vec2(1, 0)
+            _h0 = (x + int(_ad.x * (r - 2)), y + int(_ad.y * (r - 2)))
+            _h1 = (x + int(_ad.x * (r + 16)), y + int(_ad.y * (r + 16)))
+            pygame.draw.line(surf, (60, 60, 70), _h0, _h1, 2)
+            pygame.draw.rect(surf, (245, 240, 220), (_h1[0] - 9, _h1[1] - 6, 18, 12))
+        if self.alive and self.archetype == "saptipus":
+''')
+
+rep("Player.take_damage = _v74_take\n", r'''Player.take_damage = _v74_take
+# 마르쿠스 피격 보정: 호외 표적은 받는 피해 +30%, 마르쿠스는 표적을 때리면 체력 4% 회복 (선동)
+_mc_prev_take = Player.take_damage
+def _mc_take(self, dmg, attacker):
+    try:
+        if attacker is not None and getattr(attacker, 'archetype', '') == 'marcus' and self.world.time < getattr(self, 'mc_mark_until', 0.0):
+            dmg *= 1.3
+            attacker.hp = min(attacker.max_hp, attacker.hp + attacker.max_hp * 0.04)
+    except Exception:
+        pass
+    return _mc_prev_take(self, dmg, attacker)
+Player.take_damage = _mc_take
+''')
+
+# ================= 73. 마르쿠스 개성 강화 (바리케이드 · 호외 폭탄 · 자유 아니면 죽음 · 삼색기) =================
+rep('    "marcus": {"Q": "시민 방패", "E": "호외 돌진", "DASH": "전단지 질주"},',
+    '    "marcus": {"Q": "바리케이드", "E": "호외 돌진", "DASH": "전단지 질주"},')
+rep("                user.shield = max(getattr(user, 'shield', 0.0), user.max_hp * 0.25)\n                w.damage_texts.append([user.pos.copy() + vec2(0, -44), '시민 방패!', (120, 170, 255), 0.9])\n",
+    "                user.shield = max(getattr(user, 'shield', 0.0), user.max_hp * 0.15)\n"
+    "                _d = aim_dir.normalize() if aim_dir.length_squared() > 0 else (getattr(user, '_aim_d', None) or vec2(1, 0))\n"
+    "                bars = [x for x in getattr(w, 'mc_bars', []) if x[1] > w.time and x[2] is not user]\n"
+    "                bars.append([user.pos + _d * 70, w.time + 5.0, user, _d])\n"
+    "                w.mc_bars = bars\n"
+    "                w.damage_texts.append([user.pos.copy() + vec2(0, -44), '바리케이드를 쌓아라!', (120, 170, 255), 1.0])\n")
+rep("    def _mc_tick(self, dt):\n        w = self.world\n        now = w.time\n",
+    "    def _mc_tick(self, dt):\n        w = self.world\n        now = w.time\n"
+    "        for _bar in getattr(w, 'mc_bars', []):\n"
+    "            if _bar[2] is self and now < _bar[1]:\n"
+    "                for _b in w.bullets:\n"
+    "                    if _b.alive and _b.owner is not None and getattr(_b.owner, 'team', None) != self.team and (_b.pos - _bar[0]).length() < 62:\n"
+    "                        _b.alive = False\n"
+    "                        w.skill_fx.append([_b.pos.copy(), 0.0, 22.0, (200, 200, 220), 0.2])\n"
+    "        if self.hp < self.max_hp * 0.3 and now >= getattr(self, 'mc_lib_cd', 0.0):\n"
+    "            self.mc_lib_cd = now + 18.0\n"
+    "            self.mc_lib_until = now + 5.0\n"
+    "            self.bs_inv_until = max(getattr(self, 'bs_inv_until', 0.0), now + 1.0)\n"
+    "            for _al in w.players:\n"
+    "                if _al.alive and _al.team == self.team and (_al.pos - self.pos).length() < 360:\n"
+    "                    _al.hp = min(_al.max_hp, _al.hp + _al.max_hp * 0.12)\n"
+    "            w.damage_texts.append([self.pos.copy() + vec2(0, -56), '자유 아니면 죽음을!', (255, 220, 80), 1.3])\n"
+    "            if hasattr(w, 'trigger_shake'):\n                w.trigger_shake(5, 0.2)\n")
+rep("        if _ok and self.next_fire != _nf and self.archetype == 'saptipus':\n",
+    "        if _ok and self.next_fire != _nf and self.archetype == 'marcus':\n"
+    "            self.mc_shots = getattr(self, 'mc_shots', 0) + 1\n"
+    "            _lib = self.world.time < getattr(self, 'mc_lib_until', 0.0)\n"
+    "            for _b in self.world.bullets[_nb0:]:\n"
+    "                _b.color_override = (245, 240, 220)\n"
+    "                if _lib:\n                    _b.damage *= 1.4\n"
+    "                if self.mc_shots % 4 == 0:\n"
+    "                    _b.damage *= 1.8\n                    _b.radius = 14\n                    _b.color_override = (230, 60, 60)\n"
+    "                    _b.mc_bomb = True\n"
+    "            if self.mc_shots % 4 == 0:\n"
+    "                self.world.damage_texts.append([self.pos.copy() + vec2(0, -40), '호외 폭탄!', (255, 80, 80), 0.7])\n"
+    "        if _ok and self.next_fire != _nf and self.archetype == 'saptipus':\n")
+rep("    elif a == 'saptipus' and getattr(b, 'sp_dirt', False) and p.archetype != 'heist_safe':\n",
+    "    elif a == 'marcus' and getattr(b, 'mc_bomb', False) and p.archetype != 'heist_safe':\n"
+    "        p.mc_mark_until = max(getattr(p, 'mc_mark_until', 0.0), now + 2.0)\n"
+    "        p.slow_until = max(getattr(p, 'slow_until', 0.0), now + 0.6)\n"
+    "        p.slow_amount = 0.25\n"
+    "    elif a == 'saptipus' and getattr(b, 'sp_dirt', False) and p.archetype != 'heist_safe':\n")
+rep('        if self.alive and self.archetype == "marcus":\n            x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)\n',
+    '        if self.alive and self.archetype == "marcus":\n            x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)\n'
+    '            _now = self.world.time\n'
+    '            for _bar in getattr(self.world, "mc_bars", []):\n'
+    '                if _bar[2] is self and _now < _bar[1]:\n'
+    '                    _bx, _by = _bar[0].x, _bar[0].y\n'
+    '                    _pv = vec2(-_bar[3].y, _bar[3].x)\n'
+    '                    for _k in range(-2, 3):\n'
+    '                        _c = (_bx + _pv.x * _k * 22, _by + _pv.y * _k * 22)\n'
+    '                        pygame.draw.circle(surf, (110, 75, 45), (int(_c[0]), int(_c[1])), 14)\n'
+    '                        pygame.draw.circle(surf, (70, 45, 25), (int(_c[0]), int(_c[1])), 14, 2)\n'
+    '                    _fp = (int(_bx), int(_by) - 30)\n'
+    '                    pygame.draw.line(surf, (60, 50, 40), (int(_bx), int(_by)), _fp, 3)\n'
+    '                    for _i, _cc in enumerate(((30, 60, 170), (245, 245, 245), (210, 40, 50))):\n'
+    '                        pygame.draw.rect(surf, _cc, (_fp[0] + _i * 8, _fp[1], 8, 14))\n'
+    '            if _now < getattr(self, "mc_lib_until", 0.0):\n'
+    '                pygame.draw.circle(surf, (255, 210, 70), (x, y), r + 10, 3)\n'
+    '            pygame.draw.line(surf, (60, 50, 40), (x + r - 2, y - r + 2), (x + r + 6, y - r - 26), 3)\n'
+    '            for _i, _cc in enumerate(((30, 60, 170), (245, 245, 245), (210, 40, 50))):\n'
+    '                pygame.draw.rect(surf, _cc, (x + r + 6 + _i * 7, y - r - 26, 7, 12))\n')
+
+# ================= 74. 마르쿠스 타격감·시인성 (회전 신문탄 · 호외 폭발 · 돌진 잔상 · 이각모) =================
+rep("    elif a == 'marcus' and getattr(b, 'mc_bomb', False) and p.archetype != 'heist_safe':\n",
+    "    elif a == 'marcus' and p.archetype != 'heist_safe' and not getattr(b, 'mc_bomb', False):\n"
+    "        w = o.world\n"
+    "        w.skill_fx.append([p.pos.copy(), 0.0, 34.0, (245, 240, 220), 0.18])\n"
+    "        if hasattr(w, 'trigger_shake'):\n            w.trigger_shake(2, 0.06)\n"
+    "    elif a == 'marcus' and getattr(b, 'mc_bomb', False) and p.archetype != 'heist_safe':\n"
+    "        w = o.world\n"
+    "        w.skill_fx.append([p.pos.copy(), 0.0, 120.0, (230, 60, 60), 0.35])\n"
+    "        w.skill_fx.append([p.pos.copy(), 0.0, 80.0, (255, 230, 120), 0.25])\n"
+    "        w.damage_texts.append([p.pos.copy() + vec2(0, -60), '쾅! 호외!!', (255, 70, 70), 1.0])\n"
+    "        if hasattr(w, 'trigger_shake'):\n            w.trigger_shake(7, 0.18)\n"
+    "        for _e in w.players:\n"
+    "            if _e is not p and _e.alive and _e.team != o.team and _e.archetype != 'heist_safe' and (_e.pos - p.pos).length() < 120:\n"
+    "                _e.take_damage(o.damage * 0.6, o)\n"
+    "                _e.mc_mark_until = max(getattr(_e, 'mc_mark_until', 0.0), now + 2.0)\n")
+rep("                        e.take_damage(self.damage * 0.6, self)\n                        w.skill_fx.append([e.pos.copy(), 0.0, 70.0, (255, 90, 90), 0.35])\n",
+    "                        e.take_damage(self.damage * 0.6, self)\n                        w.skill_fx.append([e.pos.copy(), 0.0, 110.0, (255, 90, 90), 0.4])\n"
+    "                        e.knockback_dir = self.mc_dash_dir\n                        e.knockback_speed = 700.0\n                        e.knockback_until = now + 0.15\n"
+    "                        if hasattr(w, 'trigger_shake'):\n                            w.trigger_shake(8, 0.2)\n")
+rep("            self.knockback_dir = self.mc_dash_dir\n            self.knockback_speed = 1000.0\n",
+    "            self.knockback_dir = self.mc_dash_dir\n            self.knockback_speed = 1000.0\n"
+    "            w.skill_fx.append([self.pos.copy(), 0.0, 26.0, (245, 240, 220), 0.25])\n")
+rep("Bullet.draw = _bs_bullet_draw_hy\n", r'''Bullet.draw = _bs_bullet_draw_hy
+_mc_bdraw_prev = Bullet.draw
+def _mc_bdraw(self, surf):
+    o = self.owner
+    if o is not None and getattr(o, 'archetype', '') == 'marcus':
+        try:
+            t = o.world.time * 14 + id(self) % 7
+            big = getattr(self, 'mc_bomb', False)
+            s = 16 if big else 10
+            ca, sa = math.cos(t), math.sin(t)
+            pts = []
+            for dx, dy in ((-s, -s * 0.7), (s, -s * 0.7), (s, s * 0.7), (-s, s * 0.7)):
+                pts.append((int(self.pos.x + dx * ca - dy * sa), int(self.pos.y + dx * sa + dy * ca)))
+            if big:
+                pygame.draw.circle(surf, (255, 120, 60), (int(self.pos.x), int(self.pos.y)), s + 8, 3)
+            pygame.draw.polygon(surf, (230, 60, 60) if big else (248, 244, 228), pts)
+            pygame.draw.polygon(surf, (40, 40, 50), pts, 2)
+            pygame.draw.line(surf, (60, 60, 70), pts[0], pts[2], 1)
+            return
+        except Exception:
+            pass
+    _mc_bdraw_prev(self, surf)
+Bullet.draw = _mc_bdraw
+''')
+rep('            pygame.draw.circle(surf, (30, 45, 90), (x, y), r + 3)\n            pygame.draw.circle(surf, (235, 205, 175), (x, y), r)\n            pygame.draw.ellipse(surf, (25, 30, 40), (x - r, y - r - 2, 2 * r, r))\n',
+    '            pygame.draw.circle(surf, (20, 40, 120), (x, y), r + 6)\n'
+    '            pygame.draw.circle(surf, (210, 40, 50), (x, y), r + 6, 3)\n'
+    '            pygame.draw.circle(surf, (235, 205, 175), (x, y), r)\n'
+    '            pygame.draw.polygon(surf, (20, 20, 30), [(x - r - 12, y - r + 4), (x + r + 12, y - r + 4), (x, y - r - 16)])\n'
+    '            pygame.draw.circle(surf, (245, 245, 245), (x, y - r - 2), 5)\n'
+    '            pygame.draw.circle(surf, (30, 60, 170), (x, y - r - 2), 3)\n'
+    '            pygame.draw.circle(surf, (210, 40, 50), (x, y - r - 2), 1)\n')
+
+# ================= 75. 신캐 EXCUSEMESIR (영국 신사 · 잠시만요 · 우산 반사 · 신사의 품격) =================
+rep('    "marcus",\n]\nBRAWLER_SKILL_NAMES', '    "marcus",\n    "excusemesir",\n]\nBRAWLER_SKILL_NAMES')
+rep('    "marcus": {"Q": "바리케이드", "E": "호외 돌진", "DASH": "전단지 질주"},',
+    '    "marcus": {"Q": "바리케이드", "E": "호외 돌진", "DASH": "전단지 질주"},\n    "excusemesir": {"Q": "잠시만요, 선생님?", "E": "우산 반사", "DASH": "정중한 비켜섬"},')
+rep('    "marcus": "마르쿠스",\n', '    "marcus": "마르쿠스",\n    "excusemesir": "EXCUSEMESIR",\n')
+rep('    "marcus": "fighter",\n', '    "marcus": "fighter",\n    "excusemesir": "controller",\n', 2)
+rep('    "marcus": (2200, 115, 0.42, 400, 225),', '    "marcus": (2200, 115, 0.42, 400, 225),\n    "excusemesir": (2100, 125, 0.45, 420, 230),')
+rep('        elif self.archetype == "marcus":\n            self.max_hp = 2200\n',
+    '        elif self.archetype == "excusemesir":\n            self.max_hp = 2100\n            self.speed = 230\n            self.damage = 125\n            self.fire_rate = 0.45\n            self.range = 420\n            self.bullet_speed = 850\n'
+    '        elif self.archetype == "marcus":\n            self.max_hp = 2200\n')
+rep('        if self.archetype == "marcus":\n            self.skill_q = Skill(8.0)',
+    '        if self.archetype == "excusemesir":\n            self.skill_q = Skill(9.0)\n            self.skill_q.mode = "q"\n            self.skill_e = Skill(10.0)\n            self.skill_e.mode = "e"\n            self.skill = self.skill_q\n'
+    '        if self.archetype == "marcus":\n            self.skill_q = Skill(8.0)')
+rep("        if a == 'marcus':\n            if not self.can_use(t):\n", r'''        if a == 'excusemesir':
+            if not self.can_use(t):
+                return
+            if mode == 'q':
+                tg = None; bd = 340.0
+                for e in w.players:
+                    if e.alive and e.team != user.team and e.archetype != 'heist_safe' and not getattr(e, 'is_boss', False):
+                        dd = (e.pos - user.pos).length()
+                        if dd < bd:
+                            bd, tg = dd, e
+                if tg is None:
+                    return
+                self.ready_at = t + self.cooldown
+                tg.frozen_until = max(getattr(tg, 'frozen_until', 0.0), w.time + 1.1)
+                tg.em_rude_until = w.time + 4.0
+                tg.take_damage(user.damage * 0.6, user)
+                w.skill_fx.append([tg.pos.copy(), 0.0, 90.0, (210, 190, 140), 0.4])
+                w.damage_texts.append([tg.pos.copy() + vec2(0, -60), 'Excuse me, sir?', (240, 220, 160), 1.3])
+                w.damage_texts.append([user.pos.copy() + vec2(0, -50), '*톡톡*', (220, 220, 220), 0.7])
+                if hasattr(w, 'trigger_shake'):
+                    w.trigger_shake(4, 0.12)
+            else:
+                self.ready_at = t + self.cooldown
+                d = aim_dir.normalize() if aim_dir.length_squared() > 0 else (getattr(user, '_aim_d', None) or vec2(1, 0))
+                user._aim_d = d
+                user.em_umb_until = w.time + 2.2
+                w.damage_texts.append([user.pos.copy() + vec2(0, -50), '우산을 펼치지요', (180, 200, 255), 0.9])
+            return
+        if a == 'marcus':
+            if not self.can_use(t):
+''')
+rep("        elif self.archetype == 'marcus':\n            self._mc_tick(dt)\n",
+    "        elif self.archetype == 'excusemesir':\n            self._em_tick(dt)\n        elif self.archetype == 'marcus':\n            self._mc_tick(dt)\n")
+rep("    def _mc_tick(self, dt):\n", r'''    def _em_tick(self, dt):
+        w = self.world
+        now = w.time
+        if now < getattr(self, 'em_umb_until', 0.0):
+            d = getattr(self, '_aim_d', None) or vec2(1, 0)
+            for b in list(w.bullets):
+                if b.alive and b.owner is not None and getattr(b.owner, 'team', None) != self.team and (b.pos - self.pos).length() < self.radius + 60:
+                    rel = b.pos - self.pos
+                    if rel.length_squared() > 0 and rel.normalize().dot(d) > -0.2:
+                        b.alive = False
+                        nb = Bullet(self, b.pos.copy(), d * 900, max(b.damage, self.damage) * 0.9, radius=10, max_dist=self.range)
+                        nb.em_tea = True
+                        w.bullets.append(nb)
+                        w.skill_fx.append([b.pos.copy(), 0.0, 40.0, (180, 200, 255), 0.2])
+                        w.damage_texts.append([b.pos.copy() + vec2(0, -20), '실례!', (180, 200, 255), 0.5])
+        if not getattr(self, 'em_ready', False) and now - getattr(self, 'em_last_hit', -99.0) > 3.0:
+            self.em_ready = True
+            w.damage_texts.append([self.pos.copy() + vec2(0, -54), '*차 한 모금*', (220, 190, 140), 0.8])
+
+    def _mc_tick(self, dt):
+''')
+rep("        if _ok and self.next_fire != _nf and self.archetype == 'marcus':\n",
+    "        if _ok and self.next_fire != _nf and self.archetype == 'excusemesir':\n"
+    "            _gr = getattr(self, 'em_ready', False)\n"
+    "            for _b in self.world.bullets[_nb0:]:\n"
+    "                _b.em_tea = True\n"
+    "                if _gr:\n                    _b.damage *= 2.0\n                    _b.radius = 13\n                    _b.em_big = True\n"
+    "            if _gr:\n                self.em_ready = False\n"
+    "                self.world.damage_texts.append([self.pos.copy() + vec2(0, -44), 'Pardon!', (255, 215, 120), 0.8])\n"
+    "        if _ok and self.next_fire != _nf and self.archetype == 'marcus':\n")
+rep("    elif a == 'marcus' and p.archetype != 'heist_safe' and not getattr(b, 'mc_bomb', False):\n",
+    "    elif a == 'excusemesir' and p.archetype != 'heist_safe':\n"
+    "        w = o.world\n"
+    "        w.skill_fx.append([p.pos.copy(), 0.0, 70.0 if getattr(b, 'em_big', False) else 30.0, (220, 190, 140), 0.25])\n"
+    "        if getattr(b, 'em_big', False):\n"
+    "            p.slow_until = max(getattr(p, 'slow_until', 0.0), now + 1.0)\n            p.slow_amount = 0.3\n"
+    "            w.damage_texts.append([p.pos.copy() + vec2(0, -56), '무례하군요!', (255, 200, 110), 0.9])\n"
+    "            if hasattr(w, 'trigger_shake'):\n                w.trigger_shake(5, 0.12)\n"
+    "        if now < getattr(p, 'em_rude_until', 0.0) and o.skill_e.ready_at > now:\n"
+    "            o.skill_e.ready_at -= 0.5\n"
+    "    elif a == 'marcus' and p.archetype != 'heist_safe' and not getattr(b, 'mc_bomb', False):\n")
+rep("Player.take_damage = _mc_take\n", r'''Player.take_damage = _mc_take
+_em_prev_take = Player.take_damage
+def _em_take(self, dmg, attacker):
+    if getattr(self, 'archetype', '') == 'excusemesir' and dmg > 0:
+        try:
+            self.em_last_hit = self.world.time
+            self.em_ready = False
+        except Exception:
+            pass
+    return _em_prev_take(self, dmg, attacker)
+Player.take_damage = _em_take
+''')
+rep("Bullet.draw = _mc_bdraw\n", r'''Bullet.draw = _mc_bdraw
+_em_bdraw_prev = Bullet.draw
+def _em_bdraw(self, surf):
+    if getattr(self, 'em_tea', False):
+        try:
+            x, y = int(self.pos.x), int(self.pos.y)
+            big = getattr(self, 'em_big', False)
+            s = 12 if big else 8
+            if big:
+                pygame.draw.circle(surf, (255, 215, 120), (x, y), s + 7, 3)
+            pygame.draw.circle(surf, (250, 250, 250), (x, y), s)
+            pygame.draw.circle(surf, (60, 90, 170), (x, y), s, 2)
+            pygame.draw.circle(surf, (150, 90, 40), (x, y), s - 4)
+            pygame.draw.circle(surf, (60, 90, 170), (x + s, y), 4, 2)
+            return
+        except Exception:
+            pass
+    _em_bdraw_prev(self, surf)
+Bullet.draw = _em_bdraw
+''')
+rep('        if self.alive and self.archetype == "marcus":\n            x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)\n', r'''        if self.alive and self.archetype == "excusemesir":
+            x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)
+            _now = self.world.time
+            pygame.draw.circle(surf, (25, 25, 35), (x, y), r + 5)
+            pygame.draw.circle(surf, (225, 195, 165), (x, y), r)
+            pygame.draw.rect(surf, (15, 15, 20), (x - r - 6, y - r - 2, 2 * r + 12, 6))
+            pygame.draw.rect(surf, (15, 15, 20), (x - int(r * 0.65), y - r - 26, int(r * 1.3), 26))
+            pygame.draw.rect(surf, (150, 30, 40), (x - int(r * 0.65), y - r - 8, int(r * 1.3), 5))
+            pygame.draw.circle(surf, (40, 30, 25), (x - int(r * 0.35), y - 2), 3)
+            pygame.draw.circle(surf, (230, 200, 80), (x + int(r * 0.35), y - 2), 7, 2)
+            pygame.draw.circle(surf, (40, 30, 25), (x + int(r * 0.35), y - 2), 3)
+            pygame.draw.line(surf, (230, 200, 80), (x + int(r * 0.35) + 5, y + 3), (x + int(r * 0.35) + 9, y + 14), 1)
+            pygame.draw.arc(surf, (60, 40, 25), (x - 14, y + 2, 14, 10), 0.2, 3.0, 4)
+            pygame.draw.arc(surf, (60, 40, 25), (x, y + 2, 14, 10), 0.2, 3.0, 4)
+            _ad = getattr(self, "_aim_d", None) or vec2(1, 0)
+            if _now < getattr(self, "em_umb_until", 0.0):
+                _c = (x + int(_ad.x * (r + 22)), y + int(_ad.y * (r + 22)))
+                _ang = math.atan2(_ad.y, _ad.x)
+                pygame.draw.arc(surf, (20, 20, 30), (_c[0] - 46, _c[1] - 46, 92, 92), -_ang - 1.3, -_ang + 1.3, 12)
+                pygame.draw.arc(surf, (150, 30, 40), (_c[0] - 46, _c[1] - 46, 92, 92), -_ang - 1.3, -_ang + 1.3, 3)
+            else:
+                _h1 = (x + int(_ad.x * (r + 26)), y + int(_ad.y * (r + 26)))
+                pygame.draw.line(surf, (20, 20, 30), (x + int(_ad.x * r), y + int(_ad.y * r)), _h1, 4)
+                pygame.draw.circle(surf, (120, 80, 40), _h1, 4)
+            if getattr(self, "em_ready", False):
+                pygame.draw.circle(surf, (255, 215, 120), (x, y), r + 9, 2)
+        if self.alive and self.archetype == "marcus":
+            x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)
+''')
+
+# ================= 76. 시그니처: 마르쿠스 혁명 게이지·단두대 / EXCUSEMESIR 티타임·장갑 따귀 =================
+rep("    elif a == 'excusemesir' and p.archetype != 'heist_safe':\n        w = o.world\n",
+    "    elif a == 'excusemesir' and p.archetype != 'heist_safe':\n        w = o.world\n"
+    "        o.em_hits = getattr(o, 'em_hits', 0) + 1\n"
+    "        if o.em_hits % 5 == 0:\n"
+    "            _kd = (p.pos - o.pos)\n"
+    "            if _kd.length_squared() > 0:\n"
+    "                p.knockback_dir = _kd.normalize(); p.knockback_speed = 950.0; p.knockback_until = now + 0.22\n"
+    "            p.frozen_until = max(getattr(p, 'frozen_until', 0.0), now + 0.5)\n"
+    "            p.take_damage(o.damage * 0.8, o)\n"
+    "            w.skill_fx.append([p.pos.copy(), 0.0, 100.0, (255, 255, 255), 0.3])\n"
+    "            w.damage_texts.append([p.pos.copy() + vec2(0, -70), '*찰싹* 결투를 신청하오!', (255, 255, 255), 1.2])\n"
+    "            if hasattr(w, 'trigger_shake'):\n                w.trigger_shake(9, 0.2)\n")
+rep("    elif a == 'marcus' and p.archetype != 'heist_safe' and not getattr(b, 'mc_bomb', False):\n        w = o.world\n",
+    "    elif a == 'marcus' and p.archetype != 'heist_safe' and not getattr(b, 'mc_bomb', False):\n        w = o.world\n"
+    "        o.mc_rev = min(100.0, getattr(o, 'mc_rev', 0.0) + 9.0)\n")
+rep("    elif a == 'marcus' and getattr(b, 'mc_bomb', False) and p.archetype != 'heist_safe':\n        w = o.world\n",
+    "    elif a == 'marcus' and getattr(b, 'mc_bomb', False) and p.archetype != 'heist_safe':\n        w = o.world\n"
+    "        o.mc_rev = min(100.0, getattr(o, 'mc_rev', 0.0) + 22.0)\n")
+rep("    def _mc_tick(self, dt):\n        w = self.world\n        now = w.time\n", r'''    def _mc_tick(self, dt):
+        w = self.world
+        now = w.time
+        if now >= getattr(self, 'mc_talk', 0.0):
+            self.mc_talk = now + random.uniform(5.0, 8.0)
+            w.damage_texts.append([self.pos.copy() + vec2(0, -66), random.choice(['빵을 달라!', 'Vive la France!', '압제자를 타도하라!', '자유! 평등! 박애!', '바스티유로!']), (255, 255, 255), 1.1])
+        if getattr(self, 'mc_rev', 0.0) >= 100.0:
+            tg = None; best = 9.0
+            for e in w.players:
+                if e.alive and e.team != self.team and e.archetype != 'heist_safe' and (e.pos - self.pos).length() < 480:
+                    f = e.hp / max(1.0, e.max_hp)
+                    if f < best:
+                        best, tg = f, e
+            if tg is not None:
+                self.mc_rev = 0.0
+                w.mc_guil = [x for x in getattr(w, 'mc_guil', []) if now - x[1] < 0.9] + [[tg.pos.copy(), now, self]]
+                if best < 0.3 and not getattr(tg, 'is_boss', False):
+                    tg.take_damage(tg.hp + tg.max_hp, self)
+                    w.damage_texts.append([tg.pos.copy() + vec2(0, -80), '단두대 처형!!', (255, 40, 40), 1.6])
+                else:
+                    tg.take_damage(self.damage * 3.5, self)
+                    tg.frozen_until = max(getattr(tg, 'frozen_until', 0.0), now + 0.7)
+                    w.damage_texts.append([tg.pos.copy() + vec2(0, -80), '단두대!', (255, 60, 60), 1.3])
+                w.skill_fx.append([tg.pos.copy(), 0.0, 140.0, (200, 200, 210), 0.45])
+                w.damage_texts.append([self.pos.copy() + vec2(0, -70), '민중이여 봉기하라!', (255, 220, 80), 1.3])
+                if hasattr(w, 'trigger_shake'):
+                    w.trigger_shake(12, 0.3)
+''')
+rep("    def _em_tick(self, dt):\n        w = self.world\n        now = w.time\n", r'''    def _em_tick(self, dt):
+        w = self.world
+        now = w.time
+        _lp = getattr(self, 'em_lp', None)
+        if _lp is not None and (self.pos - _lp).length() < 1.5 and now - getattr(self, 'em_last_hit', -99.0) > 1.5:
+            self.em_still = getattr(self, 'em_still', 0.0) + dt
+        else:
+            self.em_still = 0.0
+        self.em_lp = self.pos.copy()
+        if self.em_still > 0.8 and self.hp < self.max_hp:
+            self.hp = min(self.max_hp, self.hp + self.max_hp * 0.07 * dt)
+            if now >= getattr(self, 'em_tea_txt', 0.0):
+                self.em_tea_txt = now + 1.2
+                w.damage_texts.append([self.pos.copy() + vec2(0, -60), random.choice(['티타임이군요', '*후루룩*', '스콘도 곁들이죠']), (220, 190, 140), 1.0])
+''')
+rep('        if self.alive and self.archetype == "marcus":\n            x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)\n            _now = self.world.time\n',
+    '        if self.alive and self.archetype == "marcus":\n            x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)\n            _now = self.world.time\n'
+    '            for _g in getattr(self.world, "mc_guil", []):\n'
+    '                _tt = _now - _g[1]\n'
+    '                if _g[2] is self and _tt < 0.9:\n'
+    '                    _gx, _gy = int(_g[0].x), int(_g[0].y)\n'
+    '                    pygame.draw.rect(surf, (110, 70, 40), (_gx - 46, _gy - 150, 10, 160))\n'
+    '                    pygame.draw.rect(surf, (110, 70, 40), (_gx + 36, _gy - 150, 10, 160))\n'
+    '                    pygame.draw.rect(surf, (110, 70, 40), (_gx - 46, _gy - 160, 92, 12))\n'
+    '                    _by = _gy - 140 + int(min(1.0, _tt / 0.18) * 130)\n'
+    '                    pygame.draw.polygon(surf, (210, 215, 225), [(_gx - 36, _by), (_gx + 36, _by - 18), (_gx + 36, _by + 10), (_gx - 36, _by + 10)])\n'
+    '                    pygame.draw.polygon(surf, (90, 90, 100), [(_gx - 36, _by), (_gx + 36, _by - 18), (_gx + 36, _by + 10), (_gx - 36, _by + 10)], 2)\n'
+    '            _rv = getattr(self, "mc_rev", 0.0)\n'
+    '            pygame.draw.rect(surf, (30, 30, 30), (x - 26, y + r + 8, 52, 7))\n'
+    '            pygame.draw.rect(surf, (230, 50, 50) if _rv >= 100 else (255, 200, 60), (x - 25, y + r + 9, int(50 * _rv / 100.0), 5))\n')
+rep('            if getattr(self, "em_ready", False):\n                pygame.draw.circle(surf, (255, 215, 120), (x, y), r + 9, 2)\n',
+    '            if getattr(self, "em_ready", False):\n                pygame.draw.circle(surf, (255, 215, 120), (x, y), r + 9, 2)\n'
+    '            if getattr(self, "em_still", 0.0) > 0.8:\n'
+    '                pygame.draw.rect(surf, (250, 250, 250), (x - r - 18, y - 6, 14, 12), border_radius=3)\n'
+    '                pygame.draw.circle(surf, (250, 250, 250), (x - r - 3, y), 4, 2)\n'
+    '                for _i in range(3):\n'
+    '                    _sy = y - 12 - int(((_now * 30 + _i * 9) % 26))\n'
+    '                    pygame.draw.circle(surf, (230, 230, 230), (x - r - 11 + _i * 3 - 3, _sy), 2)\n')
+
+# ================= 77. 신캐 보이드 벌레 (몸통 마디 · 공허 잠행 · 집어삼키기 · 공허 침식) =================
+rep('    "excusemesir",\n]\nBRAWLER_SKILL_NAMES', '    "excusemesir",\n    "void_worm",\n]\nBRAWLER_SKILL_NAMES')
+rep('    "excusemesir": {"Q": "잠시만요, 선생님?", "E": "우산 반사", "DASH": "정중한 비켜섬"},',
+    '    "excusemesir": {"Q": "잠시만요, 선생님?", "E": "우산 반사", "DASH": "정중한 비켜섬"},\n    "void_worm": {"Q": "공허 잠행", "E": "집어삼키기", "DASH": "꿈틀 돌진"},')
+rep('    "excusemesir": "EXCUSEMESIR",\n', '    "excusemesir": "EXCUSEMESIR",\n    "void_worm": "보이드 벌레",\n')
+rep('    "excusemesir": "controller",\n', '    "excusemesir": "controller",\n    "void_worm": "fighter",\n', 2)
+rep('    "excusemesir": (2100, 125, 0.45, 420, 230),', '    "excusemesir": (2100, 125, 0.45, 420, 230),\n    "void_worm": (2600, 110, 0.5, 340, 240),')
+rep('        elif self.archetype == "excusemesir":\n            self.max_hp = 2100\n',
+    '        elif self.archetype == "void_worm":\n            self.max_hp = 2600\n            self.speed = 240\n            self.damage = 110\n            self.fire_rate = 0.5\n            self.range = 340\n            self.bullet_speed = 760\n'
+    '        elif self.archetype == "excusemesir":\n            self.max_hp = 2100\n')
+rep('        if self.archetype == "excusemesir":\n            self.skill_q = Skill(9.0)',
+    '        if self.archetype == "void_worm":\n            self.skill_q = Skill(9.0)\n            self.skill_q.mode = "q"\n            self.skill_e = Skill(11.0)\n            self.skill_e.mode = "e"\n            self.skill = self.skill_q\n'
+    '        if self.archetype == "excusemesir":\n            self.skill_q = Skill(9.0)')
+rep("        if a == 'excusemesir':\n            if not self.can_use(t):\n", r'''        if a == 'void_worm':
+            if not self.can_use(t):
+                return
+            self.ready_at = t + self.cooldown
+            if mode == 'q':
+                user.vw_burrow_until = w.time + 2.2
+                user.bs_inv_until = max(getattr(user, 'bs_inv_until', 0.0), w.time + 2.2)
+                w.skill_fx.append([user.pos.copy(), 0.0, 90.0, (120, 40, 200), 0.4])
+                w.damage_texts.append([user.pos.copy() + vec2(0, -50), '...공허 속으로', (170, 90, 255), 0.9])
+            else:
+                d = aim_dir.normalize() if aim_dir.length_squared() > 0 else (getattr(user, '_aim_d', None) or vec2(1, 0))
+                user._aim_d = d
+                user.vw_lunge_until = w.time + 0.32
+                user.vw_lunge_dir = d
+                user.vw_lunge_done = False
+                w.damage_texts.append([user.pos.copy() + vec2(0, -50), '꾸에에엑!!', (200, 120, 255), 0.8])
+            return
+        if a == 'excusemesir':
+            if not self.can_use(t):
+''')
+rep("        elif self.archetype == 'excusemesir':\n            self._em_tick(dt)\n",
+    "        elif self.archetype == 'void_worm':\n            self._vw_tick(dt)\n        elif self.archetype == 'excusemesir':\n            self._em_tick(dt)\n")
+rep("    def _em_tick(self, dt):\n", r'''    def _vw_segs(self):
+        tr = getattr(self, 'vw_trail', [])
+        n = getattr(self, 'vw_len', 6)
+        out = []
+        for i in range(1, n + 1):
+            k = len(tr) - 1 - i * 2
+            if k < 0:
+                break
+            out.append(tr[k])
+        return out
+
+    def _vw_tick(self, dt):
+        w = self.world
+        now = w.time
+        tr = getattr(self, 'vw_trail', None)
+        if tr is None:
+            tr = self.vw_trail = [self.pos.copy()]
+            self.vw_len = 6
+        if (self.pos - tr[-1]).length() > 14:
+            tr.append(self.pos.copy())
+            if len(tr) > 40:
+                del tr[0]
+        bur = now < getattr(self, 'vw_burrow_until', 0.0)
+        if not bur:
+            for s in self._vw_segs():
+                for e in w.players:
+                    if e.alive and e.team != self.team and e.archetype != 'heist_safe' and (e.pos - s).length() < e.radius + 18 and now >= getattr(e, 'vw_seg_cd', 0.0):
+                        e.vw_seg_cd = now + 0.4
+                        e.take_damage(self.damage * 0.45, self)
+                        e.slow_until = max(getattr(e, 'slow_until', 0.0), now + 0.5)
+                        e.slow_amount = 0.3
+                        w.skill_fx.append([s.copy(), 0.0, 26.0, (150, 60, 230), 0.2])
+        if getattr(self, 'vw_burrow_until', 0.0) > 0 and not bur:
+            self.vw_burrow_until = 0.0
+            w.skill_fx.append([self.pos.copy(), 0.0, 150.0, (130, 40, 220), 0.45])
+            w.damage_texts.append([self.pos.copy() + vec2(0, -60), '튀어나왔다!!', (200, 120, 255), 1.0])
+            if hasattr(w, 'trigger_shake'):
+                w.trigger_shake(8, 0.2)
+            for e in w.players:
+                if e.alive and e.team != self.team and e.archetype != 'heist_safe' and (e.pos - self.pos).length() < 150:
+                    e.take_damage(self.damage * 2.0, self)
+                    e.frozen_until = max(getattr(e, 'frozen_until', 0.0), now + 0.6)
+                    e.vw_stack = getattr(e, 'vw_stack', 0) + 1
+        if now < getattr(self, 'vw_lunge_until', 0.0):
+            self.knockback_dir = self.vw_lunge_dir
+            self.knockback_speed = 1100.0
+            self.knockback_until = now + 0.08
+            if not self.vw_lunge_done:
+                for e in w.players:
+                    if e.alive and e.team != self.team and e.archetype != 'heist_safe' and (e.pos - self.pos).length() < self.radius + e.radius + 26:
+                        self.vw_lunge_done = True
+                        self.vw_lunge_until = now
+                        self.vw_eat = e
+                        self.vw_eat_until = now + 1.3
+                        e.frozen_until = max(getattr(e, 'frozen_until', 0.0), now + 1.3)
+                        e.take_damage(self.damage * 1.5, self)
+                        w.damage_texts.append([e.pos.copy() + vec2(0, -60), '삼켜짐!', (190, 100, 255), 1.1])
+                        if hasattr(w, 'trigger_shake'):
+                            w.trigger_shake(6, 0.15)
+                        break
+        e = getattr(self, 'vw_eat', None)
+        if e is not None:
+            if not e.alive or now >= getattr(self, 'vw_eat_until', 0.0):
+                self.vw_eat = None
+                if e.alive:
+                    d = getattr(self, '_aim_d', None) or vec2(1, 0)
+                    e.pos = self.pos + d * (self.radius + e.radius + 6)
+                    e.knockback_dir = d; e.knockback_speed = 1000.0; e.knockback_until = now + 0.25
+                    e.take_damage(self.damage * 1.5, self)
+                    w.skill_fx.append([e.pos.copy(), 0.0, 100.0, (170, 80, 255), 0.35])
+                    w.damage_texts.append([e.pos.copy() + vec2(0, -60), '퉤!', (200, 140, 255), 1.0])
+                    if hasattr(w, 'trigger_shake'):
+                        w.trigger_shake(7, 0.18)
+            else:
+                e.pos = self.pos.copy()
+                e.frozen_until = max(getattr(e, 'frozen_until', 0.0), now + 0.1)
+                self.hp = min(self.max_hp, self.hp + self.max_hp * 0.06 * dt)
+
+    def _em_tick(self, dt):
+''')
+rep("        if _ok and self.next_fire != _nf and self.archetype == 'excusemesir':\n",
+    "        if _ok and self.next_fire != _nf and self.archetype == 'void_worm':\n"
+    "            for _b in self.world.bullets[_nb0:]:\n"
+    "                _b.vw_spit = True\n"
+    "                _b.radius = 11\n"
+    "        if _ok and self.next_fire != _nf and self.archetype == 'excusemesir':\n")
+rep("    elif a == 'excusemesir' and p.archetype != 'heist_safe':\n",
+    "    elif a == 'void_worm' and getattr(b, 'vw_spit', False) and p.archetype != 'heist_safe':\n"
+    "        w = o.world\n"
+    "        p.vw_stack = getattr(p, 'vw_stack', 0) + 1\n"
+    "        w.skill_fx.append([p.pos.copy(), 0.0, 30.0, (140, 50, 220), 0.2])\n"
+    "        if p.vw_stack >= 3:\n"
+    "            p.vw_stack = 0\n"
+    "            dmg += o.damage * 1.4\n"
+    "            o.vw_len = min(14, getattr(o, 'vw_len', 6) + 1)\n"
+    "            w.skill_fx.append([p.pos.copy(), 0.0, 90.0, (90, 0, 160), 0.35])\n"
+    "            w.damage_texts.append([p.pos.copy() + vec2(0, -60), '공허 침식!', (180, 90, 255), 1.0])\n"
+    "            if hasattr(w, 'trigger_shake'):\n                w.trigger_shake(5, 0.12)\n"
+    "    elif a == 'excusemesir' and p.archetype != 'heist_safe':\n")
+rep("Bullet.draw = _em_bdraw\n", r'''Bullet.draw = _em_bdraw
+_vw_bdraw_prev = Bullet.draw
+def _vw_bdraw(self, surf):
+    if getattr(self, 'vw_spit', False):
+        try:
+            x, y = int(self.pos.x), int(self.pos.y)
+            pygame.draw.circle(surf, (60, 0, 110), (x, y), 13)
+            pygame.draw.circle(surf, (170, 80, 255), (x, y), 9)
+            pygame.draw.circle(surf, (15, 0, 30), (x, y), 5)
+            return
+        except Exception:
+            pass
+    _vw_bdraw_prev(self, surf)
+Bullet.draw = _vw_bdraw
+''')
+rep('        if self.alive and self.archetype == "excusemesir":\n            x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)\n', r'''        if self.alive and self.archetype == "void_worm":
+            x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)
+            _now = self.world.time
+            if _now < getattr(self, "vw_burrow_until", 0.0):
+                for _k in range(3):
+                    _rr = r + 6 + int(((_now * 40) + _k * 12) % 36)
+                    pygame.draw.circle(surf, (110, 40, 190), (x, y), _rr, 2)
+                pygame.draw.circle(surf, (20, 0, 40), (x, y), r)
+            else:
+                _sg = self._vw_segs()
+                for _i in range(len(_sg) - 1, -1, -1):
+                    _s = _sg[_i]
+                    _sr = max(9, r - 2 - _i)
+                    pygame.draw.circle(surf, (40, 0, 80), (int(_s.x), int(_s.y)), _sr + 3)
+                    pygame.draw.circle(surf, (95, 30, 160), (int(_s.x), int(_s.y)), _sr)
+                    pygame.draw.circle(surf, (170, 90, 255), (int(_s.x), int(_s.y)), max(2, _sr // 3))
+                _ad = getattr(self, "_aim_d", None) or vec2(1, 0)
+                _pv = vec2(-_ad.y, _ad.x)
+                _op = abs(math.sin(_now * 8)) * 0.5 + 0.3
+                for _sx in (-1, 1):
+                    _m0 = (x + int(_ad.x * r * 0.7 + _pv.x * _sx * r * 0.5), y + int(_ad.y * r * 0.7 + _pv.y * _sx * r * 0.5))
+                    _m1 = (x + int(_ad.x * (r + 14) + _pv.x * _sx * r * _op), y + int(_ad.y * (r + 14) + _pv.y * _sx * r * _op))
+                    pygame.draw.line(surf, (230, 220, 240), _m0, _m1, 4)
+                pygame.draw.circle(surf, (40, 0, 80), (x, y), r + 4)
+                pygame.draw.circle(surf, (120, 40, 200), (x, y), r)
+                pygame.draw.circle(surf, (10, 0, 20), (x + int(_ad.x * 5), y + int(_ad.y * 5)), int(r * 0.55))
+                for _sx in (-1, 1):
+                    pygame.draw.circle(surf, (255, 60, 200), (x + int(_pv.x * _sx * r * 0.45 - _ad.x * 4), y + int(_pv.y * _sx * r * 0.45 - _ad.y * 4)), 3)
+        if self.alive and self.archetype == "excusemesir":
+            x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)
+''')
+
+# ================= 78. 시작 정리: 패치노트 카드 제거 · 지난 경기 강제 종료 결과 팝업 제거 =================
+rep("        if _pr is not None:\n            _rt0.show_blocking(screen, _pr, 6.0)\n", "        pass\n")
+
+# ================= 79. 신캐 기술 설명 (경기 시작 때 머리 위 3줄 안내) =================
+rep("    def _vw_segs(self):\n", "    def _vw_segs(self):\n", 1)
+_NEW_KIT = {
+    'marcus': ['[패시브] 게이지 100 → 단두대 처형', '[Q] 바리케이드: 총알 막음', '[E] 호외 돌진: 표적 지정'],
+    'excusemesir': ['[패시브] 가만히 서면 티타임 회복', '[Q] Excuse me, sir? 기절', '[E] 우산: 총알 반사'],
+    'void_worm': ['[패시브] 몸통 마디에 닿으면 피해', '[Q] 공허 잠행 → 튀어나와 기절', '[E] 삼켰다가 퉤! 뱉기'],
+}
+def _new_kit_intro(self):
+    if getattr(self, '_kit_shown', False):
+        return
+    self._kit_shown = True
+    w = self.world
+    ln = _NEW_KIT.get(self.archetype)
+    if not ln:
+        return
+    for i, s in enumerate(ln):
+        w.damage_texts.append([self.pos.copy() + vec2(0, -130 + i * 32), s, (255, 240, 150), 4.0])
+rep("        elif self.archetype == 'void_worm':\n            self._vw_tick(dt)\n",
+    "        elif self.archetype == 'void_worm':\n            _new_kit_intro(self)\n            self._vw_tick(dt)\n")
+rep("        elif self.archetype == 'excusemesir':\n            self._em_tick(dt)\n",
+    "        elif self.archetype == 'excusemesir':\n            _new_kit_intro(self)\n            self._em_tick(dt)\n")
+rep("        elif self.archetype == 'marcus':\n            self._mc_tick(dt)\n",
+    "        elif self.archetype == 'marcus':\n            _new_kit_intro(self)\n            self._mc_tick(dt)\n")
+rep("def main():\n", "_NEW_KIT = %r\n%s\ndef main():\n" % (_NEW_KIT, "def _new_kit_intro(self):\n    if getattr(self, '_kit_shown', False):\n        return\n    self._kit_shown = True\n    w = self.world\n    ln = _NEW_KIT.get(self.archetype)\n    if not ln:\n        return\n    for i, s in enumerate(ln):\n        w.damage_texts.append([self.pos.copy() + vec2(0, -130 + i * 32), s, (255, 240, 150), 4.0])\n"))
+
+# ================= 80. 신캐 전용 큰 스킬 이펙트 레이어 (말풍선 · 장갑 · 삼색기 · 공허 포털 · 가시 · 턱) =================
+rep("def main():\n", r'''def _nfx(w, kind, pos, dur, **kw):
+    try:
+        L = getattr(w, 'nfx', None)
+        if L is None:
+            L = w.nfx = []
+        d = {'k': kind, 'p': pos, 't0': w.time, 'd': dur}
+        d.update(kw)
+        L.append(d)
+    except Exception:
+        pass
+
+
+def _nfx_draw(w):
+    L = getattr(w, 'nfx', None)
+    if not L:
+        return
+    sc = w.screen
+    now = w.time
+    keep = []
+    for f in L:
+        u = (now - f['t0']) / f['d']
+        if u >= 1.0 or u < 0:
+            continue
+        keep.append(f)
+        fo = f.get('follow')
+        p = fo.pos if fo is not None and fo.alive else f['p']
+        x, y = int(p.x), int(p.y)
+        k = f['k']
+        a = int(255 * (1 - u) ** 0.6)
+        try:
+            if k == 'bubble':
+                s = min(1.0, u / 0.12)
+                s = 1.25 - 0.25 * s if u < 0.12 else 1.0
+                fnt = _ui_font_big(int(34 * s))
+                tx = fnt.render(f['txt'], True, (20, 20, 20))
+                bw, bh = tx.get_width() + 34, tx.get_height() + 22
+                bx, by = x - bw // 2, y - 120 - bh
+                pygame.draw.polygon(sc, (255, 255, 255), [(x - 14, by + bh - 2), (x + 14, by + bh - 2), (x, by + bh + 26)])
+                pygame.draw.rect(sc, (255, 255, 255), (bx, by, bw, bh), border_radius=18)
+                pygame.draw.rect(sc, (20, 20, 20), (bx, by, bw, bh), 4, border_radius=18)
+                sc.blit(tx, (bx + 17, by + 11))
+            elif k == 'ring':
+                R = int(f.get('r0', 20) + (f.get('r1', 160) - f.get('r0', 20)) * (1 - (1 - u) ** 2))
+                srf = pygame.Surface((R * 2 + 20, R * 2 + 20), pygame.SRCALPHA)
+                c = f.get('c', (255, 255, 255))
+                pygame.draw.circle(srf, c + (int(a * 0.35),), (R + 10, R + 10), R)
+                pygame.draw.circle(srf, c + (a,), (R + 10, R + 10), R, max(3, int(14 * (1 - u))))
+                sc.blit(srf, (x - R - 10, y - R - 10))
+            elif k == 'flag':
+                R = int(60 + 150 * (1 - (1 - u) ** 3))
+                srf = pygame.Surface((R * 2, R * 2), pygame.SRCALPHA)
+                for i, c in enumerate(((30, 60, 200), (255, 255, 255), (220, 30, 45))):
+                    pygame.draw.rect(srf, c + (int(a * 0.55),), (i * R * 2 // 3, 0, R * 2 // 3 + 1, R * 2))
+                m = pygame.Surface((R * 2, R * 2), pygame.SRCALPHA)
+                pygame.draw.circle(m, (255, 255, 255, 255), (R, R), R)
+                srf.blit(m, (0, 0), special_flags=pygame.BLEND_RGBA_MIN)
+                sc.blit(srf, (x - R, y - R))
+                pygame.draw.circle(sc, (255, 215, 80), (x, y), R, 4)
+            elif k == 'glove':
+                ang = f.get('ang', 0.0) + (u - 0.5) * 2.2
+                L2 = 70
+                hx, hy = x + int(math.cos(ang) * L2), y + int(math.sin(ang) * L2)
+                pygame.draw.line(sc, (255, 255, 255), (x, y), (hx, hy), 18)
+                pygame.draw.circle(sc, (255, 255, 255), (hx, hy), 30)
+                pygame.draw.circle(sc, (30, 30, 30), (hx, hy), 30, 4)
+                for j in range(4):
+                    fa = ang - 0.6 + j * 0.4
+                    pygame.draw.circle(sc, (255, 255, 255), (hx + int(math.cos(fa) * 32), hy + int(math.sin(fa) * 32)), 11)
+                    pygame.draw.circle(sc, (30, 30, 30), (hx + int(math.cos(fa) * 32), hy + int(math.sin(fa) * 32)), 11, 3)
+                fnt = _ui_font_big(56)
+                tx = fnt.render('찰싹!', True, (255, 255, 255))
+                sc.blit(tx, (x - tx.get_width() // 2, y - 150 - int(u * 30)))
+            elif k == 'void':
+                R = 95
+                srf = pygame.Surface((R * 2 + 40, R * 2 + 40), pygame.SRCALPHA)
+                cx = R + 20
+                pygame.draw.circle(srf, (20, 0, 40, 210), (cx, cx), R)
+                for j in range(5):
+                    rr = int(R * (1 - ((now * 0.9 + j / 5.0) % 1.0)))
+                    pygame.draw.circle(srf, (170, 80, 255, 200), (cx, cx), max(4, rr), 3)
+                for j in range(8):
+                    aa = now * 3 + j * 0.785
+                    pygame.draw.line(srf, (210, 140, 255, 180), (cx, cx), (cx + int(math.cos(aa) * R), cx + int(math.sin(aa) * R)), 2)
+                sc.blit(srf, (x - cx, y - cx))
+            elif k == 'spikes':
+                for j in range(14):
+                    aa = j * 0.4488 + f.get('rot', 0)
+                    Lsp = int((60 + 130 * min(1.0, u / 0.25)) * (1 - max(0.0, u - 0.6) / 0.4))
+                    b0 = (x + int(math.cos(aa - 0.12) * 30), y + int(math.sin(aa - 0.12) * 30))
+                    b1 = (x + int(math.cos(aa + 0.12) * 30), y + int(math.sin(aa + 0.12) * 30))
+                    tip = (x + int(math.cos(aa) * Lsp), y + int(math.sin(aa) * Lsp))
+                    pygame.draw.polygon(sc, (110, 30, 200), [b0, b1, tip])
+                    pygame.draw.polygon(sc, (220, 160, 255), [b0, b1, tip], 2)
+            elif k == 'chomp':
+                op = 1.0 - min(1.0, u / 0.35)
+                R = 85
+                for sgn in (-1, 1):
+                    cy = y + sgn * int(20 + 60 * op)
+                    pygame.draw.ellipse(sc, (60, 10, 110), (x - R, cy - 30, R * 2, 60))
+                    for j in range(7):
+                        tx0 = x - R + 15 + j * 24
+                        pygame.draw.polygon(sc, (245, 240, 250), [(tx0, cy - sgn * 4), (tx0 + 18, cy - sgn * 4), (tx0 + 9, cy - sgn * 34)])
+            elif k == 'shout':
+                fnt = _ui_font_big(int(64 + 20 * (1 - u)))
+                tx = fnt.render(f['txt'], True, f.get('c', (255, 220, 80)))
+                ol = fnt.render(f['txt'], True, (0, 0, 0))
+                px, py = x - tx.get_width() // 2, y - 190 - int(u * 40)
+                for dx, dy in ((-3, 0), (3, 0), (0, -3), (0, 3)):
+                    sc.blit(ol, (px + dx, py + dy))
+                sc.blit(tx, (px, py))
+        except Exception:
+            pass
+    w.nfx = keep
+
+
+def main():
+''')
+rep("        self.draw_mp_marks()\n", "        self.draw_mp_marks()\n        _nfx_draw(self)\n")
+# --- 마르쿠스
+rep("                w.damage_texts.append([user.pos.copy() + vec2(0, -44), '바리케이드를 쌓아라!', (120, 170, 255), 1.0])\n",
+    "                w.damage_texts.append([user.pos.copy() + vec2(0, -44), '바리케이드를 쌓아라!', (120, 170, 255), 1.0])\n"
+    "                _nfx(w, 'flag', user.pos + _d * 70, 0.5)\n                _nfx(w, 'shout', user.pos.copy(), 0.9, txt='바리케이드!', c=(120, 170, 255))\n")
+rep("                w.damage_texts.append([user.pos.copy() + vec2(0, -44), '호외!!', (255, 90, 90), 0.8])\n",
+    "                w.damage_texts.append([user.pos.copy() + vec2(0, -44), '호외!!', (255, 90, 90), 0.8])\n"
+    "                _nfx(w, 'shout', user.pos.copy(), 0.8, txt='호외!!', c=(255, 80, 80))\n")
+rep("                        w.damage_texts.append([e.pos.copy() + vec2(0, -48), '호외! 표적', (255, 120, 120), 1.0])\n",
+    "                        w.damage_texts.append([e.pos.copy() + vec2(0, -48), '호외! 표적', (255, 120, 120), 1.0])\n"
+    "                        _nfx(w, 'ring', e.pos.copy(), 0.45, r0=20, r1=150, c=(230, 50, 60))\n")
+rep("                w.damage_texts.append([self.pos.copy() + vec2(0, -70), '민중이여 봉기하라!', (255, 220, 80), 1.3])\n",
+    "                w.damage_texts.append([self.pos.copy() + vec2(0, -70), '민중이여 봉기하라!', (255, 220, 80), 1.3])\n"
+    "                _nfx(w, 'flag', tg.pos.copy(), 0.7)\n                _nfx(w, 'shout', tg.pos.copy(), 1.2, txt='단두대!!', c=(255, 60, 60))\n")
+rep("            w.damage_texts.append([self.pos.copy() + vec2(0, -56), '자유 아니면 죽음을!', (255, 220, 80), 1.3])\n",
+    "            w.damage_texts.append([self.pos.copy() + vec2(0, -56), '자유 아니면 죽음을!', (255, 220, 80), 1.3])\n"
+    "            _nfx(w, 'flag', self.pos.copy(), 0.8, follow=self)\n            _nfx(w, 'shout', self.pos.copy(), 1.2, txt='자유 아니면 죽음을!', c=(255, 220, 80), follow=self)\n")
+rep("        w.damage_texts.append([p.pos.copy() + vec2(0, -60), '쾅! 호외!!', (255, 70, 70), 1.0])\n",
+    "        w.damage_texts.append([p.pos.copy() + vec2(0, -60), '쾅! 호외!!', (255, 70, 70), 1.0])\n"
+    "        _nfx(w, 'ring', p.pos.copy(), 0.4, r0=20, r1=125, c=(255, 90, 40))\n")
+# --- EXCUSEMESIR
+rep("                w.damage_texts.append([tg.pos.copy() + vec2(0, -60), 'Excuse me, sir?', (240, 220, 160), 1.3])\n",
+    "                _nfx(w, 'bubble', tg.pos.copy(), 1.4, txt='Excuse me, sir?', follow=tg)\n"
+    "                _nfx(w, 'ring', tg.pos.copy(), 0.4, r0=10, r1=90, c=(255, 255, 255))\n")
+rep("                w.damage_texts.append([user.pos.copy() + vec2(0, -50), '우산을 펼치지요', (180, 200, 255), 0.9])\n",
+    "                _nfx(w, 'bubble', user.pos.copy(), 1.0, txt='우산을 펼치지요', follow=user)\n")
+rep("            w.damage_texts.append([p.pos.copy() + vec2(0, -70), '*찰싹* 결투를 신청하오!', (255, 255, 255), 1.2])\n",
+    "            _nfx(w, 'glove', p.pos.copy(), 0.45, ang=math.atan2(p.pos.y - o.pos.y, p.pos.x - o.pos.x) + 3.14)\n"
+    "            _nfx(w, 'bubble', o.pos.copy(), 1.2, txt='결투를 신청하오!', follow=o)\n")
+rep("                w.damage_texts.append([self.pos.copy() + vec2(0, -60), random.choice(['티타임이군요', '*후루룩*', '스콘도 곁들이죠']), (220, 190, 140), 1.0])\n",
+    "                _nfx(w, 'bubble', self.pos.copy(), 1.1, txt=random.choice(['티타임이군요', '*후루룩*', '스콘도 곁들이죠']), follow=self)\n")
+rep("            w.damage_texts.append([p.pos.copy() + vec2(0, -56), '무례하군요!', (255, 200, 110), 0.9])\n",
+    "            _nfx(w, 'bubble', p.pos.copy(), 0.9, txt='무례하군요!', follow=p)\n")
+# --- 보이드 벌레
+rep("                w.damage_texts.append([user.pos.copy() + vec2(0, -50), '...공허 속으로', (170, 90, 255), 0.9])\n",
+    "                _nfx(w, 'void', user.pos.copy(), 2.2, follow=user)\n                _nfx(w, 'shout', user.pos.copy(), 0.8, txt='공허 잠행', c=(190, 110, 255))\n")
+rep("            w.damage_texts.append([self.pos.copy() + vec2(0, -60), '튀어나왔다!!', (200, 120, 255), 1.0])\n",
+    "            _nfx(w, 'spikes', self.pos.copy(), 0.6, rot=now)\n            _nfx(w, 'ring', self.pos.copy(), 0.45, r0=30, r1=170, c=(150, 60, 255))\n"
+    "            _nfx(w, 'shout', self.pos.copy(), 0.9, txt='튀어나왔다!!', c=(210, 130, 255))\n")
+rep("                        w.damage_texts.append([e.pos.copy() + vec2(0, -60), '삼켜짐!', (190, 100, 255), 1.1])\n",
+    "                        _nfx(w, 'chomp', e.pos.copy(), 0.5, follow=self)\n                        _nfx(w, 'shout', e.pos.copy(), 1.0, txt='꿀꺽!', c=(200, 120, 255))\n")
+rep("                    w.damage_texts.append([e.pos.copy() + vec2(0, -60), '퉤!', (200, 140, 255), 1.0])\n",
+    "                    _nfx(w, 'ring', e.pos.copy(), 0.4, r0=20, r1=130, c=(170, 80, 255))\n                    _nfx(w, 'shout', e.pos.copy(), 0.9, txt='퉤!', c=(210, 150, 255))\n")
+rep("            w.damage_texts.append([p.pos.copy() + vec2(0, -60), '공허 침식!', (180, 90, 255), 1.0])\n",
+    "            _nfx(w, 'spikes', p.pos.copy(), 0.45, rot=now)\n")
+# 겹치는 옛 글자 제거
+rep("                w.damage_texts.append([user.pos.copy() + vec2(0, -44), '바리케이드를 쌓아라!', (120, 170, 255), 1.0])\n", "")
+rep("                w.damage_texts.append([user.pos.copy() + vec2(0, -44), '호외!!', (255, 90, 90), 0.8])\n", "")
+rep("                w.damage_texts.append([self.pos.copy() + vec2(0, -70), '민중이여 봉기하라!', (255, 220, 80), 1.3])\n", "")
+rep("            w.damage_texts.append([self.pos.copy() + vec2(0, -56), '자유 아니면 죽음을!', (255, 220, 80), 1.3])\n", "")
+rep("                w.damage_texts.append([user.pos.copy() + vec2(0, -50), '꾸에에엑!!', (200, 120, 255), 0.8])\n",
+    "                _nfx(w, 'shout', user.pos.copy(), 0.7, txt='꾸에에엑!!', c=(200, 120, 255))\n")
+
+# ================= 81. 신캐 라인전의 악마와 폭딜의 악마 (두 얼굴 · 폼 교대 · 압박 스택 · 원콤) =================
+rep('    "void_worm",\n]\nBRAWLER_SKILL_NAMES', '    "void_worm",\n    "lane_devil",\n]\nBRAWLER_SKILL_NAMES')
+rep('    "void_worm": {"Q": "공허 잠행", "E": "집어삼키기", "DASH": "꿈틀 돌진"},',
+    '    "void_worm": {"Q": "공허 잠행", "E": "집어삼키기", "DASH": "꿈틀 돌진"},\n    "lane_devil": {"Q": "악마 교대", "E": "라인 긋기 / 원콤", "DASH": "악마의 걸음"},')
+rep('    "void_worm": "보이드 벌레",\n', '    "void_worm": "보이드 벌레",\n    "lane_devil": "라인전의 악마와 폭딜의 악마",\n')
+rep('    "void_worm": "fighter",\n', '    "void_worm": "fighter",\n    "lane_devil": "assassin",\n', 2)
+rep('    "void_worm": (2600, 110, 0.5, 340, 240),', '    "void_worm": (2600, 110, 0.5, 340, 240),\n    "lane_devil": (2300, 95, 0.4, 520, 230),')
+rep('        elif self.archetype == "void_worm":\n            self.max_hp = 2600\n',
+    '        elif self.archetype == "lane_devil":\n            self.max_hp = 2300\n            self.speed = 230\n            self.damage = 95\n            self.fire_rate = 0.4\n            self.range = 520\n            self.bullet_speed = 950\n'
+    '        elif self.archetype == "void_worm":\n            self.max_hp = 2600\n')
+rep('        if self.archetype == "void_worm":\n            self.skill_q = Skill(9.0)',
+    '        if self.archetype == "lane_devil":\n            self.skill_q = Skill(3.0)\n            self.skill_q.mode = "q"\n            self.skill_e = Skill(9.0)\n            self.skill_e.mode = "e"\n            self.skill = self.skill_q\n'
+    '        if self.archetype == "void_worm":\n            self.skill_q = Skill(9.0)')
+rep("        if a == 'void_worm':\n            if not self.can_use(t):\n", r'''        if a == 'lane_devil':
+            if not self.can_use(t):
+                return
+            self.ready_at = t + self.cooldown
+            d = aim_dir.normalize() if aim_dir.length_squared() > 0 else (getattr(user, '_aim_d', None) or vec2(1, 0))
+            user._aim_d = d
+            if mode == 'q':
+                _ld_set_form(user, not getattr(user, 'ld_burst', False))
+                bu = user.ld_burst
+                _nfx(w, 'swap', user.pos.copy(), 0.55, follow=user, burst=bu)
+                _nfx(w, 'shout', user.pos.copy(), 0.8, txt='폭딜의 악마!' if bu else '라인전의 악마', c=(255, 60, 60) if bu else (80, 170, 255), follow=user)
+                if hasattr(w, 'trigger_shake'):
+                    w.trigger_shake(5, 0.12)
+            elif not getattr(user, 'ld_burst', False):
+                p0 = user.pos + d * 40
+                p1 = user.pos + d * 620
+                w.ld_lines = [x for x in getattr(w, 'ld_lines', []) if x[2] > w.time and x[3] is not user] + [[p0, p1, w.time + 4.5, user, w.time]]
+                _nfx(w, 'shout', user.pos.copy(), 0.8, txt='여기가 라인이다', c=(80, 170, 255))
+            else:
+                user.ld_dash_until = w.time + 0.28
+                user.ld_dash_dir = d
+                user.ld_dash_done = False
+                user.bs_inv_until = max(getattr(user, 'bs_inv_until', 0.0), w.time + 0.28)
+                _nfx(w, 'shout', user.pos.copy(), 0.7, txt='원콤!!', c=(255, 50, 50))
+            return
+        if a == 'void_worm':
+            if not self.can_use(t):
+''')
+rep("        elif self.archetype == 'void_worm':\n            _new_kit_intro(self)\n",
+    "        elif self.archetype == 'lane_devil':\n            _new_kit_intro(self)\n            self._ld_tick(dt)\n"
+    "        elif self.archetype == 'void_worm':\n            _new_kit_intro(self)\n")
+rep("    def _vw_segs(self):\n", r'''    def _ld_boom(self, e):
+        w = self.world
+        now = w.time
+        st = getattr(e, 'ld_press', 0)
+        e.ld_press = 0
+        e.take_damage(self.damage * (2.6 + 0.6 * st), self)
+        e.frozen_until = max(getattr(e, 'frozen_until', 0.0), now + 0.4)
+        _nfx(w, 'boom', e.pos.copy(), 0.55, st=st)
+        _nfx(w, 'shout', e.pos.copy(), 1.0, txt=('압박 %d스택 폭발!!' % st) if st else '쾅!!', c=(255, 70, 50))
+        if hasattr(w, 'trigger_shake'):
+            w.trigger_shake(10 + st * 2, 0.25)
+        if not e.alive and self.skill_e is not None:
+            self.skill_e.ready_at = now
+            _nfx(w, 'shout', self.pos.copy(), 1.0, txt='원콤 리셋!', c=(255, 220, 80), follow=self)
+
+    def _ld_tick(self, dt):
+        w = self.world
+        now = w.time
+        if not hasattr(self, 'ld_burst'):
+            _ld_set_form(self, False)
+        for ln in getattr(w, 'ld_lines', []):
+            if ln[3] is not self or now >= ln[2] or now - ln[4] < 0.25:
+                continue
+            a, b = ln[0], ln[1]
+            ab = b - a
+            L2 = max(1.0, ab.length_squared())
+            for e in w.players:
+                if not e.alive or e.team == self.team or e.archetype == 'heist_safe':
+                    continue
+                tt = max(0.0, min(1.0, (e.pos - a).dot(ab) / L2))
+                if (e.pos - (a + ab * tt)).length() < e.radius + 20 and now >= getattr(e, 'ld_line_cd', 0.0):
+                    e.ld_line_cd = now + 0.6
+                    e.take_damage(self.damage * 0.8, self)
+                    e.slow_until = max(getattr(e, 'slow_until', 0.0), now + 0.8)
+                    e.slow_amount = 0.35
+                    e.ld_press = min(5, getattr(e, 'ld_press', 0) + 1)
+                    _nfx(w, 'ring', e.pos.copy(), 0.3, r0=10, r1=70, c=(80, 170, 255))
+        if now < getattr(self, 'ld_dash_until', 0.0):
+            self.knockback_dir = self.ld_dash_dir
+            self.knockback_speed = 1300.0
+            self.knockback_until = now + 0.08
+            _nfx(w, 'ring', self.pos.copy(), 0.25, r0=10, r1=40, c=(255, 60, 60))
+            if not self.ld_dash_done:
+                for e in w.players:
+                    if e.alive and e.team != self.team and e.archetype != 'heist_safe' and (e.pos - self.pos).length() < self.radius + e.radius + 28:
+                        self.ld_dash_done = True
+                        self.ld_dash_until = now
+                        self._ld_boom(e)
+                        break
+
+    def _vw_segs(self):
+''')
+rep("def _nfx(w, kind, pos, dur, **kw):\n", r'''def _ld_set_form(p, burst):
+    p.ld_burst = burst
+    if burst:
+        p.damage = 230; p.fire_rate = 0.32; p.range = 270; p.bullet_speed = 1000
+    else:
+        p.damage = 95; p.fire_rate = 0.4; p.range = 520; p.bullet_speed = 950
+
+
+def _nfx(w, kind, pos, dur, **kw):
+''')
+rep("        if _ok and self.next_fire != _nf and self.archetype == 'void_worm':\n",
+    "        if _ok and self.next_fire != _nf and self.archetype == 'lane_devil':\n"
+    "            for _b in self.world.bullets[_nb0:]:\n"
+    "                _b.ld_shot = 2 if getattr(self, 'ld_burst', False) else 1\n"
+    "                _b.radius = 13 if _b.ld_shot == 2 else 8\n"
+    "        if _ok and self.next_fire != _nf and self.archetype == 'void_worm':\n")
+rep("    elif a == 'void_worm' and getattr(b, 'vw_spit', False) and p.archetype != 'heist_safe':\n",
+    "    elif a == 'lane_devil' and getattr(b, 'ld_shot', 0) and p.archetype != 'heist_safe':\n"
+    "        w = o.world\n"
+    "        if b.ld_shot == 1:\n"
+    "            p.ld_press = min(5, getattr(p, 'ld_press', 0) + 1)\n"
+    "            _nfx(w, 'ring', p.pos.copy(), 0.25, r0=8, r1=50, c=(80, 170, 255))\n"
+    "        else:\n"
+    "            st = getattr(p, 'ld_press', 0)\n"
+    "            if st:\n"
+    "                dmg *= 1.0 + 0.25 * st\n"
+    "                p.ld_press = 0\n"
+    "                _nfx(w, 'boom', p.pos.copy(), 0.4, st=st)\n"
+    "            else:\n"
+    "                _nfx(w, 'ring', p.pos.copy(), 0.25, r0=10, r1=70, c=(255, 60, 60))\n"
+    "            if hasattr(w, 'trigger_shake'):\n                w.trigger_shake(3 + st, 0.08)\n"
+    "    elif a == 'void_worm' and getattr(b, 'vw_spit', False) and p.archetype != 'heist_safe':\n")
+rep("        except Exception:\n            pass\n    w.nfx = keep\n", r'''            elif k == 'swap':
+                R = int(70 + 30 * u)
+                ang = u * 6.28
+                c1, c2 = ((80, 170, 255), (255, 50, 50)) if f.get('burst') else ((255, 50, 50), (80, 170, 255))
+                srf = pygame.Surface((R * 2 + 4, R * 2 + 4), pygame.SRCALPHA)
+                rc = pygame.Rect(2, 2, R * 2, R * 2)
+                pygame.draw.arc(srf, c1 + (a,), rc, ang, ang + 3.14, 18)
+                pygame.draw.arc(srf, c2 + (a,), rc, ang + 3.14, ang + 6.28, 18)
+                sc.blit(srf, (x - R - 2, y - R - 2))
+            elif k == 'boom':
+                st = f.get('st', 0)
+                R = int((70 + st * 22) * (0.4 + 0.6 * min(1.0, u / 0.2)))
+                srf = pygame.Surface((R * 2 + 40, R * 2 + 40), pygame.SRCALPHA)
+                cx = R + 20
+                pygame.draw.circle(srf, (255, 60, 30, int(a * 0.7)), (cx, cx), R)
+                pygame.draw.circle(srf, (255, 220, 120, a), (cx, cx), int(R * 0.55))
+                for j in range(10):
+                    aa = j * 0.628 + st
+                    pygame.draw.line(srf, (255, 240, 200, a), (cx, cx), (cx + int(math.cos(aa) * (R + 18)), cx + int(math.sin(aa) * (R + 18))), 4)
+                sc.blit(srf, (x - cx, y - cx))
+        except Exception:
+            pass
+    w.nfx = keep
+    for ln in getattr(w, 'ld_lines', []):
+        if now < ln[2]:
+            gr = now - ln[4] < 0.25
+            p0 = (int(ln[0].x), int(ln[0].y)); p1 = (int(ln[1].x), int(ln[1].y))
+            pygame.draw.line(sc, (20, 60, 140), p0, p1, 30)
+            pygame.draw.line(sc, (255, 255, 255) if gr else (80, 170, 255), p0, p1, 10)
+            for j in range(12):
+                q = ((now * 1.5 + j / 12.0) % 1.0)
+                pygame.draw.circle(sc, (200, 230, 255), (int(p0[0] + (p1[0] - p0[0]) * q), int(p0[1] + (p1[1] - p0[1]) * q)), 5)
+    for e in w.players:
+        st = getattr(e, 'ld_press', 0)
+        if e.alive and st:
+            for j in range(st):
+                pygame.draw.polygon(sc, (255, 60, 60), [(int(e.pos.x) - 30 + j * 15, int(e.pos.y) - 74), (int(e.pos.x) - 22 + j * 15, int(e.pos.y) - 74), (int(e.pos.x) - 26 + j * 15, int(e.pos.y) - 62)])
+''')
+rep("Bullet.draw = _vw_bdraw\n", r'''Bullet.draw = _vw_bdraw
+_ld_bdraw_prev = Bullet.draw
+def _ld_bdraw(self, surf):
+    k = getattr(self, 'ld_shot', 0)
+    if k:
+        try:
+            x, y = int(self.pos.x), int(self.pos.y)
+            v = self.vel.normalize() if self.vel.length_squared() > 0 else vec2(1, 0)
+            if k == 1:
+                pygame.draw.line(surf, (40, 100, 220), (x - int(v.x * 34), y - int(v.y * 34)), (x, y), 8)
+                pygame.draw.line(surf, (200, 235, 255), (x - int(v.x * 30), y - int(v.y * 30)), (x, y), 3)
+            else:
+                pygame.draw.circle(surf, (120, 0, 0), (x, y), 17)
+                pygame.draw.circle(surf, (255, 60, 40), (x, y), 13)
+                pygame.draw.circle(surf, (255, 220, 120), (x, y), 6)
+            return
+        except Exception:
+            pass
+    _ld_bdraw_prev(self, surf)
+Bullet.draw = _ld_bdraw
+''')
+rep('        if self.alive and self.archetype == "void_worm":\n            x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)\n', r'''        if self.alive and self.archetype == "lane_devil":
+            x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)
+            _bu = getattr(self, "ld_burst", False)
+            _now = self.world.time
+            _ac = (255, 50, 50) if _bu else (80, 170, 255)
+            pygame.draw.circle(surf, _ac, (x, y), r + 8 + int(abs(math.sin(_now * 6)) * 4), 3)
+            pygame.draw.circle(surf, (20, 10, 20), (x, y), r + 4)
+            pygame.draw.rect(surf, (60, 120, 230), (x - r, y - r, r, 2 * r), border_top_left_radius=r, border_bottom_left_radius=r)
+            pygame.draw.rect(surf, (220, 40, 40), (x, y - r, r, 2 * r), border_top_right_radius=r, border_bottom_right_radius=r)
+            pygame.draw.line(surf, (20, 10, 20), (x, y - r), (x, y + r), 3)
+            pygame.draw.polygon(surf, (30, 60, 140), [(x - r + 2, y - r + 8), (x - r - 10, y - r - 18), (x - 4, y - r + 2)])
+            pygame.draw.polygon(surf, (150, 0, 0), [(x + r - 2, y - r + 8), (x + r + 10, y - r - 18), (x + 4, y - r + 2)])
+            pygame.draw.circle(surf, (200, 240, 255), (x - int(r * 0.45), y - 3), 4)
+            pygame.draw.circle(surf, (255, 230, 80), (x + int(r * 0.45), y - 3), 5 if _bu else 3)
+            pygame.draw.line(surf, (255, 255, 255), (x - 10, y + 9), (x, y + 6), 2)
+            pygame.draw.polygon(surf, (255, 255, 255), [(x, y + 5), (x + 12, y + 5), (x + 6, y + 13)])
+        if self.alive and self.archetype == "void_worm":
+            x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)
+''')
+rep("_NEW_KIT = {", "_NEW_KIT = {'lane_devil': ['[Q] 악마 교대: 파랑(장거리) ↔ 빨강(근접 폭딜)', '[파랑] 맞히면 압박 스택 / E 라인 긋기', '[빨강] 압박 터뜨림 / E 원콤 돌진 (처치 시 리셋)'], ")
+
+# ================= 82. 라인/폭딜 악마 리워크 (진짜 창 · 통과 불가 라인 벽 · 악마의 손 · 교대 충격파) =================
+# E 폭딜: 돌진 → 악마의 손 (예고 원 → 하늘에서 거대 손 낙하, 압박 스택 적 끌어당김)
+rep("            else:\n                user.ld_dash_until = w.time + 0.28\n                user.ld_dash_dir = d\n                user.ld_dash_done = False\n                user.bs_inv_until = max(getattr(user, 'bs_inv_until', 0.0), w.time + 0.28)\n                _nfx(w, 'shout', user.pos.copy(), 0.7, txt='원콤!!', c=(255, 50, 50))\n",
+    "            else:\n"
+    "                tg = None; bd = 520.0\n"
+    "                for e in w.players:\n"
+    "                    if e.alive and e.team != user.team and e.archetype != 'heist_safe':\n"
+    "                        dd = (e.pos - user.pos).length()\n"
+    "                        if dd < bd and (dd < 80 or (e.pos - user.pos).normalize().dot(d) > 0.3):\n"
+    "                            bd, tg = dd, e\n"
+    "                pt = tg.pos.copy() if tg is not None else user.pos + d * 320\n"
+    "                user.ld_hand = [pt, w.time + 0.5]\n"
+    "                _nfx(w, 'warn', pt, 0.5)\n"
+    "                _nfx(w, 'shout', user.pos.copy(), 0.8, txt='악마의 손!!', c=(255, 50, 50), follow=user)\n")
+# 라인: 통과 불가 벽 (적 이동·총알 차단)
+rep("        for ln in getattr(w, 'ld_lines', []):\n            if ln[3] is not self or now >= ln[2] or now - ln[4] < 0.25:\n                continue\n",
+    "        _hd = getattr(self, 'ld_hand', None)\n"
+    "        if _hd is not None and now >= _hd[1]:\n"
+    "            self.ld_hand = None\n"
+    "            pt = _hd[0]\n"
+    "            hit = 0\n"
+    "            for e in w.players:\n"
+    "                if not e.alive or e.team == self.team or e.archetype == 'heist_safe':\n                    continue\n"
+    "                dd = (e.pos - pt).length()\n"
+    "                st = getattr(e, 'ld_press', 0)\n"
+    "                if st and dd < 330 and dd > 1 and not getattr(e, 'is_boss', False):\n"
+    "                    e.pos = pt + (e.pos - pt).normalize() * min(dd, 40)\n"
+    "                    dd = (e.pos - pt).length()\n"
+    "                if dd < 120:\n"
+    "                    hit += 1\n"
+    "                    e.ld_press = 0\n"
+    "                    e.take_damage(self.damage * (1.4 + 0.45 * st), self)\n"
+    "                    e.frozen_until = max(getattr(e, 'frozen_until', 0.0), now + 0.6)\n"
+    "                    _nfx(w, 'shout', e.pos.copy(), 1.0, txt=('압박 %d스택 처형!!' % st) if st else '쾅!!', c=(255, 70, 50))\n"
+    "                    if not e.alive:\n                        self.skill_e.ready_at = now\n"
+    "                        _nfx(w, 'shout', self.pos.copy(), 1.0, txt='손맛 리셋!', c=(255, 220, 80), follow=self)\n"
+    "            _nfx(w, 'hand', pt, 0.6)\n"
+    "            _nfx(w, 'boom', pt, 0.55, st=3)\n"
+    "            if hasattr(w, 'trigger_shake'):\n                w.trigger_shake(14, 0.3)\n"
+    "        for ln in getattr(w, 'ld_lines', []):\n"
+    "            if ln[3] is not self or now >= ln[2]:\n                continue\n"
+    "            _a, _b2 = ln[0], ln[1]\n"
+    "            _ab = _b2 - _a\n"
+    "            _L2 = max(1.0, _ab.length_squared())\n"
+    "            _n = vec2(-_ab.y, _ab.x).normalize()\n"
+    "            for e in w.players:\n"
+    "                if not e.alive or e.team == self.team or e.archetype == 'heist_safe' or getattr(e, 'is_boss', False):\n                    continue\n"
+    "                _tt = (e.pos - _a).dot(_ab) / _L2\n"
+    "                if _tt < 0 or _tt > 1:\n                    e.ld_side = None\n                    continue\n"
+    "                _sd = (e.pos - _a).dot(_n)\n"
+    "                _ps = getattr(e, 'ld_side', None)\n"
+    "                if _ps is None or abs(_sd) > e.radius + 60:\n                    e.ld_side = 1 if _sd >= 0 else -1\n"
+    "                _s = e.ld_side\n"
+    "                if _s * _sd < e.radius + 12:\n"
+    "                    e.pos = e.pos + _n * (_s * (e.radius + 12) - _sd)\n"
+    "                    e.knockback_dir = _n * _s; e.knockback_speed = 500.0; e.knockback_until = now + 0.1\n"
+    "                    if now >= getattr(e, 'ld_block_fx', 0.0):\n"
+    "                        e.ld_block_fx = now + 0.5\n"
+    "                        _nfx(w, 'spark', e.pos - _n * _s * (e.radius + 6), 0.35)\n"
+    "                        _nfx(w, 'shout', e.pos.copy(), 0.6, txt='막힘!', c=(120, 200, 255))\n"
+    "            for _bb in w.bullets:\n"
+    "                if _bb.alive and _bb.owner is not None and getattr(_bb.owner, 'team', None) != self.team:\n"
+    "                    _tt = (_bb.pos - _a).dot(_ab) / _L2\n"
+    "                    if 0 <= _tt <= 1 and abs((_bb.pos - _a).dot(_n)) < 16:\n"
+    "                        _bb.alive = False\n"
+    "                        _nfx(w, 'spark', _bb.pos.copy(), 0.25)\n"
+    "        for ln in getattr(w, 'ld_lines', []):\n            if ln[3] is not self or now >= ln[2] or now - ln[4] < 0.25:\n                continue\n")
+# 교대 충격파
+rep("                _ld_set_form(user, not getattr(user, 'ld_burst', False))\n                bu = user.ld_burst\n",
+    "                _ld_set_form(user, not getattr(user, 'ld_burst', False))\n                bu = user.ld_burst\n"
+    "                for e in w.players:\n"
+    "                    if e.alive and e.team != user.team and e.archetype != 'heist_safe' and (e.pos - user.pos).length() < 190:\n"
+    "                        _kd = e.pos - user.pos\n"
+    "                        if bu:\n"
+    "                            e.take_damage(user.damage * 0.5, user)\n"
+    "                        elif _kd.length_squared() > 0:\n"
+    "                            e.knockback_dir = _kd.normalize(); e.knockback_speed = 900.0; e.knockback_until = w.time + 0.2\n"
+    "                _nfx(w, 'ring', user.pos.copy(), 0.4, r0=30, r1=190, c=(255, 50, 50) if bu else (80, 170, 255))\n")
+rep("_NEW_KIT = {'lane_devil': ['[Q] 악마 교대: 파랑(장거리) ↔ 빨강(근접 폭딜)', '[파랑] 맞히면 압박 스택 / E 라인 긋기', '[빨강] 압박 터뜨림 / E 원콤 돌진 (처치 시 리셋)'], ",
+    "_NEW_KIT = {'lane_devil': ['[Q] 악마 교대 + 충격파 (파랑 밀치기 · 빨강 피해)', '[파랑] 창으로 압박 스택 / E 통과 불가 라인 벽', '[빨강] 스택 폭발 / E 악마의 손: 스택 적 끌어와 내려찍기'], ")
+# 진짜 창
+rep("            if k == 1:\n                pygame.draw.line(surf, (40, 100, 220), (x - int(v.x * 34), y - int(v.y * 34)), (x, y), 8)\n                pygame.draw.line(surf, (200, 235, 255), (x - int(v.x * 30), y - int(v.y * 30)), (x, y), 3)\n",
+    "            if k == 1:\n"
+    "                pv = vec2(-v.y, v.x)\n"
+    "                tl = (x - int(v.x * 70), y - int(v.y * 70))\n"
+    "                pygame.draw.line(surf, (30, 70, 170), (x - int(v.x * 110), y - int(v.y * 110)), tl, 3)\n"
+    "                pygame.draw.line(surf, (120, 80, 40), tl, (x - int(v.x * 14), y - int(v.y * 14)), 6)\n"
+    "                pygame.draw.line(surf, (60, 140, 255), (x - int(v.x * 40), y - int(v.y * 40)) , (x - int(v.x * 36), y - int(v.y * 36)), 9)\n"
+    "                hd = [(x + int(v.x * 22), y + int(v.y * 22)), (x - int(v.x * 14) + int(pv.x * 10), y - int(v.y * 14) + int(pv.y * 10)), (x - int(v.x * 6), y - int(v.y * 6)), (x - int(v.x * 14) - int(pv.x * 10), y - int(v.y * 14) - int(pv.y * 10))]\n"
+    "                pygame.draw.polygon(surf, (190, 230, 255), hd)\n"
+    "                pygame.draw.polygon(surf, (40, 110, 240), hd, 3)\n")
+# 라인 그리기: 전기 울타리 벽
+rep("            pygame.draw.line(sc, (20, 60, 140), p0, p1, 30)\n            pygame.draw.line(sc, (255, 255, 255) if gr else (80, 170, 255), p0, p1, 10)\n",
+    "            pygame.draw.line(sc, (10, 30, 80), p0, p1, 34)\n"
+    "            pygame.draw.line(sc, (255, 255, 255) if gr else (80, 170, 255), p0, p1, 12)\n"
+    "            _dx, _dy = p1[0] - p0[0], p1[1] - p0[1]\n"
+    "            _ll = max(1.0, math.hypot(_dx, _dy))\n"
+    "            _nx, _ny = -_dy / _ll, _dx / _ll\n"
+    "            for j in range(0, int(_ll) + 1, 62):\n"
+    "                _px, _py = int(p0[0] + _dx * j / _ll), int(p0[1] + _dy * j / _ll)\n"
+    "                pygame.draw.rect(sc, (30, 50, 110), (_px - 9, _py - 40, 18, 52), border_radius=4)\n"
+    "                pygame.draw.rect(sc, (140, 200, 255), (_px - 9, _py - 40, 18, 52), 2, border_radius=4)\n"
+    "                pygame.draw.circle(sc, (200, 240, 255), (_px, _py - 40), 6)\n"
+    "            _zz = []\n"
+    "            for j in range(0, int(_ll) + 1, 18):\n"
+    "                _o = random.uniform(-14, 14)\n"
+    "                _zz.append((int(p0[0] + _dx * j / _ll + _nx * _o), int(p0[1] + _dy * j / _ll + _ny * _o) - 30))\n"
+    "            if len(_zz) > 1:\n                pygame.draw.lines(sc, (220, 245, 255), False, _zz, 2)\n")
+# 새 이펙트 종류: 예고 원 · 거대 손 · 스파크
+rep("            elif k == 'swap':\n", r'''            elif k == 'warn':
+                R = 120
+                srf = pygame.Surface((R * 2 + 8, R * 2 + 8), pygame.SRCALPHA)
+                pygame.draw.circle(srf, (255, 30, 30, 70 + int(80 * u)), (R + 4, R + 4), R)
+                pygame.draw.circle(srf, (255, 60, 60, 255), (R + 4, R + 4), R, 5)
+                pygame.draw.circle(srf, (255, 200, 200, 255), (R + 4, R + 4), int(R * u), 3)
+                sc.blit(srf, (x - R - 4, y - R - 4))
+                hy = y - int(420 * (1 - u))
+                pygame.draw.ellipse(sc, (0, 0, 0), (x - 60, y - 20, 120, 40))
+                pygame.draw.circle(sc, (150, 0, 0), (x, hy - 80), 50)
+            elif k == 'hand':
+                s = 1.0 + 0.2 * (1 - u)
+                for j in range(5):
+                    aa = -2.6 + j * 0.55
+                    fx = x + int(math.cos(aa) * 70 * s); fy = y - 40 + int(math.sin(aa) * 70 * s)
+                    pygame.draw.line(sc, (120, 0, 0), (x, y - 30), (fx, fy), 24)
+                    pygame.draw.polygon(sc, (255, 230, 220), [(fx - 8, fy), (fx + 8, fy), (fx + int(math.cos(aa) * 30), fy + int(math.sin(aa) * 30))])
+                pygame.draw.circle(sc, (150, 0, 0), (x, y - 30), int(62 * s))
+                pygame.draw.circle(sc, (60, 0, 0), (x, y - 30), int(62 * s), 5)
+                for j in range(6):
+                    aa = j * 1.047 + u
+                    pygame.draw.line(sc, (90, 50, 40), (x, y), (x + int(math.cos(aa) * 150), y + int(math.sin(aa) * 60)), 3)
+            elif k == 'spark':
+                for j in range(8):
+                    aa = j * 0.785 + u * 3
+                    L3 = int(10 + 30 * u)
+                    pygame.draw.line(sc, (200, 240, 255), (x, y), (x + int(math.cos(aa) * L3), y + int(math.sin(aa) * L3)), 3)
+                pygame.draw.circle(sc, (255, 255, 255), (x, y), max(2, int(10 * (1 - u))))
+            elif k == 'swap':
+''')
+
+# ================= 83. 폭딜의 악마 강화 (3연 손톱 베기 · 연타 가속 · 흡혈 · 이속) =================
+rep("        p.damage = 230; p.fire_rate = 0.32; p.range = 270; p.bullet_speed = 1000\n    else:\n        p.damage = 95; p.fire_rate = 0.4; p.range = 520; p.bullet_speed = 950\n",
+    "        p.damage = 210; p.fire_rate = 0.3; p.range = 270; p.bullet_speed = 1000; p.speed = 285\n    else:\n        p.damage = 95; p.fire_rate = 0.4; p.range = 520; p.bullet_speed = 950; p.speed = 230\n")
+rep("        if _ok and self.next_fire != _nf and self.archetype == 'lane_devil':\n",
+    "        if _ok and self.next_fire != _nf and self.archetype == 'lane_devil' and getattr(self, 'ld_burst', False):\n"
+    "            _bl0 = list(self.world.bullets[_nb0:])\n"
+    "            for _b in _bl0:\n                _b.alive = False\n"
+    "            if _bl0:\n"
+    "                _ld_slash(self, _bl0[0].vel.normalize() if _bl0[0].vel.length_squared() > 0 else vec2(1, 0))\n"
+    "        elif _ok and self.next_fire != _nf and self.archetype == 'lane_devil':\n")
+rep("def _ld_set_form(p, burst):\n", r'''def _ld_slash(o, d):
+    w = o.world
+    now = w.time
+    if now - getattr(o, 'ld_last_hit', -9) > 2.0:
+        o.ld_rush = 0
+    o.ld_combo = getattr(o, 'ld_combo', 0) % 3 + 1
+    big = o.ld_combo == 3
+    rush = getattr(o, 'ld_rush', 0)
+    R = 250 if big else 220
+    arc = 1.2 if big else 0.95
+    hit = False
+    for e in w.players:
+        if not e.alive or e.team == o.team or e.archetype == 'heist_safe':
+            continue
+        rel = e.pos - o.pos
+        dd = rel.length()
+        if dd > R + e.radius or dd < 1:
+            continue
+        if rel.normalize().dot(d) < math.cos(arc):
+            continue
+        st = getattr(e, 'ld_press', 0)
+        dm = o.damage * (1.8 if big else 1.0) * (1.0 + 0.15 * rush) * (1.0 + 0.3 * st)
+        if st:
+            e.ld_press = 0
+            _nfx(w, 'boom', e.pos.copy(), 0.45, st=st)
+            _nfx(w, 'shout', e.pos.copy(), 0.8, txt='압박 %d 폭발!' % st, c=(255, 80, 60))
+        e.take_damage(dm, o)
+        o.hp = min(o.max_hp, o.hp + dm * 0.2)
+        if big:
+            e.knockback_dir = rel.normalize(); e.knockback_speed = 800.0; e.knockback_until = now + 0.18
+        hit = True
+    if hit:
+        o.ld_last_hit = now
+        o.ld_rush = min(5, rush + 1)
+        if hasattr(w, 'trigger_shake'):
+            w.trigger_shake(8 if big else 3, 0.12 if big else 0.06)
+    _nfx(w, 'slash', o.pos.copy(), 0.22 if not big else 0.3, ang=math.atan2(d.y, d.x), R=R, arc=arc, big=big, side=(1 if o.ld_combo == 1 else -1), follow=o)
+    if big:
+        _nfx(w, 'shout', o.pos.copy(), 0.6, txt='찢어발긴다!!', c=(255, 60, 60), follow=o)
+
+
+def _ld_set_form(p, burst):
+''')
+rep("            elif k == 'swap':\n", r'''            elif k == 'slash':
+                ang = f['ang']; R = f['R']; arc = f['arc']; side = f.get('side', 1)
+                sw = -arc + 2 * arc * min(1.0, u / 0.5)
+                srf = pygame.Surface((R * 2 + 20, R * 2 + 20), pygame.SRCALPHA)
+                cx = R + 10
+                n = 3 if f.get('big') else 2
+                for j in range(n):
+                    off = (j - (n - 1) / 2.0) * 22
+                    pts = []
+                    for q in range(13):
+                        t = -arc + (sw + arc) * q / 12.0
+                        aa = ang + side * t
+                        rr = R - 30 + off
+                        pts.append((cx + int(math.cos(aa) * rr), cx + int(math.sin(aa) * rr)))
+                    if len(pts) > 1:
+                        pygame.draw.lines(srf, (255, 40, 40, a), False, pts, 16 if f.get('big') else 11)
+                        pygame.draw.lines(srf, (255, 230, 220, a), False, pts, 4)
+                sc.blit(srf, (x - cx, y - cx))
+            elif k == 'swap':
+''')
+# 빨강 폼 겉모습: 손톱 + 연타 게이지
+rep('            pygame.draw.polygon(surf, (255, 255, 255), [(x, y + 5), (x + 12, y + 5), (x + 6, y + 13)])\n',
+    '            pygame.draw.polygon(surf, (255, 255, 255), [(x, y + 5), (x + 12, y + 5), (x + 6, y + 13)])\n'
+    '            if _bu:\n'
+    '                _ad = getattr(self, "_aim_d", None) or vec2(1, 0)\n'
+    '                _pv = vec2(-_ad.y, _ad.x)\n'
+    '                for _k in (-1, 0, 1):\n'
+    '                    _b0 = (x + int(_ad.x * r + _pv.x * _k * 9), y + int(_ad.y * r + _pv.y * _k * 9))\n'
+    '                    _b1 = (x + int(_ad.x * (r + 22) + _pv.x * _k * 14), y + int(_ad.y * (r + 22) + _pv.y * _k * 14))\n'
+    '                    pygame.draw.line(surf, (255, 230, 230), _b0, _b1, 4)\n'
+    '                _rs = getattr(self, "ld_rush", 0) if _now - getattr(self, "ld_last_hit", -9) < 2.0 else 0\n'
+    '                for _k in range(_rs):\n'
+    '                    pygame.draw.circle(surf, (255, 80 + _k * 30, 40), (x - 24 + _k * 12, y + r + 14), 5)\n')
+rep("'[빨강] 스택 폭발 / E 악마의 손: 스택 적 끌어와 내려찍기']", "'[빨강] 3연 손톱 베기·흡혈·이속↑ / E 악마의 손']")
+
+# ================= 84. 라인/폭딜 악마: 가로 벽 · 악마의 손 피해↑ · 낙인/광폭화/방패/약화 =================
+rep("                p0 = user.pos + d * 40\n                p1 = user.pos + d * 620\n",
+    "                _pv = vec2(-d.y, d.x)\n                _c0 = user.pos + d * 200\n                p0 = _c0 - _pv * 240\n                p1 = _c0 + _pv * 240\n")
+rep("                    e.take_damage(self.damage * (1.4 + 0.45 * st), self)\n",
+    "                    e.ld_brand_until = now + 5.0\n"
+    "                    e.take_damage(self.damage * (3.0 + 0.8 * st), self)\n")
+rep("            _nfx(w, 'hand', pt, 0.6)\n",
+    "            _nfx(w, 'hand', pt, 0.6)\n"
+    "            if hit:\n"
+    "                self.ld_frenzy_until = now + 4.0\n"
+    "                _nfx(w, 'shout', self.pos.copy(), 1.0, txt='광폭화!', c=(255, 120, 40), follow=self)\n")
+# 교대 버프: 파랑=방패, 빨강=질주
+rep("                _nfx(w, 'ring', user.pos.copy(), 0.4, r0=30, r1=190, c=(255, 50, 50) if bu else (80, 170, 255))\n",
+    "                _nfx(w, 'ring', user.pos.copy(), 0.4, r0=30, r1=190, c=(255, 50, 50) if bu else (80, 170, 255))\n"
+    "                if bu:\n                    user.ld_haste_until = w.time + 2.0\n"
+    "                else:\n                    user.shield = max(getattr(user, 'shield', 0.0), user.max_hp * 0.15)\n")
+# 파랑 창: 약화 디버프
+rep("        if b.ld_shot == 1:\n            p.ld_press = min(5, getattr(p, 'ld_press', 0) + 1)\n",
+    "        if b.ld_shot == 1:\n            p.ld_press = min(5, getattr(p, 'ld_press', 0) + 1)\n"
+    "            p.ld_weak_until = now + 3.0\n")
+# 매 프레임 스탯: 광폭화(공속·피해) · 질주
+rep("    def _ld_tick(self, dt):\n        w = self.world\n        now = w.time\n        if not hasattr(self, 'ld_burst'):\n            _ld_set_form(self, False)\n",
+    "    def _ld_tick(self, dt):\n        w = self.world\n        now = w.time\n        if not hasattr(self, 'ld_burst'):\n            _ld_set_form(self, False)\n"
+    "        if self.ld_burst:\n"
+    "            _fz = now < getattr(self, 'ld_frenzy_until', 0.0)\n"
+    "            self.fire_rate = 0.19 if _fz else 0.3\n"
+    "            self.damage = 250 if _fz else 210\n"
+    "            self.speed = 330 if now < getattr(self, 'ld_haste_until', 0.0) else 285\n")
+rep("Player.take_damage = _em_take\n", r'''Player.take_damage = _em_take
+_ld_prev_take = Player.take_damage
+def _ld_take(self, dmg, attacker):
+    try:
+        now = self.world.time
+        if now < getattr(self, 'ld_brand_until', 0.0):
+            dmg *= 1.25
+        if attacker is not None and now < getattr(attacker, 'ld_weak_until', 0.0):
+            dmg *= 0.85
+    except Exception:
+        pass
+    return _ld_prev_take(self, dmg, attacker)
+Player.take_damage = _ld_take
+''')
+# 표시: 낙인 · 약화 · 광폭화 오라
+rep("    for e in w.players:\n        st = getattr(e, 'ld_press', 0)\n",
+    "    for e in w.players:\n"
+    "        if not e.alive:\n            continue\n"
+    "        ex, ey = int(e.pos.x), int(e.pos.y)\n"
+    "        if now < getattr(e, 'ld_brand_until', 0.0):\n"
+    "            pygame.draw.circle(sc, (255, 30, 30), (ex, ey), int(e.radius) + 14, 3)\n"
+    "            for j in range(4):\n"
+    "                aa = now * 2 + j * 1.57\n"
+    "                pygame.draw.circle(sc, (255, 60, 60), (ex + int(math.cos(aa) * (e.radius + 14)), ey + int(math.sin(aa) * (e.radius + 14))), 5)\n"
+    "            fnt = _ui_font_big(24)\n"
+    "            tx = fnt.render('낙인 +25%', True, (255, 90, 90))\n"
+    "            sc.blit(tx, (ex - tx.get_width() // 2, ey + int(e.radius) + 18))\n"
+    "        if now < getattr(e, 'ld_weak_until', 0.0):\n"
+    "            fnt = _ui_font_big(22)\n"
+    "            tx = fnt.render('약화 -15%', True, (120, 190, 255))\n"
+    "            sc.blit(tx, (ex - tx.get_width() // 2, ey + int(e.radius) + 42))\n"
+    "        if e.archetype == 'lane_devil' and getattr(e, 'ld_burst', False) and now < getattr(e, 'ld_frenzy_until', 0.0):\n"
+    "            for j in range(10):\n"
+    "                aa = j * 0.628 + now * 4\n"
+    "                hh = 14 + int(abs(math.sin(now * 9 + j)) * 18)\n"
+    "                bx2, by2 = ex + int(math.cos(aa) * (e.radius + 8)), ey + int(math.sin(aa) * (e.radius + 8))\n"
+    "                pygame.draw.polygon(sc, (255, 120, 30), [(bx2 - 5, by2), (bx2 + 5, by2), (bx2, by2 - hh)])\n"
+    "    for e in w.players:\n        st = getattr(e, 'ld_press', 0)\n")
+rep("'[파랑] 창으로 압박 스택 / E 통과 불가 라인 벽'", "'[파랑] 창: 압박+약화 / E 앞을 가로막는 벽 / 교대시 방패'")
+rep("'[빨강] 3연 손톱 베기·흡혈·이속↑ / E 악마의 손']", "'[빨강] 3연 베기·흡혈·질주 / E 악마의 손: 낙인+광폭화']")
+
+# ================= 85. 상태이상 시각화 (기절 별 · 둔화 · 호외 표적 · 무례한 자 · 공허 침식 · 파묻힘 · 구덩이 낙하) =================
+rep("    for e in w.players:\n        if not e.alive:\n            continue\n        ex, ey = int(e.pos.x), int(e.pos.y)\n",
+    "    for e in w.players:\n        if not e.alive:\n            continue\n        ex, ey = int(e.pos.x), int(e.pos.y)\n"
+    "        er = int(e.radius)\n"
+    "        if now < getattr(e, 'frozen_until', 0.0) and not getattr(e, 'is_boss', False):\n"
+    "            for j in range(3):\n"
+    "                aa = now * 5 + j * 2.09\n"
+    "                sx2, sy2 = ex + int(math.cos(aa) * (er + 4)), ey - er - 16 + int(math.sin(aa) * 6)\n"
+    "                pygame.draw.polygon(sc, (255, 230, 60), [(sx2, sy2 - 7), (sx2 + 2, sy2 - 2), (sx2 + 7, sy2), (sx2 + 2, sy2 + 2), (sx2, sy2 + 7), (sx2 - 2, sy2 + 2), (sx2 - 7, sy2), (sx2 - 2, sy2 - 2)])\n"
+    "        if now < getattr(e, 'slow_until', 0.0):\n"
+    "            for j in range(3):\n"
+    "                yy = ey + er + 6 + j * 6\n"
+    "                pygame.draw.lines(sc, (110, 200, 255), False, [(ex - 10, yy), (ex, yy + 5), (ex + 10, yy)], 3)\n"
+    "        if now < getattr(e, 'mc_mark_until', 0.0):\n"
+    "            pygame.draw.circle(sc, (230, 40, 50), (ex, ey), er + 10, 3)\n"
+    "            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):\n"
+    "                pygame.draw.line(sc, (230, 40, 50), (ex + dx * (er + 4), ey + dy * (er + 4)), (ex + dx * (er + 18), ey + dy * (er + 18)), 3)\n"
+    "            pygame.draw.rect(sc, (245, 240, 220), (ex - 18, ey - er - 44, 36, 20))\n"
+    "            pygame.draw.rect(sc, (200, 30, 40), (ex - 18, ey - er - 44, 36, 20), 2)\n"
+    "            _tx = _ui_font_big(15).render('호외', True, (200, 30, 40))\n"
+    "            sc.blit(_tx, (ex - _tx.get_width() // 2, ey - er - 43))\n"
+    "        if now < getattr(e, 'em_rude_until', 0.0):\n"
+    "            _tx = _ui_font_big(20).render('무례한 자', True, (255, 215, 120))\n"
+    "            pygame.draw.rect(sc, (40, 30, 20), (ex - _tx.get_width() // 2 - 6, ey - er - 70, _tx.get_width() + 12, 26), border_radius=8)\n"
+    "            sc.blit(_tx, (ex - _tx.get_width() // 2, ey - er - 68))\n"
+    "        _vs = getattr(e, 'vw_stack', 0)\n"
+    "        if _vs:\n"
+    "            for j in range(3):\n"
+    "                pygame.draw.circle(sc, (170, 80, 255) if j < _vs else (60, 40, 80), (ex - 14 + j * 14, ey + er + 30), 6)\n"
+    "        if now < getattr(e, 'sp_buried_until', 0.0):\n"
+    "            pygame.draw.ellipse(sc, (110, 75, 40), (ex - er - 14, ey - 4, 2 * er + 28, er + 14))\n"
+    "            pygame.draw.ellipse(sc, (70, 45, 25), (ex - er - 14, ey - 4, 2 * er + 28, er + 14), 3)\n"
+    "        if now < getattr(e, 'sp_inpit_until', 0.0):\n"
+    "            pygame.draw.circle(sc, (200, 160, 100), (ex, ey), er + 12, 3)\n"
+    "        if now < getattr(e, 'mp_root_until', 0.0):\n"
+    "            for j in range(4):\n"
+    "                aa = j * 1.57 + 0.78\n"
+    "                pygame.draw.line(sc, (0, 255, 140), (ex + int(math.cos(aa) * (er + 2)), ey + int(math.sin(aa) * (er + 2))), (ex + int(math.cos(aa) * (er + 20)), ey + int(math.sin(aa) * (er + 20))), 4)\n")
