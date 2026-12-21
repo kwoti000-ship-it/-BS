@@ -166,7 +166,7 @@ def play_round(B, mode, a, b, seed):
     return recs
 
 
-class _Slow(Exception):
+class _Slow(BaseException):     # 게임 코드의 except Exception 에 삼켜지지 않게
     pass
 
 

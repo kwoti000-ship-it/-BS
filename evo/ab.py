@@ -83,7 +83,7 @@ def _draft(B, pols, first, pool, mode):
     return bans, picks
 
 
-class _JobTimeout(Exception):
+class _JobTimeout(BaseException):     # 게임 코드의 except Exception 에 삼켜지지 않게
     pass
 
 
