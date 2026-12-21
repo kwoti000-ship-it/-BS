@@ -6882,3 +6882,32 @@ rep("        if _ok and self.next_fire != _nf and self.archetype == 'dragunov':\
     "                for _ob in self.world.bullets[_nb0:]:\n"
     "                    if getattr(_ob, 'max_dist', None):\n                        _ob.max_dist *= _org\n"
     "        if _ok and self.next_fire != _nf and self.archetype == 'dragunov':\n")
+
+# ================= 104. AI3 (이동 계획 · 적응형 조준 · 거리 조절 · 모드 판단 · 스킬) — 손잡이로 켜고 끔 =================
+rep('if __name__ == "__main__":\n    main()', open("ai3_code.py", encoding="utf-8").read() + '\n\nif __name__ == "__main__":\n    main()')
+
+# ================= 105. V81 기능: 새 오브 3종 · 처치 시 오브 드랍 · 설정(흔들림·이펙트 품질·FPS·조이스틱·왼손) =================
+rep('["speed", "firespeed", "heal", "damage", "hyper", "shield", "cd_reset", "lifesteal", "crit", "range", "regen"]',
+    '["speed", "firespeed", "heal", "damage", "hyper", "shield", "cd_reset", "lifesteal", "crit", "range", "regen", "maxhp", "cooldown", "pierce"]')
+rep('''                        self.damage_texts.append([p.pos.copy(), "재생 활성화!", (160,255,120), 1.5])
+''', '''                        self.damage_texts.append([p.pos.copy(), "재생 활성화!", (160,255,120), 1.5])
+                    elif kind in ("maxhp", "cooldown", "pierce"):
+                        _orb_gain(self, p, kind, 1)
+''')
+# 효과가 하나도 없을 때도 상태 표시(벽·스택·선물 등)가 그려지게
+rep("def _nfx_draw(w):\n    L = getattr(w, 'nfx', None)\n    if not L:\n        return\n", "def _nfx_draw(w):\n    L = getattr(w, 'nfx', None) or []\n")
+# 저사양: 반투명 큰 서피스를 1x1 로 (그리기 생략), 링은 단순 원
+_i1 = src.index("def _nfx_draw(w):")
+_i2 = src.index("\ndef main():", _i1)
+_seg = src[_i1:_i2].replace("pygame.Surface(", "_bs_fxsurf(")
+_seg = _seg.replace("        a = int(255 * (1 - u) ** 0.6)\n        try:\n",
+                    "        a = int(255 * (1 - u) ** 0.6)\n"
+                    "        if k == 'ring' and _bs_fx_low():\n"
+                    "            try:\n"
+                    "                pygame.draw.circle(sc, f.get('c', (255, 255, 255)), (x, y), int(f.get('r0', 20) + (f.get('r1', 160) - f.get('r0', 20)) * u), 3)\n"
+                    "            except Exception:\n"
+                    "                pass\n"
+                    "            continue\n"
+                    "        try:\n", 1)
+src = src[:_i1] + "def _bs_fxsurf(size, flags=0):\n    if _bs_fx_low():\n        return pygame.Surface((1, 1), pygame.SRCALPHA)\n    return pygame.Surface(size, flags)\n\n\n" + _seg + src[_i2:]
+rep('if __name__ == "__main__":\n    main()', open("feat_code.py", encoding="utf-8").read() + '\n\nif __name__ == "__main__":\n    main()')

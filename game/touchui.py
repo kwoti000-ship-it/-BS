@@ -113,6 +113,62 @@ _swallow = [0.0]       # 버튼 터치 직후 SDL이 만드는 가짜 마우스 
 _drag = {"y": None, "acc": 0.0}
 
 _joy = {"id": None, "base": JOY_HOME, "cur": JOY_HOME}
+LAYOUT = {"size": 1.0, "alpha": 1.0, "pos": 0, "left": False}
+_BASE = {}
+
+
+def _capture_base():
+    _BASE.update(jr=JOY_R, jh=JOY_HOME, bt=dict(BUTTONS))
+
+
+def _restore_base():
+    global JOY_R, JOY_HOME
+    if _BASE:
+        JOY_R = _BASE["jr"]
+        JOY_HOME = _BASE["jh"]
+        BUTTONS.clear()
+        BUTTONS.update(_BASE["bt"])
+
+
+def _apply_layout():
+    """설정의 조이스틱 크기·투명도·위치·왼손 모드를 기준 위치 위에 적용"""
+    global JOY_R, JOY_HOME
+    if not _BASE:
+        _capture_base()
+    sz = max(0.6, min(1.6, float(LAYOUT.get("size", 1.0))))
+    pos = int(LAYOUT.get("pos", 0))
+    left = bool(LAYOUT.get("left", False))
+    JOY_R = max(60, int(_BASE["jr"] * sz))
+    hx, hy = _BASE["jh"]
+    dy = -140 if pos == 2 else 0
+    dx = 110 if pos == 1 else 0
+    hx, hy = hx + dx, hy + dy
+    bt = {}
+    for n, (cx, cy, r, bit, lab, col) in _BASE["bt"].items():
+        nr = max(40, int(r * (0.8 + 0.2 * sz)))
+        cx2 = cx - dx
+        cy2 = cy + dy
+        if left:
+            cx2 = W - cx2
+        bt[n] = (cx2, cy2, nr, bit, lab, col)
+    if left:
+        hx = W - hx
+    JOY_HOME = (hx, hy)
+    BUTTONS.clear()
+    BUTTONS.update(bt)
+    if _joy.get("id") is None:
+        _joy["base"] = _joy["cur"] = JOY_HOME
+    _sprites.clear()
+
+
+def apply_layout(size=1.0, alpha=1.0, pos=0, left=False):
+    LAYOUT.update(size=float(size), alpha=float(alpha), pos=int(pos), left=bool(left))
+    _restore_base()
+    _apply_layout()
+
+
+def _on_joy_side(x):
+    return (x >= W * 0.5) if LAYOUT.get("left") else (x < W * 0.5)
 _btn_fingers = {}      # finger_id -> button name
 _sprites = {}
 KIND_KR = {"attack": "베기", "shot": "사격", "aoe": "폭발", "heal": "회복", "shield": "방어", "move": "돌진", "blink": "순간이동",
@@ -143,6 +199,7 @@ def _px_to_logical(x, y):
 def _shift_controls(ox):
     """화면이 가로로 더 길 때: 조이스틱/버튼을 양옆 여백 쪽으로 옮겨 게임 화면을 덜 가린다."""
     global JOY_HOME
+    _restore_base()
     k = max(0, ox - 30)
     JOY_HOME = (JOY_HOME[0] - k, JOY_HOME[1])
     _joy["base"] = _joy["cur"] = JOY_HOME
@@ -161,6 +218,8 @@ def _shift_controls(ox):
         for D in (TOP_BTNS, MENU_BTNS):
             for n, (rect, lab, key) in list(D.items()):
                 D[n] = (rect.move(k, 0), lab, key)
+    _capture_base()
+    _apply_layout()
 
 
 def _post_key(key):
@@ -203,10 +262,10 @@ def _finger(e):
             if (x - cx) ** 2 + (y - cy) ** 2 <= (r + 28) ** 2:
                 _btn_fingers[fid] = name
                 return
-        if x >= W * 0.5 or _joy["id"] is not None:
+        if (not _on_joy_side(x)) or _joy["id"] is not None:
             TAPS.append((int(x), int(y)))         # 조이스틱·버튼이 아닌 탭 (핀 등) — 이동 중 다른 손가락도 OK
             del TAPS[:-8]
-        if x < W * 0.5 and _joy["id"] is None:
+        if _on_joy_side(x) and _joy["id"] is None:
             _joy["id"] = fid
             _joy["base"] = (x, y)
             _joy["cur"] = (x, y)
@@ -533,6 +592,12 @@ def _sprite(kind, r=0, label="", color=(255, 255, 255), size=0, icon=""):
         pygame.draw.rect(s, (255, 255, 255, 170), s.get_rect(), 3, border_radius=14)
         t = f.render(label, True, (255, 255, 255))
         s.blit(t, (42 - t.get_width() // 2, 33 - t.get_height() // 2))
+    try:
+        _al = float(LAYOUT.get("alpha", 1.0))
+        if _al < 0.999 and kind in ("btn", "btn_off", "joy_base", "joy_knob"):
+            s.set_alpha(max(30, int(255 * _al)))
+    except Exception:
+        pass
     _sprites[key] = s
     return s
 
