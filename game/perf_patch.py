@@ -6836,3 +6836,49 @@ def _v79_use(self, user, *a, **k):
     return r
 Skill._use_internal = _v79_use
 ''')
+
+# ================= 102. 경쟁전 밴픽 크래시 수정 (밴픽 역할표에 없는 역할 → 가까운 역할로) =================
+rep("_DR_ROLE_NOTE = {", "for _k, _v in list(_DR_ROLE_OVERRIDE.items()):\n    if _v not in _DR_ROLE_KO:\n        _DR_ROLE_OVERRIDE[_k] = {'controller': 'zone', 'mage': 'zone', 'demolition': 'zone', 'special': 'fighter'}.get(_v, 'fighter')\n_DR_ROLE_NOTE = {")
+
+# ================= 103. 오브 영구 강화 (이속·공속·공격력·사거리 = 그 판 내내 누적) =================
+def _orb_line(kind, attr, mult, label, col):
+    return ("                        p.%s = getattr(p, '%s', 1.0) * %s\n"
+            "                        p._orb_n = dict(getattr(p, '_orb_n', {}))\n"
+            "                        p._orb_n['%s'] = p._orb_n.get('%s', 0) + 1\n"
+            "                        self.damage_texts.append([p.pos.copy(), '%s 영구 ↑ x%%d' %% p._orb_n['%s'], %s, 1.8])\n"
+            "                        _nfx(self, 'ring', p.pos.copy(), 0.45, r0=20, r1=110, c=%s)\n") % (attr, attr, mult, kind, kind, label, kind, col, col)
+rep('                        p.speed_boost_until = max(getattr(p, "speed_boost_until", 0.0), self.time + 5.0)\n                        self.damage_texts.append([p.pos.copy(), "이동속도 대폭↑", (90,220,255), 1.5])\n',
+    _orb_line('speed', '_orb_sp', '1.06', '이동속도', '(90, 220, 255)'))
+rep('                        p.attack_boost_until = max(getattr(p, "attack_boost_until", 0.0), self.time + 5.0)\n                        self.damage_texts.append([p.pos.copy(), "공격속도 대폭↑", (255,240,120), 1.5])\n',
+    _orb_line('firespeed', '_orb_fr', '1.08', '공격속도', '(255, 240, 120)'))
+rep('                        p.damage_boost_until = max(getattr(p, "damage_boost_until", 0.0), self.time + 5.0)\n                        self.damage_texts.append([p.pos.copy(), "공격력 대폭↑", (255,150,120), 1.5])\n',
+    _orb_line('damage', '_orb_dm', '1.08', '공격력', '(255, 150, 120)'))
+rep('                        if getattr(p, "_original_range", None) is None:\n                            p._original_range = p.range\n                        p.range = int(p._original_range * 1.5)\n                        p.range_until = max(getattr(p, "range_until", 0.0), self.time + 12.0)\n                        self.damage_texts.append([p.pos.copy(), "사거리 대폭↑", (120,180,255), 1.5])\n',
+    _orb_line('range', '_orb_rg', '1.07', '사거리', '(120, 180, 255)'))
+# 이속 적용
+rep('            if self.world.time < getattr(self, "mp_root_until", 0.0):\n                speed *= 0.0\n',
+    '            if self.world.time < getattr(self, "mp_root_until", 0.0):\n                speed *= 0.0\n            speed *= getattr(self, "_orb_sp", 1.0)\n')
+# 공격력 적용
+rep("Player.take_damage = _v78_take\n", r'''Player.take_damage = _v78_take
+_orb_prev_take = Player.take_damage
+def _orb_take(self, dmg, attacker):
+    try:
+        if attacker is not None and attacker is not self:
+            dmg *= getattr(attacker, '_orb_dm', 1.0)
+    except Exception:
+        pass
+    return _orb_prev_take(self, dmg, attacker)
+Player.take_damage = _orb_take
+''')
+# 공속·사거리 적용 (모든 브롤러 공통, 발사 직후)
+rep("        if _ok and self.next_fire != _nf and self.archetype == 'dragunov':\n",
+    "        if _ok and self.next_fire != _nf:\n"
+    "            _ofr = getattr(self, '_orb_fr', 1.0)\n"
+    "            if _ofr != 1.0:\n"
+    "                _tn = self.world.time\n"
+    "                if self.next_fire > _tn:\n                    self.next_fire = _tn + (self.next_fire - _tn) / _ofr\n"
+    "            _org = getattr(self, '_orb_rg', 1.0)\n"
+    "            if _org != 1.0:\n"
+    "                for _ob in self.world.bullets[_nb0:]:\n"
+    "                    if getattr(_ob, 'max_dist', None):\n                        _ob.max_dist *= _org\n"
+    "        if _ok and self.next_fire != _nf and self.archetype == 'dragunov':\n")

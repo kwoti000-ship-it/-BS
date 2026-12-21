@@ -165,6 +165,64 @@ def _want_120hz():
         stage("120hz skip %r" % (e,))
 
 
+
+_BOOT_TIPS = [
+    "BAD는 박자에 맞춰 쏘면 PERFECT! 8콤보면 피버 타임",
+    "데스데일건의 6번째 탄은 DEATH SHOT — 피해 3배",
+    "드라고노프는 가만히 1.5초 숨을 고르면 저격탄이 나가요",
+    "오브는 이제 그 판 내내 영구 누적! 많이 먹을수록 강해져요",
+    "옵디시언은 열기 60 이상에서 용암 모드, 과열 직전에 Q로 식히세요",
+    "그릭기프터의 선물 상자는 밟기 전까지 영원히 남아요",
+    "혼돈 광대는 평타가 11종 중 랜덤 — 상대가 패턴을 못 읽어요",
+    "라인전의 악마는 파랑으로 스택을 쌓고 빨강으로 터뜨리세요",
+    "보이드 벌레는 몸통으로 적을 감싸면 똬리 틀기 기절",
+    "경쟁전 밴픽은 AI 요정이 상성을 보고 추천해줘요",
+]
+
+
+def _boot_screen():
+    try:
+        import random as _r
+        surf = pygame.display.get_surface()
+        if surf is None:
+            return
+        W, H = surf.get_size()
+        try:
+            fb = pygame.font.Font(os.path.join(HERE, "assets", "kfont.ttf"), int(H * 0.13))
+            fm = pygame.font.Font(os.path.join(HERE, "assets", "kfont.ttf"), int(H * 0.038))
+            fs = pygame.font.Font(os.path.join(HERE, "assets", "kfont.ttf"), int(H * 0.03))
+        except Exception:
+            fb = pygame.font.Font(None, int(H * 0.14)); fm = pygame.font.Font(None, int(H * 0.05)); fs = fm
+        for y in range(0, H, 4):
+            k = y / float(H)
+            pygame.draw.rect(surf, (int(10 + 30 * k), int(14 + 10 * k), int(40 + 40 * (1 - k))), (0, y, W, 4))
+        rnd = _r.Random()
+        for i in range(90):
+            x = rnd.randrange(W); y = rnd.randrange(H)
+            c = rnd.choice(((255, 255, 255), (255, 210, 120), (150, 200, 255)))
+            pygame.draw.circle(surf, c, (x, y), rnd.choice((1, 1, 2, 3)))
+        cx, cy = W // 2, int(H * 0.38)
+        for r, c in ((int(H * 0.32), (60, 40, 120)), (int(H * 0.25), (90, 50, 160)), (int(H * 0.18), (130, 70, 200))):
+            pygame.draw.circle(surf, c, (cx, cy), r, 6)
+        t = fb.render("유준스타즈", True, (255, 255, 255))
+        sh = fb.render("유준스타즈", True, (40, 10, 80))
+        surf.blit(sh, (cx - t.get_width() // 2 + 6, cy - t.get_height() // 2 + 6))
+        surf.blit(t, (cx - t.get_width() // 2, cy - t.get_height() // 2))
+        tip = rnd.choice(_BOOT_TIPS)
+        tt = fm.render("TIP  " + tip, True, (255, 220, 120))
+        bw = tt.get_width() + 60
+        pygame.draw.rect(surf, (20, 16, 40), (cx - bw // 2, int(H * 0.72), bw, tt.get_height() + 30), border_radius=18)
+        pygame.draw.rect(surf, (255, 220, 120), (cx - bw // 2, int(H * 0.72), bw, tt.get_height() + 30), 3, border_radius=18)
+        surf.blit(tt, (cx - tt.get_width() // 2, int(H * 0.72) + 15))
+        ld = fs.render("전장 준비 중...", True, (200, 200, 230))
+        surf.blit(ld, (cx - ld.get_width() // 2, int(H * 0.88)))
+        bx, by, bwid = cx - int(W * 0.25), int(H * 0.93), int(W * 0.5)
+        pygame.draw.rect(surf, (40, 40, 70), (bx, by, bwid, 12), border_radius=6)
+        pygame.draw.rect(surf, (255, 200, 90), (bx, by, int(bwid * 0.7), 12), border_radius=6)
+        pygame.display.flip()
+    except Exception:
+        pass
+
 stage("importing pygame")
 try:
     import pygame
@@ -193,7 +251,7 @@ try:
             stage("showing prev report")
             show_report(rep)
 
-    pass
+    _boot_screen()
     stage("import brawl")
     import brawl
     stage("brawl imported")
