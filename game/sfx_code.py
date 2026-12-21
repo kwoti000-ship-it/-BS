@@ -631,6 +631,7 @@ _BS_MAN = {
  "indominus": ("buff", "move"), "saber": ("shield", "move"), "claude": ("heal", "shot"), "eclipse": ("aoe", "blink"), "slasher": ("pull", "invis"), "ragdoller": ("blink", "pull"), "nonbreath": ("aoe", "pull"), "bibimmyeon": ("aoe", "pull"), "rainbowking": ("aoe", "move"),
  "death_creator": ("summon", "aoe"), "alphamale": ("buff", "aoe"), "shield_counter": ("attack", "cc"),
 }
+_BS_MAN["memory_patcher"] = ("cc", "heal")
 _BS_ICON_CACHE = {}
 
 

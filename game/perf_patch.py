@@ -2447,3 +2447,259 @@ rep("""            elif fight and dz > R * 0.8:
 rep("""                    if mine_d < en_d + 170 or ne > reach * 2:
 """, """                    if mine_d < en_d + _bs_kv(self, '_bs_k_gem', 170.0) or ne > reach * 2:
 """)
+
+
+# ================= 69. 신캐 메모리패쳐 (정수 오버플로 · 변수 고정 · 값 덮어쓰기) =================
+# 컨셉: 게임 메모리를 직접 고쳐 쓰는 해커. 평타 = 상대 메모리에 0x40 씩 써넣기 → 0x100 에서 오버플로.
+rep('    "rainbowking",\n]\nBRAWLER_SKILL_NAMES', '    "rainbowking",\n    "memory_patcher",\n]\nBRAWLER_SKILL_NAMES')
+rep('    "rainbowking": {"Q": "무지개 행차", "E": "왕의 포고", "DASH": "런웨이 워킹"},',
+    '    "rainbowking": {"Q": "무지개 행차", "E": "왕의 포고", "DASH": "런웨이 워킹"},\n    "memory_patcher": {"Q": "변수 고정", "E": "값 덮어쓰기", "DASH": "포인터 점프"},')
+rep('    "rainbowking": "명명백백한 동성애의 왕",\n', '    "rainbowking": "명명백백한 동성애의 왕",\n    "memory_patcher": "메모리패쳐",\n')
+rep('    "rainbowking": "fighter",\n    "shield_counter": "special",\n', '    "rainbowking": "fighter",\n    "memory_patcher": "controller",\n    "shield_counter": "special",\n')
+rep('    "rainbowking": "fighter",\n    "shield_counter": "melee",\n', '    "rainbowking": "fighter",\n    "memory_patcher": "fighter",\n    "shield_counter": "melee",\n')
+rep('    "rainbowking": (2400, 120, 0.38, 360, 225),', '    "rainbowking": (2400, 120, 0.38, 360, 225),\n    "memory_patcher": (2250, 130, 0.42, 430, 228),')
+rep('        elif self.archetype == "rainbowking":\n            self.max_hp = 2400\n',
+    '        elif self.archetype == "memory_patcher":\n            self.max_hp = 2250\n            self.speed = 228\n            self.damage = 130\n            self.fire_rate = 0.42\n            self.range = 430\n            self.bullet_speed = 1050\n'
+    '        elif self.archetype == "rainbowking":\n            self.max_hp = 2400\n')
+rep('        if self.archetype == "rainbowking":\n            self.skill_q = Skill(9.0)',
+    '        if self.archetype == "memory_patcher":\n            self.skill_q = Skill(9.0)\n            self.skill_q.mode = "q"\n            self.skill_e = Skill(12.0)\n            self.skill_e.mode = "e"\n            self.skill = self.skill_q\n'
+    '        if self.archetype == "rainbowking":\n            self.skill_q = Skill(9.0)')
+# Q 변수 고정: 포인터 탄 → 맞으면 좌표 고정(속박) + 쿨타임 중인 스킬 +3초 / E 값 덮어쓰기: 최근 2.5초 피해 되돌림 + 강제 오버플로
+rep("        if a == 'rainbowking':\n            if not self.can_use(t):\n",
+    "        if a == 'memory_patcher':\n"
+    "            if not self.can_use(t):\n                return\n"
+    "            d = aim_dir.normalize() if aim_dir.length_squared() > 0 else (getattr(user, '_aim_d', None) or vec2(1, 0))\n"
+    "            if mode == 'e':\n"
+    "                _gain, _tg = user._mp_e_value()\n"
+    "                if (not user.is_human or getattr(user, 'net_ai', False)) and _gain < user.max_hp * 0.12 and _tg is None:\n"
+    "                    return\n"
+    "                self.ready_at = t + self.cooldown\n"
+    "                user._mp_overwrite(_gain, _tg)\n"
+    "                return\n"
+    "            self.ready_at = t + self.cooldown\n"
+    "            user._aim_d = d\n"
+    "            _pb = Bullet(user, user.pos + d * (user.radius + 10), d * 1500, user.damage * 1.4, radius=12, max_dist=600)\n"
+    "            _pb.color_override = (120, 230, 255)\n"
+    "            _pb.mp_ptr = True\n"
+    "            bullets.append(_pb)\n"
+    "            w.damage_texts.append([user.pos.copy() + vec2(0, -44), 'freeze(*ptr);', (150, 235, 255), 0.8])\n"
+    "            return\n"
+    "        if a == 'rainbowking':\n            if not self.can_use(t):\n")
+rep("        elif self.archetype == 'rainbowking':\n            self._rk_tick(dt)\n",
+    "        elif self.archetype == 'memory_patcher':\n            self._mp_tick(dt)\n        elif self.archetype == 'rainbowking':\n            self._rk_tick(dt)\n")
+rep("    def _rk_tick(self, dt):\n", r'''    def _mp_tick(self, dt):
+        w = self.world
+        now = w.time
+        h = getattr(self, 'mp_hist', None)
+        if h is None:
+            h = self.mp_hist = []
+            self.mp_hist_t = -1.0
+        if now - self.mp_hist_t >= 0.1:
+            self.mp_hist_t = now
+            h.append((now, self.hp))
+            while h and now - h[0][0] > 3.0:
+                h.pop(0)
+        for e in w.players:
+            if getattr(e, 'mp_cnt_owner', None) is self and getattr(e, 'mp_cnt', 0) > 0 and now - getattr(e, 'mp_cnt_t', 0.0) > 3.0:
+                e.mp_cnt = 0
+
+    def _mp_hit(self, e, b):
+        # 평타 적중: 상대 메모리에 0x40 써넣기. 0x100 이 되면 정수 오버플로 (3초 동안 다시 안 쌓임). 금고·보스도 오버플로(피해만)
+        if not e.alive:
+            return
+        now = self.world.time
+        if now < getattr(e, 'mp_guard_until', 0.0):
+            return
+        if getattr(e, 'mp_cnt_owner', None) is not self:
+            e.mp_cnt_owner = self
+            e.mp_cnt = 0
+        e.mp_cnt = getattr(e, 'mp_cnt', 0) + 1
+        e.mp_cnt_t = now
+        if e.mp_cnt >= 4:
+            self._mp_overflow(e)
+
+    def _mp_overflow(self, e):
+        w = self.world
+        now = w.time
+        e.mp_cnt = 0
+        e.mp_guard_until = now + 3.0
+        e.take_damage(self.damage * 1.6, self)
+        if e.archetype != 'heist_safe' and not getattr(e, 'is_boss', False):
+            e.mp_glitch_until = now + 0.6
+        w.damage_texts.append([e.pos.copy() + vec2(0, -48), '0xFF+1 = 0x00 오버플로!', (120, 255, 170), 1.0])
+        for k in range(3):
+            w.skill_fx.append([e.pos.copy(), 0.0, 40.0 + k * 30, (90, 255, 160), 0.3 + k * 0.06])
+        if hasattr(w, 'trigger_shake'):
+            w.trigger_shake(5, 0.15)
+
+    def _mp_freeze(self, e):
+        # 변수 고정: 좌표 고정(속박) 1초 (0x80 이상 써둔 상대면 1.6초) + 쿨타임 도는 스킬 +3초
+        if not e.alive or e.archetype == 'heist_safe' or getattr(e, 'is_boss', False):
+            return
+        w = self.world
+        now = w.time
+        lk = 1.6 if getattr(e, 'mp_cnt_owner', None) is self and getattr(e, 'mp_cnt', 0) >= 2 else 1.0
+        e.mp_root_until = max(getattr(e, 'mp_root_until', 0.0), now + lk)
+        _seen = set()
+        _n = 0
+        for s in (getattr(e, 'skill_q', None), getattr(e, 'skill_e', None), getattr(e, 'skill', None)):
+            if s is not None and id(s) not in _seen and hasattr(s, 'ready_at'):
+                _seen.add(id(s))
+                if s.ready_at > now:
+                    s.ready_at += 3.0
+                    _n += 1
+        w.damage_texts.append([e.pos.copy() + vec2(0, -48), ('FREEZE  cd += 3.0' if _n else 'FREEZE (x, y)'), (150, 235, 255), 1.0])
+        w.skill_fx.append([e.pos.copy(), 0.0, 70.0, (120, 220, 255), 0.35])
+
+    def _mp_e_value(self):
+        # E 가치: 최근 2.5초 안 최고 체력까지 되돌릴 양 (최대 체력의 30%까지) + 강제 오버플로 시킬 상대
+        w = self.world
+        now = w.time
+        old = self.hp
+        for tt, hp in getattr(self, 'mp_hist', []):
+            if now - tt <= 2.5 and hp > old:
+                old = hp
+        gain = max(0.0, min(old - self.hp, self.max_hp * 0.3))
+        tg = None
+        bd = 650.0
+        for e in w.players:
+            if e.alive and e.team != self.team and getattr(e, 'mp_cnt_owner', None) is self and getattr(e, 'mp_cnt', 0) > 0 and now >= getattr(e, 'mp_guard_until', 0.0):
+                L = (e.pos - self.pos).length()
+                if L < bd:
+                    bd, tg = L, e
+        return gain, tg
+
+    def _mp_overwrite(self, gain, tg):
+        w = self.world
+        now = w.time
+        if gain > 0:
+            self.hp = min(self.max_hp, self.hp + gain)
+            w.damage_texts.append([self.pos.copy() + vec2(0, -52), 'mov [hp], 0x%X' % int(self.hp), (120, 255, 190), 1.0])
+            w.damage_texts.append([self.pos.copy() + vec2(0, -30), '+%d' % int(gain), (150, 255, 190), 0.8])
+        else:
+            w.damage_texts.append([self.pos.copy() + vec2(0, -52), 'mov [hp], 0x%X' % int(self.hp), (120, 255, 190), 0.8])
+        self.mp_hist = [(now, self.hp)]
+        for k in range(4):
+            w.skill_fx.append([self.pos.copy(), 0.0, 60.0 + k * 45, (90, 255, 160), 0.35 + k * 0.05])
+        if tg is not None:
+            self._mp_overflow(tg)
+
+    def _rk_tick(self, dt):
+''')
+rep("        if _ok and self.next_fire != _nf and self.archetype == 'rainbowking':\n",
+    "        if _ok and self.next_fire != _nf and self.archetype == 'memory_patcher':\n"
+    "            self.mp_shot = getattr(self, 'mp_shot', 0) + 1\n"
+    "            _bl0 = list(self.world.bullets[_nb0:])\n"
+    "            for _b in _bl0:\n"
+    "                _b.mp_pkt = True\n"
+    "                _b.mp_hex = '%02X' % ((self.mp_shot * 73 + 0x3F) & 0xFF)\n"
+    "                _b.color_override = (80, 255, 160)\n"
+    "                _b.radius = 11\n"
+    "                _b.damage *= 0.5\n"
+    "            for _b in _bl0[:1]:\n"
+    "                for _k, _sg in enumerate((-0.13, 0.13)):\n"
+    "                    _c, _s = math.cos(_sg), math.sin(_sg)\n"
+    "                    _v2 = vec2(_b.vel.x * _c - _b.vel.y * _s, _b.vel.x * _s + _b.vel.y * _c)\n"
+    "                    _nbu = Bullet(self, _b.pos.copy(), _v2, _b.damage, radius=11, life=_b.life, max_dist=_b.max_dist)\n"
+    "                    _nbu.color_override = (80, 255, 160)\n"
+    "                    _nbu.mp_pkt = True\n"
+    "                    _nbu.mp_hex = '%02X' % ((self.mp_shot * 73 + 0x3F + (_k + 1) * 0x55) & 0xFF)\n"
+    "                    self.world.bullets.append(_nbu)\n"
+    "        if _ok and self.next_fire != _nf and self.archetype == 'rainbowking':\n")
+rep("                if getattr(self, 'rk_heal', False) and self.owner is not None and self.owner.alive:\n",
+    "                if getattr(self, 'mp_pkt', False) and self.owner is not None and self.owner.alive and hasattr(self.owner, '_mp_hit'):\n"
+    "                    self.owner._mp_hit(p, self)\n"
+    "                if getattr(self, 'mp_ptr', False) and self.owner is not None and self.owner.alive and hasattr(self.owner, '_mp_freeze'):\n"
+    "                    self.owner._mp_freeze(p)\n"
+    "                if getattr(self, 'rk_heal', False) and self.owner is not None and self.owner.alive:\n")
+# 좌표 고정 = 이동 속도 0 / 오버플로 버그 = 0.6초 이동 방향 반전 (사람·AI 똑같이)
+rep('            # Generic slow effect\n            if self.world.time < getattr(self, "slow_until", 0.0):\n',
+    '            if self.world.time < getattr(self, "mp_root_until", 0.0):\n                speed *= 0.0\n'
+    '            # Generic slow effect\n            if self.world.time < getattr(self, "slow_until", 0.0):\n')
+rep("        if getattr(self, 'slide_until', 0.0) > self.world.time or getattr(self, '_bs_skipmove', False):\n            return\n",
+    "        if getattr(self, 'slide_until', 0.0) > self.world.time or getattr(self, '_bs_skipmove', False):\n            return\n"
+    "        if input_vec is not None and self.world.time < getattr(self, 'mp_glitch_until', 0.0):\n"
+    "            input_vec = vec2(-input_vec[0], -input_vec[1])\n")
+# 평타 = 헥스 바이트 패킷 (사각 패킷 안에 두 자리 16진수)
+rep('        if getattr(self, "reaper_core", False):\n            pygame.draw.circle(surf, (245,245,255), (cx, cy), self.radius + 2)\n',
+    '        if getattr(self, "mp_hex", None):\n'
+    '            pygame.draw.rect(surf, (10, 40, 26), (cx - 12, cy - 9, 24, 18), border_radius=3)\n'
+    '            pygame.draw.rect(surf, col, (cx - 12, cy - 9, 24, 18), 2, border_radius=3)\n'
+    '            try:\n'
+    '                _w = self.owner.world\n'
+    '                _hs = _w.get_cached_text(self.mp_hex, col, _w.get_font(13, True))\n'
+    '                surf.blit(_hs, (cx - _hs.get_width() // 2, cy - _hs.get_height() // 2))\n'
+    '            except Exception:\n'
+    '                pass\n'
+    '            return\n'
+    '        if getattr(self, "mp_ptr", False):\n'
+    '            pygame.draw.polygon(surf, col, [(cx, cy - 13), (cx + 13, cy), (cx, cy + 13), (cx - 13, cy)])\n'
+    '            pygame.draw.polygon(surf, (20, 40, 60), [(cx, cy - 7), (cx + 7, cy), (cx, cy + 7), (cx - 7, cy)])\n'
+    '        if getattr(self, "reaper_core", False):\n            pygame.draw.circle(surf, (245,245,255), (cx, cy), self.radius + 2)\n')
+rep('        if self.alive and self.archetype == "rainbowking":\n',
+    '        if self.alive and self.archetype == "memory_patcher":\n'
+    '            x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)\n'
+    '            _now = self.world.time\n'
+    '            _wd = self.world\n'
+    '            pygame.draw.circle(surf, (24, 30, 40), (x, y), r + 5)\n'
+    '            pygame.draw.circle(surf, (46, 54, 70), (x, y), r)\n'
+    '            pygame.draw.arc(surf, (70, 230, 150), (x - r - 5, y - r - 5, 2 * r + 10, 2 * r + 10), 0.4, 2.74, 3)\n'
+    '            pygame.draw.ellipse(surf, (14, 18, 26), (x - int(r * 0.72), y - int(r * 0.5), int(r * 1.44), int(r * 1.05)))\n'
+    '            _vh = max(5, int(r * 0.3))\n'
+    '            pygame.draw.rect(surf, (40, 255, 150), (x - int(r * 0.64), y - int(r * 0.24), int(r * 1.28), _vh), border_radius=3)\n'
+    '            _bits = "0110100111"\n'
+    '            _o = int(_now * 10) % 10\n'
+    '            _bt = _wd.get_cached_text((_bits[_o:] + _bits[:_o])[:5], (8, 70, 34), _wd.get_font(max(9, _vh), True))\n'
+    '            surf.blit(_bt, (x - _bt.get_width() // 2, y - int(r * 0.24) + _vh // 2 - _bt.get_height() // 2))\n'
+    '            pygame.draw.rect(surf, (28, 36, 46), (x - int(r * 0.6), y + int(r * 0.42), int(r * 1.2), int(r * 0.38)), border_radius=3)\n'
+    '            pygame.draw.line(surf, (70, 230, 150), (x - int(r * 0.48), y + int(r * 0.6)), (x + int(r * 0.48), y + int(r * 0.6)), 2)\n'
+    '            _gf = _wd.get_font(13, True)\n'
+    '            for _k, _g in enumerate(("0x", "FF", "7F", "&p")):\n'
+    '                _an = _now * 1.6 + _k * 1.5708\n'
+    '                _gs = _wd.get_cached_text(_g, (90, 255, 170), _gf)\n'
+    '                surf.blit(_gs, (int(x + math.cos(_an) * (r + 18)) - _gs.get_width() // 2, int(y + math.sin(_an) * (r + 14)) - _gs.get_height() // 2))\n'
+    '        if self.alive and self.archetype == "rainbowking":\n')
+
+# 메모리패쳐가 상대에게 남긴 표시: 몸통·체력바 위에 오게 월드 오버레이로 그림
+rep("        self.draw_reze_marks()\n", "        self.draw_reze_marks()\n        self.draw_mp_marks()\n")
+rep("    def draw_reze_marks(self):\n", """    def draw_mp_marks(self):
+        sc = self.screen
+        _now = self.time
+        for _e in self.players:
+            if not _e.alive:
+                continue
+            _ow = getattr(_e, "mp_cnt_owner", None)
+            _c = getattr(_e, "mp_cnt", 0)
+            _rt = _now < getattr(_e, "mp_root_until", 0.0)
+            _gl = _now < getattr(_e, "mp_glitch_until", 0.0)
+            if not (_rt or _gl or (_ow is not None and _c > 0)):
+                continue
+            ex, ey, er = int(_e.pos.x), int(_e.pos.y), int(_e.radius)
+            if _ow is not None and _c > 0 and getattr(_ow, "alive", False):
+                _ct = self.get_cached_text("0x%02X" % min(0xFF, _c * 0x40), (120, 255, 170), self.get_font(16, True))
+                _bw = _ct.get_width() + 12
+                bx, by = ex - _bw // 2, ey - er - 92
+                pygame.draw.rect(sc, (12, 26, 18), (bx, by, _bw, _ct.get_height() + 10), border_radius=5)
+                pygame.draw.rect(sc, (70, 230, 150), (bx, by, _bw, _ct.get_height() + 10), 2, border_radius=5)
+                sc.blit(_ct, (bx + 6, by + 1))
+                _sw = (_bw - 6) // 4
+                for _k in range(4):
+                    pygame.draw.rect(sc, (90, 255, 160) if _k < _c else (40, 70, 55), (bx + 3 + _k * _sw, by + _ct.get_height() + 3, max(2, _sw - 2), 4))
+            if _rt:
+                _q = er + 10
+                for _sx, _sy in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
+                    _cx2, _cy2 = ex + _sx * _q, ey + _sy * _q
+                    pygame.draw.line(sc, (150, 235, 255), (_cx2, _cy2), (_cx2 - _sx * 14, _cy2), 4)
+                    pygame.draw.line(sc, (150, 235, 255), (_cx2, _cy2), (_cx2, _cy2 - _sy * 14), 4)
+                pygame.draw.rect(sc, (150, 235, 255), (ex - 9, ey - 8, 18, 14), border_radius=3)
+                pygame.draw.arc(sc, (150, 235, 255), (ex - 7, ey - 19, 14, 18), 0, 3.1416, 3)
+            if _gl:
+                _j = int(_now * 40) % 3
+                for _k, _cl in enumerate(((255, 60, 90), (60, 255, 140), (80, 140, 255))):
+                    _off = (_k - 1) * 8 + (_j - 1) * 3
+                    pygame.draw.rect(sc, _cl, (ex - er + _off, ey - er // 2 + _k * 10, 2 * er, 4))
+                _gt = self.get_cached_text("SEGFAULT", (255, 90, 120), self.get_font(14, True))
+                sc.blit(_gt, (ex - _gt.get_width() // 2, ey + er + 4))
+
+    def draw_reze_marks(self):
+""")
