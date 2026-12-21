@@ -45,10 +45,23 @@ def cmd_run(a):
     deadline = time.time() + a.minutes * 60
     from multiprocessing import Pool
     n = 0
+    import multiprocessing
+    errf = open(os.path.join(OUT, "%s.err" % tag), "a", encoding="utf-8")
     with Pool(a.workers, initializer=ab._init) as pool:
-        for r in pool.imap_unordered(ab._job, tasks):
+        it = pool.imap_unordered(ab._job, tasks)
+        while True:
+            try:
+                r = it.next(timeout=max(5.0, deadline + 120 - time.time()))
+            except StopIteration:
+                break
+            except multiprocessing.TimeoutError:
+                print("deadline: 남은 작업 중단", flush=True)
+                pool.terminate()
+                break
             if "err" in r:
-                print("ERR", r["err"], flush=True)
+                print("ERR", r["err"], r.get("exp"), r.get("mode"), r.get("seed"), r.get("pool"), flush=True)
+                errf.write(json.dumps({k: r.get(k) for k in ("exp", "mode", "seed", "pool", "kind", "unit", "mirror", "err", "tb")}, ensure_ascii=False) + "\n")
+                errf.flush()
                 continue
             r.pop("pool", None)
             out.write(json.dumps(r, ensure_ascii=False) + "\n")

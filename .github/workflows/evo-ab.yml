@@ -14,7 +14,7 @@ concurrency:
 jobs:
   ab:
     runs-on: ubuntu-latest
-    timeout-minutes: 70
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
@@ -35,10 +35,13 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: ab-${{ matrix.shard }}
-          path: evo/data/ab/cloud/ab-*.jsonl
+          path: |
+            evo/data/ab/cloud/ab-*.jsonl
+            evo/data/ab/cloud/ab-*.err
           if-no-files-found: ignore
   collect:
     needs: ab
+    if: ${{ always() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -60,6 +63,7 @@ jobs:
             git fetch -q origin main && git reset -q --hard origin/main
             mkdir -p evo/data/ab/cloud
             cp dl/*.jsonl evo/data/ab/cloud/ 2>/dev/null || true
+            cp dl/*.err evo/data/ab/cloud/ 2>/dev/null || true
             python evo/ab_batch.py report --json evo/data/ab/cloud/report-${{ github.run_id }}.json || true
             git add evo/data/ab
             git commit -qm "evo: 클라우드 A/B 결과 (run ${{ github.run_id }})" || exit 0
