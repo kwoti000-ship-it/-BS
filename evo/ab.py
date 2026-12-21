@@ -110,6 +110,8 @@ def _job(t):
                 return dict(t, pool=None, bans=None, picks=None, lineups=[[a], [b]], winner=rw, how=how, t=tt, rounds={},
                             new_won=rw == t["new_team"], draw=rw == -1)
             la, lb = B._v69_order(t["pool"][:3], mode), B._v69_order(t["pool"][3:6], mode)
+            if t.get("mirror"):
+                lb = list(la)
         rw, how, tt, rounds = common.run_match(B, mode, la, lb, t["seed"], knobs)
         return dict(t, pool=None, bans=bans, picks=picks, lineups=[la, lb], winner=rw, how=how, t=tt, rounds={str(k): v for k, v in rounds.items()},
                     new_won=rw == t["new_team"], draw=rw == -1)
