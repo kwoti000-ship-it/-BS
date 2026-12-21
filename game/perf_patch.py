@@ -6762,3 +6762,77 @@ rep('        if self.alive and self.archetype == "death_deal":\n', r'''        i
             pygame.draw.line(surf, (30, 30, 35), (x + int(_ad.x * (r + 6) + _pv.x * 7), y + int(_ad.y * (r + 6) + _pv.y * 7)), (x + int(_ad.x * (r + 24) + _pv.x * 7), y + int(_ad.y * (r + 24) + _pv.y * 7)), 5)
         if self.alive and self.archetype == "death_deal":
 ''')
+
+# ================= 101. 밸패 V79 (19명) =================
+rep("            _perf = _ph < 0.2 or _ph > 0.8\n", "            _perf = _ph < 0.14 or _ph > 0.86\n")
+rep("            on = ph < 0.2 or ph > 0.8\n", "            on = ph < 0.14 or ph > 0.86\n")
+rep("Player.__init__ = _v77_init\n", r'''Player.__init__ = _v77_init
+_V79 = {
+    # 이름: (체력배수, 피해배수, 이속배수, Q쿨배수, E쿨배수)
+    'zeropang': (0.9, 1.0, 1.0, 1.0, 1.3),
+    'higuruma': (1.2, 1.4, 1.0, 1.0, 1.0),
+    'rewinder': (1.0, 1.3, 1.0, 1.0, 1.0),
+    'sans': (0.9, 0.88, 1.0, 1.0, 1.0),
+    'reaper': (1.0, 0.88, 1.0, 1.0, 1.25),
+    'aizen': (1.0, 1.25, 1.0, 1.0, 1.0),
+    'death_creator': (1.15, 1.2, 1.0, 1.0, 1.0),
+    'ember': (1.0, 1.25, 1.0, 1.0, 1.0),
+    'gundevil': (1.15, 1.2, 1.0, 1.0, 1.0),
+    'saitama': (1.0, 0.88, 1.0, 1.0, 1.0),
+    'despair': (1.0, 1.25, 1.1, 1.0, 1.0),
+    'toji': (1.0, 1.2, 1.0, 0.7, 1.0),
+    'nebulloid': (1.0, 1.0, 1.0, 1.0, 1.3),
+    'okinawa': (1.15, 1.25, 1.0, 1.0, 1.0),
+    'hitman': (1.2, 1.0, 1.0, 1.0, 1.0),
+    'subaru': (1.0, 1.25, 1.0, 1.0, 1.0),
+    'yoin': (1.15, 1.2, 1.0, 1.0, 1.0),
+    'corrupted_toxic': (1.0, 1.25, 1.0, 1.0, 1.0),
+}
+_v79_init_prev = Player.__init__
+def _v79_init(self, *a, **k):
+    _v79_init_prev(self, *a, **k)
+    try:
+        m = _V79.get(self.archetype)
+        if self.archetype == 'bad_idol':
+            self.max_hp = 2200; self.hp = self.max_hp
+        if m:
+            hp, dm, sp, qc, ec = m
+            self.max_hp = int(self.max_hp * hp); self.hp = self.max_hp
+            self.damage *= dm
+            self.speed *= sp
+            for s, c in ((getattr(self, 'skill_q', None), qc), (getattr(self, 'skill_e', None), ec)):
+                if s is not None and c != 1.0 and getattr(s, 'cooldown', 0) and not getattr(s, '_v79cd', False):
+                    s.cooldown *= c; s._v79cd = True
+    except Exception:
+        pass
+Player.__init__ = _v79_init
+''')
+# 아이젠 Q: 가까운 적 혼란 1.5초 / 폭렬술사 Q: 체력 20% 회복
+rep("Skill._use_internal = _v77_use\n", r'''Skill._use_internal = _v77_use
+_v79_use_prev = Skill._use_internal
+def _v79_use(self, user, *a, **k):
+    rd0 = self.ready_at
+    r = _v79_use_prev(self, user, *a, **k)
+    try:
+        ar = getattr(user, 'archetype', '')
+        if self.ready_at != rd0 and getattr(self, 'mode', 'q') == 'q' and ar in ('aizen', 'rewinder'):
+            w = user.world
+            if ar == 'rewinder':
+                user.hp = min(user.max_hp, user.hp + user.max_hp * 0.2)
+                _nfx(w, 'ring', user.pos.copy(), 0.4, r0=20, r1=120, c=(120, 255, 200))
+            else:
+                tg = None; bd = 420.0
+                for e in w.players:
+                    if e.alive and e.team != user.team and e.archetype != 'heist_safe':
+                        dd = (e.pos - user.pos).length()
+                        if dd < bd:
+                            bd, tg = dd, e
+                if tg is not None:
+                    tg.mp_glitch_until = max(getattr(tg, 'mp_glitch_until', 0.0), w.time + 1.5)
+                    tg.cr_rev_until = w.time + 1.5
+                    _nfx(w, 'bubble', tg.pos.copy(), 1.2, txt='환각...?', follow=tg)
+    except Exception:
+        pass
+    return r
+Skill._use_internal = _v79_use
+''')
