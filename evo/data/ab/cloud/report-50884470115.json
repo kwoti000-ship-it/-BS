@@ -1,0 +1,342 @@
+{
+ "H045": {
+  "explore": {
+   "n": 0,
+   "w": 0,
+   "d": 0,
+   "l": 0,
+   "wr": 0.0,
+   "ci": null
+  },
+  "validate": {
+   "n": 0,
+   "w": 0,
+   "d": 0,
+   "l": 0,
+   "wr": 0.0,
+   "ci": null
+  },
+  "all": {
+   "n": 0,
+   "w": 0,
+   "d": 0,
+   "l": 0,
+   "wr": 0.0,
+   "ci": null
+  },
+  "pass": false,
+  "modes": {
+   "knockout": 0.0,
+   "gemgrab": 0.0,
+   "hotzone": 0.0,
+   "heist": 0.0,
+   "boss": 0.0
+  }
+ },
+ "H09": {
+  "explore": {
+   "n": 0,
+   "w": 0,
+   "d": 0,
+   "l": 0,
+   "wr": 0.0,
+   "ci": null
+  },
+  "validate": {
+   "n": 0,
+   "w": 0,
+   "d": 0,
+   "l": 0,
+   "wr": 0.0,
+   "ci": null
+  },
+  "all": {
+   "n": 0,
+   "w": 0,
+   "d": 0,
+   "l": 0,
+   "wr": 0.0,
+   "ci": null
+  },
+  "pass": false,
+  "modes": {
+   "knockout": 0.0,
+   "gemgrab": 0.0,
+   "hotzone": 0.0,
+   "heist": 0.0,
+   "boss": 0.0
+  }
+ },
+ "wd18": {
+  "explore": {
+   "n": 0,
+   "w": 0,
+   "d": 0,
+   "l": 0,
+   "wr": 0.0,
+   "ci": null
+  },
+  "validate": {
+   "n": 0,
+   "w": 0,
+   "d": 0,
+   "l": 0,
+   "wr": 0.0,
+   "ci": null
+  },
+  "all": {
+   "n": 0,
+   "w": 0,
+   "d": 0,
+   "l": 0,
+   "wr": 0.0,
+   "ci": null
+  },
+  "pass": false,
+  "modes": {
+   "knockout": 0.0,
+   "gemgrab": 0.0,
+   "hotzone": 0.0,
+   "heist": 0.0,
+   "boss": 0.0
+  }
+ },
+ "wd5": {
+  "explore": {
+   "n": 0,
+   "w": 0,
+   "d": 0,
+   "l": 0,
+   "wr": 0.0,
+   "ci": null
+  },
+  "validate": {
+   "n": 0,
+   "w": 0,
+   "d": 0,
+   "l": 0,
+   "wr": 0.0,
+   "ci": null
+  },
+  "all": {
+   "n": 0,
+   "w": 0,
+   "d": 0,
+   "l": 0,
+   "wr": 0.0,
+   "ci": null
+  },
+  "pass": false,
+  "modes": {
+   "knockout": 0.0,
+   "gemgrab": 0.0,
+   "hotzone": 0.0,
+   "heist": 0.0,
+   "boss": 0.0
+  }
+ },
+ "mg8": {
+  "explore": {
+   "n": 0,
+   "w": 0,
+   "d": 0,
+   "l": 0,
+   "wr": 0.0,
+   "ci": null
+  },
+  "validate": {
+   "n": 0,
+   "w": 0,
+   "d": 0,
+   "l": 0,
+   "wr": 0.0,
+   "ci": null
+  },
+  "all": {
+   "n": 0,
+   "w": 0,
+   "d": 0,
+   "l": 0,
+   "wr": 0.0,
+   "ci": null
+  },
+  "pass": false,
+  "modes": {
+   "knockout": 0.0,
+   "gemgrab": 0.0,
+   "hotzone": 0.0,
+   "heist": 0.0,
+   "boss": 0.0
+  }
+ },
+ "mg28": {
+  "explore": {
+   "n": 0,
+   "w": 0,
+   "d": 0,
+   "l": 0,
+   "wr": 0.0,
+   "ci": null
+  },
+  "validate": {
+   "n": 0,
+   "w": 0,
+   "d": 0,
+   "l": 0,
+   "wr": 0.0,
+   "ci": null
+  },
+  "all": {
+   "n": 0,
+   "w": 0,
+   "d": 0,
+   "l": 0,
+   "wr": 0.0,
+   "ci": null
+  },
+  "pass": false,
+  "modes": {
+   "knockout": 0.0,
+   "gemgrab": 0.0,
+   "hotzone": 0.0,
+   "heist": 0.0,
+   "boss": 0.0
+  }
+ },
+ "wl0": {
+  "explore": {
+   "n": 0,
+   "w": 0,
+   "d": 0,
+   "l": 0,
+   "wr": 0.0,
+   "ci": null
+  },
+  "validate": {
+   "n": 0,
+   "w": 0,
+   "d": 0,
+   "l": 0,
+   "wr": 0.0,
+   "ci": null
+  },
+  "all": {
+   "n": 0,
+   "w": 0,
+   "d": 0,
+   "l": 0,
+   "wr": 0.0,
+   "ci": null
+  },
+  "pass": false,
+  "modes": {
+   "knockout": 0.0,
+   "gemgrab": 0.0,
+   "hotzone": 0.0,
+   "heist": 0.0,
+   "boss": 0.0
+  }
+ },
+ "wl05": {
+  "explore": {
+   "n": 0,
+   "w": 0,
+   "d": 0,
+   "l": 0,
+   "wr": 0.0,
+   "ci": null
+  },
+  "validate": {
+   "n": 0,
+   "w": 0,
+   "d": 0,
+   "l": 0,
+   "wr": 0.0,
+   "ci": null
+  },
+  "all": {
+   "n": 0,
+   "w": 0,
+   "d": 0,
+   "l": 0,
+   "wr": 0.0,
+   "ci": null
+  },
+  "pass": false,
+  "modes": {
+   "knockout": 0.0,
+   "gemgrab": 0.0,
+   "hotzone": 0.0,
+   "heist": 0.0,
+   "boss": 0.0
+  }
+ },
+ "cc0": {
+  "explore": {
+   "n": 0,
+   "w": 0,
+   "d": 0,
+   "l": 0,
+   "wr": 0.0,
+   "ci": null
+  },
+  "validate": {
+   "n": 0,
+   "w": 0,
+   "d": 0,
+   "l": 0,
+   "wr": 0.0,
+   "ci": null
+  },
+  "all": {
+   "n": 0,
+   "w": 0,
+   "d": 0,
+   "l": 0,
+   "wr": 0.0,
+   "ci": null
+  },
+  "pass": false,
+  "modes": {
+   "knockout": 0.0,
+   "gemgrab": 0.0,
+   "hotzone": 0.0,
+   "heist": 0.0,
+   "boss": 0.0
+  }
+ },
+ "blk": {
+  "explore": {
+   "n": 0,
+   "w": 0,
+   "d": 0,
+   "l": 0,
+   "wr": 0.0,
+   "ci": null
+  },
+  "validate": {
+   "n": 0,
+   "w": 0,
+   "d": 0,
+   "l": 0,
+   "wr": 0.0,
+   "ci": null
+  },
+  "all": {
+   "n": 0,
+   "w": 0,
+   "d": 0,
+   "l": 0,
+   "wr": 0.0,
+   "ci": null
+  },
+  "pass": false,
+  "modes": {
+   "knockout": 0.0,
+   "gemgrab": 0.0,
+   "hotzone": 0.0,
+   "heist": 0.0,
+   "boss": 0.0
+  }
+ }
+}
