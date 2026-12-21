@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """티어표 자동 생성: 모드별 BT 실력(평균 상대 상대 예상 승률)으로 S+~D 를 매긴다.
-- 전체 티어 = 4개 모드 승률의 평균 (경쟁전은 모드가 무작위라 동등 가중)
+- 전체 티어 = 모드별 승률의 평균 (경쟁전·1대1은 5개 모드 중 무작위라 동등 가중)
 - tier_code.py 의 _TL_NOW / _TL_MODE / _TL_STATS 를 다시 쓰고, 바뀐 브롤러는 _TL_DELTAS 에 이번 버전으로 기록
 사용: python3 evo/tier.py --version 71 [--label "..."] [--dry]"""
 import os, sys, json, re, argparse
@@ -58,7 +58,7 @@ def write(version, label, dry=False):
     _nb = "_TL_NOW = " + _block(now)
     src = re.sub(r"^_TL_NOW = \{\n.*?\n\}", lambda _m: _nb, src, count=1, flags=re.S | re.M)
     mode_src = "_TL_MODE = {\n" + "\n".join('    "%s": %s,' % (m, _block(mode_t[m]).replace("\n", "\n    ")) for m in MODES) + "\n}\n"
-    stat_src = "_TL_STATS = %s  # 전체·녹아웃·젬그랩·핫존·하이스트 평균 상대 예상 승률(%%)\n_TL_GAMES = %s\n" % (
+    stat_src = "_TL_STATS = %s  # 전체 + 모드별(녹아웃·젬그랩·핫존·하이스트·보스사냥) 평균 상대 예상 승률(%%)\n_TL_GAMES = %s\n" % (
         json.dumps(stats, separators=(",", ":")), json.dumps(games, separators=(",", ":")))
     blk = "# evo:begin (evo/tier.py 가 자동 생성)\n" + mode_src + stat_src + "# evo:end\n"
     if "# evo:begin" in src:
