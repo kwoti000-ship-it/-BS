@@ -2693,6 +2693,8 @@ class Bullet:
                     self.owner.shield = min(self.owner.max_hp * 0.3, getattr(self.owner, 'shield', 0.0) + self.owner.max_hp * 0.04)
                 if getattr(self, 'trickster_focus', False) and self.owner.alive:
                     self.owner.hp = min(self.owner.max_hp, self.owner.hp + self.owner.max_hp * 0.05)
+                if _v74_pre_hit(self, p):
+                    continue
                 # 빌런 패시브 '안티 에임': 15% 확률로 투사체 충돌 판정 무시 (회피 또는 궤적 굴절)
                 if getattr(p, "archetype", None) == "villain" and random.random() < 0.15:
                     world_aa = getattr(p, "world", None)
@@ -2725,6 +2727,7 @@ class Bullet:
                     self.owner._rg_launch(p, _rd, 380.0, 0.14)
                 if getattr(self, 'bm_glob', False) and self.owner is not None and self.owner.alive and hasattr(self.owner, '_bm_spice'):
                     self.owner._bm_spice(p, getattr(self, 'bm_n', 1))
+                dmg = _v74_dmg(self, p, dmg)
                 if getattr(self, 'mp_pkt', False) and self.owner is not None and self.owner.alive and hasattr(self.owner, '_mp_hit'):
                     self.owner._mp_hit(p, self)
                 if getattr(self, 'mp_ptr', False) and self.owner is not None and self.owner.alive and hasattr(self.owner, '_mp_freeze'):
@@ -21984,6 +21987,10 @@ class Player:
             pass
         if getattr(self, 'slide_until', 0.0) > self.world.time or getattr(self, '_bs_skipmove', False):
             return
+        try:
+            _v74_tick(self, dt)
+        except Exception:
+            pass
         if input_vec is not None and self.world.time < getattr(self, 'mp_glitch_until', 0.0):
             input_vec = vec2(-input_vec[0], -input_vec[1])
             
@@ -40441,6 +40448,332 @@ def _bs_dodge2(self, mv):
     if best.length_squared() == 0:
         return vec2(0, 0) if danger(want) > 0 else mv
     return best * max(1.0, mv.length())
+
+
+
+_V74S = {   # 체력, 평타, 공속, 이속, Q쿨, E쿨 (None = 그대로)
+    'cheater': (1300, None, None, None, None, None),
+    'tank': (2400, None, None, None, 9.0, 11.0),
+    'reguard': (1600, 140, None, None, None, None),
+    'hitman': (None, None, 0.55, None, None, None),
+    'guardian': (2600, None, None, 190, 9.0, 12.0),
+    'chunram': (1500, 120, None, None, None, None),
+    'despair': (None, None, None, 210, None, None),
+    'makima': (None, None, None, 190, 9.0, None),
+}
+
+
+def _v74_stats(p):
+    s = _V74S.get(p.archetype)
+    if s is None:
+        return
+    hp, dm, fr, sp, qc, ec = s
+    if not getattr(p, '_v74_ok', False) or (hp and p.max_hp != hp):
+        p._v74_ok = True
+        if hp and p.max_hp != hp:
+            r = p.hp / max(1, p.max_hp)
+            p.max_hp = hp
+            p.hp = max(1, hp * r)
+        if dm:
+            p.damage = dm
+        if fr:
+            p.fire_rate = fr
+        if sp:
+            p.speed = sp
+    for sk, c in ((getattr(p, 'skill_q', None), qc), (getattr(p, 'skill_e', None), ec)):
+        if c and sk is not None:
+            sk.cooldown = c
+
+
+def _v74_foes(p):
+    return [e for e in p.world.players if e.alive and e.team != p.team and e.archetype not in ('heist_safe', 'zeropang_summon')]
+
+
+def _v74_tick(p, dt):
+    w = p.world
+    now = w.time
+    _v74_stats(p)
+    a = p.archetype
+    # 절망 '희망 상실': 받는 회복 절반
+    if now < getattr(p, '_v74_hcut', 0.0):
+        lh = getattr(p, '_v74_lhp', p.hp)
+        if p.hp > lh:
+            p.hp = lh + (p.hp - lh) * 0.5
+    p._v74_lhp = p.hp
+    # 불꽃병 '번지는 불': 화상 2.5초 유지되면 바닥에 불길
+    by = getattr(p, '_v74_burn_by', None)
+    if by is not None:
+        if now < getattr(p, 'burn_until', 0.0):
+            if now - getattr(p, '_v74_burn_t', now) >= 2.5:
+                p._v74_burn_t = now
+                w.hazards.append([p.pos.copy(), 110.0, by.damage * 0.35, by.team, 3.5, (255, 120, 40), 0])
+                fl = getattr(by, '_v74_fires', [])
+                fl.append((p.pos.copy(), now + 3.5))
+                by._v74_fires = [f for f in fl if f[1] > now][-6:]
+                w.damage_texts.append([p.pos.copy() + vec2(0, -40), '불이 번진다!', (255, 150, 60), 0.7])
+        else:
+            p._v74_burn_by = None
+    if a == 'ember':
+        for f in getattr(p, '_v74_fires', []):
+            if f[1] > now and (p.pos - f[0]).length() < 120:
+                p.speed_boost_until = max(getattr(p, 'speed_boost_until', 0.0), now + 0.15)
+                break
+    elif a == 'cheater':
+        fo = _v74_foes(p)
+        if fo:
+            for b in w.bullets:
+                if b.alive and b.owner is p and getattr(b, '_v74_home', False) and b.vel.length_squared() > 1:
+                    tg = min(fo, key=lambda e: (e.pos - b.pos).length_squared())
+                    want = tg.pos - b.pos
+                    if want.length_squared() < 1 or want.length() > 520:
+                        continue
+                    sp = b.vel.length()
+                    ang = math.atan2(b.vel.y, b.vel.x)
+                    dd = (math.atan2(want.y, want.x) - ang + math.pi) % (2 * math.pi) - math.pi
+                    mx = 2.4 * dt
+                    ang += max(-mx, min(mx, dd))
+                    b.vel = vec2(math.cos(ang), math.sin(ang)) * sp
+    elif a == 'hitman':
+        for b in w.bullets:
+            if b.owner is p and getattr(b, 'hm_headshot', False) and not getattr(b, '_v74_b', False):
+                b._v74_b = True
+                b.damage *= 1.0 + 0.3 * getattr(p, '_v74_ct', 0)
+                p._v74_hs = b
+        hs = getattr(p, '_v74_hs', None)
+        if hs is not None and not hs.alive:
+            if not getattr(hs, '_v74_hit', False):
+                p._v74_ct = 0
+            p._v74_hs = None
+    elif a == 'guardian':
+        sc = getattr(p, '_v74_sanc', None)
+        if sc is not None and now < sc[1]:
+            if (p.pos - sc[0]).length() < 210:
+                p.hp = min(p.max_hp, p.hp + p.max_hp * 0.05 * dt)
+            for b in w.bullets:
+                if b.alive and b.owner is not None and b.owner.team != p.team and not getattr(b, '_v74_sl', False) and (b.pos - sc[0]).length() < 210:
+                    b._v74_sl = True
+                    b.vel = b.vel * 0.7
+    elif a == 'tank':
+        if now - getattr(p, '_v74_arm_t', 0.0) > 3.0:
+            p._v74_arm = 0
+
+
+def _v74_pre_hit(b, p):
+    # 리기어드 '역학 반사': 척력 방패 중 들어온 탄을 되튕김
+    o = b.owner
+    if p.archetype == 'reguard' and o is not None and o.team != p.team and p.world.time < getattr(p, 'shield_until', 0.0) and not getattr(b, 'explosive', False):
+        b.owner = p
+        b.vel = b.vel * -1
+        b.origin = b.pos.copy()
+        b.hit_targets = set()
+        b.color_override = (0, 255, 255)
+        p._v74_refl = min(12, getattr(p, '_v74_refl', 0) + 1)
+        p.world.damage_texts.append([p.pos.copy() + vec2(0, -40), '반사!', (0, 255, 255), 0.5])
+        return True
+    return False
+
+
+def _v74_dmg(b, p, dmg):
+    o = b.owner
+    if o is None:
+        return dmg
+    now = p.world.time
+    a = o.archetype
+    if a == 'hitman' and getattr(b, 'hm_headshot', False):
+        b._v74_hit = True
+        if p.hp < p.max_hp * 0.25 and p.archetype != 'heist_safe':
+            dmg *= 2.0
+            p.world.damage_texts.append([p.pos.copy() + vec2(0, -52), '처형!', (255, 60, 60), 0.9])
+        o._v74_ct = min(3, getattr(o, '_v74_ct', 0) + 1)
+        q = getattr(o, 'skill_q', None)
+        if q is not None and q.ready_at > now:
+            q.ready_at = now + (q.ready_at - now) * 0.5
+        p.world.damage_texts.append([o.pos.copy() + vec2(0, -46), '연속 계약 x%d' % o._v74_ct, (255, 120, 120), 0.8])
+    elif a == 'ember' and getattr(b, '_v74_ember', False) and p.archetype != 'heist_safe':
+        p.burn_dps_stack = max(getattr(p, 'burn_dps_stack', 0.0), o.damage * 0.22)
+        if now >= getattr(p, 'burn_until', 0.0):
+            p._v74_burn_t = now
+        p.burn_until = max(getattr(p, 'burn_until', 0.0), now + 2.5)
+        p._v74_burn_by = o
+    elif a == 'despair' and getattr(b, '_v74_hope', False):
+        if now >= getattr(p, '_v74_hcut', 0.0):
+            p.world.damage_texts.append([p.pos.copy() + vec2(0, -40), '희망 상실', (140, 60, 200), 0.7])
+        p._v74_hcut = now + 2.0
+    elif a == 'chunram' and getattr(b, '_v74_cr', False) and p.archetype not in ('heist_safe',) and not getattr(p, 'is_boss', False):
+        p._v74_wind = getattr(p, '_v74_wind', 0) + 1
+        if p._v74_wind >= 5:
+            p._v74_wind = 0
+            p.frozen_until = max(getattr(p, 'frozen_until', 0.0), now + 0.6)
+            p.world.skill_fx.append([p.pos.copy(), 0.0, 70.0, (170, 240, 230), 0.4])
+            p.world.damage_texts.append([p.pos.copy() + vec2(0, -46), '회오리!', (170, 240, 230), 0.8])
+    return dmg
+
+
+_Player_take_v74 = Player.take_damage
+
+
+def _v74_take(self, dmg, attacker):
+    w = self.world
+    now = w.time
+    if getattr(self, '_v74_in', False) or dmg <= 0:
+        return _Player_take_v74(self, dmg, attacker)
+    a = self.archetype
+    foe = attacker is not None and getattr(attacker, 'team', None) not in (None, self.team)
+    if a == 'cheater' and foe and dmg >= 40 and now >= getattr(self, '_v74_dg', 0.0):
+        self._v74_dg = now + 6.0
+        w.damage_texts.append([self.pos.copy() + vec2(0, -46), 'MISS (핵 회피)', (120, 255, 120), 0.8])
+        return 0.0
+    if a == 'tank' and foe:
+        st = getattr(self, '_v74_arm', 0)
+        dmg *= 1.0 - 0.03 * st
+        self._v74_arm = min(10, st + 1)
+        self._v74_arm_t = now
+        if now < getattr(attacker, 'tank_taunt_until', 0.0) and getattr(attacker, 'alive', False):
+            attacker._v74_in = True
+            try:
+                _Player_take_v74(attacker, dmg * 0.3, self)
+            finally:
+                attacker._v74_in = False
+    if a == 'makima' and foe:
+        for e in w.players:
+            if e.alive and getattr(e, '_v74_obey_by', None) is self and now < getattr(e, '_v74_obey_until', 0.0):
+                sh = dmg * 0.5
+                dmg -= sh
+                e._v74_in = True
+                try:
+                    _Player_take_v74(e, sh, self)
+                finally:
+                    e._v74_in = False
+                break
+    hp0 = self.hp
+    r = _Player_take_v74(self, dmg, attacker)
+    lost = max(0.0, hp0 - self.hp)
+    if lost > 0 and foe:
+        for d in w.players:
+            if d.alive and d.archetype == 'despair' and d.team != self.team:
+                ab = getattr(d, '_v74_abyss', None)
+                if ab is not None and now < ab[1] and (self.pos - ab[0]).length() < 320 + self.radius:
+                    d.hp = min(d.max_hp, d.hp + lost * 0.2)
+    return r
+
+
+Player.take_damage = _v74_take
+
+_Skill_use_v74 = Skill._use_internal
+
+
+def _v74_use(self, user, t, bullets, aim_dir):
+    a = user.archetype
+    mode = getattr(self, 'mode', 'q')
+    w = user.world
+    now = w.time
+    rdy = self.ready_at
+    if a == 'ember' and mode == 'e':
+        bt = [e for e in _v74_foes(user) if now < getattr(e, 'burn_until', 0.0)]
+        if bt:
+            tg = min(bt, key=lambda e: (e.pos - user.pos).length_squared())
+            if (tg.pos - user.pos).length_squared() > 1:
+                aim_dir = tg.pos - user.pos
+    fo = _v74_foes(user)
+    hp0 = {id(e): e.hp for e in fo}
+    nb0 = len(bullets)
+    r = _Skill_use_v74(self, user, t, bullets, aim_dir)
+    if self.ready_at == rdy:
+        return r       # 실제로 안 쓰임
+    hit = [e for e in fo if e.hp < hp0.get(id(e), e.hp)]
+    if a == 'guardian' and mode == 'q':
+        d = aim_dir.normalize() if aim_dir.length_squared() > 0 else vec2(1, 0)
+        user._v74_sanc = (user.pos - d * 70, now + 5.0)
+        w.skill_fx.append([user.pos - d * 70, 0.0, 210.0, (255, 230, 150), 0.6])
+        w.damage_texts.append([user.pos.copy() + vec2(0, -50), '성역!', (255, 230, 150), 0.9])
+    elif a == 'guardian' and mode == 'e':
+        sc = getattr(user, '_v74_sanc', None)
+        if sc is not None and now < sc[1] and (user.pos - sc[0]).length() < 210:
+            for b in bullets[nb0:]:
+                if getattr(b, 'max_dist', None):
+                    b.max_dist *= 2.0
+    elif a == 'reguard' and mode == 'e':
+        n = getattr(user, '_v74_refl', 0)
+        if n:
+            user._v74_refl = 0
+            for e in fo:
+                if (e.pos - user.pos).length() < 300 + e.radius:
+                    e.take_damage(user.damage * 0.6 * n, user)
+            w.skill_fx.append([user.pos.copy(), 0.0, 300.0, (0, 255, 255), 0.5])
+            w.damage_texts.append([user.pos.copy() + vec2(0, -50), '반사 %d발 폭발!' % n, (0, 255, 255), 0.9])
+    elif a == 'chunram' and mode == 'e':
+        w.hazards.append([user.pos.copy(), 180.0, user.damage * 0.6, user.team, 3.0, (170, 240, 230), 4])
+    elif a == 'despair':
+        if mode == 'e':
+            user._v74_abyss = (user.pos.copy(), now + 5.0)
+        else:
+            for b in bullets[nb0:]:
+                b._v74_hope = True
+            for e in hit:
+                e._v74_hcut = now + 2.0
+                w.damage_texts.append([e.pos.copy() + vec2(0, -40), '희망 상실', (140, 60, 200), 0.7])
+    elif a == 'makima':
+        if mode == 'q':
+            for e in hit:
+                e._v74_obey_by = user
+                e._v74_obey_until = now + 3.0
+                w.damage_texts.append([e.pos.copy() + vec2(0, -54), '복종', (255, 60, 60), 0.9])
+        else:
+            for e in hit:
+                if getattr(e, '_v74_obey_by', None) is user and now < getattr(e, '_v74_obey_until', 0.0):
+                    e._v74_in = True
+                    try:
+                        _Player_take_v74(e, hp0[id(e)] - e.hp, user)
+                    finally:
+                        e._v74_in = False
+                    if getattr(user, 'skill_q', None) is not None:
+                        user.skill_q.ready_at = now
+                    w.damage_texts.append([e.pos.copy() + vec2(0, -54), '빵!! x2', (255, 60, 60), 0.9])
+    return r
+
+
+Skill._use_internal = _v74_use
+
+_Player_fire_v74 = Player.fire
+
+
+def _v74_fire(self, t, aim_dir):
+    nf = self.next_fire
+    w = self.world
+    n0 = len(w.bullets)
+    _Player_fire_v74(self, t, aim_dir)
+    if self.next_fire == nf:
+        return
+    a = self.archetype
+    nb = w.bullets[n0:]
+    if a == 'cheater':
+        for b in nb:
+            b._v74_home = True
+    elif a == 'chunram':
+        for b in nb:
+            b._v74_cr = True
+    elif a == 'ember' and nb:
+        # 불꽃 난사: 원래 탄 대신 폭죽처럼 터지는 불씨 5발
+        b0 = nb[0]
+        for b in nb:
+            b.alive = False
+        k = getattr(self, '_v74_es', 0) + 1
+        self._v74_es = k
+        sp0 = b0.vel.length()
+        cols = ((255, 90, 40), (255, 170, 50), (255, 230, 90), (255, 120, 200), (255, 200, 120))
+        for i in range(5):
+            sg = (i - 2) * 0.11 + ((k * 7 + i * 3) % 5 - 2) * 0.025
+            c, s = math.cos(sg), math.sin(sg)
+            v = vec2(b0.vel.x * c - b0.vel.y * s, b0.vel.x * s + b0.vel.y * c) * (0.85 + ((k + i) % 4) * 0.08)
+            e = Bullet(self, b0.pos.copy(), v, self.damage * 0.3, radius=7, explosive=True, max_dist=self.range * (0.8 + ((k + i * 2) % 3) * 0.1))
+            e.explosion_radius = 45.0
+            e.explosion_damage = self.damage * 0.1
+            e.color_override = cols[(k + i) % 5]
+            e._v74_ember = True
+            w.bullets.append(e)
+
+
+Player.fire = _v74_fire
 
 
 def _bs_pro_target(self, target, enemies):
