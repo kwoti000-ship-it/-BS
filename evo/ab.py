@@ -12,6 +12,7 @@ _W = {}
 
 def _init():
     import common
+    common.limit_memory()
     time.sleep(random.random() * 3)      # 일꾼들이 통계 DB를 동시에 열지 않게
     _W["B"] = common.load_game()
 
@@ -103,9 +104,15 @@ def _job(t):
         pass
     try:
         import common
+        common.watch_task()
         with common.exact_mirror(_W["B"], t.get("mirror") == "exact"):
             return _job_body(t)
     finally:
+        try:
+            import common
+            common.unwatch_task()
+        except Exception:
+            pass
         try:
             signal.alarm(0)
         except Exception:

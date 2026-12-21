@@ -73,6 +73,7 @@ _W = {}
 
 def _init(fp, ai):
     import common
+    common.limit_memory()
     time.sleep(random.random() * 3)      # 일꾼들이 통계 DB를 동시에 열지 않게
     _W["B"] = common.load_game()
     _W["fp"], _W["ai"] = fp, ai

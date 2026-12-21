@@ -42,6 +42,34 @@ def save_cfg(d):
 _B = [None]
 
 
+def limit_memory(gb=None):
+    """일꾼 하나가 쓸 수 있는 메모리 상한 (거대한 할당이 스왑으로 멈추는 대신 바로 MemoryError 로 실패하게)"""
+    try:
+        import resource
+        gb = float(gb or os.environ.get("EVO_MEM_GB", "3.5"))
+        lim = int(gb * 1024 ** 3)
+        resource.setrlimit(resource.RLIMIT_AS, (lim, lim))
+    except Exception:
+        pass
+
+
+def watch_task(seconds=None):
+    """판이 오래 걸리면 (C 코드 안에서 멈춰도) 모든 스레드의 파이썬 스택을 로그로 남김"""
+    try:
+        import faulthandler
+        faulthandler.dump_traceback_later(int(seconds or os.environ.get("EVO_DUMP_S", "420")), repeat=False, file=sys.stderr, exit=False)
+    except Exception:
+        pass
+
+
+def unwatch_task():
+    try:
+        import faulthandler
+        faulthandler.cancel_dump_traceback_later()
+    except Exception:
+        pass
+
+
 def load_game():
     os.environ.setdefault("SDL_NO_SIGNAL_HANDLERS", "1")      # SDL 이 SIGTERM 을 삼키면 일꾼을 못 멈춤
     if _B[0] is not None:

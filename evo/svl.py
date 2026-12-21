@@ -46,6 +46,7 @@ def _install(B):
 
 def _init():
     import common
+    common.limit_memory()
     time.sleep(random.random() * 2)
     B = common.load_game()
     _install(B)
@@ -183,6 +184,8 @@ def _job(t):
     except Exception:
         pass
     try:
+        import common
+        common.watch_task()
         return {"recs": play_round(B, t["mode"], t["a"], t["b"], t["seed"]), "task": t}
     except BaseException as e:
         import traceback
@@ -190,6 +193,8 @@ def _job(t):
     finally:
         try:
             signal.alarm(0)
+            import common
+            common.unwatch_task()
         except Exception:
             pass
 
