@@ -1,23 +1,181 @@
 {
- "batch": "ai3-r6",
+ "batch": "ai3-r7",
  "experiments": [
   {
-   "cand": "tbl_v81sim",
+   "cand": "v81_v80_exact_round",
    "phase": "explore",
-   "kind": "draft",
-   "new": "v71@evo/data/ai_tables_v81sim.json",
-   "base": "v71@evo/data/ai_tables_v81game.json",
-   "seeds": 40,
-   "seed0": 610000
+   "seeds": 60,
+   "seed0": 710000,
+   "kind": "combat",
+   "knob": {},
+   "base_knob": {
+    "_ai3_mv": 0,
+    "_ai3_aim": 0,
+    "_ai3_sp": 0,
+    "_ai3_obj": 0,
+    "_ai3_sk": 0,
+    "_ai3_spam": 0,
+    "_ai3_hst": 0,
+    "_ai3_bl": 0,
+    "_ai3_hsh": 0,
+    "_ai3_orb": 0
+   },
+   "unit": "round",
+   "mirror": "exact"
   },
   {
-   "cand": "tbl_v81sim",
+   "cand": "v81_v80_exact_round",
    "phase": "validate",
+   "seeds": 60,
+   "seed0": 810000,
+   "kind": "combat",
+   "knob": {},
+   "base_knob": {
+    "_ai3_mv": 0,
+    "_ai3_aim": 0,
+    "_ai3_sp": 0,
+    "_ai3_obj": 0,
+    "_ai3_sk": 0,
+    "_ai3_spam": 0,
+    "_ai3_hst": 0,
+    "_ai3_bl": 0,
+    "_ai3_hsh": 0,
+    "_ai3_orb": 0
+   },
+   "unit": "round",
+   "mirror": "exact"
+  },
+  {
+   "cand": "v81_v80_exact_match",
+   "phase": "explore",
+   "seeds": 20,
+   "seed0": 720000,
+   "kind": "combat",
+   "knob": {},
+   "base_knob": {
+    "_ai3_mv": 0,
+    "_ai3_aim": 0,
+    "_ai3_sp": 0,
+    "_ai3_obj": 0,
+    "_ai3_sk": 0,
+    "_ai3_spam": 0,
+    "_ai3_hst": 0,
+    "_ai3_bl": 0,
+    "_ai3_hsh": 0,
+    "_ai3_orb": 0
+   },
+   "unit": "match",
+   "mirror": "exact"
+  },
+  {
+   "cand": "v81_v80_exact_match",
+   "phase": "validate",
+   "seeds": 20,
+   "seed0": 820000,
+   "kind": "combat",
+   "knob": {},
+   "base_knob": {
+    "_ai3_mv": 0,
+    "_ai3_aim": 0,
+    "_ai3_sp": 0,
+    "_ai3_obj": 0,
+    "_ai3_sk": 0,
+    "_ai3_spam": 0,
+    "_ai3_hst": 0,
+    "_ai3_bl": 0,
+    "_ai3_hsh": 0,
+    "_ai3_orb": 0
+   },
+   "unit": "match",
+   "mirror": "exact"
+  },
+  {
+   "cand": "full_newtbl_v81ai_vs_v80",
+   "phase": "explore",
+   "seeds": 30,
+   "seed0": 730000,
    "kind": "draft",
    "new": "v71@evo/data/ai_tables_v81sim.json",
    "base": "v71@evo/data/ai_tables_v81game.json",
-   "seeds": 40,
-   "seed0": 710000
+   "knob": {},
+   "base_knob": {
+    "_ai3_mv": 0,
+    "_ai3_aim": 0,
+    "_ai3_sp": 0,
+    "_ai3_obj": 0,
+    "_ai3_sk": 0,
+    "_ai3_spam": 0,
+    "_ai3_hst": 0,
+    "_ai3_bl": 0,
+    "_ai3_hsh": 0,
+    "_ai3_orb": 0
+   }
+  },
+  {
+   "cand": "full_newtbl_v81ai_vs_v80",
+   "phase": "validate",
+   "seeds": 30,
+   "seed0": 830000,
+   "kind": "draft",
+   "new": "v71@evo/data/ai_tables_v81sim.json",
+   "base": "v71@evo/data/ai_tables_v81game.json",
+   "knob": {},
+   "base_knob": {
+    "_ai3_mv": 0,
+    "_ai3_aim": 0,
+    "_ai3_sp": 0,
+    "_ai3_obj": 0,
+    "_ai3_sk": 0,
+    "_ai3_spam": 0,
+    "_ai3_hst": 0,
+    "_ai3_bl": 0,
+    "_ai3_hsh": 0,
+    "_ai3_orb": 0
+   }
+  },
+  {
+   "cand": "full_oldtbl_v81ai_vs_v80",
+   "phase": "explore",
+   "seeds": 30,
+   "seed0": 740000,
+   "kind": "draft",
+   "new": "v71@evo/data/ai_tables_v81game.json",
+   "base": "v71@evo/data/ai_tables_v81game.json",
+   "knob": {},
+   "base_knob": {
+    "_ai3_mv": 0,
+    "_ai3_aim": 0,
+    "_ai3_sp": 0,
+    "_ai3_obj": 0,
+    "_ai3_sk": 0,
+    "_ai3_spam": 0,
+    "_ai3_hst": 0,
+    "_ai3_bl": 0,
+    "_ai3_hsh": 0,
+    "_ai3_orb": 0
+   }
+  },
+  {
+   "cand": "full_oldtbl_v81ai_vs_v80",
+   "phase": "validate",
+   "seeds": 30,
+   "seed0": 840000,
+   "kind": "draft",
+   "new": "v71@evo/data/ai_tables_v81game.json",
+   "base": "v71@evo/data/ai_tables_v81game.json",
+   "knob": {},
+   "base_knob": {
+    "_ai3_mv": 0,
+    "_ai3_aim": 0,
+    "_ai3_sp": 0,
+    "_ai3_obj": 0,
+    "_ai3_sk": 0,
+    "_ai3_spam": 0,
+    "_ai3_hst": 0,
+    "_ai3_bl": 0,
+    "_ai3_hsh": 0,
+    "_ai3_orb": 0
+   }
   }
  ]
 }

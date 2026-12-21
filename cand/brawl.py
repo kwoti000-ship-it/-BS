@@ -23077,7 +23077,12 @@ class Player:
                 # 무한 루프 방지를 위해 attacker가 self가 아닐 때만 발동
                 if attacker != link:
                     shared_dmg = dmg * 0.4 # 40% 데미지 공유
-                    link.take_damage(shared_dmg, attacker)
+                    if not _BS_REFLECTING[0]:
+                        _BS_REFLECTING[0] = True
+                        try:
+                            link.take_damage(shared_dmg, attacker)
+                        finally:
+                            _BS_REFLECTING[0] = False
                     if hasattr(self.world, "skill_fx"):
                         # 시각 효과: 절망에서 링크 대상으로 어둠의 선
                         self.world.skill_fx.append([self.pos.copy(), 0.0, 30.0, (80, 0, 120), 0.2])
@@ -53247,6 +53252,7 @@ def _ai3_want_dist(self, foe):
         return base
     except Exception:
         return base
+
 
 
 if __name__ == "__main__":
