@@ -5,11 +5,11 @@ import os, sys, json, math, random, hashlib, re, time
 ROOT = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(ROOT)
 DATA = os.path.join(ROOT, "data")
-MODES = ["knockout", "gemgrab", "hotzone", "heist"]
-MODE_KO = {"knockout": "녹아웃", "gemgrab": "젬그랩", "hotzone": "핫존", "heist": "하이스트"}
+MODES = ["knockout", "gemgrab", "hotzone", "heist", "boss"]   # boss = 보스 사냥 (핫존 맵 + 중립 보스, 막타 +34점)
+MODE_KO = {"knockout": "녹아웃", "gemgrab": "젬그랩", "hotzone": "핫존", "heist": "하이스트", "boss": "보스사냥"}
 EXCLUDE = ("heist_safe", "sandbag", "random")
-ROUND_CAP = {"knockout": 60, "gemgrab": 90, "hotzone": 90, "heist": 90}      # 1대1 한 라운드 제한(초)
-MATCH_CAP = {"knockout": 240, "gemgrab": 480, "hotzone": 480, "heist": 480}  # 경쟁전 한 경기 제한(초)
+ROUND_CAP = {"knockout": 60, "gemgrab": 90, "hotzone": 90, "heist": 90, "boss": 120}      # 1대1 한 라운드 제한(초)
+MATCH_CAP = {"knockout": 240, "gemgrab": 480, "hotzone": 480, "heist": 480, "boss": 480}  # 경쟁전 한 경기 제한(초)
 
 
 def game_dir():
@@ -24,10 +24,14 @@ def game_dir():
 
 def cfg():
     p = os.path.join(DATA, "config.json")
-    d = {"ai_tag": "v70", "target_per_mode": 40, "prior_games": 2.0, "pair_k": 3.0}
+    d = {"ai_tag": "v70", "ai_tag_mode": {}, "target_per_mode": 40, "prior_games": 2.0, "pair_k": 3.0}
     if os.path.exists(p):
         d.update(json.load(open(p, encoding="utf-8")))
     return d
+
+
+def ai_tag_for(c, mode):
+    return (c.get("ai_tag_mode") or {}).get(mode, c["ai_tag"])
 
 
 def save_cfg(d):
@@ -62,6 +66,9 @@ def brawlers(B):
 
 
 def new_world(B, mode, la, lb, loadouts=None):
+    if mode == "boss":                      # 게임과 똑같이: 핫존으로 만들되 보스 사냥 플래그
+        B._BOSS_NEXT = True
+        mode = "hotzone"
     if loadouts is None:
         loadouts = {0: [B.random_loadout_for_brawler(x) for x in la], 1: [B.random_loadout_for_brawler(x) for x in lb]}
     w = B.World(B._EVO_SCREEN, B._EVO_FONT, mode=mode, two_players=True, practice_pair=None,
@@ -89,7 +96,7 @@ def _prep(w, knobs):
 def score(w, t, mode):
     if mode == "gemgrab":
         return sum(getattr(p, "gems_count", 0) for p in w.players if p.team == t and p.archetype != "heist_safe")
-    if mode == "hotzone":
+    if mode in ("hotzone", "boss"):
         return w.hotzone_progress.get(t, 0.0)
     if mode == "heist":
         s = [p for p in w.players if p.team == t and p.archetype == "heist_safe"]

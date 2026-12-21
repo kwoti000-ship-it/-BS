@@ -46,6 +46,18 @@ def _policy(B, name):
                 B._V71_W.clear()
                 B._V71_W.update(old)
         return g
+    if name.startswith("hzboss:"):      # 보스 사냥을 핫존으로 보는 예전 동작
+        inner = _policy(B, name[7:])
+
+        def h(ban, un, pool, my, en, mode):
+            old = B._BS_CUR_MODE[0]
+            if old == "boss":
+                B._BS_CUR_MODE[0] = "hotzone"
+            try:
+                return inner(ban, un, pool, my, en, mode)
+            finally:
+                B._BS_CUR_MODE[0] = old
+        return h
     if name == "v69":
         return lambda ban, un, pool, my, en, mode: B._bs_ai_pick(ban, un, pool, my, en, pool[0])
     fn = getattr(B, "_%s_pick" % name)
@@ -83,9 +95,15 @@ def _job(t):
                     lb = B._v72_order(picks[1], la, mode)
             knobs = None
         else:
-            la, lb = B._v69_order(t["pool"][:3], mode), B._v69_order(t["pool"][3:6], mode)
             bans, picks = None, None
             knobs = {t["new_team"]: t["knobs"]}
+            if t.get("unit") == "round":
+                a = t["pool"][0]
+                b = a if t.get("mirror") else t["pool"][1]
+                rw, how, tt = common.run_round(B, mode, a, b, t["seed"], knobs)
+                return dict(t, pool=None, bans=None, picks=None, lineups=[[a], [b]], winner=rw, how=how, t=tt, rounds={},
+                            new_won=rw == t["new_team"], draw=rw == -1)
+            la, lb = B._v69_order(t["pool"][:3], mode), B._v69_order(t["pool"][3:6], mode)
         rw, how, tt, rounds = common.run_match(B, mode, la, lb, t["seed"], knobs)
         return dict(t, pool=None, bans=bans, picks=picks, lineups=[la, lb], winner=rw, how=how, t=tt, rounds={str(k): v for k, v in rounds.items()},
                     new_won=rw == t["new_team"], draw=rw == -1)
@@ -112,6 +130,8 @@ def main():
     ap.add_argument("--workers", type=int, default=os.cpu_count() or 2)
     ap.add_argument("--tag", default=None)
     ap.add_argument("--new-order", default=None, help="v72 = 새 쪽만 상대 라인업 보고 출전 순서 최적화")
+    ap.add_argument("--unit", default="match", choices=["match", "round"], help="전투 A/B 단위: 경기 끝까지 / 한 라운드")
+    ap.add_argument("--mirror", action="store_true", help="전투 A/B 를 같은 캐릭터끼리")
     a = ap.parse_args()
     import common
     B0 = common.load_game()
@@ -128,7 +148,8 @@ def main():
             for nt in (0, 1):
                 for first in ((0, 1) if a.kind == "draft" else (0,)):
                     tasks.append({"kind": a.kind, "mode": m, "seed": a.seed0 * 1000 + s, "new_team": nt, "first": first,
-                                  "new_first": nt == first, "new": a.new, "base": a.base, "knobs": knobs, "pool": pool, "new_order": a.new_order})
+                                  "new_first": nt == first, "new": a.new, "base": a.base, "knobs": knobs, "pool": pool, "new_order": a.new_order,
+                                  "unit": a.unit, "mirror": a.mirror})
     tag = a.tag or "%s_%s_vs_%s_%d" % (a.kind, a.new if a.kind == "draft" else "+".join(a.knob), a.base, a.seed0)
     os.makedirs(os.path.join(DATA, "ab"), exist_ok=True)
     path = os.path.join(DATA, "ab", tag.replace("/", "_") + ".jsonl")

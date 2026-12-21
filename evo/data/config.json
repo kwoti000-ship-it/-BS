@@ -1,5 +1,8 @@
 {
  "ai_tag": "v70",
+ "ai_tag_mode": {
+  "boss": "v73"
+ },
  "target_per_mode": 40,
  "prior_games": 2.0,
  "pair_k": 3.0,

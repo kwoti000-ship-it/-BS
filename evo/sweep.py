@@ -13,12 +13,13 @@ DUELS = os.path.join(DATA, "duels")
 
 
 def load_valid(fp=None, ai=None):
+    from common import ai_tag_for
     fp = fp or fingerprint.compute()
-    ai = ai or cfg()["ai_tag"]
+    c = cfg()
     out, seen = [], set()
     for f in sorted(glob.glob(os.path.join(DUELS, "*.jsonl"))):
         for r in read_jsonl(f):
-            if r.get("ai") != ai or fp.get(r.get("a")) != r.get("fa") or fp.get(r.get("b")) != r.get("fb"):
+            if r.get("ai") != ai_tag_for(c, r.get("m")) or fp.get(r.get("a")) != r.get("fa") or fp.get(r.get("b")) != r.get("fb"):
                 continue
             if r.get("k") in seen:
                 continue
@@ -68,6 +69,7 @@ def _init(fp, ai):
     time.sleep(random.random() * 3)      # 일꾼들이 통계 DB를 동시에 열지 않게
     _W["B"] = common.load_game()
     _W["fp"], _W["ai"] = fp, ai
+    _W["cfg"] = common.cfg()
 
 
 def _run(t):
@@ -76,7 +78,7 @@ def _run(t):
         info = {}
         rw, how, tt = common.run_round(_W["B"], t["m"], t["a"], t["b"], t["seed"], info=info)
         return {"k": "%s|%s|%s|%d" % (t["m"], t["a"], t["b"], t["seed"]), "m": t["m"], "a": t["a"], "b": t["b"], "w": rw,
-                "how": how, "t": tt, "fa": _W["fp"][t["a"]], "fb": _W["fp"][t["b"]], "ai": _W["ai"], "la": info.get("la"), "lb": info.get("lb")}
+                "how": how, "t": tt, "fa": _W["fp"][t["a"]], "fb": _W["fp"][t["b"]], "ai": common.ai_tag_for(_W["cfg"], t["m"]), "la": info.get("la"), "lb": info.get("lb")}
     except Exception as e:
         return {"err": repr(e)[:200], "task": t}
 
