@@ -14390,6 +14390,17 @@ class Player:
                 _nb.explosion_damage = self.damage * 0.3
                 _nb.mg_trail = True
                 self.world.bullets.append(_nb)
+        if _ok and self.next_fire != _nf:
+            _ofr = getattr(self, '_orb_fr', 1.0)
+            if _ofr != 1.0:
+                _tn = self.world.time
+                if self.next_fire > _tn:
+                    self.next_fire = _tn + (self.next_fire - _tn) / _ofr
+            _org = getattr(self, '_orb_rg', 1.0)
+            if _org != 1.0:
+                for _ob in self.world.bullets[_nb0:]:
+                    if getattr(_ob, 'max_dist', None):
+                        _ob.max_dist *= _org
         if _ok and self.next_fire != _nf and self.archetype == 'dragunov':
             _w = self.world
             _st = getattr(self, 'dg_still', 0.0)
@@ -26314,6 +26325,7 @@ class Player:
                 speed *= 0.88
             if self.world.time < getattr(self, "mp_root_until", 0.0):
                 speed *= 0.0
+            speed *= getattr(self, "_orb_sp", 1.0)
             # Generic slow effect
             if self.world.time < getattr(self, "slow_until", 0.0):
                 speed *= (1.0 - getattr(self, "slow_amount", 0.0))
@@ -35794,19 +35806,28 @@ class World:
             for p in self.players:
                 if p.alive and (p.pos - pos).length() <= p.radius + 12:
                     if kind == "speed":
-                        p.speed_boost_until = max(getattr(p, "speed_boost_until", 0.0), self.time + 5.0)
-                        self.damage_texts.append([p.pos.copy(), "이동속도 대폭↑", (90,220,255), 1.5])
+                        p._orb_sp = getattr(p, '_orb_sp', 1.0) * 1.06
+                        p._orb_n = dict(getattr(p, '_orb_n', {}))
+                        p._orb_n['speed'] = p._orb_n.get('speed', 0) + 1
+                        self.damage_texts.append([p.pos.copy(), '이동속도 영구 ↑ x%d' % p._orb_n['speed'], (90, 220, 255), 1.8])
+                        _nfx(self, 'ring', p.pos.copy(), 0.45, r0=20, r1=110, c=(90, 220, 255))
                     elif kind == "firespeed":
-                        p.attack_boost_until = max(getattr(p, "attack_boost_until", 0.0), self.time + 5.0)
-                        self.damage_texts.append([p.pos.copy(), "공격속도 대폭↑", (255,240,120), 1.5])
+                        p._orb_fr = getattr(p, '_orb_fr', 1.0) * 1.08
+                        p._orb_n = dict(getattr(p, '_orb_n', {}))
+                        p._orb_n['firespeed'] = p._orb_n.get('firespeed', 0) + 1
+                        self.damage_texts.append([p.pos.copy(), '공격속도 영구 ↑ x%d' % p._orb_n['firespeed'], (255, 240, 120), 1.8])
+                        _nfx(self, 'ring', p.pos.copy(), 0.45, r0=20, r1=110, c=(255, 240, 120))
                     elif kind == "heal":
                         before = p.hp
                         p.hp = clamp(p.hp + p.max_hp * 0.40, 0, p.max_hp)
                         gained = int(p.hp - before)
                         if gained > 0: self.damage_texts.append([p.pos.copy(), f"+{gained}", (120,255,150), 1.5])
                     elif kind == "damage":
-                        p.damage_boost_until = max(getattr(p, "damage_boost_until", 0.0), self.time + 5.0)
-                        self.damage_texts.append([p.pos.copy(), "공격력 대폭↑", (255,150,120), 1.5])
+                        p._orb_dm = getattr(p, '_orb_dm', 1.0) * 1.08
+                        p._orb_n = dict(getattr(p, '_orb_n', {}))
+                        p._orb_n['damage'] = p._orb_n.get('damage', 0) + 1
+                        self.damage_texts.append([p.pos.copy(), '공격력 영구 ↑ x%d' % p._orb_n['damage'], (255, 150, 120), 1.8])
+                        _nfx(self, 'ring', p.pos.copy(), 0.45, r0=20, r1=110, c=(255, 150, 120))
                     elif kind == "hyper":
                         p.hyper_charge = p.hyper_charge_max
                         p.hyper_charge_active = True
@@ -35829,11 +35850,11 @@ class World:
                         p.crit_until = max(getattr(p, "crit_until", 0.0), self.time + 8.0)
                         self.damage_texts.append([p.pos.copy(), "크리티컬!", (255,80,200), 1.5])
                     elif kind == "range":
-                        if getattr(p, "_original_range", None) is None:
-                            p._original_range = p.range
-                        p.range = int(p._original_range * 1.5)
-                        p.range_until = max(getattr(p, "range_until", 0.0), self.time + 12.0)
-                        self.damage_texts.append([p.pos.copy(), "사거리 대폭↑", (120,180,255), 1.5])
+                        p._orb_rg = getattr(p, '_orb_rg', 1.0) * 1.07
+                        p._orb_n = dict(getattr(p, '_orb_n', {}))
+                        p._orb_n['range'] = p._orb_n.get('range', 0) + 1
+                        self.damage_texts.append([p.pos.copy(), '사거리 영구 ↑ x%d' % p._orb_n['range'], (120, 180, 255), 1.8])
+                        _nfx(self, 'ring', p.pos.copy(), 0.45, r0=20, r1=110, c=(120, 180, 255))
                     elif kind == "regen":
                         p.regen_until = max(getattr(p, "regen_until", 0.0), self.time + 8.0)
                         self.damage_texts.append([p.pos.copy(), "재생 활성화!", (160,255,120), 1.5])
@@ -41471,6 +41492,9 @@ _DR_MODE_KO = {
     "bounty": "바운티", "brawlball": "브롤 볼", "duel": "듀얼", "competitive": "경쟁전",
 }
 
+for _k, _v in list(_DR_ROLE_OVERRIDE.items()):
+    if _v not in _DR_ROLE_KO:
+        _DR_ROLE_OVERRIDE[_k] = {'controller': 'zone', 'mage': 'zone', 'demolition': 'zone', 'special': 'fighter'}.get(_v, 'fighter')
 _DR_ROLE_NOTE = {
     "tank": "체력이 두둑해서 몸빵과 진입 방어를 담당해. 암살 상대로도 흔들리지 않아!",
     "assassin": "물몸 뒤치기 전문가. 원거리 딜러와 서포터를 노리면 풀려~",
@@ -42998,6 +43022,15 @@ def _v78_take(self, dmg, attacker):
         pass
     return _v78_prev_take(self, dmg, attacker)
 Player.take_damage = _v78_take
+_orb_prev_take = Player.take_damage
+def _orb_take(self, dmg, attacker):
+    try:
+        if attacker is not None and attacker is not self:
+            dmg *= getattr(attacker, '_orb_dm', 1.0)
+    except Exception:
+        pass
+    return _orb_prev_take(self, dmg, attacker)
+Player.take_damage = _orb_take
 
 _Skill_use_v74 = Skill._use_internal
 

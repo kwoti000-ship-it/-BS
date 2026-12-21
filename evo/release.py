@@ -61,6 +61,7 @@ def checks():
 def build(version):
     for f in ("brawl.py", "netplay.py", "touchui.py", "dynui.py", "rating.py"):
         shutil.copy(os.path.join(GAME, f), PROBE)
+    shutil.copy(os.path.join(GAME, "main_android.py"), os.path.join(PROBE, "main.py"))
     if os.path.exists(APK_OUT):
         os.remove(APK_OUT)
     rc, o = sh("timeout 590 bash ../tools/buildloop.sh . | tail -1", PROBE, 620)
