@@ -40453,6 +40453,7 @@ def _bs_dodge2(self, mv):
 
 _V74S = {   # 체력, 평타, 공속, 이속, Q쿨, E쿨 (None = 그대로)
     'cheater': (1300, None, None, None, None, None),
+    'ember': (2000, None, None, None, None, None),
     'tank': (2400, None, None, None, 9.0, 11.0),
     'reguard': (1600, 140, None, None, None, None),
     'hitman': (None, None, 0.55, None, None, None),
@@ -40590,7 +40591,7 @@ def _v74_dmg(b, p, dmg):
             q.ready_at = now + (q.ready_at - now) * 0.5
         p.world.damage_texts.append([o.pos.copy() + vec2(0, -46), '연속 계약 x%d' % o._v74_ct, (255, 120, 120), 0.8])
     elif a == 'ember' and getattr(b, '_v74_ember', False) and p.archetype != 'heist_safe':
-        p.burn_dps_stack = max(getattr(p, 'burn_dps_stack', 0.0), o.damage * 0.22)
+        p.burn_dps_stack = max(getattr(p, 'burn_dps_stack', 0.0), o.damage * 0.4)
         if now >= getattr(p, 'burn_until', 0.0):
             p._v74_burn_t = now
         p.burn_until = max(getattr(p, 'burn_until', 0.0), now + 2.5)
@@ -40761,13 +40762,13 @@ def _v74_fire(self, t, aim_dir):
         self._v74_es = k
         sp0 = b0.vel.length()
         cols = ((255, 90, 40), (255, 170, 50), (255, 230, 90), (255, 120, 200), (255, 200, 120))
-        for i in range(5):
-            sg = (i - 2) * 0.11 + ((k * 7 + i * 3) % 5 - 2) * 0.025
+        for i in range(7):
+            sg = (i - 3) * 0.1 + ((k * 7 + i * 3) % 5 - 2) * 0.02
             c, s = math.cos(sg), math.sin(sg)
             v = vec2(b0.vel.x * c - b0.vel.y * s, b0.vel.x * s + b0.vel.y * c) * (0.85 + ((k + i) % 4) * 0.08)
-            e = Bullet(self, b0.pos.copy(), v, self.damage * 0.3, radius=7, explosive=True, max_dist=self.range * (0.8 + ((k + i * 2) % 3) * 0.1))
-            e.explosion_radius = 45.0
-            e.explosion_damage = self.damage * 0.1
+            e = Bullet(self, b0.pos.copy(), v, self.damage * 0.45, radius=9, explosive=True, max_dist=self.range * (0.85 + ((k + i * 2) % 3) * 0.08))
+            e.explosion_radius = 60.0
+            e.explosion_damage = self.damage * 0.25
             e.color_override = cols[(k + i) % 5]
             e._v74_ember = True
             w.bullets.append(e)
