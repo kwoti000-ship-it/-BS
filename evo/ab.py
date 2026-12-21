@@ -101,7 +101,9 @@ def _job(t):
     except Exception:
         pass
     try:
-        return _job_body(t)
+        import common
+        with common.exact_mirror(_W["B"], t.get("mirror") == "exact"):
+            return _job_body(t)
     finally:
         try:
             signal.alarm(0)

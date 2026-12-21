@@ -81,6 +81,23 @@ def new_world(B, mode, la, lb, loadouts=None):
     return w
 
 
+class exact_mirror:
+    """시뮬 전용: 양 팀 같은 브롤러 허용 (게임은 크로스팀 중복을 다른 브롤러로 바꿈) → AI 실력만 비교"""
+    def __init__(self, B, on=True):
+        self.B, self.on = B, on
+
+    def __enter__(self):
+        if self.on:
+            self.f = self.B._normalize_unique_lineup
+            self.B._normalize_unique_lineup = lambda lineups, loadouts=None: (lineups, loadouts)
+        return self
+
+    def __exit__(self, *a):
+        if self.on:
+            self.B._normalize_unique_lineup = self.f
+        return False
+
+
 def _prep(w, knobs):
     for p in w.players:
         if p.is_human:
