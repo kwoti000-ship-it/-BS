@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["evo/ab_queue.json"]
+    paths: ["evo/ab_queue.json", "cand/brawl.py"]
 permissions:
   contents: write
 concurrency:
@@ -27,7 +27,7 @@ jobs:
       - run: pip install pygame==2.6.1
       - name: ab
         env:
-          BS_GAME: game
+          BS_GAME: ${{ hashFiles('cand/brawl.py') != '' && 'cand' || 'game' }}
           EVO_TAG: ab-${{ github.run_id }}-${{ matrix.shard }}
           SDL_VIDEODRIVER: dummy
           SDL_AUDIODRIVER: dummy
