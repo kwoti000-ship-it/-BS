@@ -548,6 +548,7 @@ BRAWLER_TYPES = [
     "bibimmyeon",
     "rainbowking",
     "memory_patcher",
+    "saptipus",
 ]
 BRAWLER_SKILL_NAMES = {
     "ranger": {"Q": "정밀 사격 / 블러드 샷", "E": "후퇴 사격 / 앵커리지 샷", "DASH": "구르기"},
@@ -650,6 +651,7 @@ BRAWLER_SKILL_NAMES = {
     "bibimmyeon": {"Q": "비벼비벼", "E": "후루룩", "DASH": "찬물 헹굼"},
     "rainbowking": {"Q": "무지개 행차", "E": "왕의 포고", "DASH": "런웨이 워킹"},
     "memory_patcher": {"Q": "변수 고정", "E": "값 덮어쓰기", "DASH": "포인터 점프"},
+    "saptipus": {"Q": "구덩이 파기", "E": "생매장", "DASH": "땅굴 파기"},
     "death_creator": {"Q": "해골 군단 소환", "E": "혈도 난무 (영역 지정)", "DASH": "뱀처럼 질주"},
     "alphamale": {"Q": "프로틴 인퓨전 (Protein Infusion)", "E": "알파 스톰프 (Alpha Stomp)", "DASH": "상위 1% 질주 (Top 1% Sprint)"},
     "shield_counter": {"Q": "쉴드 파쇄 (Shield Breaker)", "E": "무적 추방 (Exile Invincibility)", "DASH": "무적 관통 질주 (Pierce Rush)"},
@@ -758,6 +760,7 @@ BRAWLER_KO_NAME = {
     "bibimmyeon": "비빔면",
     "rainbowking": "명명백백한 동성애의 왕",
     "memory_patcher": "메모리패쳐",
+    "saptipus": "삽티푸쓰",
     "shield_counter": "무적쉴드 개같아서 카운터 치려고 만들어진 브롤러",
     "random": "랜덤",
 }
@@ -834,6 +837,7 @@ ARCHETYPE_ROLE = {
     "bibimmyeon": "fighter",
     "rainbowking": "fighter",
     "memory_patcher": "controller",
+    "saptipus": "fighter",
     "shield_counter": "special",
 }
 
@@ -4566,6 +4570,32 @@ class Skill:
         a = user.archetype
         mode = getattr(self, "mode", "q")
         w = user.world
+        if a == 'saptipus':
+            if not self.can_use(t):
+                return
+            self.ready_at = t + self.cooldown
+            d = aim_dir.normalize() if aim_dir.length_squared() > 0 else (getattr(user, '_aim_d', None) or vec2(1, 0))
+            user._aim_d = d
+            if mode == 'q':
+                L = min(320.0, max(80.0, aim_dir.length())) if aim_dir.length_squared() > 0 else 220.0
+                pp = user.pos + d * L
+                gx, gy = int(pp.x // TILE), int(pp.y // TILE)
+                if w.grid.blocked(gx, gy):
+                    pp = user.pos + d * 60
+                pits = [x for x in getattr(w, 'sp_pits', []) if x[2] is not user or x[1] > w.time]
+                mine = [x for x in pits if x[2] is user]
+                if len(mine) >= 2:
+                    pits.remove(mine[0])
+                pits.append([pp, w.time + 7.0, user, w.time + 0.5])
+                w.sp_pits = pits
+                w.damage_texts.append([pp.copy() + vec2(0, -30), '삽질 삽질...', (200, 160, 100), 0.8])
+            else:
+                user.sp_dash_until = w.time + 0.3
+                user.sp_dash_dir = d
+                user.sp_dash_done = False
+                user.bs_inv_until = max(getattr(user, 'bs_inv_until', 0.0), w.time + 0.3)
+                w.damage_texts.append([user.pos.copy() + vec2(0, -44), '생매장!', (200, 150, 90), 0.8])
+            return
         if a == 'memory_patcher':
             if not self.can_use(t):
                 return
@@ -13620,6 +13650,8 @@ class Player:
         self._bs_skipmove = False
         if self.archetype == 'hitman':
             self._hm_tick(dt)
+        elif self.archetype == 'saptipus':
+            self._sp_tick(dt)
         elif self.archetype == 'memory_patcher':
             self._mp_tick(dt)
         elif self.archetype == 'rainbowking':
@@ -14015,6 +14047,19 @@ class Player:
                 _nb.explosion_damage = self.damage * 0.3
                 _nb.mg_trail = True
                 self.world.bullets.append(_nb)
+        if _ok and self.next_fire != _nf and self.archetype == 'saptipus':
+            _bl0 = list(self.world.bullets[_nb0:])
+            for _b in _bl0:
+                _b.alive = False
+            if _bl0:
+                _b0 = _bl0[0]
+                for _sg in (-0.16, 0.0, 0.16):
+                    _c, _s = math.cos(_sg), math.sin(_sg)
+                    _v2 = vec2(_b0.vel.x * _c - _b0.vel.y * _s, _b0.vel.x * _s + _b0.vel.y * _c)
+                    _nbu = Bullet(self, _b0.pos.copy(), _v2, self.damage * 0.5, radius=11, max_dist=self.range)
+                    _nbu.color_override = (150, 105, 60)
+                    _nbu.sp_dirt = True
+                    self.world.bullets.append(_nbu)
         if _ok and self.next_fire != _nf and self.archetype == 'memory_patcher':
             self.mp_shot = getattr(self, 'mp_shot', 0) + 1
             _bl0 = list(self.world.bullets[_nb0:])
@@ -14561,6 +14606,58 @@ class Player:
                             f.take_damage(self.damage * 0.8, self)
                     if hasattr(w, 'trigger_shake'):
                         w.trigger_shake(6, 0.2)
+
+    def _sp_bury(self, e, big):
+        w = self.world
+        now = w.time
+        dur = 2.0 if big else 1.2
+        e.frozen_until = max(getattr(e, 'frozen_until', 0.0), now + dur * 0.6)
+        e.mp_root_until = max(getattr(e, 'mp_root_until', 0.0), now + dur)
+        e.sp_buried_until = now + dur
+        e.take_damage(self.damage * (3.2 if big else 1.6), self)
+        w.skill_fx.append([e.pos.copy(), 0.0, 80.0, (150, 110, 60), 0.4])
+        w.damage_texts.append([e.pos.copy() + vec2(0, -48), '구덩이 콤보! 생매장' if big else '파묻힘!', (220, 170, 100), 1.0])
+        if hasattr(w, 'trigger_shake'):
+            w.trigger_shake(7 if big else 4, 0.2)
+
+    def _sp_tick(self, dt):
+        w = self.world
+        now = w.time
+        pits = getattr(w, 'sp_pits', [])
+        for pt in list(pits):
+            if pt[2] is not self:
+                continue
+            if now >= pt[1]:
+                pits.remove(pt)
+                continue
+            if now < pt[3]:
+                continue
+            for e in w.players:
+                if e.alive and e.team != self.team and e.archetype not in ('heist_safe',) and not getattr(e, 'is_boss', False) and (e.pos - pt[0]).length() < 80 + e.radius * 0.5 and now >= getattr(e, 'sp_fall_cd', 0.0):
+                    e.sp_fall_cd = now + 2.5
+                    e.sp_inpit_until = now + 1.2
+                    e.frozen_until = max(getattr(e, 'frozen_until', 0.0), now + 0.8)
+                    e.take_damage(self.damage * 1.2, self)
+                    w.damage_texts.append([e.pos.copy() + vec2(0, -44), '쿵! 구덩이', (200, 160, 100), 0.9])
+                    if pt in pits:
+                        pits.remove(pt)
+                    break
+        if now < getattr(self, 'sp_dash_until', 0.0):
+            self.knockback_dir = self.sp_dash_dir
+            self.knockback_speed = 1150.0
+            self.knockback_until = now + 0.08
+            if not self.sp_dash_done:
+                for e in w.players:
+                    if e.alive and e.team != self.team and e.archetype != 'heist_safe' and (e.pos - self.pos).length() < self.radius + e.radius + 26:
+                        self.sp_dash_done = True
+                        self._sp_bury(e, now < getattr(e, 'sp_inpit_until', 0.0) or any(pp[2] is self and (e.pos - pp[0]).length() < 95 for pp in pits))
+                        self.sp_dash_until = now
+                        break
+        # 패시브 삽질 근성: 체력 40% 아래면 흙 갑옷 (받는 피해 감소는 흙 소모)
+        if self.hp < self.max_hp * 0.4 and now >= getattr(self, 'sp_armor_cd', 0.0):
+            self.sp_armor_cd = now + 14.0
+            self.shield = max(getattr(self, 'shield', 0.0), self.max_hp * 0.2)
+            w.damage_texts.append([self.pos.copy() + vec2(0, -50), '흙 갑옷!', (190, 150, 90), 0.9])
 
     def _mp_tick(self, dt):
         w = self.world
@@ -15151,6 +15248,13 @@ class Player:
             self.fire_rate = 0.6
             self.range = 560
             self.bullet_speed = 620
+        elif self.archetype == "saptipus":
+            self.max_hp = 2400
+            self.speed = 230
+            self.damage = 120
+            self.fire_rate = 0.5
+            self.range = 360
+            self.bullet_speed = 820
         elif self.archetype == "memory_patcher":
             self.max_hp = 2250
             self.speed = 228
@@ -16467,6 +16571,12 @@ class Player:
             self.skill_q = Skill(8.0)
             self.skill_q.mode = "q"
             self.skill_e = Skill(12.0)
+            self.skill_e.mode = "e"
+            self.skill = self.skill_q
+        if self.archetype == "saptipus":
+            self.skill_q = Skill(8.0)
+            self.skill_q.mode = "q"
+            self.skill_e = Skill(11.0)
             self.skill_e.mode = "e"
             self.skill = self.skill_q
         if self.archetype == "memory_patcher":
@@ -26385,6 +26495,32 @@ class Player:
             pygame.draw.rect(surf, (255, 90, 60), (x - 60, y - r - 24, int(120 * max(0.0, self.hp / max(1, self.max_hp))), 10))
         if self.alive and getattr(self, "boss_buff_until", 0.0) > self.world.time:
             pygame.draw.circle(surf, (255, 210, 80), (int(self.pos.x), int(self.pos.y)), int(self.radius) + 7, 3)
+        if self.alive and self.archetype == "saptipus":
+            x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)
+            _now = self.world.time
+            for _pt in getattr(self.world, "sp_pits", []):
+                if _pt[2] is self and _now < _pt[1]:
+                    _px, _py = int(_pt[0].x), int(_pt[0].y)
+                    _rdy = _now >= _pt[3]
+                    pygame.draw.ellipse(surf, (60, 40, 25) if _rdy else (110, 80, 50), (_px - 80, _py - 40, 160, 80))
+                    pygame.draw.ellipse(surf, (25, 15, 10), (_px - 60, _py - 28, 120, 56))
+                    pygame.draw.ellipse(surf, (140, 100, 60), (_px - 80, _py - 40, 160, 80), 3)
+            pygame.draw.circle(surf, (120, 85, 50), (x, y), r + 3)
+            pygame.draw.circle(surf, (230, 200, 160), (x, y), r)
+            pygame.draw.ellipse(surf, (200, 170, 40), (x - r - 4, y - r - 6, 2 * r + 8, r))
+            pygame.draw.rect(surf, (200, 170, 40), (x - int(r * 0.55), y - r - 14, int(r * 1.1), 12), border_radius=4)
+            for _sx in (-1, 1):
+                pygame.draw.circle(surf, (40, 30, 20), (x + _sx * int(r * 0.35), y + 2), 3)
+            pygame.draw.arc(surf, (120, 60, 40), (x - 7, y + 5, 14, 9), 3.4, 6.0, 2)
+            _ad = getattr(self, "_aim_d", None) or vec2(1, 0)
+            _sw = math.sin(_now * 9) * 0.35
+            _ca, _sa = math.cos(_sw), math.sin(_sw)
+            _dv = vec2(_ad.x * _ca - _ad.y * _sa, _ad.x * _sa + _ad.y * _ca)
+            _h0 = (x + int(_dv.x * (r - 4)), y + int(_dv.y * (r - 4)))
+            _h1 = (x + int(_dv.x * (r + 30)), y + int(_dv.y * (r + 30)))
+            pygame.draw.line(surf, (130, 90, 50), _h0, _h1, 5)
+            _pv = vec2(-_dv.y, _dv.x)
+            pygame.draw.polygon(surf, (175, 180, 190), [(_h1[0] + int(_pv.x * 10), _h1[1] + int(_pv.y * 10)), (_h1[0] - int(_pv.x * 10), _h1[1] - int(_pv.y * 10)), (_h1[0] + int(_dv.x * 18), _h1[1] + int(_dv.y * 18))])
         if self.alive and self.archetype == "memory_patcher":
             x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)
             _now = self.world.time
@@ -39674,6 +39810,7 @@ _DR_ROLE_OVERRIDE = {
     "bibimmyeon": "fighter",
     "rainbowking": "fighter",
     "memory_patcher": "fighter",
+    "saptipus": "fighter",
     "shield_counter": "melee",
 }
 
@@ -40596,6 +40733,12 @@ def _v74_dmg(b, p, dmg):
             p._v74_burn_t = now
         p.burn_until = max(getattr(p, 'burn_until', 0.0), now + 2.5)
         p._v74_burn_by = o
+    elif a == 'saptipus' and getattr(b, 'sp_dirt', False) and p.archetype != 'heist_safe':
+        p.slow_until = max(getattr(p, 'slow_until', 0.0), now + 0.8)
+        p.slow_amount = max(getattr(p, 'slow_amount', 0.0) if now < getattr(p, 'slow_until', 0.0) else 0.0, 0.2)
+        q = getattr(o, 'skill_q', None)
+        if q is not None and q.ready_at > now:
+            q.ready_at -= 0.25
     elif a == 'despair' and getattr(b, '_v74_hope', False):
         if now >= getattr(p, '_v74_hcut', 0.0):
             p.world.damage_texts.append([p.pos.copy() + vec2(0, -40), '희망 상실', (140, 60, 200), 0.7])
@@ -44616,6 +44759,7 @@ _BRAWLER_STATIC_STATS = {
     "bibimmyeon": (2300, 130, 0.4, 340, 225),
     "rainbowking": (2400, 120, 0.38, 360, 225),
     "memory_patcher": (2250, 130, 0.42, 430, 228),
+    "saptipus": (2400, 120, 0.5, 360, 230),
     "shield_counter": (1050, 150, 0.45, 540, 185),
     "coco": (560, 135, 0.50, 540, 205),
     "inferno": (640, 145, 0.58, 640, 195),
@@ -46458,6 +46602,7 @@ _BS_MAN = {
  "death_creator": ("summon", "aoe"), "alphamale": ("buff", "aoe"), "shield_counter": ("attack", "cc"),
 }
 _BS_MAN["memory_patcher"] = ("cc", "heal")
+_BS_MAN["saptipus"] = ("trap", "move")
 _BS_ICON_CACHE = {}
 
 
