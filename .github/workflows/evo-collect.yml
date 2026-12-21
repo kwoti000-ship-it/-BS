@@ -1,0 +1,47 @@
+# 다른 실행(run)의 결과 파일만 다시 모아서 저장소에 커밋 (수집 단계가 건너뛰어졌을 때). 수동: run_id, pattern(ab-* / svl-*)
+name: evo-collect
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        required: true
+      pattern:
+        default: "ab-*"
+permissions:
+  contents: write
+  actions: read
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ${{ inputs.pattern }}
+          path: dl
+          merge-multiple: true
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+      - name: commit
+        run: |
+          git config user.name "evo-bot"
+          git config user.email "evo-bot@users.noreply.github.com"
+          ls dl | head -40
+          for i in 1 2 3 4 5 6; do
+            git fetch -q origin main && git reset -q --hard origin/main
+            mkdir -p evo/data/ab/cloud evo/data/svl
+            cp dl/ab-*.jsonl evo/data/ab/cloud/ 2>/dev/null || true
+            cp dl/ab-*.err evo/data/ab/cloud/ 2>/dev/null || true
+            cp dl/svl-*.jsonl.gz evo/data/svl/ 2>/dev/null || true
+            python evo/ab_batch.py report --json evo/data/ab/cloud/report-${{ inputs.run_id }}.json || true
+            git add evo/data
+            git commit -qm "evo: 결과 다시 수집 (run ${{ inputs.run_id }})" || exit 0
+            if git push origin HEAD:main; then exit 0; fi
+            sleep $((RANDOM % 30 + 10))
+          done
+          exit 1
