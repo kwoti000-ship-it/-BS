@@ -170,7 +170,8 @@ class _Slow(Exception):
 
 
 def _alarm(sig, frm):
-    raise _Slow("round wall time over limit")
+    import common
+    raise _Slow("round wall time over limit | %s" % common.world_summary())
 
 
 def _job(t):
@@ -185,7 +186,7 @@ def _job(t):
         return {"recs": play_round(B, t["mode"], t["a"], t["b"], t["seed"]), "task": t}
     except Exception as e:
         import traceback
-        return {"err": repr(e)[:300], "tb": traceback.format_exc()[-1500:], "task": t}
+        return {"err": repr(e)[:1500], "tb": traceback.format_exc()[-1500:], "task": t}
     finally:
         try:
             signal.alarm(0)

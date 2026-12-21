@@ -78,7 +78,24 @@ def new_world(B, mode, la, lb, loadouts=None):
     if hasattr(B, "_bs_relocate"):
         B._bs_relocate(w)
     w.is_duel_mode = True
+    _CUR[0] = w
     return w
+
+
+_CUR = [None]
+
+
+def world_summary():
+    """멈춤/느림 진단용: 현재 시뮬 월드의 시간·상태·큰 목록 크기·플레이어"""
+    w = _CUR[0]
+    if w is None:
+        return "no world"
+    try:
+        big = {k: len(v) for k, v in vars(w).items() if isinstance(v, (list, dict)) and len(v) > 30}
+        ps = [(p.team, p.archetype, int(p.hp), p.alive) for p in w.players][:12]
+        return "t=%.1f state=%s mode=%s big=%s players=%s" % (w.time, w.state, getattr(w, "mode", "?"), big, ps)
+    except Exception as e:
+        return "summary err %r" % e
 
 
 class exact_mirror:

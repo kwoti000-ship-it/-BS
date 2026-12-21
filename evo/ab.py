@@ -87,7 +87,8 @@ class _JobTimeout(Exception):
 
 
 def _alarm(sig, frm):
-    raise _JobTimeout("task wall time over %ds" % JOB_WALL)
+    import common
+    raise _JobTimeout("task wall time over %ds | %s" % (JOB_WALL, common.world_summary()))
 
 
 JOB_WALL = int(os.environ.get("EVO_JOB_WALL", "900"))     # 한 판이 이보다 오래 걸리면 멈춘 판으로 보고 기록 후 건너뜀
@@ -147,7 +148,7 @@ def _job_body(t):
     except _JobTimeout as e:
         import traceback
         tb = traceback.format_exc()[-1500:]
-        return dict(t, pool=t.get("pool"), err="TIMEOUT " + repr(e)[:100], tb=tb)
+        return dict(t, pool=t.get("pool"), err="TIMEOUT " + repr(e)[:1500], tb=tb)
     except Exception as e:
         import traceback
         return dict(t, pool=t.get("pool"), err=repr(e)[:300], tb=traceback.format_exc()[-1200:])
