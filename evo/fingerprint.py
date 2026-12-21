@@ -16,13 +16,32 @@ def brawler_ids(src):
     return [t for t in ast.literal_eval(src[i + len("BRAWLER_TYPES = "):j + 1]) if t not in EXCLUDE]
 
 
-def compute(gd=None):
-    gd = gd or game_dir()
-    src = open(os.path.join(gd, "brawl.py"), encoding="utf-8").read()
+_BLK = re.compile(r"^(_TL_\w+|_V\d+_T\w*|_BS_PAIR|_BS_MODE_STR|_BS_STR)\s*=\s*[\[{(]\s*(#.*)?$")
+
+
+def compute(gd=None, src=None):
+    if src is None:
+        gd = gd or game_dir()
+        src = open(os.path.join(gd, "brawl.py"), encoding="utf-8").read()
     ids = brawler_ids(src)
     idset = set(ids)
     acc = {a: hashlib.sha1() for a in ids}
+    skip = 0          # 1 = 여러 줄짜리 데이터 블록(티어표 등) 안, 2 = evo 자동 생성 구간 안
     for line in src.split("\n"):
+        if skip == 2:
+            if line.startswith("# evo:end"):
+                skip = 0
+            continue
+        if skip == 1:
+            if line[:1] in ("}", "]", ")"):
+                skip = 0
+            continue
+        if line.startswith("# evo:begin"):
+            skip = 2
+            continue
+        if _BLK.match(line):
+            skip = 1        # 티어표(_TL_NOW/_TL_MODE/_TL_DELTAS) 같은 여러 줄 데이터: 티어가 바뀌어도 지문은 그대로
+            continue
         if len(line) > 3000 or any(k in line for k in _SKIP):
             continue        # 티어표·밴픽 실력표 같은 데이터 줄은 게임 동작이 아니라서 제외
         toks = set(_TOK.findall(line)) & idset

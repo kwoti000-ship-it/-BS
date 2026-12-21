@@ -17,9 +17,15 @@ def load_valid(fp=None, ai=None):
     fp = fp or fingerprint.compute()
     c = cfg()
     out, seen = [], set()
+    pa = os.path.join(os.path.dirname(DUELS), "fp_alias.json")      # 지문 방식이 바뀌기 전 기록 → 같은 동작이면 새 지문으로 인정
+    alias = json.load(open(pa, encoding="utf-8")) if os.path.exists(pa) else {}
+
+    def same(a, f):
+        cur = fp.get(a)
+        return cur is not None and (f == cur or alias.get(a, {}).get(f) == cur)
     for f in sorted(glob.glob(os.path.join(DUELS, "*.jsonl"))):
         for r in read_jsonl(f):
-            if r.get("ai") != ai_tag_for(c, r.get("m")) or fp.get(r.get("a")) != r.get("fa") or fp.get(r.get("b")) != r.get("fb"):
+            if r.get("ai") != ai_tag_for(c, r.get("m")) or not same(r.get("a"), r.get("fa")) or not same(r.get("b"), r.get("fb")):
                 continue
             if r.get("k") in seen:
                 continue

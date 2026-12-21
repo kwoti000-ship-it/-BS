@@ -2156,7 +2156,39 @@ _t66 = open(_p66, encoding="utf-8").read() if _os66.path.exists(_p66) else "{}"
 _V71_SRC = r'''
 _V71_JSON = %s
 _V71_T = [None]
-_V71_USE = [True]   # A/B 채택: V70 대비 256판 170승 86패
+_V71_USE = [True]
+_V71_W = {"m": 0.5, "rk": 0.25}
+
+
+def _v72_relay_p(my, en, mode, carry=0.72):
+    memo = {}
+
+    def f(i, j, who):
+        if i >= len(my):
+            return 0.0
+        if j >= len(en):
+            return 1.0
+        k = (i, j, who)
+        if k in memo:
+            return memo[k]
+        p = _v71_pwin(my[i], en[j], mode)
+        if who == 0:
+            p *= carry
+        elif who == 1:
+            p = 1 - (1 - p) * carry
+        r = p * f(i, j + 1, 0) + (1 - p) * f(i + 1, j, 1)
+        memo[k] = r
+        return r
+    return f(0, 0, -1)
+
+
+def _v72_order(my, en, mode):
+    try:
+        import itertools
+        return list(max(itertools.permutations(list(my)), key=lambda o: _v72_relay_p(o, list(en), mode)))
+    except Exception:
+        return list(my)
+   # A/B 채택: V70 대비 256판 170승 86패
 
 
 def _v71_table():
@@ -2201,13 +2233,14 @@ def _v71_pick(ban, unavailable, archetypes, my, enemy, default):
             return max(av, key=lambda a: _v71_str(a, mode))
         ke = 3 - len(enemy)
 
+        W = _V71_W
         def val(c):
             s = _v71_str(c, mode)
             m = sum(_v71_pwin(c, e, mode) for e in enemy) / len(enemy) if enemy else s
-            v = 0.5 * s + 0.5 * m
-            if ke > 0:
+            v = (1.0 - W["m"]) * s + W["m"] * m
+            if ke > 0 and W["rk"] > 0:
                 top = sorted((_v71_pwin(x, c, mode) for x in av if x != c), reverse=True)[:ke]
-                v -= 0.25 * (sum(top) / len(top) - 0.5)
+                v -= W["rk"] * (sum(top) / len(top) - 0.5)
             return v
         return max(av, key=val)
     except Exception:
@@ -2217,3 +2250,200 @@ def _v71_pick(ban, unavailable, archetypes, my, enemy, default):
 rep("def _dr_recommend(rec_mode, phase, bans, picks, my_picks, enemy_picks):\n    mode_key", _V71_SRC + "\n\ndef _dr_recommend(rec_mode, phase, bans, picks, my_picks, enemy_picks):\n    mode_key")
 rep("commit_selection(_v70_pick(phase == 1, unavailable, archetypes, dr_my, dr_enemy, _lst[0]), fx_t=0.9, _remote=True)",
     "commit_selection((_v71_pick if _V71_USE[0] else _v70_pick)(phase == 1, unavailable, archetypes, dr_my, dr_enemy, _lst[0]), fx_t=0.9, _remote=True)")
+
+
+# ============ 67. V73 보스 사냥 AI: 막타 기대값 판단 + 밴픽이 보스 사냥을 따로 인식 ============
+_BOSSAI_SRC = r"""
+_BS_BOSSAI_DEFAULT = [True]   # A/B 채택: 보스 사냥 미러 280판 165승 35무 80패
+
+
+def _bs_boss_target(self, target, enemies):
+    w = self.world
+    if not getattr(w, 'boss_hunt', False) or not getattr(self, '_bs_bossai', _BS_BOSSAI_DEFAULT[0]):
+        return target
+    boss = None
+    for p in w.players:
+        if getattr(p, 'is_boss', False) and p.alive:
+            boss = p
+            break
+    if boss is None:
+        return target
+    foes = [e for e in w.players if e.alive and e.team in (0, 1) and e.team != self.team and not getattr(e, 'is_boss', False)]
+    nf = min(((e.pos - self.pos).length() for e in foes), default=1e9)
+    low = boss.hp < boss.max_hp * getattr(self, '_bs_boss_low', 0.28)
+    if low or nf > self.range * getattr(self, '_bs_boss_rf', 1.1):
+        return boss
+    return target
+
+"""
+rep("def _bs_pro_target(self, target, enemies):", _BOSSAI_SRC + "\ndef _bs_pro_target(self, target, enemies):")
+rep("        target = _bs_obj_target(self, _bs_pro_target(self, target, enemies), enemies)\n",
+    "        target = _bs_boss_target(self, _bs_obj_target(self, _bs_pro_target(self, target, enemies), enemies), enemies)\n")
+src = src.replace("                    _BS_CUR_MODE[0] = (comp_mode if comp_mode in ('knockout', 'gemgrab', 'hotzone', 'heist') else 'knockout')\n",
+                  "                    _BS_CUR_MODE[0] = (comp_mode if comp_mode in ('knockout', 'gemgrab', 'hotzone', 'heist') else 'knockout')\n"
+                  "                    if _BS_CUR_MODE[0] == 'hotzone' and globals().get('_BOSS_NEXT') and _V73_BOSSDRAFT[0]:\n"
+                  "                        _BS_CUR_MODE[0] = 'boss'\n", 1)
+rep("_V71_USE = [True]", "_V73_BOSSDRAFT = [True]   # A/B 채택: 보스 사냥 전용 표로 밴픽 160경기 112승 2무 46패\n_V71_USE = [True]")
+
+
+# ============ 68. V73 전투 AI 후보 (전부 손잡이로 꺼둔 채 A/B, 로컬 전용) ============
+# 캐릭터 하드코딩 없음: 관측(위치 변화·탄 궤적)만으로 판단
+_CMB_SRC = r"""
+def _bs_kv(self, name, default=0.0):
+    if _CN() is not None:
+        return default
+    return getattr(self, name, _BS_KDEF.get(name, default))
+
+
+_BS_KDEF = {'_bs_k_safe': 0.5, '_bs_k_safe_keep': 0.45, '_bs_k_defr': 120.0, '_bs_k_defhp': 0.3,   # A/B 채택(하이스트): 미러 297판 180승 3무 117패
+            '_bs_k_vel': 0.08}   # A/B 채택(전 모드 조준): 클라우드 미러 1,200판 53.3% (탐색 54.2 / 재검증 52.4)
+
+
+def _bs_tvel(self, target):
+    # 조준용 상대 속도: 위치 변화의 지수평균 (프레임 단위 지그재그는 상쇄, 꾸준한 이동만 예측)
+    tau = _bs_kv(self, '_bs_k_vel')
+    if not tau:
+        return target.vel
+    t = self.world.time
+    m = getattr(self, '_bs_tvm', None)
+    if m is None or m[0] is not target or t - m[2] > 0.5:
+        self._bs_tvm = [target, vec2(target.pos.x, target.pos.y), t, vec2(0, 0)]
+        return vec2(0, 0)
+    dt = t - m[2]
+    if dt <= 1e-6:
+        return m[3]
+    v = (target.pos - m[1]) / dt
+    if v.length_squared() > 810000:
+        v.scale_to_length(900)
+    a = min(1.0, dt / tau)
+    m[3] = m[3] + (v - m[3]) * a
+    m[1] = vec2(target.pos.x, target.pos.y)
+    m[2] = t
+    return m[3]
+
+
+def _bs_side(self, side):
+    # 좌우 무빙: 매 프레임 무작위(제자리 떨림) 대신 일정 시간 한 방향 유지
+    k = _bs_kv(self, '_bs_k_strafe')
+    if not k:
+        return -side if random.random() < 0.5 else side
+    t = self.world.time
+    if t >= getattr(self, '_bs_sd_until', 0.0):
+        sd = getattr(self, '_bs_sd', 1.0)
+        self._bs_sd = -sd if random.random() < 0.75 else sd
+        self._bs_sd_until = t + random.uniform(0.2, 0.7) * k
+    return side * getattr(self, '_bs_sd', 1.0)
+
+
+_BS_DIRS = [vec2(math.cos(i * math.pi / 6), math.sin(i * math.pi / 6)) for i in range(12)]
+
+
+def _bs_dodge2(self, mv):
+    # 탄 궤적 시뮬: 후보 방향(12방향+정지+원래 방향)마다 앞으로 H초 동안 맞을 피해를 계산해서 가장 안전한 쪽
+    H = _bs_kv(self, '_bs_k_dodge')
+    if not H:
+        return mv
+    w = self.world
+    p0 = self.pos
+    rr = float(getattr(self, 'radius', 20)) + 3.0
+    bl = []
+    for b in w.bullets:
+        if not b.alive or not b.owner or b.owner.team == self.team:
+            continue
+        v = b.vel
+        if v.length_squared() < 400:
+            continue
+        d = p0 - b.pos
+        if d.length_squared() > 230400:
+            continue
+        if d.dot(v) <= 0 and d.length_squared() > (rr + b.radius + 30) ** 2:
+            continue
+        bl.append((b.pos, v, (rr + float(b.radius)) ** 2, float(getattr(b, 'damage', 1.0)) or 1.0))
+    if not bl:
+        return mv
+    sp = float(getattr(self, 'speed', 250.0))
+    ts = (H * 0.25, H * 0.5, H * 0.75, H)
+    g = w.grid
+
+    def danger(dv):
+        tot = 0.0
+        for bp, bv, r2, dm in bl:
+            for t in ts:
+                q = bp + bv * t - (p0 + dv * (sp * t))
+                if q.length_squared() < r2:
+                    tot += dm * (1.0 + (H - t) / H)
+                    break
+        return tot
+
+    want = mv.normalize() if mv.length_squared() > 0 else vec2(0, 0)
+    cands = [want, vec2(0, 0)] + _BS_DIRS
+    best, bs = None, 1e18
+    for dv in cands:
+        if dv.length_squared() > 0:
+            pp = p0 + dv * (sp * H * 0.5 + 18)
+            if g.blocked(int(pp.x // TILE), int(pp.y // TILE)):
+                continue
+        s = danger(dv) * 4.0 - (dv.dot(want) if want.length_squared() > 0 else 0.0)
+        if s < bs:
+            bs, best = s, dv
+    if best is None or best is want:
+        return mv
+    if best.length_squared() == 0:
+        return vec2(0, 0) if danger(want) > 0 else mv
+    return best * max(1.0, mv.length())
+
+"""
+rep("def _bs_pro_target(self, target, enemies):", _CMB_SRC + "\ndef _bs_pro_target(self, target, enemies):")
+rep("        predicted_aim = smart_aim(self.pos, target.pos, target.vel, bullet_speed)\n",
+    "        predicted_aim = smart_aim(self.pos, target.pos, _bs_tvel(self, target), bullet_speed)\n")
+rep("""                side = vec2(-dir_to.y, dir_to.x)
+                if random.random() < 0.5:
+                    side = -side
+""", """                side = _bs_side(self, vec2(-dir_to.y, dir_to.x))
+""")
+rep("        move_vec = _v69_move(self, move_vec, target, dist, los_to_target)\n        self.move(dt, self.world.grid, move_vec)\n",
+    "        move_vec = _v69_move(self, move_vec, target, dist, los_to_target)\n        move_vec = _bs_dodge2(self, move_vec)\n        self.move(dt, self.world.grid, move_vec)\n")
+# 체력 기준 후퇴/추격 임계값을 손잡이로 (기본값 = 현재 값)
+rep("        if thp < 0.35 or adv >= 1 or (shp - thp) > 0.25:\n",
+    "        if thp < _bs_kv(self, '_bs_k_push', 0.35) or adv >= 1 or (shp - thp) > 0.25:\n")
+rep("        elif shp < 0.3 and adv <= 0 and mode not in (\"hotzone\",):\n",
+    "        elif shp < _bs_kv(self, '_bs_k_retreat', 0.3) and adv <= 0 and mode not in (\"hotzone\",):\n")
+# 교전 거리 띠(가까움/멀어짐 기준)를 비율로 조절하는 손잡이 + 스킬 사거리 비율 손잡이
+rep("""                    if dist > far:
+                        move_vec = dir_to*0.55 + side*0.85
+""", """                    _bk = _bs_kv(self, '_bs_k_band', 1.0)
+                    near, far = near * _bk, far * _bk
+                    if dist > far:
+                        move_vec = dir_to*0.55 + side*0.85
+""")
+rep("(t - since > getattr(self, '_bs_skill_wait', 1.2) and 10 < L < self.range * 0.95 and _v69_skill_ok(self, target, t)) or (t - since > 4.5 and 10 < L < self.range * 0.95)",
+    "(t - since > getattr(self, '_bs_skill_wait', 1.2) and 10 < L < self.range * _bs_kv(self, '_bs_k_skillr', 0.95) and _v69_skill_ok(self, target, t)) or (t - since > 4.5 and 10 < L < self.range * _bs_kv(self, '_bs_k_skillr', 0.95))")
+# 하이스트: 금고 공격/수비 전환 기준을 손잡이로 (기본값 = 현재 값)
+rep("""                if target.archetype == "heist_safe":
+                    if nf is not None and nfd < reach * 0.9:
+                        return nf
+                elif nfd > reach * 1.25:
+                    return es
+""", """                if target.archetype == "heist_safe":
+                    if nf is not None and nfd < reach * _bs_kv(self, '_bs_k_safe_keep', 0.9):
+                        return nf
+                elif nfd > reach * _bs_kv(self, '_bs_k_safe', 1.25):
+                    return es
+""")
+rep("""            if ms is not None and threat is not None and (defender or ms.hp < ms.max_hp * 0.5 or (threat.pos - ms.pos).length() < 300):
+""", """            if ms is not None and threat is not None and (defender or ms.hp < ms.max_hp * _bs_kv(self, '_bs_k_defhp', 0.5) or (threat.pos - ms.pos).length() < _bs_kv(self, '_bs_k_defr', 300.0)):
+""")
+# 핫존 위치 선정 / 젬그랩 젬 줍기 적극성 손잡이 (기본값 = 현재 값)
+rep("""            elif dz > R * 0.55:
+                goal, s_idle, s_fight = c, 0.95, (0.75 if dz > R * 1.0 else 0.5)
+""", """            elif dz > R * _bs_kv(self, '_bs_k_hzgo', 0.55):
+                goal, s_idle, s_fight = c, 0.95, (0.75 if dz > R * 1.0 else 0.5)
+""")
+rep("""            elif fight and dz > R * 0.8:
+                goal, s_idle, s_fight = c, 0.9, 0.55
+""", """            elif fight and dz > R * _bs_kv(self, '_bs_k_hzr', 0.8):
+                goal, s_idle, s_fight = c, 0.9, _bs_kv(self, '_bs_k_hzw', 0.55)
+""")
+rep("""                    if mine_d < en_d + 170 or ne > reach * 2:
+""", """                    if mine_d < en_d + _bs_kv(self, '_bs_k_gem', 170.0) or ne > reach * 2:
+""")

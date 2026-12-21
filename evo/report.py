@@ -23,9 +23,23 @@ NAMES = {
 }
 
 
+V73N = {
+    "v73bossai_explore": ("V73 보스 사냥 AI 탐색 (막타 기대값 타깃, 같은 캐릭터 미러)", "v73", "v71", "탐색"),
+    "v73bossai_validate": ("V73 보스 사냥 AI 재검증 (새 시드)", "v73", "v71", "재검증"),
+    "v73bossdraft_early": ("V73 보스 사냥 밴픽 탐색 (보스 전용 표 vs 핫존 표, 풀매치)", "v73", "v71", "탐색"),
+    "v73bossdraft_validate": ("V73 보스 사냥 밴픽 재검증 (새 시드)", "v73", "v71", "재검증"),
+    "v73h__bs_k_safe=0.5knob_bs_k_safe_keep=0.45knob_bs_k_defr=120knob_bs_k_defhp=0.3": ("V73 하이스트 금고 공격/수비 전환 탐색 (미러)", "v73", "v71", "탐색"),
+    "v73h_combo_validate": ("V73 하이스트 금고 전환 재검증 (새 시드)", "v73", "v71", "재검증"),
+}
+
+
 def _nm(tag):
     if tag in NAMES:
         return NAMES[tag]
+    if tag in V73N:
+        return V73N[tag]
+    if tag.startswith("v73"):
+        return ("[V73 후보·폐기] " + tag.replace("_bs_k_", "").replace("knob", " + "), "v73cand", "v71", "탐색")
     if "ai_tables_next.json" in tag and tag.endswith("_11000"):
         return ("V72 후보: 데이터 2배(15,290판) 실력표 탐색", "v72cand", "v71", "탐색")
     if "ai_tables_next.json" in tag and tag.endswith("_23000"):
@@ -79,23 +93,44 @@ def build():
             continue
         nm, new, base, stage = _nm(tag) or (tag, R[0].get("new"), R[0].get("base"), "탐색")
         e = summ(R)
-        e.update({"name": nm, "new": new, "base": base, "stage": stage, "raw": True, "desc": "평지 · 4개 모드 · 경기 끝까지 · 진영/선픽 교대",
+        e.update({"name": nm, "new": new, "base": base, "stage": stage, "raw": True, "desc": ("평지 · 같은 캐릭터 미러 라운드 · 진영 교대" if R[0].get("unit") == "round" else "평지 · 경기 끝까지 · 진영/선픽 교대"),
                   "first": summ([r for r in R if r.get("new_first")]) if R[0].get("kind") == "draft" else None,
                   "second": summ([r for r in R if not r.get("new_first")]) if R[0].get("kind") == "draft" else None,
                   "by_mode": {m: summ([r for r in R if r["mode"] == m]) for m in MODES}, "legacy_relabeled": True})
         exps = [x for x in exps if x["name"] != nm] + [e]
-        if new == "v71" and R[0].get("kind") == "draft":
+        if new in ("v71", "v73") and R[0].get("kind") == "draft":
             for r in R:
                 nt = r["new_team"]
                 pk = {str(k): v for k, v in (r.get("picks") or {}).items()}
                 bn = {str(k): v for k, v in (r.get("bans") or {}).items()}
-                draft_games.append({"id": "%s-%s-%s-%d-%d" % (tag, r["mode"], r["seed"], nt, r["first"]), "exp": nm, "version": "v71", "mode": r["mode"],
+                draft_games.append({"id": "%s-%s-%s-%d-%d" % (tag, r["mode"], r["seed"], nt, r["first"]), "exp": nm, "version": new, "mode": r["mode"],
                                     "map": "평지", "seed": r["seed"], "new_team": nt, "new_first": r["new_first"], "first_picker": r["first"],
                                     "new_won": r["new_won"], "draw": r["draw"], "picks": pk, "bans": bn, "t": r.get("t")})
                 for x in pk.get(str(nt), []):
                     picked[x] += 1
                 for x in bn.get(str(nt), []):
                     banned[x] += 1
+    # 깃허브 서버 일괄 A/B (evo/data/ab/cloud) — 실험 이름 = 후보:단계
+    CL = {"vel008": "조준: 상대 이동 0.08초 평균 (채택)", "vel03": "조준: 0.3초 평균", "strafe06": "좌우 무빙 유지 0.6", "strafe12": "좌우 무빙 유지 1.2",
+          "dodge03": "탄 궤적 회피 0.3초", "dodge055": "탄 궤적 회피 0.55초", "retreat015": "후퇴 체력 15%", "retreat05": "후퇴 체력 50%",
+          "push02": "추격 기준 상대 체력 20%", "push055": "추격 기준 55%", "band085": "교전 거리 0.85배", "band115": "교전 거리 1.15배",
+          "skillr07": "스킬 사거리 0.7배", "combo": "조준 0.15 + 무빙 + 회피 묶음", "v73_vs_v71": "V73 vs V71 풀매치 (밴픽+전투 통째, 5모드)"}
+    cb = collections.defaultdict(list)
+    for f in sorted(glob.glob(os.path.join(DATA, "ab", "cloud", "*.jsonl"))):
+        for r in read_jsonl(f):
+            if r.get("exp"):
+                cb[r["exp"]].append(r)
+    for ex, R in sorted(cb.items()):
+        cand, ph = (ex.split(":") + ["explore"])[:2]
+        new = "v73" if cand in ("vel008", "v73_vs_v71") else "v73cand"
+        nm = "%s%s · %s" % ("" if new == "v73" else "[V73 후보·폐기] ", CL.get(cand, cand), "재검증" if ph == "validate" else "탐색")
+        e = summ(R)
+        e.update({"name": nm, "new": new, "base": "v71", "stage": "재검증" if ph == "validate" else "탐색", "raw": True,
+                  "desc": "깃허브 서버 · " + ("경기 끝까지 · 진영/선픽 교대" if R[0].get("kind") == "draft" else "같은 캐릭터 미러 라운드 · 진영 교대"),
+                  "first": summ([r for r in R if r.get("new_first")]) if R[0].get("kind") == "draft" else None,
+                  "second": summ([r for r in R if not r.get("new_first")]) if R[0].get("kind") == "draft" else None,
+                  "by_mode": {m: summ([r for r in R if r["mode"] == m]) for m in MODES}, "legacy_relabeled": True})
+        exps = [x for x in exps if x["name"] != nm] + [e]
     brs = []
     for a in ids:
         md = {}
@@ -128,13 +163,20 @@ def build():
     l = sum(e["l"] for e in v71)
     vers.append({"id": "v71", "change": "밴픽이 모드별 평지 1대1 시뮬 7,645판(Bradley–Terry)으로 계산한 실력·상성표를 씀 · 티어표 전면 갱신(모드별) · 스폰 끼임 수정",
                  "result": "V70 대비 %d판 %d승 %d패 (핫존·젬그랩·하이스트 우세, 녹아웃 동률)" % (w + l, w, l), "adopted": True})
+    g73 = [e for e in exps if e["name"].startswith("V73 vs V71")]
+    w73, d73, l73 = sum(e["w"] for e in g73), sum(e["d"] for e in g73), sum(e["l"] for e in g73)
+    vers.append({"id": "v73", "change": "보스 사냥 AI(막타 기대값)·보스 사냥 전용 밴픽표 · 하이스트 금고 공격/수비 전환 · 전 모드 조준(상대 이동 0.08초 평균) · 티어표 보스사냥 탭(V73 AI로 재측정)",
+                 "result": ("V71 대비 풀매치 %d판 %d승 %d무 %d패" % (w73 + d73 + l73, w73, d73, l73)) if g73 else "측정 중", "adopted": True})
+    for e in exps:
+        if e["new"] == "v73cand":
+            vers.append({"id": "v73 후보", "change": e["name"], "result": "%d승 %d무 %d패 · 차이 불분명/열세" % (e["w"], e["d"], e["l"]), "adopted": False})
     for e in exps:
         if e["new"] == "v72cand":
             vers.append({"id": "v72 후보", "change": e["name"], "result": "%d승 %d무 %d패 · %s" % (e["w"], e["d"], e["l"], "채택 검토" if e["ci"] and e["ci"][0] > 0.5 else "차이 불분명/열세"), "adopted": False if not (e["ci"] and e["ci"][0] > 0.5) else None})
     data = {"generated": (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=9)).strftime("%Y-%m-%d %H:%M KST"),
             "versions": vers, "exps": exps, "brawlers": brs, "matchups": mu, "mu_mode": "knockout", "types": ids, "ko": ko, "integrity": chk,
             "draft_games": draft_games, "draft_focus": "v71", "relay_games": [],
-            "tier_note": "이 표는 최신 시뮬 %s판 기준이야. 게임 안 티어표는 V71 릴리스 때 7,645판 기준 (두 배 데이터로 다시 매겨도 20명이 한 칸씩만 움직여서 따로 릴리스 안 함)." % format(T.get("games", 0), ","),
+            "tier_note": "이 표는 V73 AI로 다시 잰 시뮬 %s판 기준이야 (보스사냥 포함 5개 모드, 전체 = 5개 모드 평균). 게임 안 티어표도 같은 데이터." % format(T.get("games", 0), ","),
             "unmeasured": ["스킬 적중률·사용 효율", "가젯 사용 효율", "피해량·처치·사망 수", "사망 원인 분류", "전투 행동 로그", "Android 실기기 프레임",
                            "사람 상대 승률", "스타파워/가젯별 브롤러 승률"]}
     os.makedirs(OUT, exist_ok=True)
@@ -144,7 +186,7 @@ def build():
     tpl = tpl.replace("function rl(){const E=D.exps.filter(e=>e.new==='v71');", "function rl(){const E=D.exps.filter(e=>e.name.indexOf('순서')>=0);")
     html = tpl.replace("/*__DATA__*/null", json.dumps(data, ensure_ascii=False, separators=(",", ":")))
     open(os.path.join(OUT, "index.html"), "w", encoding="utf-8").write(html)
-    for v in ("v69", "v70", "v71"):
+    for v in ("v69", "v70", "v71", "v73"):
         os.makedirs(os.path.join(OUT, v), exist_ok=True)
         vd = dict(data, focus=v)
         open(os.path.join(OUT, v, "index.html"), "w", encoding="utf-8").write(tpl.replace("/*__DATA__*/null", json.dumps(vd, ensure_ascii=False, separators=(",", ":"))))
