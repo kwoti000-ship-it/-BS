@@ -1,0 +1,138 @@
+{
+ "v81_v80_exact_round": {
+  "explore": {
+   "n": 0,
+   "w": 0,
+   "d": 0,
+   "l": 0,
+   "wr": 0.0,
+   "ci": null
+  },
+  "validate": {
+   "n": 0,
+   "w": 0,
+   "d": 0,
+   "l": 0,
+   "wr": 0.0,
+   "ci": null
+  },
+  "all": {
+   "n": 0,
+   "w": 0,
+   "d": 0,
+   "l": 0,
+   "wr": 0.0,
+   "ci": null
+  },
+  "pass": false,
+  "modes": {
+   "knockout": 0.0,
+   "gemgrab": 0.0,
+   "hotzone": 0.0,
+   "heist": 0.0,
+   "boss": 0.0
+  }
+ },
+ "v81_v80_exact_match": {
+  "explore": {
+   "n": 0,
+   "w": 0,
+   "d": 0,
+   "l": 0,
+   "wr": 0.0,
+   "ci": null
+  },
+  "validate": {
+   "n": 0,
+   "w": 0,
+   "d": 0,
+   "l": 0,
+   "wr": 0.0,
+   "ci": null
+  },
+  "all": {
+   "n": 0,
+   "w": 0,
+   "d": 0,
+   "l": 0,
+   "wr": 0.0,
+   "ci": null
+  },
+  "pass": false,
+  "modes": {
+   "knockout": 0.0,
+   "gemgrab": 0.0,
+   "hotzone": 0.0,
+   "heist": 0.0,
+   "boss": 0.0
+  }
+ },
+ "full_newtbl_v81ai_vs_v80": {
+  "explore": {
+   "n": 0,
+   "w": 0,
+   "d": 0,
+   "l": 0,
+   "wr": 0.0,
+   "ci": null
+  },
+  "validate": {
+   "n": 0,
+   "w": 0,
+   "d": 0,
+   "l": 0,
+   "wr": 0.0,
+   "ci": null
+  },
+  "all": {
+   "n": 0,
+   "w": 0,
+   "d": 0,
+   "l": 0,
+   "wr": 0.0,
+   "ci": null
+  },
+  "pass": false,
+  "modes": {
+   "knockout": 0.0,
+   "gemgrab": 0.0,
+   "hotzone": 0.0,
+   "heist": 0.0,
+   "boss": 0.0
+  }
+ },
+ "full_oldtbl_v81ai_vs_v80": {
+  "explore": {
+   "n": 0,
+   "w": 0,
+   "d": 0,
+   "l": 0,
+   "wr": 0.0,
+   "ci": null
+  },
+  "validate": {
+   "n": 0,
+   "w": 0,
+   "d": 0,
+   "l": 0,
+   "wr": 0.0,
+   "ci": null
+  },
+  "all": {
+   "n": 0,
+   "w": 0,
+   "d": 0,
+   "l": 0,
+   "wr": 0.0,
+   "ci": null
+  },
+  "pass": false,
+  "modes": {
+   "knockout": 0.0,
+   "gemgrab": 0.0,
+   "hotzone": 0.0,
+   "heist": 0.0,
+   "boss": 0.0
+  }
+ }
+}
