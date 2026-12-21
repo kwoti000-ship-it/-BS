@@ -25728,9 +25728,7 @@ class Player:
                 else:
                     move_vec = center - self.pos if (center - self.pos).length_squared() > 0 else dir_to
             else:
-                side = vec2(-dir_to.y, dir_to.x)
-                if random.random() < 0.5:
-                    side = -side
+                side = _bs_side(self, vec2(-dir_to.y, dir_to.x))
                 if escaping_gas:
                     to_center_v = center - self.pos
                     if to_center_v.length_squared() > 0:
@@ -25758,6 +25756,8 @@ class Player:
                     else:
                         near = self.range*0.6
                         far = self.range*0.93
+                    _bk = _bs_kv(self, '_bs_k_band', 1.0)
+                    near, far = near * _bk, far * _bk
                     if dist > far:
                         move_vec = dir_to*0.55 + side*0.85
                     elif dist < near:
@@ -25886,6 +25886,7 @@ class Player:
             move_vec += dodge * getattr(self, '_bs_dodge_w', 1.4)
         move_vec = _bs_win_push(self, move_vec, target, dist, enemies)
         move_vec = _v69_move(self, move_vec, target, dist, los_to_target)
+        move_vec = _bs_dodge2(self, move_vec)
         self.move(dt, self.world.grid, move_vec)
         gx, gy = self.world.grid.world_to_grid(target.pos)
         sgx, sgy = self.world.grid.world_to_grid(self.pos)
@@ -25908,7 +25909,7 @@ class Player:
         else:
             blocked_line = False
         bullet_speed = getattr(self, "bullet_speed", 360.0)
-        predicted_aim = smart_aim(self.pos, target.pos, target.vel, bullet_speed)
+        predicted_aim = smart_aim(self.pos, target.pos, _bs_tvel(self, target), bullet_speed)
         aim_los_ok = True
         if predicted_aim is not None and predicted_aim.length_squared() > 0:
             aim_world = self.pos + predicted_aim
@@ -39920,10 +39921,10 @@ def _bs_win_push(self, mv, target, dist, enemies):
         adv = len(mine) - len(theirs)
         thp = target.hp / max(1.0, target.max_hp)
         shp = self.hp / max(1.0, self.max_hp)
-        if thp < 0.35 or adv >= 1 or (shp - thp) > 0.25:
+        if thp < _bs_kv(self, '_bs_k_push', 0.35) or adv >= 1 or (shp - thp) > 0.25:
             if dist > self.range * 0.7:
                 mv = mv + tn * 1.6
-        elif shp < 0.3 and adv <= 0 and mode not in ("hotzone",):
+        elif shp < _bs_kv(self, '_bs_k_retreat', 0.3) and adv <= 0 and mode not in ("hotzone",):
             mv = mv - tn * 1.2
     if mode in ("gemgrab", "hotzone", "heist"):
         mv = _bs_obj_move(self, mv, target, dist, enemies)
@@ -40095,10 +40096,114 @@ def _bs_boss_target(self, target, enemies):
         return target
     foes = [e for e in w.players if e.alive and e.team in (0, 1) and e.team != self.team and not getattr(e, 'is_boss', False)]
     nf = min(((e.pos - self.pos).length() for e in foes), default=1e9)
-    low = boss.hp < boss.max_hp * 0.28
-    if low or nf > self.range * 1.1:
+    low = boss.hp < boss.max_hp * getattr(self, '_bs_boss_low', 0.28)
+    if low or nf > self.range * getattr(self, '_bs_boss_rf', 1.1):
         return boss
     return target
+
+
+
+def _bs_kv(self, name, default=0.0):
+    if _CN() is not None:
+        return default
+    return getattr(self, name, _BS_KDEF.get(name, default))
+
+
+_BS_KDEF = {}
+
+
+def _bs_tvel(self, target):
+    # 조준용 상대 속도: 위치 변화의 지수평균 (프레임 단위 지그재그는 상쇄, 꾸준한 이동만 예측)
+    tau = _bs_kv(self, '_bs_k_vel')
+    if not tau:
+        return target.vel
+    t = self.world.time
+    m = getattr(self, '_bs_tvm', None)
+    if m is None or m[0] is not target or t - m[2] > 0.5:
+        self._bs_tvm = [target, vec2(target.pos.x, target.pos.y), t, vec2(0, 0)]
+        return vec2(0, 0)
+    dt = t - m[2]
+    if dt <= 1e-6:
+        return m[3]
+    v = (target.pos - m[1]) / dt
+    if v.length_squared() > 810000:
+        v.scale_to_length(900)
+    a = min(1.0, dt / tau)
+    m[3] = m[3] + (v - m[3]) * a
+    m[1] = vec2(target.pos.x, target.pos.y)
+    m[2] = t
+    return m[3]
+
+
+def _bs_side(self, side):
+    # 좌우 무빙: 매 프레임 무작위(제자리 떨림) 대신 일정 시간 한 방향 유지
+    k = _bs_kv(self, '_bs_k_strafe')
+    if not k:
+        return -side if random.random() < 0.5 else side
+    t = self.world.time
+    if t >= getattr(self, '_bs_sd_until', 0.0):
+        sd = getattr(self, '_bs_sd', 1.0)
+        self._bs_sd = -sd if random.random() < 0.75 else sd
+        self._bs_sd_until = t + random.uniform(0.2, 0.7) * k
+    return side * getattr(self, '_bs_sd', 1.0)
+
+
+_BS_DIRS = [vec2(math.cos(i * math.pi / 6), math.sin(i * math.pi / 6)) for i in range(12)]
+
+
+def _bs_dodge2(self, mv):
+    # 탄 궤적 시뮬: 후보 방향(12방향+정지+원래 방향)마다 앞으로 H초 동안 맞을 피해를 계산해서 가장 안전한 쪽
+    H = _bs_kv(self, '_bs_k_dodge')
+    if not H:
+        return mv
+    w = self.world
+    p0 = self.pos
+    rr = float(getattr(self, 'radius', 20)) + 3.0
+    bl = []
+    for b in w.bullets:
+        if not b.alive or not b.owner or b.owner.team == self.team:
+            continue
+        v = b.vel
+        if v.length_squared() < 400:
+            continue
+        d = p0 - b.pos
+        if d.length_squared() > 230400:
+            continue
+        if d.dot(v) <= 0 and d.length_squared() > (rr + b.radius + 30) ** 2:
+            continue
+        bl.append((b.pos, v, (rr + float(b.radius)) ** 2, float(getattr(b, 'damage', 1.0)) or 1.0))
+    if not bl:
+        return mv
+    sp = float(getattr(self, 'speed', 250.0))
+    ts = (H * 0.25, H * 0.5, H * 0.75, H)
+    g = w.grid
+
+    def danger(dv):
+        tot = 0.0
+        for bp, bv, r2, dm in bl:
+            for t in ts:
+                q = bp + bv * t - (p0 + dv * (sp * t))
+                if q.length_squared() < r2:
+                    tot += dm * (1.0 + (H - t) / H)
+                    break
+        return tot
+
+    want = mv.normalize() if mv.length_squared() > 0 else vec2(0, 0)
+    cands = [want, vec2(0, 0)] + _BS_DIRS
+    best, bs = None, 1e18
+    for dv in cands:
+        if dv.length_squared() > 0:
+            pp = p0 + dv * (sp * H * 0.5 + 18)
+            if g.blocked(int(pp.x // TILE), int(pp.y // TILE)):
+                continue
+        s = danger(dv) * 4.0 - (dv.dot(want) if want.length_squared() > 0 else 0.0)
+        if s < bs:
+            bs, best = s, dv
+    if best is None or best is want:
+        return mv
+    if best.length_squared() == 0:
+        return vec2(0, 0) if danger(want) > 0 else mv
+    return best * max(1.0, mv.length())
 
 
 def _bs_pro_target(self, target, enemies):
@@ -40141,7 +40246,7 @@ def _bs_pro_tick(self, target, enemies):
         if since is None:
             setattr(self, key, t)
             continue
-        if (t - since > getattr(self, '_bs_skill_wait', 1.2) and 10 < L < self.range * 0.95 and _v69_skill_ok(self, target, t)) or (t - since > 4.5 and 10 < L < self.range * 0.95):
+        if (t - since > getattr(self, '_bs_skill_wait', 1.2) and 10 < L < self.range * _bs_kv(self, '_bs_k_skillr', 0.95) and _v69_skill_ok(self, target, t)) or (t - since > 4.5 and 10 < L < self.range * _bs_kv(self, '_bs_k_skillr', 0.95)):
             cast(t, d)
             setattr(self, key, None)
 
@@ -42345,7 +42450,7 @@ def _tier_screen(screen, font):
     sel_v = 0
     sel_b = None
     sel_m = 0
-    _modes = [("all", "전체"), ("knockout", "녹아웃"), ("gemgrab", "젬그랩"), ("hotzone", "핫존"), ("heist", "하이스트")]
+    _modes = [("all", "전체"), ("knockout", "녹아웃"), ("gemgrab", "젬그랩"), ("hotzone", "핫존"), ("heist", "하이스트"), ("boss", "보스사냥")]
     _tm = globals().get("_TL_MODE") or {}
     _mode_snaps = {}
     for _mk, _md in _tm.items():
@@ -42354,8 +42459,7 @@ def _tier_screen(screen, font):
             for _a in _ts.split():
                 _d[_a] = _tk
         _mode_snaps[_mk] = _d
-    if not _mode_snaps:
-        _modes = _modes[:1]
+    _modes = [_m for _m in _modes if _m[0] == "all" or _m[0] in _mode_snaps]
     back = pygame.Rect(WIDTH // 2 - 130, HEIGHT - 100, 260, 66)
     panel = pygame.Rect(60, 290, WIDTH - 120, HEIGHT - 290 - 190)
     mrects = []
@@ -42531,7 +42635,8 @@ def _tier_screen(screen, font):
             path = "  →  ".join("%s %s" % (a, b) for a, b in hist)
             _st = (globals().get("_TL_STATS") or {}).get(sel_b)
             if _st:
-                path += "   ·  예상 승률 전체 %d%%  녹아웃 %d  젬그랩 %d  핫존 %d  하이스트 %d" % tuple(_st)
+                _nm = [_m[1] for _m in _modes[1:]]
+                path += "   ·  예상 승률 전체 %d%%  " % _st[0] + "  ".join("%s %d" % (_a, _b) for _a, _b in zip(_nm, _st[1:]))
             s = f_info.render("%s :  %s" % (_tl_name(sel_b), path), True, (255, 240, 200))
             if s.get_width() > info.w - 40:
                 s = pygame.transform.smoothscale(s, (info.w - 40, max(10, int(s.get_height() * (info.w - 40) / s.get_width()))))
@@ -47610,4 +47715,3 @@ def _run_leaderboard_old(screen, font):
 
 if __name__ == "__main__":
     main()
-# evo-trigger 2026-12-21T06:35:46Z

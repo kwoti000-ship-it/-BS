@@ -1,0 +1,318 @@
+{
+ "batch": "v73-combat-1",
+ "note": "V73 전투 AI 후보 14개 × (탐색+재검증) × 5모드 × 60시드 × 진영 2 = 16,800 라운드 (같은 캐릭터 미러)",
+ "experiments": [
+  {
+   "cand": "vel008",
+   "phase": "explore",
+   "knob": {
+    "_bs_k_vel": 0.08
+   },
+   "seeds": 60,
+   "seed0": 61000,
+   "unit": "round",
+   "mirror": true
+  },
+  {
+   "cand": "vel008",
+   "phase": "validate",
+   "knob": {
+    "_bs_k_vel": 0.08
+   },
+   "seeds": 60,
+   "seed0": 71000,
+   "unit": "round",
+   "mirror": true
+  },
+  {
+   "cand": "vel03",
+   "phase": "explore",
+   "knob": {
+    "_bs_k_vel": 0.3
+   },
+   "seeds": 60,
+   "seed0": 61100,
+   "unit": "round",
+   "mirror": true
+  },
+  {
+   "cand": "vel03",
+   "phase": "validate",
+   "knob": {
+    "_bs_k_vel": 0.3
+   },
+   "seeds": 60,
+   "seed0": 71100,
+   "unit": "round",
+   "mirror": true
+  },
+  {
+   "cand": "strafe06",
+   "phase": "explore",
+   "knob": {
+    "_bs_k_strafe": 0.6
+   },
+   "seeds": 60,
+   "seed0": 61200,
+   "unit": "round",
+   "mirror": true
+  },
+  {
+   "cand": "strafe06",
+   "phase": "validate",
+   "knob": {
+    "_bs_k_strafe": 0.6
+   },
+   "seeds": 60,
+   "seed0": 71200,
+   "unit": "round",
+   "mirror": true
+  },
+  {
+   "cand": "strafe12",
+   "phase": "explore",
+   "knob": {
+    "_bs_k_strafe": 1.2
+   },
+   "seeds": 60,
+   "seed0": 61300,
+   "unit": "round",
+   "mirror": true
+  },
+  {
+   "cand": "strafe12",
+   "phase": "validate",
+   "knob": {
+    "_bs_k_strafe": 1.2
+   },
+   "seeds": 60,
+   "seed0": 71300,
+   "unit": "round",
+   "mirror": true
+  },
+  {
+   "cand": "dodge03",
+   "phase": "explore",
+   "knob": {
+    "_bs_k_dodge": 0.3
+   },
+   "seeds": 60,
+   "seed0": 61400,
+   "unit": "round",
+   "mirror": true
+  },
+  {
+   "cand": "dodge03",
+   "phase": "validate",
+   "knob": {
+    "_bs_k_dodge": 0.3
+   },
+   "seeds": 60,
+   "seed0": 71400,
+   "unit": "round",
+   "mirror": true
+  },
+  {
+   "cand": "dodge055",
+   "phase": "explore",
+   "knob": {
+    "_bs_k_dodge": 0.55
+   },
+   "seeds": 60,
+   "seed0": 61500,
+   "unit": "round",
+   "mirror": true
+  },
+  {
+   "cand": "dodge055",
+   "phase": "validate",
+   "knob": {
+    "_bs_k_dodge": 0.55
+   },
+   "seeds": 60,
+   "seed0": 71500,
+   "unit": "round",
+   "mirror": true
+  },
+  {
+   "cand": "retreat015",
+   "phase": "explore",
+   "knob": {
+    "_bs_k_retreat": 0.15
+   },
+   "seeds": 60,
+   "seed0": 61600,
+   "unit": "round",
+   "mirror": true
+  },
+  {
+   "cand": "retreat015",
+   "phase": "validate",
+   "knob": {
+    "_bs_k_retreat": 0.15
+   },
+   "seeds": 60,
+   "seed0": 71600,
+   "unit": "round",
+   "mirror": true
+  },
+  {
+   "cand": "retreat05",
+   "phase": "explore",
+   "knob": {
+    "_bs_k_retreat": 0.5
+   },
+   "seeds": 60,
+   "seed0": 61700,
+   "unit": "round",
+   "mirror": true
+  },
+  {
+   "cand": "retreat05",
+   "phase": "validate",
+   "knob": {
+    "_bs_k_retreat": 0.5
+   },
+   "seeds": 60,
+   "seed0": 71700,
+   "unit": "round",
+   "mirror": true
+  },
+  {
+   "cand": "push02",
+   "phase": "explore",
+   "knob": {
+    "_bs_k_push": 0.2
+   },
+   "seeds": 60,
+   "seed0": 61800,
+   "unit": "round",
+   "mirror": true
+  },
+  {
+   "cand": "push02",
+   "phase": "validate",
+   "knob": {
+    "_bs_k_push": 0.2
+   },
+   "seeds": 60,
+   "seed0": 71800,
+   "unit": "round",
+   "mirror": true
+  },
+  {
+   "cand": "push055",
+   "phase": "explore",
+   "knob": {
+    "_bs_k_push": 0.55
+   },
+   "seeds": 60,
+   "seed0": 61900,
+   "unit": "round",
+   "mirror": true
+  },
+  {
+   "cand": "push055",
+   "phase": "validate",
+   "knob": {
+    "_bs_k_push": 0.55
+   },
+   "seeds": 60,
+   "seed0": 71900,
+   "unit": "round",
+   "mirror": true
+  },
+  {
+   "cand": "band085",
+   "phase": "explore",
+   "knob": {
+    "_bs_k_band": 0.85
+   },
+   "seeds": 60,
+   "seed0": 62000,
+   "unit": "round",
+   "mirror": true
+  },
+  {
+   "cand": "band085",
+   "phase": "validate",
+   "knob": {
+    "_bs_k_band": 0.85
+   },
+   "seeds": 60,
+   "seed0": 72000,
+   "unit": "round",
+   "mirror": true
+  },
+  {
+   "cand": "band115",
+   "phase": "explore",
+   "knob": {
+    "_bs_k_band": 1.15
+   },
+   "seeds": 60,
+   "seed0": 62100,
+   "unit": "round",
+   "mirror": true
+  },
+  {
+   "cand": "band115",
+   "phase": "validate",
+   "knob": {
+    "_bs_k_band": 1.15
+   },
+   "seeds": 60,
+   "seed0": 72100,
+   "unit": "round",
+   "mirror": true
+  },
+  {
+   "cand": "skillr07",
+   "phase": "explore",
+   "knob": {
+    "_bs_k_skillr": 0.7
+   },
+   "seeds": 60,
+   "seed0": 62200,
+   "unit": "round",
+   "mirror": true
+  },
+  {
+   "cand": "skillr07",
+   "phase": "validate",
+   "knob": {
+    "_bs_k_skillr": 0.7
+   },
+   "seeds": 60,
+   "seed0": 72200,
+   "unit": "round",
+   "mirror": true
+  },
+  {
+   "cand": "combo",
+   "phase": "explore",
+   "knob": {
+    "_bs_k_vel": 0.15,
+    "_bs_k_strafe": 1.0,
+    "_bs_k_dodge": 0.45
+   },
+   "seeds": 60,
+   "seed0": 62300,
+   "unit": "round",
+   "mirror": true
+  },
+  {
+   "cand": "combo",
+   "phase": "validate",
+   "knob": {
+    "_bs_k_vel": 0.15,
+    "_bs_k_strafe": 1.0,
+    "_bs_k_dodge": 0.45
+   },
+   "seeds": 60,
+   "seed0": 72300,
+   "unit": "round",
+   "mirror": true
+  }
+ ]
+}

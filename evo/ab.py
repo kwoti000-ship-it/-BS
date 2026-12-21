@@ -96,7 +96,7 @@ def _job(t):
             knobs = None
         else:
             bans, picks = None, None
-            knobs = {t["new_team"]: t["knobs"]}
+            knobs = {t["new_team"]: t["knobs"], 1 - t["new_team"]: t.get("base_knobs") or {}}
             if t.get("unit") == "round":
                 a = t["pool"][0]
                 b = a if t.get("mirror") else t["pool"][1]

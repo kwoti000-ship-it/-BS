@@ -1,0 +1,69 @@
+# 전투/밴픽 AI 후보 A/B 를 깃허브 서버 16대로 나눠 한 번에 돌림. 실험 목록 = evo/ab_queue.json (푸시하면 자동 실행)
+# 결과: evo/data/ab/cloud/ab-<run>-<shard>.jsonl + report-<run>.json (채택 가능 여부 포함)
+name: evo-ab
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["evo/ab_queue.json"]
+permissions:
+  contents: write
+concurrency:
+  group: evo-ab
+  cancel-in-progress: false
+jobs:
+  ab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pygame==2.6.1
+      - name: ab
+        env:
+          BS_GAME: game
+          EVO_TAG: ab-${{ github.run_id }}-${{ matrix.shard }}
+          SDL_VIDEODRIVER: dummy
+          SDL_AUDIODRIVER: dummy
+        run: python evo/ab_batch.py run --shard ${{ matrix.shard }} --nshards 16 --minutes 55 --workers 4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ab-${{ matrix.shard }}
+          path: evo/data/ab/cloud/ab-*.jsonl
+          if-no-files-found: ignore
+  collect:
+    needs: ab
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ab-*
+          path: dl
+          merge-multiple: true
+      - name: commit (충돌 나면 최신 main 받아서 다시)
+        run: |
+          git config user.name "evo-bot"
+          git config user.email "evo-bot@users.noreply.github.com"
+          for i in 1 2 3 4 5 6; do
+            git fetch -q origin main && git reset -q --hard origin/main
+            mkdir -p evo/data/ab/cloud
+            cp dl/*.jsonl evo/data/ab/cloud/ 2>/dev/null || true
+            python evo/ab_batch.py report --json evo/data/ab/cloud/report-${{ github.run_id }}.json || true
+            git add evo/data/ab
+            git commit -qm "evo: 클라우드 A/B 결과 (run ${{ github.run_id }})" || exit 0
+            if git push origin HEAD:main; then exit 0; fi
+            sleep $((RANDOM % 30 + 10))
+          done
+          exit 1
