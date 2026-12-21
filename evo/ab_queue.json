@@ -1,245 +1,253 @@
 {
- "batch": "ai3-r1",
- "note": "AI3 1차: 이동 계획·모드·스킬·조준 후보 (라운드 단위, 비미러, V80 대비)",
+ "batch": "ai3-r2",
+ "note": "AI3 2차: 점멸 회피·하이스트 보호막·스킬 연타·거리 + 풀매치",
  "experiments": [
   {
-   "cand": "mv",
-   "phase": "explore",
-   "kind": "combat",
-   "knob": {
-    "_ai3_mv": 1
-   },
-   "base_knob": {},
-   "seeds": 50,
-   "seed0": 300000,
-   "unit": "round",
-   "mirror": false
-  },
-  {
-   "cand": "mv",
-   "phase": "validate",
-   "kind": "combat",
-   "knob": {
-    "_ai3_mv": 1
-   },
-   "base_knob": {},
-   "seeds": 50,
-   "seed0": 400000,
-   "unit": "round",
-   "mirror": false
-  },
-  {
-   "cand": "mv_obj",
-   "phase": "explore",
-   "kind": "combat",
-   "knob": {
-    "_ai3_mv": 1,
-    "_ai3_obj": 1
-   },
-   "base_knob": {},
-   "seeds": 50,
-   "seed0": 300100,
-   "unit": "round",
-   "mirror": false
-  },
-  {
-   "cand": "mv_obj",
-   "phase": "validate",
-   "kind": "combat",
-   "knob": {
-    "_ai3_mv": 1,
-    "_ai3_obj": 1
-   },
-   "base_knob": {},
-   "seeds": 50,
-   "seed0": 400100,
-   "unit": "round",
-   "mirror": false
-  },
-  {
-   "cand": "mv_obj_sk",
-   "phase": "explore",
-   "kind": "combat",
-   "knob": {
-    "_ai3_mv": 1,
-    "_ai3_obj": 1,
-    "_ai3_sk": 1
-   },
-   "base_knob": {},
-   "seeds": 50,
-   "seed0": 300200,
-   "unit": "round",
-   "mirror": false
-  },
-  {
-   "cand": "mv_obj_sk",
-   "phase": "validate",
-   "kind": "combat",
-   "knob": {
-    "_ai3_mv": 1,
-    "_ai3_obj": 1,
-    "_ai3_sk": 1
-   },
-   "base_knob": {},
-   "seeds": 50,
-   "seed0": 400200,
-   "unit": "round",
-   "mirror": false
-  },
-  {
-   "cand": "mv_obj_spam",
-   "phase": "explore",
-   "kind": "combat",
-   "knob": {
-    "_ai3_mv": 1,
-    "_ai3_obj": 1,
-    "_ai3_spam": 1
-   },
-   "base_knob": {},
-   "seeds": 50,
-   "seed0": 300300,
-   "unit": "round",
-   "mirror": false
-  },
-  {
-   "cand": "mv_obj_spam",
-   "phase": "validate",
-   "kind": "combat",
-   "knob": {
-    "_ai3_mv": 1,
-    "_ai3_obj": 1,
-    "_ai3_spam": 1
-   },
-   "base_knob": {},
-   "seeds": 50,
-   "seed0": 400300,
-   "unit": "round",
-   "mirror": false
-  },
-  {
-   "cand": "mv_obj_aim",
-   "phase": "explore",
-   "kind": "combat",
-   "knob": {
-    "_ai3_mv": 1,
-    "_ai3_obj": 1,
-    "_ai3_aim": 1
-   },
-   "base_knob": {},
-   "seeds": 50,
-   "seed0": 300400,
-   "unit": "round",
-   "mirror": false
-  },
-  {
-   "cand": "mv_obj_aim",
-   "phase": "validate",
-   "kind": "combat",
-   "knob": {
-    "_ai3_mv": 1,
-    "_ai3_obj": 1,
-    "_ai3_aim": 1
-   },
-   "base_knob": {},
-   "seeds": 50,
-   "seed0": 400400,
-   "unit": "round",
-   "mirror": false
-  },
-  {
-   "cand": "mv_obj_sp",
-   "phase": "explore",
-   "kind": "combat",
-   "knob": {
-    "_ai3_mv": 1,
-    "_ai3_obj": 1,
-    "_ai3_sp": 1
-   },
-   "base_knob": {},
-   "seeds": 50,
-   "seed0": 300500,
-   "unit": "round",
-   "mirror": false
-  },
-  {
-   "cand": "mv_obj_sp",
-   "phase": "validate",
-   "kind": "combat",
-   "knob": {
-    "_ai3_mv": 1,
-    "_ai3_obj": 1,
-    "_ai3_sp": 1
-   },
-   "base_knob": {},
-   "seeds": 50,
-   "seed0": 400500,
-   "unit": "round",
-   "mirror": false
-  },
-  {
-   "cand": "mv_obj_hst",
-   "phase": "explore",
-   "kind": "combat",
-   "knob": {
-    "_ai3_mv": 1,
-    "_ai3_obj": 1,
-    "_ai3_hst": 1
-   },
-   "base_knob": {},
-   "seeds": 50,
-   "seed0": 300600,
-   "unit": "round",
-   "mirror": false
-  },
-  {
-   "cand": "mv_obj_hst",
-   "phase": "validate",
-   "kind": "combat",
-   "knob": {
-    "_ai3_mv": 1,
-    "_ai3_obj": 1,
-    "_ai3_hst": 1
-   },
-   "base_knob": {},
-   "seeds": 50,
-   "seed0": 400600,
-   "unit": "round",
-   "mirror": false
-  },
-  {
-   "cand": "all",
+   "cand": "N",
    "phase": "explore",
    "kind": "combat",
    "knob": {
     "_ai3_mv": 1,
     "_ai3_obj": 1,
     "_ai3_sk": 1,
-    "_ai3_spam": 1,
-    "_ai3_aim": 1,
-    "_ai3_sp": 1
+    "_ai3_aim": 1
    },
    "base_knob": {},
    "seeds": 50,
-   "seed0": 300700,
+   "seed0": 310000,
    "unit": "round",
    "mirror": false
   },
   {
-   "cand": "all",
+   "cand": "N",
    "phase": "validate",
    "kind": "combat",
    "knob": {
     "_ai3_mv": 1,
     "_ai3_obj": 1,
     "_ai3_sk": 1,
-    "_ai3_spam": 1,
+    "_ai3_aim": 1
+   },
+   "base_knob": {},
+   "seeds": 50,
+   "seed0": 410000,
+   "unit": "round",
+   "mirror": false
+  },
+  {
+   "cand": "N_bl",
+   "phase": "explore",
+   "kind": "combat",
+   "knob": {
+    "_ai3_mv": 1,
+    "_ai3_obj": 1,
+    "_ai3_sk": 1,
     "_ai3_aim": 1,
+    "_ai3_bl": 1
+   },
+   "base_knob": {},
+   "seeds": 50,
+   "seed0": 310100,
+   "unit": "round",
+   "mirror": false
+  },
+  {
+   "cand": "N_bl",
+   "phase": "validate",
+   "kind": "combat",
+   "knob": {
+    "_ai3_mv": 1,
+    "_ai3_obj": 1,
+    "_ai3_sk": 1,
+    "_ai3_aim": 1,
+    "_ai3_bl": 1
+   },
+   "base_knob": {},
+   "seeds": 50,
+   "seed0": 410100,
+   "unit": "round",
+   "mirror": false
+  },
+  {
+   "cand": "N_bl_hsh",
+   "phase": "explore",
+   "kind": "combat",
+   "knob": {
+    "_ai3_mv": 1,
+    "_ai3_obj": 1,
+    "_ai3_sk": 1,
+    "_ai3_aim": 1,
+    "_ai3_bl": 1,
+    "_ai3_hsh": 1
+   },
+   "base_knob": {},
+   "seeds": 50,
+   "seed0": 310200,
+   "unit": "round",
+   "mirror": false
+  },
+  {
+   "cand": "N_bl_hsh",
+   "phase": "validate",
+   "kind": "combat",
+   "knob": {
+    "_ai3_mv": 1,
+    "_ai3_obj": 1,
+    "_ai3_sk": 1,
+    "_ai3_aim": 1,
+    "_ai3_bl": 1,
+    "_ai3_hsh": 1
+   },
+   "base_knob": {},
+   "seeds": 50,
+   "seed0": 410200,
+   "unit": "round",
+   "mirror": false
+  },
+  {
+   "cand": "N_bl_spam",
+   "phase": "explore",
+   "kind": "combat",
+   "knob": {
+    "_ai3_mv": 1,
+    "_ai3_obj": 1,
+    "_ai3_sk": 1,
+    "_ai3_aim": 1,
+    "_ai3_bl": 1,
+    "_ai3_spam": 1
+   },
+   "base_knob": {},
+   "seeds": 50,
+   "seed0": 310300,
+   "unit": "round",
+   "mirror": false
+  },
+  {
+   "cand": "N_bl_spam",
+   "phase": "validate",
+   "kind": "combat",
+   "knob": {
+    "_ai3_mv": 1,
+    "_ai3_obj": 1,
+    "_ai3_sk": 1,
+    "_ai3_aim": 1,
+    "_ai3_bl": 1,
+    "_ai3_spam": 1
+   },
+   "base_knob": {},
+   "seeds": 50,
+   "seed0": 410300,
+   "unit": "round",
+   "mirror": false
+  },
+  {
+   "cand": "N_bl_sp",
+   "phase": "explore",
+   "kind": "combat",
+   "knob": {
+    "_ai3_mv": 1,
+    "_ai3_obj": 1,
+    "_ai3_sk": 1,
+    "_ai3_aim": 1,
+    "_ai3_bl": 1,
     "_ai3_sp": 1
    },
    "base_knob": {},
    "seeds": 50,
-   "seed0": 400700,
+   "seed0": 310400,
    "unit": "round",
+   "mirror": false
+  },
+  {
+   "cand": "N_bl_sp",
+   "phase": "validate",
+   "kind": "combat",
+   "knob": {
+    "_ai3_mv": 1,
+    "_ai3_obj": 1,
+    "_ai3_sk": 1,
+    "_ai3_aim": 1,
+    "_ai3_bl": 1,
+    "_ai3_sp": 1
+   },
+   "base_knob": {},
+   "seeds": 50,
+   "seed0": 410400,
+   "unit": "round",
+   "mirror": false
+  },
+  {
+   "cand": "N_all",
+   "phase": "explore",
+   "kind": "combat",
+   "knob": {
+    "_ai3_mv": 1,
+    "_ai3_obj": 1,
+    "_ai3_sk": 1,
+    "_ai3_aim": 1,
+    "_ai3_bl": 1,
+    "_ai3_hsh": 1,
+    "_ai3_spam": 1,
+    "_ai3_sp": 1
+   },
+   "base_knob": {},
+   "seeds": 50,
+   "seed0": 310500,
+   "unit": "round",
+   "mirror": false
+  },
+  {
+   "cand": "N_all",
+   "phase": "validate",
+   "kind": "combat",
+   "knob": {
+    "_ai3_mv": 1,
+    "_ai3_obj": 1,
+    "_ai3_sk": 1,
+    "_ai3_aim": 1,
+    "_ai3_bl": 1,
+    "_ai3_hsh": 1,
+    "_ai3_spam": 1,
+    "_ai3_sp": 1
+   },
+   "base_knob": {},
+   "seeds": 50,
+   "seed0": 410500,
+   "unit": "round",
+   "mirror": false
+  },
+  {
+   "cand": "N_bl_match",
+   "phase": "explore",
+   "kind": "combat",
+   "knob": {
+    "_ai3_mv": 1,
+    "_ai3_obj": 1,
+    "_ai3_sk": 1,
+    "_ai3_aim": 1,
+    "_ai3_bl": 1
+   },
+   "base_knob": {},
+   "seeds": 20,
+   "seed0": 310600,
+   "unit": "match",
+   "mirror": false
+  },
+  {
+   "cand": "N_bl_match",
+   "phase": "validate",
+   "kind": "combat",
+   "knob": {
+    "_ai3_mv": 1,
+    "_ai3_obj": 1,
+    "_ai3_sk": 1,
+    "_ai3_aim": 1,
+    "_ai3_bl": 1
+   },
+   "base_knob": {},
+   "seeds": 20,
+   "seed0": 410600,
+   "unit": "match",
    "mirror": false
   }
  ]

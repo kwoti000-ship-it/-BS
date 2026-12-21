@@ -51824,7 +51824,7 @@ def _run_leaderboard_old(screen, font):
 # ======================= AI3: 이동 계획 · 적응형 조준 (V81~) =======================
 # 손잡이(플레이어 속성)로 켜고 끔: A/B 에서 새 쪽만 켜고 비교. 기본값은 _AI3_DEF.
 # 온라인(_CN() 있음)에서는 전부 꺼짐 → 기존 동작 그대로 (동기화 안전).
-_AI3_DEF = {'_ai3_mv': 0.0, '_ai3_aim': 0.0, '_ai3_sp': 0.0, '_ai3_obj': 0.0, '_ai3_sk': 0.0, '_ai3_spam': 0.0, '_ai3_hst': 0.0}
+_AI3_DEF = {'_ai3_mv': 0.0, '_ai3_aim': 0.0, '_ai3_sp': 0.0, '_ai3_obj': 0.0, '_ai3_sk': 0.0, '_ai3_spam': 0.0, '_ai3_hst': 0.0, '_ai3_bl': 0.0, '_ai3_hsh': 0.0}
 _AI3_DIRS = [vec2(math.cos(i * math.pi / 8), math.sin(i * math.pi / 8)) for i in range(16)]
 
 
@@ -51936,7 +51936,7 @@ def _ai3_plan(self, iv):
     cands = list(_AI3_DIRS) + [vec2(0, 0)]
     if il > 1e-6:
         cands.append(inn)
-    best, bs = None, -1e18
+    best, bs, bdang = None, -1e18, 0.0
     for c in cands:
         vp = c * sp
         if c.x or c.y:
@@ -51979,9 +51979,15 @@ def _ai3_plan(self, iv):
         if il <= 1e-6 and (c.x or c.y):
             s -= 0.45
         if s > bs:
-            bs, best = s, c
+            bs, best, bdang = s, c, dang
     if best is None:
         best = inn
+        bdang = 0.0
+    try:
+        if _ai3_k(self, '_ai3_bl') and bl and bdang > max(180.0, self.hp * 0.16):
+            _ai3_escape(self, bl, rr, sp)
+    except Exception:
+        pass
     if perp is not None and best.length_squared() > 0:
         lat = best.dot(perp)
         if lat < -0.3:
@@ -52227,6 +52233,13 @@ _ai3_objt_prev = _bs_obj_target
 
 def _bs_obj_target(self, target, enemies):
     try:
+        if _ai3_k(self, '_ai3_hsh') and getattr(self.world, "mode", "") == "heist" and not getattr(self.world, "boss_hunt", False):
+            r0 = _ai3_objt_prev(self, target, enemies)
+            if r0 is not None and r0.archetype == "heist_safe" and self.world.time < getattr(r0, "shield_until", 0.0) - 0.25:
+                foe = _ai3_foe(self)
+                if foe is not None and (foe.pos - self.pos).length() < float(self.range) * 1.6:
+                    return foe
+            return r0
         if _ai3_k(self, '_ai3_hst') and getattr(self.world, "mode", "") == "heist" and not getattr(self.world, "boss_hunt", False):
             pl = _ai3_heist_plan(self)
             if pl is not None:
@@ -52344,6 +52357,134 @@ def _ai3_move2(self, dt, grid, input_vec):
 
 
 Player.move = _ai3_move2
+
+
+# ---- 밴픽: 남은 픽을 끝까지 굴려 보고(롤아웃) 3명 릴레이 승률이 가장 높은 쪽 ----
+def _ai3_relay(my, en, mode, carry=0.72):
+    try:
+        mo = _v69_order(list(my), mode)
+        eo = _v69_order(list(en), mode)
+    except Exception:
+        mo, eo = list(my), list(en)
+    memo = {}
+
+    def f(i, j, who):
+        if i >= len(mo):
+            return 0.0
+        if j >= len(eo):
+            return 1.0
+        k = (i, j, who)
+        if k in memo:
+            return memo[k]
+        p = _v71_pwin(mo[i], eo[j], mode)
+        if who == 0:
+            p *= carry
+        elif who == 1:
+            p = 1 - (1 - p) * carry
+        r = p * f(i, j + 1, 0) + (1 - p) * f(i + 1, j, 1)
+        memo[k] = r
+        return r
+    return f(0, 0, -1)
+
+
+def _ai3_quick(c, opp, mode):
+    s = _v71_str(c, mode)
+    if not opp:
+        return s
+    return 0.5 * s + 0.5 * sum(_v71_pwin(c, e, mode) for e in opp) / len(opp)
+
+
+def _ai3_roll(my, en, av, mode, me_next):
+    my, en, av = list(my), list(en), list(av)
+    turn = 0 if me_next else 1
+    while (len(my) < 3 or len(en) < 3) and av:
+        if turn == 0 and len(my) < 3:
+            c = max(av, key=lambda x: _ai3_quick(x, en, mode))
+            my.append(c)
+            av.remove(c)
+        elif turn == 1 and len(en) < 3:
+            c = max(av, key=lambda x: _ai3_quick(x, my, mode))
+            en.append(c)
+            av.remove(c)
+        turn = 1 - turn
+    return _ai3_relay(my, en, mode)
+
+
+def _ai3_pick(ban, unavailable, archetypes, my, enemy, default):
+    try:
+        if not _v71_table().get("modes"):
+            return _v71_pick(ban, unavailable, archetypes, my, enemy, default)
+        mode = _BS_CUR_MODE[0]
+        av = [a for a in archetypes if a not in unavailable and a not in ("heist_safe", "sandbag", "random")]
+        if not av:
+            return default
+        if ban:
+            cand = sorted(av, key=lambda a: -_v71_str(a, mode))[:10]
+            best, bv = None, -1.0
+            for b in cand:
+                rest = [x for x in av if x != b]
+                v = _ai3_roll(my, enemy, rest, mode, False) * 0.5 + _ai3_roll(my, enemy, rest, mode, True) * 0.5
+                if v > bv:
+                    bv, best = v, b
+            return best or default
+        cand = sorted(av, key=lambda a: -_ai3_quick(a, enemy, mode))[:16]
+        best, bv = None, -1.0
+        for c in cand:
+            rest = [x for x in av if x != c]
+            v = _ai3_roll(list(my) + [c], enemy, rest, mode, False)
+            if v > bv:
+                bv, best = v, c
+        return best or default
+    except Exception:
+        return default
+
+
+
+def _ai3_escape(self, bl, rr, sp):
+    """피할 수 없는 탄: 점멸(F)이나 슬라이딩으로 가장 안전한 쪽으로"""
+    w = self.world
+    t = w.time
+    can_b = t >= getattr(self, "blink_ready_at", 0.0)
+    can_s = self.archetype in ('bruiser', 'vanguard', 'corrupted_toxic', 'trapper', 'guardian', 'reinhard', 'akani', 'subaru', 'shironi', 'aoni', 'sukuna', 'magma', 'slasher') and t >= getattr(self, "slide_ready", 0.0)
+    if not (can_b or can_s):
+        return
+    p0 = self.pos
+    g = w.grid
+    foe = _ai3_foe(self)
+    best, bv = None, 1e18
+    for c in _AI3_DIRS:
+        q = p0 + c * 180.0
+        try:
+            if g.blocked(int(q.x // TILE), int(q.y // TILE)):
+                continue
+        except Exception:
+            pass
+        if q.x < 40 or q.y < 40 or q.x > WIDTH - 40 or q.y > HEIGHT - 40:
+            continue
+        dang = 0.0
+        for bp, bv_, rad, dm, tmax in bl:
+            r0 = bp - q
+            v2 = bv_.length_squared()
+            ts = 0.0 if v2 < 1e-6 else max(0.0, min(tmax, -(r0.dot(bv_)) / v2))
+            if (r0 + bv_ * ts).length() < rad + 10:
+                dang += dm
+        val = dang
+        if foe is not None:
+            df = (q - foe.pos).length()
+            val += abs(df - float(getattr(self, "range", 300)) * 0.75) * 0.05
+        if val < bv:
+            bv, best = val, c
+    if best is None:
+        return
+    if can_b:
+        self.last_move_dir = vec2(best.x, best.y)
+        try:
+            self.aim = vec2(best.x, best.y) * 100
+        except Exception:
+            pass
+        self.blink(t)
+    elif can_s:
+        self.slide(t, best)
 
 
 
