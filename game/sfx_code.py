@@ -632,6 +632,7 @@ _BS_MAN = {
  "death_creator": ("summon", "aoe"), "alphamale": ("buff", "aoe"), "shield_counter": ("attack", "cc"),
 }
 _BS_MAN["memory_patcher"] = ("cc", "heal")
+_BS_MAN["saptipus"] = ("trap", "move")
 _BS_ICON_CACHE = {}
 
 

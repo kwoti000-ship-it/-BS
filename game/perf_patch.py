@@ -3041,3 +3041,148 @@ rep("                # 빌런 패시브 '안티 에임'",
 rep("                if getattr(self, 'mp_pkt', False) and self.owner is not None and self.owner.alive and hasattr(self.owner, '_mp_hit'):\n",
     "                dmg = _v74_dmg(self, p, dmg)\n"
     "                if getattr(self, 'mp_pkt', False) and self.owner is not None and self.owner.alive and hasattr(self.owner, '_mp_hit'):\n")
+
+
+# ================= 71. 신캐 삽티푸쓰 (삽질 · 구덩이 파기 · 생매장) =================
+rep('    "memory_patcher",\n]\nBRAWLER_SKILL_NAMES', '    "memory_patcher",\n    "saptipus",\n]\nBRAWLER_SKILL_NAMES')
+rep('    "memory_patcher": {"Q": "변수 고정", "E": "값 덮어쓰기", "DASH": "포인터 점프"},',
+    '    "memory_patcher": {"Q": "변수 고정", "E": "값 덮어쓰기", "DASH": "포인터 점프"},\n    "saptipus": {"Q": "구덩이 파기", "E": "생매장", "DASH": "땅굴 파기"},')
+rep('    "memory_patcher": "메모리패쳐",\n', '    "memory_patcher": "메모리패쳐",\n    "saptipus": "삽티푸쓰",\n')
+rep('    "memory_patcher": "controller",\n', '    "memory_patcher": "controller",\n    "saptipus": "fighter",\n')
+rep('    "memory_patcher": "fighter",\n', '    "memory_patcher": "fighter",\n    "saptipus": "fighter",\n')
+rep('    "memory_patcher": (2250, 130, 0.42, 430, 228),', '    "memory_patcher": (2250, 130, 0.42, 430, 228),\n    "saptipus": (2400, 120, 0.5, 360, 230),')
+rep('        elif self.archetype == "memory_patcher":\n            self.max_hp = 2250\n',
+    '        elif self.archetype == "saptipus":\n            self.max_hp = 2400\n            self.speed = 230\n            self.damage = 120\n            self.fire_rate = 0.5\n            self.range = 360\n            self.bullet_speed = 820\n'
+    '        elif self.archetype == "memory_patcher":\n            self.max_hp = 2250\n')
+rep('        if self.archetype == "memory_patcher":\n            self.skill_q = Skill(9.0)',
+    '        if self.archetype == "saptipus":\n            self.skill_q = Skill(8.0)\n            self.skill_q.mode = "q"\n            self.skill_e = Skill(11.0)\n            self.skill_e.mode = "e"\n            self.skill = self.skill_q\n'
+    '        if self.archetype == "memory_patcher":\n            self.skill_q = Skill(9.0)')
+rep("        if a == 'memory_patcher':\n            if not self.can_use(t):\n                return\n",
+    "        if a == 'saptipus':\n"
+    "            if not self.can_use(t):\n                return\n"
+    "            self.ready_at = t + self.cooldown\n"
+    "            d = aim_dir.normalize() if aim_dir.length_squared() > 0 else (getattr(user, '_aim_d', None) or vec2(1, 0))\n"
+    "            user._aim_d = d\n"
+    "            if mode == 'q':\n"
+    "                L = min(320.0, max(80.0, aim_dir.length())) if aim_dir.length_squared() > 0 else 220.0\n"
+    "                pp = user.pos + d * L\n"
+    "                gx, gy = int(pp.x // TILE), int(pp.y // TILE)\n"
+    "                if w.grid.blocked(gx, gy):\n                    pp = user.pos + d * 60\n"
+    "                pits = [x for x in getattr(w, 'sp_pits', []) if x[2] is not user or x[1] > w.time]\n"
+    "                mine = [x for x in pits if x[2] is user]\n"
+    "                if len(mine) >= 2:\n                    pits.remove(mine[0])\n"
+    "                pits.append([pp, w.time + 7.0, user, w.time + 0.5])\n"
+    "                w.sp_pits = pits\n"
+    "                w.damage_texts.append([pp.copy() + vec2(0, -30), '삽질 삽질...', (200, 160, 100), 0.8])\n"
+    "            else:\n"
+    "                user.sp_dash_until = w.time + 0.3\n                user.sp_dash_dir = d\n                user.sp_dash_done = False\n"
+    "                user.bs_inv_until = max(getattr(user, 'bs_inv_until', 0.0), w.time + 0.3)\n"
+    "                w.damage_texts.append([user.pos.copy() + vec2(0, -44), '생매장!', (200, 150, 90), 0.8])\n"
+    "            return\n"
+    "        if a == 'memory_patcher':\n            if not self.can_use(t):\n                return\n")
+rep("        elif self.archetype == 'memory_patcher':\n            self._mp_tick(dt)\n",
+    "        elif self.archetype == 'saptipus':\n            self._sp_tick(dt)\n        elif self.archetype == 'memory_patcher':\n            self._mp_tick(dt)\n")
+rep("    def _mp_tick(self, dt):\n", r'''    def _sp_bury(self, e, big):
+        w = self.world
+        now = w.time
+        dur = 2.0 if big else 1.2
+        e.frozen_until = max(getattr(e, 'frozen_until', 0.0), now + dur * 0.6)
+        e.mp_root_until = max(getattr(e, 'mp_root_until', 0.0), now + dur)
+        e.sp_buried_until = now + dur
+        e.take_damage(self.damage * (3.2 if big else 1.6), self)
+        w.skill_fx.append([e.pos.copy(), 0.0, 80.0, (150, 110, 60), 0.4])
+        w.damage_texts.append([e.pos.copy() + vec2(0, -48), '구덩이 콤보! 생매장' if big else '파묻힘!', (220, 170, 100), 1.0])
+        if hasattr(w, 'trigger_shake'):
+            w.trigger_shake(7 if big else 4, 0.2)
+
+    def _sp_tick(self, dt):
+        w = self.world
+        now = w.time
+        pits = getattr(w, 'sp_pits', [])
+        for pt in list(pits):
+            if pt[2] is not self:
+                continue
+            if now >= pt[1]:
+                pits.remove(pt)
+                continue
+            if now < pt[3]:
+                continue
+            for e in w.players:
+                if e.alive and e.team != self.team and e.archetype not in ('heist_safe',) and not getattr(e, 'is_boss', False) and (e.pos - pt[0]).length() < 80 + e.radius * 0.5 and now >= getattr(e, 'sp_fall_cd', 0.0):
+                    e.sp_fall_cd = now + 2.5
+                    e.sp_inpit_until = now + 1.2
+                    e.frozen_until = max(getattr(e, 'frozen_until', 0.0), now + 0.8)
+                    e.take_damage(self.damage * 1.2, self)
+                    w.damage_texts.append([e.pos.copy() + vec2(0, -44), '쿵! 구덩이', (200, 160, 100), 0.9])
+                    if pt in pits:
+                        pits.remove(pt)
+                    break
+        if now < getattr(self, 'sp_dash_until', 0.0):
+            self.knockback_dir = self.sp_dash_dir
+            self.knockback_speed = 1150.0
+            self.knockback_until = now + 0.08
+            if not self.sp_dash_done:
+                for e in w.players:
+                    if e.alive and e.team != self.team and e.archetype != 'heist_safe' and (e.pos - self.pos).length() < self.radius + e.radius + 26:
+                        self.sp_dash_done = True
+                        self._sp_bury(e, now < getattr(e, 'sp_inpit_until', 0.0) or any(pp[2] is self and (e.pos - pp[0]).length() < 95 for pp in pits))
+                        self.sp_dash_until = now
+                        break
+        # 패시브 삽질 근성: 체력 40% 아래면 흙 갑옷 (받는 피해 감소는 흙 소모)
+        if self.hp < self.max_hp * 0.4 and now >= getattr(self, 'sp_armor_cd', 0.0):
+            self.sp_armor_cd = now + 14.0
+            self.shield = max(getattr(self, 'shield', 0.0), self.max_hp * 0.2)
+            w.damage_texts.append([self.pos.copy() + vec2(0, -50), '흙 갑옷!', (190, 150, 90), 0.9])
+
+    def _mp_tick(self, dt):
+''')
+rep("        if _ok and self.next_fire != _nf and self.archetype == 'memory_patcher':\n",
+    "        if _ok and self.next_fire != _nf and self.archetype == 'saptipus':\n"
+    "            _bl0 = list(self.world.bullets[_nb0:])\n"
+    "            for _b in _bl0:\n"
+    "                _b.alive = False\n"
+    "            if _bl0:\n"
+    "                _b0 = _bl0[0]\n"
+    "                for _sg in (-0.16, 0.0, 0.16):\n"
+    "                    _c, _s = math.cos(_sg), math.sin(_sg)\n"
+    "                    _v2 = vec2(_b0.vel.x * _c - _b0.vel.y * _s, _b0.vel.x * _s + _b0.vel.y * _c)\n"
+    "                    _nbu = Bullet(self, _b0.pos.copy(), _v2, self.damage * 0.5, radius=11, max_dist=self.range)\n"
+    "                    _nbu.color_override = (150, 105, 60)\n"
+    "                    _nbu.sp_dirt = True\n"
+    "                    self.world.bullets.append(_nbu)\n"
+    "        if _ok and self.next_fire != _nf and self.archetype == 'memory_patcher':\n")
+rep("    elif a == 'despair' and getattr(b, '_v74_hope', False):\n",
+    "    elif a == 'saptipus' and getattr(b, 'sp_dirt', False) and p.archetype != 'heist_safe':\n"
+    "        p.slow_until = max(getattr(p, 'slow_until', 0.0), now + 0.8)\n"
+    "        p.slow_amount = max(getattr(p, 'slow_amount', 0.0) if now < getattr(p, 'slow_until', 0.0) else 0.0, 0.2)\n"
+    "        q = getattr(o, 'skill_q', None)\n"
+    "        if q is not None and q.ready_at > now:\n            q.ready_at -= 0.25\n"
+    "    elif a == 'despair' and getattr(b, '_v74_hope', False):\n")
+rep('        if self.alive and self.archetype == "memory_patcher":\n',
+    '        if self.alive and self.archetype == "saptipus":\n'
+    '            x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)\n'
+    '            _now = self.world.time\n'
+    '            for _pt in getattr(self.world, "sp_pits", []):\n'
+    '                if _pt[2] is self and _now < _pt[1]:\n'
+    '                    _px, _py = int(_pt[0].x), int(_pt[0].y)\n'
+    '                    _rdy = _now >= _pt[3]\n'
+    '                    pygame.draw.ellipse(surf, (60, 40, 25) if _rdy else (110, 80, 50), (_px - 80, _py - 40, 160, 80))\n'
+    '                    pygame.draw.ellipse(surf, (25, 15, 10), (_px - 60, _py - 28, 120, 56))\n'
+    '                    pygame.draw.ellipse(surf, (140, 100, 60), (_px - 80, _py - 40, 160, 80), 3)\n'
+    '            pygame.draw.circle(surf, (120, 85, 50), (x, y), r + 3)\n'
+    '            pygame.draw.circle(surf, (230, 200, 160), (x, y), r)\n'
+    '            pygame.draw.ellipse(surf, (200, 170, 40), (x - r - 4, y - r - 6, 2 * r + 8, r))\n'
+    '            pygame.draw.rect(surf, (200, 170, 40), (x - int(r * 0.55), y - r - 14, int(r * 1.1), 12), border_radius=4)\n'
+    '            for _sx in (-1, 1):\n'
+    '                pygame.draw.circle(surf, (40, 30, 20), (x + _sx * int(r * 0.35), y + 2), 3)\n'
+    '            pygame.draw.arc(surf, (120, 60, 40), (x - 7, y + 5, 14, 9), 3.4, 6.0, 2)\n'
+    '            _ad = getattr(self, "_aim_d", None) or vec2(1, 0)\n'
+    '            _sw = math.sin(_now * 9) * 0.35\n'
+    '            _ca, _sa = math.cos(_sw), math.sin(_sw)\n'
+    '            _dv = vec2(_ad.x * _ca - _ad.y * _sa, _ad.x * _sa + _ad.y * _ca)\n'
+    '            _h0 = (x + int(_dv.x * (r - 4)), y + int(_dv.y * (r - 4)))\n'
+    '            _h1 = (x + int(_dv.x * (r + 30)), y + int(_dv.y * (r + 30)))\n'
+    '            pygame.draw.line(surf, (130, 90, 50), _h0, _h1, 5)\n'
+    '            _pv = vec2(-_dv.y, _dv.x)\n'
+    '            pygame.draw.polygon(surf, (175, 180, 190), [(_h1[0] + int(_pv.x * 10), _h1[1] + int(_pv.y * 10)), (_h1[0] - int(_pv.x * 10), _h1[1] - int(_pv.y * 10)), (_h1[0] + int(_dv.x * 18), _h1[1] + int(_dv.y * 18))])\n'
+    '        if self.alive and self.archetype == "memory_patcher":\n')
