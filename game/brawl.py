@@ -554,6 +554,7 @@ BRAWLER_TYPES = [
     "void_worm",
     "lane_devil",
     "greek_gifter",
+    "obsidian",
 ]
 BRAWLER_SKILL_NAMES = {
     "ranger": {"Q": "정밀 사격 / 블러드 샷", "E": "후퇴 사격 / 앵커리지 샷", "DASH": "구르기"},
@@ -662,6 +663,7 @@ BRAWLER_SKILL_NAMES = {
     "void_worm": {"Q": "공허 잠행", "E": "집어삼키기", "DASH": "꿈틀 돌진"},
     "lane_devil": {"Q": "악마 교대", "E": "라인 긋기 / 원콤", "DASH": "악마의 걸음"},
     "greek_gifter": {"Q": "수상한 선물", "E": "트로이 목마", "DASH": "선물 배달"},
+    "obsidian": {"Q": "급랭 결정", "E": "용암 균열", "DASH": "흑요석 미끄럼"},
     "death_creator": {"Q": "해골 군단 소환", "E": "혈도 난무 (영역 지정)", "DASH": "뱀처럼 질주"},
     "alphamale": {"Q": "프로틴 인퓨전 (Protein Infusion)", "E": "알파 스톰프 (Alpha Stomp)", "DASH": "상위 1% 질주 (Top 1% Sprint)"},
     "shield_counter": {"Q": "쉴드 파쇄 (Shield Breaker)", "E": "무적 추방 (Exile Invincibility)", "DASH": "무적 관통 질주 (Pierce Rush)"},
@@ -776,6 +778,7 @@ BRAWLER_KO_NAME = {
     "void_worm": "보이드 벌레",
     "lane_devil": "라인전의 악마와 폭딜의 악마",
     "greek_gifter": "그릭기프터",
+    "obsidian": "옵디시언",
     "shield_counter": "무적쉴드 개같아서 카운터 치려고 만들어진 브롤러",
     "random": "랜덤",
 }
@@ -858,6 +861,7 @@ ARCHETYPE_ROLE = {
     "void_worm": "fighter",
     "lane_devil": "assassin",
     "greek_gifter": "controller",
+    "obsidian": "tank",
     "shield_counter": "special",
 }
 
@@ -4590,6 +4594,33 @@ class Skill:
         a = user.archetype
         mode = getattr(self, "mode", "q")
         w = user.world
+        if a == 'obsidian':
+            if not self.can_use(t):
+                return
+            self.ready_at = t + self.cooldown
+            d = aim_dir.normalize() if aim_dir.length_squared() > 0 else (getattr(user, '_aim_d', None) or vec2(1, 0))
+            user._aim_d = d
+            if mode == 'q':
+                ht = getattr(user, 'ob_heat', 0.0)
+                user.ob_heat = 0.0
+                user.ob_over = False
+                user.shield = max(getattr(user, 'shield', 0.0), 200 + ht * 9)
+                user.ob_shell_until = w.time + 3.0
+                R = 190 + ht * 1.9
+                for e in w.players:
+                    if e.alive and e.team != user.team and e.archetype != 'heist_safe' and (e.pos - user.pos).length() < R:
+                        e.take_damage(user.damage * (1.0 + ht / 30.0), user)
+                        e.slow_until = max(getattr(e, 'slow_until', 0.0), w.time + 1.5)
+                        e.slow_amount = 0.4
+                _nfx(w, 'shards', user.pos.copy(), 0.6, R=R)
+                _nfx(w, 'ring', user.pos.copy(), 0.5, r0=30, r1=R, c=(120, 90, 200))
+                _nfx(w, 'shout', user.pos.copy(), 0.9, txt='급랭!' if ht < 60 else '급랭 결정!!', c=(170, 140, 255), follow=user)
+                if hasattr(w, 'trigger_shake'):
+                    w.trigger_shake(4 + int(ht / 12), 0.2)
+            else:
+                user.ob_crack = [user.pos.copy(), d, w.time + 0.6, getattr(user, 'ob_heat', 0.0) >= 60]
+                _nfx(w, 'crack', user.pos.copy(), 0.6, dv=d, hot=user.ob_crack[3])
+            return
         if a == 'greek_gifter':
             if not self.can_use(t):
                 return
@@ -5418,6 +5449,12 @@ class Skill:
                     world.hazards.append([center.copy(), length*0.5, user.damage*0.8, user.team, 1.8, (255,230,120), 0])
                 if hasattr(world, "damage_texts"):
                     world.damage_texts.append([user.pos.copy(), "유죄 판결", (255,230,120), 1.4])
+                if (target.pos - user.pos).length() < 420:
+                    for _s in (getattr(target, "skill_q", None), getattr(target, "skill_e", None)):
+                        if _s is not None:
+                            _s.ready_at = max(_s.ready_at, world.time + 5.0)
+                    target.v77_seal_until = world.time + 5.0
+                    _nfx(world, "bubble", target.pos.copy(), 1.4, txt="유죄 — 스킬 봉인", follow=target)
                 if hasattr(world, "skill_fx"):
                     world.skill_fx.append([center.copy(), 0.0, length*0.6, (255,230,150), 0.7])
             else:
@@ -10174,7 +10211,7 @@ class Skill:
                 user.speed_boost_until = max(getattr(user, "speed_boost_until", 0.0), t + dur)
                 user.reaper_aura_until = max(getattr(user, "reaper_aura_until", 0.0), t + dur)
                 user.reaper_shield_until = max(getattr(user, "reaper_shield_until", 0.0), t + dur)
-                user.reaper_lifesteal_bonus = 0.35
+                user.reaper_lifesteal_bonus = 0.22
                 aur = 320.0
                 for p in world.players:
                     if not p.alive or p.team == user.team:
@@ -13809,6 +13846,8 @@ class Player:
         self._bs_skipmove = False
         if self.archetype == 'hitman':
             self._hm_tick(dt)
+        elif self.archetype == 'obsidian':
+            self._ob_tick(dt)
         elif self.archetype == 'greek_gifter':
             _new_kit_intro(self)
             self._gg_tick(dt)
@@ -14221,6 +14260,24 @@ class Player:
                 _nb.explosion_damage = self.damage * 0.3
                 _nb.mg_trail = True
                 self.world.bullets.append(_nb)
+        if _ok and self.next_fire != _nf and self.archetype == 'obsidian':
+            _hot = getattr(self, 'ob_heat', 0.0) >= 60
+            self.ob_heat = min(110.0, getattr(self, 'ob_heat', 0.0) + 11.0)
+            self.ob_last_shot = self.world.time
+            _bl0 = list(self.world.bullets[_nb0:])
+            for _b in _bl0:
+                _b.ob_shot = 2 if _hot else 1
+                if _hot:
+                    _b.damage *= 1.5
+                    _b.radius = 13
+            if _bl0:
+                _b0 = _bl0[0]
+                for _sg in (-0.14, 0.14):
+                    _c, _s = math.cos(_sg), math.sin(_sg)
+                    _v2 = vec2(_b0.vel.x * _c - _b0.vel.y * _s, _b0.vel.x * _s + _b0.vel.y * _c)
+                    _nbu = Bullet(self, _b0.pos.copy(), _v2, _b0.damage * 0.55, radius=_b0.radius, max_dist=self.range)
+                    _nbu.ob_shot = _b0.ob_shot
+                    self.world.bullets.append(_nbu)
         if _ok and self.next_fire != _nf and self.archetype == 'greek_gifter':
             for _b in self.world.bullets[_nb0:]:
                 _b.gg_ribbon = True
@@ -14824,6 +14881,58 @@ class Player:
                     if hasattr(w, 'trigger_shake'):
                         w.trigger_shake(6, 0.2)
 
+    def _ob_tick(self, dt):
+        w = self.world
+        now = w.time
+        ht = getattr(self, 'ob_heat', 0.0)
+        if now - getattr(self, 'ob_last_shot', -9) > 0.8:
+            ht = max(0.0, ht - 9.0 * dt)
+        if ht >= 100 and not getattr(self, 'ob_over', False):
+            self.ob_over = True
+            _nfx(w, 'shout', self.pos.copy(), 1.0, txt='과열!!', c=(255, 90, 20), follow=self)
+        if getattr(self, 'ob_over', False):
+            if ht < 40:
+                self.ob_over = False
+            else:
+                self.hp -= self.max_hp * 0.035 * dt
+                if self.hp <= 1:
+                    self.hp = 1
+        self.ob_heat = ht
+        self.fire_rate = 0.24 if ht >= 60 else 0.36
+        tr = [x for x in getattr(w, 'ob_trail', []) if now < x[1]]
+        if ht >= 60 and (not tr or (tr[-1][0] - self.pos).length() > 34 or tr[-1][2] is not self):
+            tr.append([self.pos.copy(), now + 3.0, self])
+        w.ob_trail = tr
+        for x in tr:
+            if x[2] is not self:
+                continue
+            for e in w.players:
+                if e.alive and e.team != self.team and e.archetype != 'heist_safe' and (e.pos - x[0]).length() < 30 + e.radius:
+                    e.ob_burn_until = max(getattr(e, 'ob_burn_until', 0.0), now + 1.5)
+        for e in w.players:
+            if e.alive and now < getattr(e, 'ob_burn_until', 0.0) and now >= getattr(e, 'ob_burn_tk', 0.0):
+                e.ob_burn_tk = now + 0.5
+                e.take_damage(28, self)
+        cr = getattr(self, 'ob_crack', None)
+        if cr is not None and now >= cr[2]:
+            self.ob_crack = None
+            p0, d, hot = cr[0], cr[1], cr[3]
+            for i in range(1, 12):
+                pp = p0 + d * (i * 64)
+                _nfx(w, 'spike', pp, 0.7, hot=hot, s=1.0 + i * 0.06)
+            for e in w.players:
+                if not e.alive or e.team == self.team or e.archetype == 'heist_safe':
+                    continue
+                rel = e.pos - p0
+                tt = rel.dot(d)
+                if 20 < tt < 730 and abs(rel.x * d.y - rel.y * d.x) < 72 + e.radius:
+                    e.take_damage(self.damage * (2.8 if hot else 2.0), self)
+                    e.frozen_until = max(getattr(e, 'frozen_until', 0.0), w.time + 0.8)
+                    if hot:
+                        e.ob_burn_until = now + 3.0
+            if hasattr(w, 'trigger_shake'):
+                w.trigger_shake(9, 0.22)
+
     def _gg_open(self, g, e):
         w = self.world
         now = w.time
@@ -15030,12 +15139,26 @@ class Player:
         tr = getattr(self, 'vw_trail', None)
         if tr is None:
             tr = self.vw_trail = [self.pos.copy()]
-            self.vw_len = 6
+            self.vw_len = 9
         if (self.pos - tr[-1]).length() > 14:
             tr.append(self.pos.copy())
             if len(tr) > 40:
                 del tr[0]
         bur = now < getattr(self, 'vw_burrow_until', 0.0)
+        if not bur:
+            _sg = self._vw_segs()
+            for e in w.players:
+                if e.alive and e.team != self.team and e.archetype != 'heist_safe' and not getattr(e, 'is_boss', False) and now >= getattr(e, 'vw_coil_cd', 0.0):
+                    near = [s for s in _sg if (s - e.pos).length() < 130]
+                    if len(near) >= 5:
+                        angs = sorted(math.atan2(s.y - e.pos.y, s.x - e.pos.x) for s in near)
+                        gap = max([angs[i + 1] - angs[i] for i in range(len(angs) - 1)] + [angs[0] + 6.283 - angs[-1]])
+                        if gap < 3.0:
+                            e.vw_coil_cd = now + 4.0
+                            e.frozen_until = max(getattr(e, 'frozen_until', 0.0), now + 1.0)
+                            e.take_damage(self.damage * 1.2, self)
+                            _nfx(w, 'ring', e.pos.copy(), 0.5, r0=130, r1=30, c=(170, 80, 255))
+                            _nfx(w, 'shout', e.pos.copy(), 1.0, txt='똬리 틀기!', c=(200, 120, 255))
         if not bur:
             for s in self._vw_segs():
                 for e in w.players:
@@ -15119,6 +15242,7 @@ class Player:
                         nb = Bullet(self, b.pos.copy(), d * 900, max(b.damage, self.damage) * 0.9, radius=10, max_dist=self.range)
                         nb.em_tea = True
                         w.bullets.append(nb)
+                        self.em_ready = True
                         w.skill_fx.append([b.pos.copy(), 0.0, 40.0, (180, 200, 255), 0.2])
                         w.damage_texts.append([b.pos.copy() + vec2(0, -20), '실례!', (180, 200, 255), 0.5])
         if not getattr(self, 'em_ready', False) and now - getattr(self, 'em_last_hit', -99.0) > 3.0:
@@ -15159,6 +15283,7 @@ class Player:
                     if _b.alive and _b.owner is not None and getattr(_b.owner, 'team', None) != self.team and (_b.pos - _bar[0]).length() < 62:
                         _b.alive = False
                         w.skill_fx.append([_b.pos.copy(), 0.0, 22.0, (200, 200, 220), 0.2])
+                        self.mc_rev = min(100.0, getattr(self, 'mc_rev', 0.0) + 5.0)
         if self.hp < self.max_hp * 0.3 and now >= getattr(self, 'mc_lib_cd', 0.0):
             self.mc_lib_cd = now + 18.0
             self.mc_lib_until = now + 5.0
@@ -15833,6 +15958,13 @@ class Player:
             self.fire_rate = 0.6
             self.range = 560
             self.bullet_speed = 620
+        elif self.archetype == "obsidian":
+            self.max_hp = 2900
+            self.speed = 215
+            self.damage = 135
+            self.fire_rate = 0.36
+            self.range = 400
+            self.bullet_speed = 820
         elif self.archetype == "greek_gifter":
             self.max_hp = 2400
             self.speed = 225
@@ -17191,6 +17323,12 @@ class Player:
             self.skill_q = Skill(8.0)
             self.skill_q.mode = "q"
             self.skill_e = Skill(12.0)
+            self.skill_e.mode = "e"
+            self.skill = self.skill_q
+        if self.archetype == "obsidian":
+            self.skill_q = Skill(7.0)
+            self.skill_q.mode = "q"
+            self.skill_e = Skill(9.0)
             self.skill_e.mode = "e"
             self.skill = self.skill_q
         if self.archetype == "greek_gifter":
@@ -27145,6 +27283,42 @@ class Player:
             pygame.draw.rect(surf, (255, 90, 60), (x - 60, y - r - 24, int(120 * max(0.0, self.hp / max(1, self.max_hp))), 10))
         if self.alive and getattr(self, "boss_buff_until", 0.0) > self.world.time:
             pygame.draw.circle(surf, (255, 210, 80), (int(self.pos.x), int(self.pos.y)), int(self.radius) + 7, 3)
+        if self.alive and self.archetype == "obsidian":
+            x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)
+            _now = self.world.time
+            _ht = getattr(self, "ob_heat", 0.0)
+            _ov = getattr(self, "ob_over", False)
+            _pts = []
+            for _k in range(8):
+                _aa = _k * 0.785 + 0.39
+                _rr = r + 6 + (6 if _k % 2 else 0)
+                _pts.append((x + int(math.cos(_aa) * _rr), y + int(math.sin(_aa) * _rr)))
+            pygame.draw.polygon(surf, (22, 14, 34), _pts)
+            pygame.draw.polygon(surf, (150, 120, 230), _pts, 3)
+            _glow = min(255, int(80 + _ht * 1.7))
+            _lc = (255, int(60 + _ht), 20) if _ht >= 60 else (_glow, int(_glow * 0.4), 10)
+            for _a0, _a1 in ((0.3, 2.2), (2.6, 4.0), (4.4, 5.9)):
+                pygame.draw.line(surf, _lc, (x + int(math.cos(_a0) * r * 0.2), y + int(math.sin(_a0) * r * 0.2)), (x + int(math.cos(_a1) * r * 0.9), y + int(math.sin(_a1) * r * 0.9)), 3 if _ht < 60 else 5)
+            pygame.draw.polygon(surf, (90, 70, 150), [(x - 10, y - r + 2), (x - 2, y - r - 14), (x + 4, y - r + 2)])
+            pygame.draw.polygon(surf, (90, 70, 150), [(x + 4, y - r + 2), (x + 12, y - r - 10), (x + 16, y - r + 4)])
+            for _sx in (-1, 1):
+                pygame.draw.circle(surf, (255, 150, 40) if _ht >= 60 else (200, 180, 255), (x + _sx * int(r * 0.35), y - 2), 4)
+            if _ht >= 60:
+                for _k in range(6):
+                    _aa = _k * 1.047 + _now * 3
+                    _fx, _fy = x + int(math.cos(_aa) * (r + 10)), y + int(math.sin(_aa) * (r + 10))
+                    pygame.draw.circle(surf, (255, 110, 20), (_fx, _fy - int(abs(math.sin(_now * 8 + _k)) * 8)), 4)
+            if _now < getattr(self, "ob_shell_until", 0.0):
+                _sp = []
+                for _k in range(10):
+                    _aa = _k * 0.628
+                    _rr = r + 18 + (8 if _k % 2 else 0)
+                    _sp.append((x + int(math.cos(_aa) * _rr), y + int(math.sin(_aa) * _rr)))
+                pygame.draw.polygon(surf, (170, 140, 255), _sp, 4)
+            _bw = 54
+            pygame.draw.rect(surf, (20, 20, 20), (x - _bw // 2, y + r + 12, _bw, 8))
+            pygame.draw.rect(surf, (255, 60, 20) if _ov else ((255, 140, 30) if _ht >= 60 else (150, 120, 230)), (x - _bw // 2 + 1, y + r + 13, int((_bw - 2) * min(100.0, _ht) / 100.0), 6))
+            pygame.draw.line(surf, (255, 255, 255), (x - _bw // 2 + int(_bw * 0.6), y + r + 11), (x - _bw // 2 + int(_bw * 0.6), y + r + 21), 1)
         if self.alive and self.archetype == "greek_gifter":
             x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)
             _now = self.world.time
@@ -40635,6 +40809,7 @@ _DR_ROLE_OVERRIDE = {
     "void_worm": "fighter",
     "lane_devil": "assassin",
     "greek_gifter": "controller",
+    "obsidian": "tank",
     "shield_counter": "melee",
 }
 
@@ -41555,8 +41730,20 @@ def _v74_dmg(b, p, dmg):
         p.burn_dps_stack = max(getattr(p, 'burn_dps_stack', 0.0), o.damage * 0.4)
         if now >= getattr(p, 'burn_until', 0.0):
             p._v74_burn_t = now
-        p.burn_until = max(getattr(p, 'burn_until', 0.0), now + 2.5)
+        p.burn_until = max(getattr(p, 'burn_until', 0.0), now + 5.0)
         p._v74_burn_by = o
+    elif a == 'obsidian' and getattr(b, 'ob_shot', 0) and p.archetype != 'heist_safe':
+        w = o.world
+        if b.ob_shot == 2:
+            p.ob_burn_until = now + 2.5
+            for _e2 in w.players:
+                if _e2 is not p and _e2.alive and _e2.team != o.team and _e2.archetype != 'heist_safe' and (_e2.pos - p.pos).length() < 90:
+                    _e2.take_damage(dmg * 0.4, o)
+                    _e2.ob_burn_until = now + 2.0
+            _nfx(w, 'boom', p.pos.copy(), 0.3, st=0)
+            _nfx(w, 'ring', p.pos.copy(), 0.3, r0=10, r1=70, c=(255, 120, 30))
+        else:
+            _nfx(w, 'spark', p.pos.copy(), 0.25)
     elif a == 'greek_gifter' and getattr(b, 'gg_ribbon', False) and p.archetype != 'heist_safe':
         w = o.world
         p.gg_wrap = getattr(p, 'gg_wrap', 0) + 1
@@ -41622,7 +41809,7 @@ def _v74_dmg(b, p, dmg):
             o.skill_e.ready_at -= 0.5
     elif a == 'marcus' and p.archetype != 'heist_safe' and not getattr(b, 'mc_bomb', False):
         w = o.world
-        o.mc_rev = min(100.0, getattr(o, 'mc_rev', 0.0) + 9.0)
+        o.mc_rev = min(100.0, getattr(o, 'mc_rev', 0.0) + 14.0)
         w.skill_fx.append([p.pos.copy(), 0.0, 34.0, (245, 240, 220), 0.18])
         if hasattr(w, 'trigger_shake'):
             w.trigger_shake(2, 0.06)
@@ -41705,7 +41892,7 @@ def _v74_take(self, dmg, attacker):
         for d in w.players:
             if d.alive and d.archetype == 'despair' and d.team != self.team:
                 ab = getattr(d, '_v74_abyss', None)
-                if ab is not None and now < ab[1] and (self.pos - ab[0]).length() < 320 + self.radius:
+                if ab is not None and now < ab[1] and (self.pos - ab[0]).length() < 480 + self.radius:
                     d.hp = min(d.max_hp, d.hp + lost * 0.2)
     return r
 
@@ -41756,6 +41943,83 @@ def _gg_take(self, dmg, attacker):
         pass
     return _gg_prev_take(self, dmg, attacker)
 Player.take_damage = _gg_take
+_ob_prev_take = Player.take_damage
+def _ob_take(self, dmg, attacker):
+    try:
+        if getattr(self, 'archetype', '') == 'obsidian' and dmg > 0:
+            if getattr(self, 'ob_heat', 0.0) >= 60:
+                dmg *= 0.75
+            self.ob_heat = min(110.0, getattr(self, 'ob_heat', 0.0) + dmg / 30.0)
+    except Exception:
+        pass
+    return _ob_prev_take(self, dmg, attacker)
+Player.take_damage = _ob_take
+
+_v77_init_prev = Player.__init__
+def _v77_init(self, *a, **k):
+    _v77_init_prev(self, *a, **k)
+    try:
+        ar = self.archetype
+        if ar == 'toji':
+            self.max_hp = 2600; self.hp = self.max_hp
+        elif ar == 'claude':
+            self.max_hp += 400; self.hp = self.max_hp
+            for _s in (getattr(self, 'skill_q', None), getattr(self, 'skill_e', None), getattr(self, 'skill', None)):
+                if _s is not None and getattr(_s, 'cooldown', 0) and not getattr(_s, '_v77cd', False):
+                    _s.cooldown *= 0.8; _s._v77cd = True
+        elif ar == 'zeropang':
+            self.max_hp = int(self.max_hp * 0.9); self.hp = self.max_hp
+        elif ar == 'shadow':
+            self.damage *= 1.15
+            for _s in (getattr(self, 'skill_q', None), getattr(self, 'skill_e', None), getattr(self, 'skill', None)):
+                if _s is not None and getattr(_s, 'cooldown', 0) and not getattr(_s, '_v77cd', False):
+                    _s.cooldown *= 0.75; _s._v77cd = True
+    except Exception:
+        pass
+Player.__init__ = _v77_init
+
+_v77_prev_take = Player.take_damage
+def _v77_take(self, dmg, attacker):
+    try:
+        w = self.world
+        now = w.time
+        aa = getattr(attacker, 'archetype', '') if attacker is not None else ''
+        if aa == 'despair' and self.hp < self.max_hp * 0.3:
+            dmg *= 1.5
+        elif aa == 'ranger' and (self.pos - attacker.pos).length() > 400:
+            dmg *= 1.4
+        elif aa == 'death_creator':
+            dmg *= 1.0 + 0.05 * getattr(attacker, 'v77_dc', 0)
+    except Exception:
+        pass
+    alive0 = self.alive
+    r = _v77_prev_take(self, dmg, attacker)
+    try:
+        if alive0 and not self.alive and attacker is not None:
+            w = self.world; now = w.time
+            aa = getattr(attacker, 'archetype', '')
+            if aa == 'toji':
+                attacker.bs_inv_until = max(getattr(attacker, 'bs_inv_until', 0.0), now + 1.5)
+                attacker.speed_boost_until = max(getattr(attacker, 'speed_boost_until', 0.0), now + 3.0)
+                attacker.v77_toji_until = now + 3.0
+                _nfx(w, 'shout', attacker.pos.copy(), 1.0, txt='천여주박 — 사냥 개시', c=(200, 255, 200), follow=attacker)
+                _nfx(w, 'ring', attacker.pos.copy(), 0.5, r0=20, r1=160, c=(120, 220, 120))
+            elif aa == 'death_creator':
+                attacker.v77_dc = min(5, getattr(attacker, 'v77_dc', 0) + 1)
+                _nfx(w, 'shout', attacker.pos.copy(), 1.0, txt='죽음 수집 %d/5' % attacker.v77_dc, c=(200, 60, 255), follow=attacker)
+            if now < getattr(self, 'burn_until', 0.0) and getattr(getattr(self, '_v74_burn_by', None), 'archetype', '') == 'ember':
+                eb = self._v74_burn_by
+                for e in w.players:
+                    if e.alive and e.team != eb.team and (e.pos - self.pos).length() < 200:
+                        e.burn_dps_stack = max(getattr(e, 'burn_dps_stack', 0.0), eb.damage * 0.4)
+                        e.burn_until = max(getattr(e, 'burn_until', 0.0), now + 5.0)
+                        e._v74_burn_by = eb
+                _nfx(w, 'boom', self.pos.copy(), 0.5, st=2)
+                _nfx(w, 'shout', self.pos.copy(), 0.9, txt='불길이 번진다!', c=(255, 140, 40))
+    except Exception:
+        pass
+    return r
+Player.take_damage = _v77_take
 
 _Skill_use_v74 = Skill._use_internal
 
@@ -45288,6 +45552,36 @@ def _nfx_draw(w):
                         pygame.draw.lines(srf, (255, 40, 40, a), False, pts, 16 if f.get('big') else 11)
                         pygame.draw.lines(srf, (255, 230, 220, a), False, pts, 4)
                 sc.blit(srf, (x - cx, y - cx))
+            elif k == 'shards':
+                R = f.get('R', 150)
+                for j in range(16):
+                    aa = j * 0.3927
+                    rr = int(R * min(1.0, u / 0.25))
+                    tip = (x + int(math.cos(aa) * rr), y + int(math.sin(aa) * rr))
+                    b0 = (x + int(math.cos(aa - 0.15) * 26), y + int(math.sin(aa - 0.15) * 26))
+                    b1 = (x + int(math.cos(aa + 0.15) * 26), y + int(math.sin(aa + 0.15) * 26))
+                    pygame.draw.polygon(sc, (30, 18, 50), [b0, b1, tip])
+                    pygame.draw.polygon(sc, (170, 140, 255), [b0, b1, tip], 2)
+            elif k == 'crack':
+                d = f['dv']; hot = f.get('hot')
+                L5 = int(730 * min(1.0, u / 0.8))
+                pts = []
+                for q in range(0, L5 + 1, 24):
+                    o2 = ((q * 37) % 23 - 11)
+                    pts.append((x + int(d.x * q - d.y * o2), y + int(d.y * q + d.x * o2)))
+                if len(pts) > 1:
+                    pygame.draw.lines(sc, (40, 10, 0), False, pts, 14)
+                    pygame.draw.lines(sc, (255, 120, 30) if hot else (255, 70, 20), False, pts, 6)
+                    pygame.draw.lines(sc, (255, 230, 120), False, pts, 2)
+            elif k == 'spike':
+                hot = f.get('hot'); s2 = f.get('s', 1.0)
+                hh = int(80 * s2 * min(1.0, u / 0.15) * (1 - max(0.0, u - 0.7) / 0.3))
+                for ox, sc2 in ((-18, 0.7), (0, 1.0), (18, 0.8)):
+                    h2 = int(hh * sc2)
+                    poly = [(x + ox - 13, y + 10), (x + ox + 13, y + 10), (x + ox, y + 10 - h2)]
+                    pygame.draw.polygon(sc, (30, 18, 50), poly)
+                    pygame.draw.polygon(sc, (255, 130, 40) if hot else (170, 140, 255), poly, 3)
+                pygame.draw.ellipse(sc, (255, 90, 20) if hot else (80, 50, 120), (x - 34, y + 2, 68, 18))
             elif k == 'giftpop':
                 s = 1.0 + u * 1.5
                 for sx2 in (-1, 1):
@@ -45360,6 +45654,42 @@ def _nfx_draw(w):
             for j in range(12):
                 q = ((now * 1.5 + j / 12.0) % 1.0)
                 pygame.draw.circle(sc, (200, 230, 255), (int(p0[0] + (p1[0] - p0[0]) * q), int(p0[1] + (p1[1] - p0[1]) * q)), 5)
+    for e in w.players:
+        if not e.alive:
+            continue
+        ex3, ey3, er3 = int(e.pos.x), int(e.pos.y), int(e.radius)
+        if now < getattr(e, 'v77_seal_until', 0.0):
+            pygame.draw.rect(sc, (255, 230, 120), (ex3 - er3 - 8, ey3 - er3 - 8, 2 * er3 + 16, 2 * er3 + 16), 3)
+            pygame.draw.line(sc, (255, 230, 120), (ex3 - er3 - 8, ey3 - er3 - 8), (ex3 + er3 + 8, ey3 + er3 + 8), 3)
+            pygame.draw.line(sc, (255, 230, 120), (ex3 + er3 + 8, ey3 - er3 - 8), (ex3 - er3 - 8, ey3 + er3 + 8), 3)
+        if e.archetype == 'toji' and now < getattr(e, 'v77_toji_until', 0.0):
+            for j in range(6):
+                aa = j * 1.047 + now * 6
+                pygame.draw.line(sc, (140, 255, 140), (ex3 + int(math.cos(aa) * (er3 + 6)), ey3 + int(math.sin(aa) * (er3 + 6))), (ex3 + int(math.cos(aa) * (er3 + 22)), ey3 + int(math.sin(aa) * (er3 + 22))), 3)
+        if e.archetype == 'death_creator' and getattr(e, 'v77_dc', 0):
+            for j in range(e.v77_dc):
+                pygame.draw.circle(sc, (200, 60, 255), (ex3 - 24 + j * 12, ey3 - er3 - 26), 5)
+        if e.archetype == 'despair':
+            ab = getattr(e, '_v74_abyss', None)
+            if ab is not None and now < ab[1]:
+                srf = pygame.Surface((980, 980), pygame.SRCALPHA)
+                pygame.draw.circle(srf, (40, 0, 70, 70), (490, 490), 480)
+                pygame.draw.circle(srf, (150, 60, 220, 200), (490, 490), 480, 4)
+                sc.blit(srf, (int(ab[0].x) - 490, int(ab[0].y) - 490))
+    for x in getattr(w, 'ob_trail', []):
+        if now < x[1]:
+            lf = (x[1] - now) / 3.0
+            tx2, ty2 = int(x[0].x), int(x[0].y)
+            pygame.draw.ellipse(sc, (90, 20, 0), (tx2 - 30, ty2 - 14, 60, 28))
+            pygame.draw.ellipse(sc, (255, int(80 + 80 * lf), 20), (tx2 - int(22 * lf) - 4, ty2 - int(9 * lf) - 2, int(44 * lf) + 8, int(18 * lf) + 4))
+    for e in w.players:
+        if e.alive and now < getattr(e, 'ob_burn_until', 0.0):
+            for j in range(5):
+                aa = j * 1.256 + now * 3
+                fx2, fy2 = int(e.pos.x + math.cos(aa) * e.radius * 0.8), int(e.pos.y + math.sin(aa) * e.radius * 0.5)
+                hh2 = 10 + int(abs(math.sin(now * 11 + j)) * 14)
+                pygame.draw.polygon(sc, (255, 110, 20), [(fx2 - 5, fy2), (fx2 + 5, fy2), (fx2, fy2 - hh2)])
+                pygame.draw.polygon(sc, (255, 220, 80), [(fx2 - 2, fy2), (fx2 + 2, fy2), (fx2, fy2 - hh2 // 2)])
     for s in getattr(w, 'gg_sold', []):
         if s['hp'] <= 0 or now >= s['until']:
             continue
@@ -46203,6 +46533,7 @@ _BRAWLER_STATIC_STATS = {
     "void_worm": (2600, 110, 0.5, 340, 240),
     "lane_devil": (2300, 95, 0.4, 520, 230),
     "greek_gifter": (2400, 105, 0.45, 430, 225),
+    "obsidian": (2900, 100, 0.36, 400, 215),
     "shield_counter": (1050, 150, 0.45, 540, 185),
     "coco": (560, 135, 0.50, 540, 205),
     "inferno": (640, 145, 0.58, 640, 195),
@@ -46927,6 +47258,52 @@ def _gg_bdraw(self, surf):
             pass
     _gg_bdraw_prev(self, surf)
 Bullet.draw = _gg_bdraw
+_ob_bdraw_prev = Bullet.draw
+def _ob_bdraw(self, surf):
+    k = getattr(self, 'ob_shot', 0)
+    if k:
+        try:
+            x, y = int(self.pos.x), int(self.pos.y)
+            v = self.vel.normalize() if self.vel.length_squared() > 0 else vec2(1, 0)
+            pv = vec2(-v.y, v.x)
+            pts = [(x + int(v.x * 16), y + int(v.y * 16)), (x + int(pv.x * 8), y + int(pv.y * 8)), (x - int(v.x * 12), y - int(v.y * 12)), (x - int(pv.x * 8), y - int(pv.y * 8))]
+            if k == 2:
+                pygame.draw.circle(surf, (255, 90, 20), (x - int(v.x * 10), y - int(v.y * 10)), 12)
+                pygame.draw.circle(surf, (255, 200, 60), (x - int(v.x * 18), y - int(v.y * 18)), 6)
+                pygame.draw.polygon(surf, (255, 140, 40), pts)
+                pygame.draw.polygon(surf, (90, 20, 0), pts, 2)
+            else:
+                pygame.draw.polygon(surf, (25, 15, 40), pts)
+                pygame.draw.polygon(surf, (160, 120, 255), pts, 2)
+                pygame.draw.line(surf, (230, 220, 255), pts[0], pts[2], 1)
+            return
+        except Exception:
+            pass
+    _ob_bdraw_prev(self, surf)
+Bullet.draw = _ob_bdraw
+
+_v77_use_prev = Skill._use_internal
+def _v77_use(self, user, *a, **k):
+    rd0 = self.ready_at
+    r = _v77_use_prev(self, user, *a, **k)
+    try:
+        if getattr(user, 'archetype', '') == 'trickster' and getattr(self, 'mode', 'q') == 'q' and self.ready_at != rd0:
+            w = user.world
+            tg = None; bd = 9e9
+            for e in w.players:
+                if e.alive and e.team != user.team and e.archetype != 'heist_safe':
+                    dd = (e.pos - user.pos).length()
+                    if dd < bd:
+                        bd, tg = dd, e
+            if tg is not None and bd < 700:
+                tg.frozen_until = max(getattr(tg, 'frozen_until', 0.0), w.time + 1.0)
+                tg.v77_conf_until = w.time + 1.0
+                _nfx(w, 'bubble', tg.pos.copy(), 1.0, txt='어...? 어디지?', follow=tg)
+                _nfx(w, 'ring', tg.pos.copy(), 0.4, r0=10, r1=90, c=(255, 200, 255))
+    except Exception:
+        pass
+    return r
+Skill._use_internal = _v77_use
 
 # ---- 나오야: 규칙 부여(투영주법 접촉) · 프레임 파쇄 · 시포월궁전(하이퍼) ----
 _NAO_RULE_T = 3.0
