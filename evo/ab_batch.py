@@ -60,6 +60,7 @@ def cmd_run(a):
                 break
             if "err" in r:
                 print("ERR", r["err"], r.get("exp"), r.get("mode"), r.get("seed"), r.get("pool"), flush=True)
+                print(r.get("tb", ""), flush=True)
                 errf.write(json.dumps({k: r.get(k) for k in ("exp", "mode", "seed", "pool", "kind", "unit", "mirror", "err", "tb")}, ensure_ascii=False) + "\n")
                 errf.flush()
                 continue

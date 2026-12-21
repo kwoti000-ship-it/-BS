@@ -165,13 +165,32 @@ def play_round(B, mode, a, b, seed):
     return recs
 
 
+class _Slow(Exception):
+    pass
+
+
+def _alarm(sig, frm):
+    raise _Slow("round wall time over limit")
+
+
 def _job(t):
+    import signal
     B = _W["B"]
+    try:
+        signal.signal(signal.SIGALRM, _alarm)
+        signal.alarm(int(os.environ.get("EVO_JOB_WALL", "600")))
+    except Exception:
+        pass
     try:
         return {"recs": play_round(B, t["mode"], t["a"], t["b"], t["seed"]), "task": t}
     except Exception as e:
         import traceback
-        return {"err": repr(e)[:300], "tb": traceback.format_exc()[-800:], "task": t}
+        return {"err": repr(e)[:300], "tb": traceback.format_exc()[-1500:], "task": t}
+    finally:
+        try:
+            signal.alarm(0)
+        except Exception:
+            pass
 
 
 def cmd_run(a):
@@ -205,6 +224,7 @@ def cmd_run(a):
                 break
             if "err" in r:
                 print("ERR", r["err"], r["task"], flush=True)
+                print(r.get("tb", ""), flush=True)
                 continue
             for x in r["recs"]:
                 for k in ("lt", "lm", "t"):
