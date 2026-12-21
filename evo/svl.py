@@ -184,7 +184,7 @@ def _job(t):
         pass
     try:
         return {"recs": play_round(B, t["mode"], t["a"], t["b"], t["seed"]), "task": t}
-    except Exception as e:
+    except BaseException as e:
         import traceback
         return {"err": repr(e)[:1500], "tb": traceback.format_exc()[-1500:], "task": t}
     finally:
@@ -221,8 +221,9 @@ def cmd_run(a):
             except StopIteration:
                 break
             except multiprocessing.TimeoutError:
-                pool.terminate()
-                break
+                out.close()
+                print("deadline: 남은 판 버리고 종료", n, "of", len(tasks), flush=True)
+                os._exit(0)
             if "err" in r:
                 print("ERR", r["err"], r["task"], flush=True)
                 print(r.get("tb", ""), flush=True)
@@ -233,8 +234,9 @@ def cmd_run(a):
                 out.write(json.dumps(x, ensure_ascii=False, separators=(",", ":")) + "\n")
             n += 1
             if time.time() > deadline:
-                pool.terminate()
-                break
+                out.close()
+                print("deadline", n, "of", len(tasks), flush=True)
+                os._exit(0)
     out.close()
     print("done", n, "of", len(tasks), flush=True)
 

@@ -149,7 +149,7 @@ def _job_body(t):
         import traceback
         tb = traceback.format_exc()[-1500:]
         return dict(t, pool=t.get("pool"), err="TIMEOUT " + repr(e)[:1500], tb=tb)
-    except Exception as e:
+    except BaseException as e:          # SystemExit 등도 일꾼을 죽이지 않게 결과로 돌려줌
         import traceback
         return dict(t, pool=t.get("pool"), err=repr(e)[:300], tb=traceback.format_exc()[-1200:])
 

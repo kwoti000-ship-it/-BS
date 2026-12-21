@@ -43,6 +43,7 @@ _B = [None]
 
 
 def load_game():
+    os.environ.setdefault("SDL_NO_SIGNAL_HANDLERS", "1")      # SDL 이 SIGTERM 을 삼키면 일꾼을 못 멈춤
     if _B[0] is not None:
         return _B[0]
     os.environ.setdefault("SDL_VIDEODRIVER", "dummy")

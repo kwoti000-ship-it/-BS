@@ -55,9 +55,9 @@ def cmd_run(a):
             except StopIteration:
                 break
             except multiprocessing.TimeoutError:
-                print("deadline: 남은 작업 중단", flush=True)
-                pool.terminate()
-                break
+                out.close(); errf.close()
+                print("deadline: 남은 작업 버리고 종료", n, "of", len(tasks), flush=True)
+                os._exit(0)
             if "err" in r:
                 print("ERR", r["err"], r.get("exp"), r.get("mode"), r.get("seed"), r.get("pool"), flush=True)
                 print(r.get("tb", ""), flush=True)
@@ -69,8 +69,9 @@ def cmd_run(a):
             out.flush()
             n += 1
             if time.time() > deadline:
-                pool.terminate()
-                break
+                out.close(); errf.close()
+                print("deadline", n, "of", len(tasks), flush=True)
+                os._exit(0)
     print("done", n, "of", len(tasks), flush=True)
 
 
