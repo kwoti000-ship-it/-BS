@@ -40,7 +40,8 @@ def plan(ids, cov, target, seed, extra=0):
     R = random.Random(seed)
     tasks = []
     for m in MODES:
-        need = {a: max(0, target - cov[m].get(a, 0)) for a in ids}
+        tg = target.get(m, 0) if isinstance(target, dict) else target
+        need = {a: max(0, tg - cov[m].get(a, 0)) for a in ids}
         while True:
             pend = [a for a in ids if need[a] > 0]
             if not pend:
@@ -118,10 +119,10 @@ def main():
     ids = sorted(fp)
     recs = load_valid(fp, c["ai_tag"])
     cov = coverage(recs, ids)
-    target = a.target or c["target_per_mode"]
+    target = a.target or {m: c.get("target_by_mode", {}).get(m, c["target_per_mode"]) for m in MODES}   # 모드별 목표 (config target_by_mode)
     seed = a.seed if a.seed is not None else int(time.time()) // 3600
     tasks = plan(ids, cov, target, seed, a.extra)[a.shard::a.nshards]
-    lack = sum(max(0, target - cov[m][x]) for m in MODES for x in ids)
+    lack = sum(max(0, (target.get(m, 0) if isinstance(target, dict) else target) - cov[m][x]) for m in MODES for x in ids)
     print("valid", len(recs), "missing slots", lack, "tasks(this shard)", len(tasks), "workers", a.workers, flush=True)
     if not tasks:
         return

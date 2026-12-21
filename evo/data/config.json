@@ -3,7 +3,7 @@
  "ai_tag_mode": {
   "boss": "v73"
  },
- "target_per_mode": 160,
+ "target_per_mode": 40,
  "prior_games": 2.0,
  "pair_k": 3.0,
  "tier_thresholds": [
@@ -27,5 +27,8 @@
    "C",
    0.22
   ]
- ]
+ ],
+ "target_by_mode": {
+  "boss": 160
+ }
 }
