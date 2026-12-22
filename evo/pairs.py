@@ -116,6 +116,27 @@ def cmd_fit(a):
     print("pairs", {m: len(v) for m, v in res.items()}, "games", sum(v[1] for v in cnt.values()))
 
 
+def cmd_merge(a):
+    """실력표(BT + 성긴 쌍 기록) 에 정밀 쌍 기록을 더해 새 밴픽표 만들기"""
+    T = json.load(open(a.table, encoding="utf-8"))
+    P = json.load(open(os.path.join(DATA, "pairs.json"), encoding="utf-8"))
+    add = 0
+    for m, d in P.items():
+        if m not in T.get("modes", {}):
+            continue
+        pr = T["modes"][m].setdefault("pair", {})
+        for k, (wx, n) in d.items():
+            x, y = k.split("|")
+            for kk, w in (("%s|%s" % (x, y), wx), ("%s|%s" % (y, x), n - wx)):
+                o = pr.get(kk, [0, 0])
+                pr[kk] = [o[0] + w, o[1] + n]
+            add += n
+    T["pairs_added"] = add
+    T["ai"] = T.get("ai", "") + "+pairs"
+    json.dump(T, open(a.out, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+    print("merged games", add, "->", a.out)
+
+
 def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd")
@@ -129,11 +150,16 @@ def main():
     r.add_argument("--seed0", type=int, default=3)
     r.add_argument("--table", default=os.path.join(DATA, "ai_tables_v81big.json"))
     sub.add_parser("fit")
+    mg = sub.add_parser("merge")
+    mg.add_argument("--table", default=os.path.join(DATA, "ai_tables_v81big.json"))
+    mg.add_argument("--out", default=os.path.join(DATA, "ai_tables_v84.json"))
     a = ap.parse_args()
     if a.cmd == "run":
         cmd_run(a)
     elif a.cmd == "fit":
         cmd_fit(a)
+    elif a.cmd == "merge":
+        cmd_merge(a)
     else:
         ap.print_help()
 

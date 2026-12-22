@@ -20,21 +20,26 @@ def _init():
 _TBL = {}
 
 
+def _tbl(path):
+    if not os.path.isabs(path):
+        from common import REPO
+        path = os.path.join(REPO, path)      # 저장소 기준 상대 경로 (클라우드)
+    if path not in _TBL:
+        _TBL[path] = json.load(open(path, encoding="utf-8"))
+    return _TBL[path]
+
+
 def _policy(B, name):
-    if name.startswith("v71@"):
-        path = name[4:]
-        if not os.path.isabs(path):
-            from common import REPO
-            path = os.path.join(REPO, path)      # 저장소 기준 상대 경로 (클라우드)
-        if path not in _TBL:
-            _TBL[path] = json.load(open(path, encoding="utf-8"))
-        tbl = _TBL[path]
+    if "@" in name and name.split("@", 1)[0] in ("v71", "v84"):
+        fnm, path = name.split("@", 1)
+        tbl = _tbl(path)
+        fn = getattr(B, "_%s_pick" % fnm)
 
         def f(ban, un, pool, my, en, mode):
             old = B._V71_T[0]
             B._V71_T[0] = tbl
             try:
-                return B._v71_pick(ban, un, pool, my, en, pool[0])
+                return fn(ban, un, pool, my, en, pool[0])
             finally:
                 B._V71_T[0] = old
         return f
@@ -129,11 +134,23 @@ def _job_body(t):
             bans, picks = _draft(B, pols, t["first"], t["pool"], mode)
             om = "hotzone" if mode == "boss" else mode      # 실제 게임: 보스 사냥 출전 순서는 핫존 기준
             la, lb = B._v69_order(picks[0], om), B._v69_order(picks[1], om)
-            if t.get("new_order") == "v72":
+            no = t.get("new_order") or ""
+            if no == "v72":
                 if t["new_team"] == 0:
                     la = B._v72_order(picks[0], lb, mode)
                 else:
                     lb = B._v72_order(picks[1], la, mode)
+            elif no.startswith("v84"):          # V84: 상대가 강한 순으로 나온다고 보고 내 순서 최적화 (표 지정 가능 v84@경로)
+                old = B._V71_T[0]
+                if "@" in no:
+                    B._V71_T[0] = _tbl(no.split("@", 1)[1])
+                try:
+                    if t["new_team"] == 0:
+                        la = B._v84_order(picks[0], picks[1], om)
+                    else:
+                        lb = B._v84_order(picks[1], picks[0], om)
+                finally:
+                    B._V71_T[0] = old
             knobs = None
             if t.get("knobs") or t.get("base_knobs"):     # 밴픽 + 전투 손잡이 같이 (새 버전 vs 이전 버전 통째 비교)
                 knobs = {t["new_team"]: t.get("knobs") or {}, 1 - t["new_team"]: t.get("base_knobs") or {}}
