@@ -54001,7 +54001,7 @@ Player._spawn_bullets = _ai3f_spawn_bullets
 import itertools as _v85_it
 
 _V85_W = {"nc": 18, "nb": 12, "pool": 26, "fp": 160, "nash": 1.0,
-          "c_knockout": 0.8, "c_gemgrab": 0.72, "c_hotzone": 0.9, "c_heist": 0.35, "c_boss": 0.5}
+          "c_knockout": 0.8, "c_gemgrab": 0.8, "c_hotzone": 0.9, "c_heist": 0.2, "c_boss": 0.5, "struct": 1.0}
 _V85_KNOWN = [False]      # True: 상대 출전 순서 = 상대 픽 순서 (사람)
 
 
@@ -54009,12 +54009,97 @@ def _v85_carry(mode):
     return float(_V85_W.get("c_" + str(mode), _V84_W.get("carry", 0.72)))
 
 
+# 실제 경기 구조 (게임 코드 그대로):
+#   녹아웃 = 경기 전체 릴레이 / 젬그랩·핫존 = 매 라운드 1번부터, 죽으면 다음 선수(1→2→3→1 순환), 3판 2선승
+#   하이스트 = 같은 순환이지만 실측상 릴레이(이월 낮음)가 더 잘 맞음 / 보스 사냥 = 라운드마다 시작 선수가 1·2·3번으로 바뀜
+# 순환 모델: 결투 D번 동안 진 쪽이 다음 선수로 바뀜, 이긴 쪽은 다친 채 계속(c) → 결투 승수로 라운드 승률.
+# 모드별 형태·수치는 V83/V84 경쟁전 7,978경기 로그 가능도로 맞춤 (릴레이 대비 로그손실 핫존 0.648→0.604, 젬그랩 0.650→0.625)
+_V85_ST = {"knockout": ("chain", 10, 0.5, 1.1), "gemgrab": ("chain", 8, 0.55, 1.1), "hotzone": ("chain", 8, 0.55, 1.05),
+           "boss": ("rot", 8, 0.5, 1.0), "heist": ("relay", 0, 0.2, 1.0)}
+
+
+def _v85_relayP(P, c):
+    n, m = len(P), len(P[0]) if P else 0
+    memo = {}
+
+    def f(i, j, who):
+        if i >= n:
+            return 0.0
+        if j >= m:
+            return 1.0
+        k = (i, j, who)
+        if k in memo:
+            return memo[k]
+        p = P[i][j]
+        if who == 0:
+            p *= c
+        elif who == 1:
+            p = 1 - (1 - p) * c
+        r = p * f(i, j + 1, 0) + (1 - p) * f(i + 1, j, 1)
+        memo[k] = r
+        return r
+    return f(0, 0, -1)
+
+
+def _v85_chain(P, D, c, s0, sc):
+    n, m = len(P), len(P[0])
+    st = {(s0 % n, s0 % m, 0): 1.0}
+    mu = 0.0
+    var = 0.0
+    for _ in range(D):
+        nx = {}
+        q = 0.0
+        for (i, j, w), pr in st.items():
+            p = P[i][j]
+            if w == 1:
+                p *= c
+            elif w == 2:
+                p = 1.0 - (1.0 - p) * c
+            q += pr * p
+            k1 = (i, (j + 1) % m, 1)
+            k2 = ((i + 1) % n, j, 2)
+            nx[k1] = nx.get(k1, 0.0) + pr * p
+            nx[k2] = nx.get(k2, 0.0) + pr * (1.0 - p)
+        st = nx
+        mu += q
+        var += q * (1.0 - q)
+    import math as _m
+    z = (mu - D * 0.5) / _m.sqrt(max(1e-6, var))
+    r = 0.5 * (1.0 + _m.erf(z / 1.4142135623730951))
+    return min(0.999, max(0.001, 0.5 + (r - 0.5) * sc))
+
+
+def _v85_mp(P, mode):
+    """순서가 정해진 두 조합(행=내 순서, 열=상대 순서의 1대1 승률표)의 경기 승률"""
+    if not P or not P[0]:
+        return 0.5
+    if not _V85_W.get("struct", 1.0):
+        return _v85_relayP(P, _v85_carry(mode))
+    kind, D, c, sc = _V85_ST.get(mode, _V85_ST["knockout"])
+    if kind == "relay":
+        return _v85_relayP(P, c)
+    if kind == "rot":
+        r0, r1, r2 = (_v85_chain(P, D, c, s, sc) for s in (0, 1, 2))
+        return r0 * r1 + r0 * (1 - r1) * r2 + (1 - r0) * r1 * r2
+    r = _v85_chain(P, D, c, 0, sc)
+    return r * r * (3.0 - 2.0 * r)
+
+
+def _v85_base(my, en, mode):
+    return [[_v71_pwin(a, b, mode) for b in en] for a in my]
+
+
+def _v85_seq_p(my, en, mode):
+    return _v85_mp(_v85_base(list(my), list(en), mode), mode)
+
+
 def _v85_mat(my, en, mode):
-    c = _v85_carry(mode)
-    P = [list(p) for p in _v85_it.permutations(list(my))]
-    Q = [list(q) for q in _v85_it.permutations(list(en))]
-    M = [[_v72_relay_p(p, q, mode, c) for q in Q] for p in P]
-    return P, Q, M
+    my, en = list(my), list(en)
+    base = _v85_base(my, en, mode)
+    pi = list(_v85_it.permutations(range(len(my))))
+    qi = list(_v85_it.permutations(range(len(en))))
+    M = [[_v85_mp([[base[a][b] for b in q] for a in p], mode) for q in qi] for p in pi]
+    return [[my[a] for a in p] for p in pi], [[en[b] for b in q] for q in qi], M
 
 
 def _v85_nash(M, iters=None):
@@ -54043,12 +54128,10 @@ def _v85_nash(M, iters=None):
 def _v85_eval(my, en, mode):
     try:
         if _V85_KNOWN[0]:
-            c = _v85_carry(mode)
-            return max(_v72_relay_p(list(p), list(en), mode, c) for p in _v85_it.permutations(list(my)))
+            return max(_v85_seq_p(p, en, mode) for p in _v85_it.permutations(list(my)))
         if not _V85_W.get("nash", 1.0):
-            c = _v85_carry(mode)
             eo = _v69_order(list(en), mode)
-            return max(_v72_relay_p(list(p), eo, mode, c) for p in _v85_it.permutations(list(my)))
+            return max(_v85_seq_p(p, eo, mode) for p in _v85_it.permutations(list(my)))
         P, Q, M = _v85_mat(my, en, mode)
         return _v85_nash(M)[0]
     except Exception:
@@ -54062,13 +54145,12 @@ def _v85_order(my, en, mode, en_fixed=None, how="nash", salt=0):
         my, en = list(my), list(en)
         if not en:
             return _v69_order(my, mode)
-        c = _v85_carry(mode)
         if en_fixed is not None:
-            return list(max(_v85_it.permutations(my), key=lambda o: _v72_relay_p(list(o), list(en_fixed), mode, c)))
+            return list(max(_v85_it.permutations(my), key=lambda o: _v85_seq_p(o, en_fixed, mode)))
         if how == "l2":
             mo0 = _v69_order(my, mode)
-            eo = list(max(_v85_it.permutations(en), key=lambda o: 1.0 - _v72_relay_p(mo0, list(o), mode, c)))
-            return list(max(_v85_it.permutations(my), key=lambda o: _v72_relay_p(list(o), eo, mode, c)))
+            eo = list(max(_v85_it.permutations(en), key=lambda o: 1.0 - _v85_seq_p(mo0, o, mode)))
+            return list(max(_v85_it.permutations(my), key=lambda o: _v85_seq_p(o, eo, mode)))
         P, Q, M = _v85_mat(my, en, mode)
         v, x, y = _v85_nash(M)
         import zlib

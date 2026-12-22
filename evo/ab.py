@@ -235,7 +235,7 @@ def _job_body(t):
                         nt = t["new_team"]
                         mine, theirs = picks[nt], picks[1 - nt]
                         fixed = list(theirs) if t.get("base_order") == "pick" else None
-                        o = B._v85_order(mine, theirs, om, en_fixed=fixed, how=str(w85.get("how", "nash")), salt=int(t["seed"]))
+                        o = B._v85_order(mine, theirs, mode, en_fixed=fixed, how=str(w85.get("how", "nash")), salt=int(t["seed"]))
                         if nt == 0:
                             la = o
                         else:
@@ -253,7 +253,7 @@ def _job_body(t):
                         B._V71_T[0] = _tbl(bo.split("@", 1)[1])
                     try:
                         with _W84(B, _w84(bo.split("@", 1)[0])):
-                            ob = B._v84_order(picks[bt], picks[1 - bt], om)
+                            ob = B._v84_order(picks[bt], picks[1 - bt], mode)      # 실제 게임 V84 와 같게 (모드 그대로)
                     finally:
                         B._V71_T[0] = old
                 else:
