@@ -1,92 +1,112 @@
 {
- "batch": "ai3-r13",
+ "batch": "ai3-r14",
  "experiments": [
   {
-   "cand": "final84_c60",
+   "cand": "jk",
    "phase": "explore",
-   "seeds": 30,
-   "seed0": 1310000,
-   "kind": "draft",
-   "new": "v84:carry=0.6@evo/data/ai_tables_v84.json",
-   "base": "v71@evo/data/ai_tables_v81big.json",
-   "new_order": "v84:carry=0.6@evo/data/ai_tables_v84.json"
-  },
-  {
-   "cand": "final84_c60",
-   "phase": "validate",
-   "seeds": 30,
+   "seeds": 50,
    "seed0": 1410000,
-   "kind": "draft",
-   "new": "v84:carry=0.6@evo/data/ai_tables_v84.json",
-   "base": "v71@evo/data/ai_tables_v81big.json",
-   "new_order": "v84:carry=0.6@evo/data/ai_tables_v84.json"
-  },
-  {
-   "cand": "final84_c72",
-   "phase": "explore",
-   "seeds": 30,
-   "seed0": 1320000,
-   "kind": "draft",
-   "new": "v84@evo/data/ai_tables_v84.json",
-   "base": "v71@evo/data/ai_tables_v81big.json",
-   "new_order": "v84@evo/data/ai_tables_v84.json"
-  },
-  {
-   "cand": "final84_c72",
-   "phase": "validate",
-   "seeds": 30,
-   "seed0": 1420000,
-   "kind": "draft",
-   "new": "v84@evo/data/ai_tables_v84.json",
-   "base": "v71@evo/data/ai_tables_v81big.json",
-   "new_order": "v84@evo/data/ai_tables_v84.json"
-  },
-  {
-   "cand": "v84_vs_v80",
-   "phase": "explore",
-   "seeds": 20,
-   "seed0": 1330000,
-   "kind": "draft",
-   "new": "v84:carry=0.6@evo/data/ai_tables_v84.json",
-   "base": "v71@evo/data/ai_tables_v81game.json",
-   "new_order": "v84:carry=0.6@evo/data/ai_tables_v84.json",
-   "knob": {},
-   "base_knob": {
-    "_ai3_mv": 0,
-    "_ai3_aim": 0,
-    "_ai3_sp": 0,
-    "_ai3_obj": 0,
-    "_ai3_sk": 0,
-    "_ai3_spam": 0,
-    "_ai3_hst": 0,
-    "_ai3_bl": 0,
-    "_ai3_hsh": 0,
-    "_ai3_orb": 0,
-    "_ai3_nf": 0
+   "kind": "combat",
+   "unit": "round",
+   "mirror": false,
+   "base_knob": {},
+   "knob": {
+    "_ai3_jk": 1
    }
   },
   {
-   "cand": "v84_vs_v80",
+   "cand": "jk",
    "phase": "validate",
-   "seeds": 20,
+   "seeds": 50,
+   "seed0": 1510000,
+   "kind": "combat",
+   "unit": "round",
+   "mirror": false,
+   "base_knob": {},
+   "knob": {
+    "_ai3_jk": 1
+   }
+  },
+  {
+   "cand": "jo",
+   "phase": "explore",
+   "seeds": 50,
+   "seed0": 1420000,
+   "kind": "combat",
+   "unit": "round",
+   "mirror": false,
+   "base_knob": {},
+   "knob": {
+    "_ai3_jo": 1
+   }
+  },
+  {
+   "cand": "jo",
+   "phase": "validate",
+   "seeds": 50,
+   "seed0": 1520000,
+   "kind": "combat",
+   "unit": "round",
+   "mirror": false,
+   "base_knob": {},
+   "knob": {
+    "_ai3_jo": 1
+   }
+  },
+  {
+   "cand": "jf",
+   "phase": "explore",
+   "seeds": 50,
    "seed0": 1430000,
-   "kind": "draft",
-   "new": "v84:carry=0.6@evo/data/ai_tables_v84.json",
-   "base": "v71@evo/data/ai_tables_v81game.json",
-   "new_order": "v84:carry=0.6@evo/data/ai_tables_v84.json",
-   "knob": {},
-   "base_knob": {
-    "_ai3_mv": 0,
-    "_ai3_aim": 0,
-    "_ai3_sp": 0,
-    "_ai3_obj": 0,
-    "_ai3_sk": 0,
-    "_ai3_spam": 0,
-    "_ai3_hst": 0,
-    "_ai3_bl": 0,
-    "_ai3_hsh": 0,
-    "_ai3_orb": 0,
-    "_ai3_nf": 0
+   "kind": "combat",
+   "unit": "round",
+   "mirror": false,
+   "base_knob": {},
+   "knob": {
+    "_ai3_jf": 1
+   }
+  },
+  {
+   "cand": "jf",
+   "phase": "validate",
+   "seeds": 50,
+   "seed0": 1530000,
+   "kind": "combat",
+   "unit": "round",
+   "mirror": false,
+   "base_knob": {},
+   "knob": {
+    "_ai3_jf": 1
+   }
+  },
+  {
+   "cand": "jall",
+   "phase": "explore",
+   "seeds": 50,
+   "seed0": 1440000,
+   "kind": "combat",
+   "unit": "round",
+   "mirror": false,
+   "base_knob": {},
+   "knob": {
+    "_ai3_jk": 1,
+    "_ai3_jo": 1,
+    "_ai3_jf": 1
+   }
+  },
+  {
+   "cand": "jall",
+   "phase": "validate",
+   "seeds": 50,
+   "seed0": 1540000,
+   "kind": "combat",
+   "unit": "round",
+   "mirror": false,
+   "base_knob": {},
+   "knob": {
+    "_ai3_jk": 1,
+    "_ai3_jo": 1,
+    "_ai3_jf": 1
    }
   }
  ]
