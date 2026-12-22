@@ -54007,14 +54007,16 @@ def _tl_mode_tier(a, mode):
 # ======================= V86 밴픽 엔진: 자리별 맞대결 무게 + 몇 수 앞까지 탐색 =======================
 # 경쟁전 로그로 '내 i번 선수 대 상대 j번 선수' 상성이 경기 승부에 주는 무게(_V86_W)를 재 보니 모드마다 완전히 다르다:
 #   하이스트·보스 사냥 = 1번끼리가 거의 전부 / 젬그랩 = 1번 > 2번 / 녹아웃(경기 전체 릴레이) = 마지막 3번이 제일 큼.
-# 점수 = Σ 무게[i][j] × (1대1 승률[i][j] − 0.5).  상성은 전 브롤러 × 전 브롤러를 모드마다 직접 붙여 잰 표.
+# 점수 = Σ 무게[i][j] × (1대1 승률[i][j] − 0.5) + Σ 세기[i번 자리][내 선수] − Σ 세기[j번 자리][상대 선수].
+#   상성은 전 브롤러 × 전 브롤러를 모드마다 직접 붙여 잰 표, 세기는 실제 3대3 경쟁전 로그에서 잰 값
+#   (1대1에서 센 브롤러와 경쟁전에서 센 브롤러가 다름: 세기를 넣으면 경기 결과 적중률 64% → 71%).
 # 사람은 고른 순서대로 나오고(공개 정보) AI 는 마지막에 순서를 정하므로, 그걸 전제로 알파베타 탐색. 전적은 전혀 안 본다.
 import math as _v86_m
 
 _V86_PERM = ((0, 1, 2), (0, 2, 1), (1, 0, 2), (1, 2, 0), (2, 0, 1), (2, 1, 0))
 _V86_W = {"knockout": (0.7, 0.2, 0.0, 0.9, 0.7, 1.6), "gemgrab": (1.8, 0.6, 0.5, 1.1, 0.4, 0.1), "hotzone": (1.5, 0.8, 0.6, 0.7, 0.5, 0.7),
           "heist": (2.8, 0.1, 0.0, 0.1, 0.2, 0.0), "boss": (1.8, 0.5, 0.4, 0.2, 0.2, 0.2)}      # 무게 11, 12, 13, 22, 23, 33 (좌우 대칭). 표에 "w" 가 있으면 그걸 씀
-_V86_K = {"eta": 3.5, "ban": 12, "beam": (0, 0, 14, 8, 6, 5, 10), "bbeam": (0, 0, 6, 4, 3, 3, 5), "rbeam": (0, 0, 10, 6, 5, 4, 8)}      # 더 넓게 봐도 결과가 같아서(±0.2%p) 폰에서 빠른 크기로
+_V86_K = {"eta": 3.5, "ban": 20, "beam": (0, 0, 30, 16, 12, 10, 20), "bbeam": (0, 0, 10, 6, 5, 4, 8), "rbeam": (0, 0, 16, 10, 8, 6, 12)}      # 이보다 더 넓게 봐도 이득이 없음 (최선 상대 기준 +0.1%p 이하)
 
 
 class _V86Eng:
@@ -54027,9 +54029,14 @@ class _V86Eng:
         a, b, c, d, e, f = (tbl.get("w") or {}).get(mode) or _V86_W.get(mode) or _V86_W["knockout"]
         self.W = [[a, b, c], [b, d, e], [c, e, f]]
         W = self.W
+        v = (tbl.get("v") or {}).get(mode) or {}
+        self.V = [[float((v.get(x) or (0, 0, 0))[i]) for x in ids] for i in range(3)]      # 자리별 경쟁전 세기
         self.wj = [0.5 * (W[0][j] + W[1][j] + W[2][j]) / 3.0 + 0.5 * max(W[0][j], W[1][j], W[2][j]) for j in range(3)]
         self.meta = self._meta(float(_V86_K["eta"]))
-        self.rank = sorted(range(len(ids)), key=lambda i: -self.meta[i])
+        sw = sum(self.wj)
+        self.vm = [(self.V[0][i] + self.V[1][i] + self.V[2][i]) / 3.0 for i in range(len(ids))]
+        self.pw = [sw * m + v_ for m, v_ in zip(self.meta, self.vm)]      # 이 모드에서의 종합 세기 (밴 순위용)
+        self.rank = sorted(range(len(ids)), key=lambda i: -self.pw[i])
 
     def _meta(self, eta, it=30):
         """메타 강함: 강한 브롤러일수록 자주 만난다고 보고 잰 평균 승률"""
@@ -54045,8 +54052,12 @@ class _V86Eng:
 
     # A = AI (순서를 마지막에 정함), F = 사람 (고른 순서대로 나옴). 점수는 항상 A 기준 로짓.
     def slot(self, A, F):
-        X, W = self.X, self.W
-        return [[W[i][0] * X[a][F[0]] + W[i][1] * X[a][F[1]] + W[i][2] * X[a][F[2]] for i in range(3)] for a in A]
+        X, W, V = self.X, self.W, self.V
+        return [[W[i][0] * X[a][F[0]] + W[i][1] * X[a][F[1]] + W[i][2] * X[a][F[2]] + V[i][a] for i in range(3)] for a in A]
+
+    def vf(self, F):
+        V = self.V
+        return sum(V[j][b] for j, b in enumerate(F))
 
     def order(self, A, F):
         c = self.slot(A, F)
@@ -54054,21 +54065,23 @@ class _V86Eng:
         return [A[k] for k in p]
 
     def cand_a(self, F, av, k):
-        X, wj, me, nf = self.X, self.wj, self.meta, len(F)
+        X, wj, me, nf, V = self.X, self.wj, self.meta, len(F), self.V
         rest = sum(wj[nf:])
-        sc = [(sum(wj[j] * X[a][F[j]] for j in range(nf)) + rest * me[a], a) for a in av]
+        sc = [(sum(wj[j] * X[a][F[j]] for j in range(nf)) + rest * me[a] + max(V[0][a], V[1][a], V[2][a]), a) for a in av]
         sc.sort(reverse=True)
         return [a for _s, a in sc[:k]]
 
     def cand_f(self, A, F, av, k):
-        X, me, na = self.X, self.meta, len(A)
-        sc = [(-sum(X[a][b] for a in A) + (3 - na) * me[b], b) for b in av]
+        X, me, na, j = self.X, self.meta, len(A), len(F)
+        t, vj = self.wj[j], self.V[j]
+        sc = [((-sum(X[a][b] for a in A) + (3 - na) * me[b]) / 3.0 * t * 2.0 + vj[b], b) for b in av]
         sc.sort(reverse=True)
         return [b for _s, b in sc[:k]]
 
     def last_f(self, A, F, av, lo):
-        X, W = self.X, self.W
-        c = [[W[i][0] * X[a][F[0]] + W[i][1] * X[a][F[1]] for i in range(3)] for a in A]
+        X, W, V = self.X, self.W, self.V
+        c = [[W[i][0] * X[a][F[0]] + W[i][1] * X[a][F[1]] + V[i][a] for i in range(3)] for a in A]
+        v2, cf = V[2], self.vf(F)
         w0, w1, w2 = W[0][2], W[1][2], W[2][2]
         x0, x1, x2 = X[A[0]], X[A[1]], X[A[2]]
         base = [(c[p[0]][0] + c[p[1]][1] + c[p[2]][2], p) for p in _V86_PERM]
@@ -54076,8 +54089,9 @@ class _V86Eng:
         for b in av:
             y = (x0[b], x1[b], x2[b])
             m = -1e9
+            k = cf + v2[b]
             for s, p in base:
-                v = s + w0 * y[p[0]] + w1 * y[p[1]] + w2 * y[p[2]]
+                v = s + w0 * y[p[0]] + w1 * y[p[1]] + w2 * y[p[2]] - k
                 if v > m:
                     m = v
                     if m >= best:
@@ -54090,6 +54104,8 @@ class _V86Eng:
 
     def last_a(self, A, F, av, hi):
         W = self.W
+        V0, V1, V2 = self.V
+        hi += self.vf(F)
         c = self.slot(A, F)
         a0, a1 = c[0], c[1]
         r0, r1, r2 = max(a0[1] + a1[2], a0[2] + a1[1]), max(a0[0] + a1[2], a0[2] + a1[0]), max(a0[0] + a1[1], a0[1] + a1[0])
@@ -54099,19 +54115,19 @@ class _V86Eng:
         for a in av:
             r = self.X[a]
             x, y, z = r[f0], r[f1], r[f2]
-            v = max(W0[0] * x + W0[1] * y + W0[2] * z + r0, W1[0] * x + W1[1] * y + W1[2] * z + r1, W2[0] * x + W2[1] * y + W2[2] * z + r2)
+            v = max(W0[0] * x + W0[1] * y + W0[2] * z + r0 + V0[a], W1[0] * x + W1[1] * y + W1[2] * z + r1 + V1[a], W2[0] * x + W2[1] * y + W2[2] * z + r2 + V2[a])
             if v > best:
                 best, bb = v, a
                 if best >= hi:
                     break
-        return best, bb
+        return best - self.vf(F), bb
 
     def search(self, A, F, av, turn_a, beam, lo=-1e9, hi=1e9):
         """알파베타. beam[k] = 남은 픽 k개일 때 볼 후보 수 (0 = 전부)"""
         left = 6 - len(A) - len(F)
         if left <= 0:
             c = self.slot(A, F)
-            return max(c[p[0]][0] + c[p[1]][1] + c[p[2]][2] for p in _V86_PERM), None
+            return max(c[p[0]][0] + c[p[1]][1] + c[p[2]][2] for p in _V86_PERM) - self.vf(F), None
         k = beam[left]
         if turn_a:
             cs = self.cand_a(F, av, k) if k else av
@@ -54146,8 +54162,12 @@ class _V86Eng:
         out = []
         for b in rk[:int(_V86_K["ban"])]:
             rest = [x for x in rk if x != b][nb:]
-            fs = (a_first,) if a_first is not None else (True, False)
-            v = sum(self.search([], [], rest, f, _V86_K["bbeam"])[0] for f in fs) / len(fs)
+            if a_first is None:
+                v = sum(self.search([], [], rest, f, _V86_K["bbeam"])[0] for f in (True, False)) / 2.0
+            else:                              # 이미 찾은 top 개보다 못한 밴은 끝까지 안 봄 (결과는 같고 몇 배 빠름)
+                th = sorted((x[0] for x in out), reverse=True)[top - 1] if len(out) >= top else None
+                lo, hi = (th if for_a and th is not None else -1e9), (-th if not for_a and th is not None else 1e9)
+                v = self.search([], [], rest, a_first, _V86_K["bbeam"], lo, hi)[0]
             out.append((v if for_a else -v, b))
         out.sort(key=lambda x: -x[0])
         return out[:top]
