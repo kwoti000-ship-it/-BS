@@ -86,6 +86,10 @@ def load_game():
     import brawl as B
     B._EVO_SCREEN = screen
     B._EVO_FONT = pygame.font.Font(None, 24)
+    try:
+        pygame.mixer.quit()       # 시뮬엔 소리 불필요 — 오디오 스레드 콜백과 믹서 호출이 맞물려 멈추는 일 방지
+    except Exception:
+        pass
     _B[0] = B
     return B
 
