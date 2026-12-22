@@ -31534,7 +31534,7 @@ def _bs_obj_move(self, mv, target, dist, enemies):
         v = goal - self.pos
         if v.length_squared() < 4:
             return mv
-        sw = min(0.98, (s_fight if fight else s_idle) * _bs_kv(self, '_bs_obj_k', 1.0))
+        sw = min(0.98, (s_fight if fight else s_idle) * getattr(self, '_bs_obj_k', 1.0))
         vn = v.normalize()
         if mv.length_squared() > 0:
             return mv.normalize() * (1.0 - sw) + vn * sw
@@ -41371,8 +41371,8 @@ def play_roulette_animation(screen, font):
             s.set_alpha(fade)
             screen.blit(s, r.topleft)
         pygame.display.flip()
+    globals()["_BOSS_NEXT"] = target == "boss"
     if target == "boss":
-        globals()["_BOSS_NEXT"] = True
         target = "hotzone"
     return target, "평지", generate_empty_map()
 
@@ -43212,7 +43212,7 @@ def _bs_pro_tick(self, target, enemies):
         if since is None:
             setattr(self, key, t)
             continue
-        if (t - since > _bs_kv(self, '_bs_skill_wait', 1.2) and 10 < L < self.range * _bs_kv(self, '_bs_k_skillr', 0.95) and _v69_skill_ok(self, target, t)) or (t - since > 4.5 and 10 < L < self.range * _bs_kv(self, '_bs_k_skillr', 0.95)):
+        if (t - since > getattr(self, '_bs_skill_wait', 1.2) and 10 < L < self.range * _bs_kv(self, '_bs_k_skillr', 0.95) and _v69_skill_ok(self, target, t)) or (t - since > 4.5 and 10 < L < self.range * _bs_kv(self, '_bs_k_skillr', 0.95)):
             cast(t, d)
             setattr(self, key, None)
 
@@ -43595,7 +43595,7 @@ def _draw_drafter_fairy(screen, rec, phase, picker, fx_pulse):
         if nm.get_width() > card.w - 110:
             nm = pygame.transform.smoothscale(nm, (card.w - 110, int(nm.get_height() * (card.w - 110) / nm.get_width())))
         screen.blit(nm, (card.x + 82, card.y + 14))
-        sub = "%s · %s티어" % (_DR_ROLE_KO.get(role, "만능형"), _dr_tier_of(a))
+        sub = "%s · %s티어" % (_DR_ROLE_KO.get(role, "만능형"), _tl_mode_tier(a, rec.get("mode_key")))
         ps = _dr_perf_str(a, rec.get("mode_key"))
         s1 = pygame.font.SysFont("malgungothic", 22).render(sub, True, (176, 184, 193))
         screen.blit(s1, (card.x + 82, card.y + 58))
@@ -44030,12 +44030,14 @@ def select_competitive_lineups(screen, font, comp_mode=None, comp_map_name=None,
         dr_team = current_picker if phase >= 3 else (0 if phase == 0 else 1)
         dr_my = (p1_picks if dr_team == 0 else p2_picks)
         dr_enemy = (p2_picks if dr_team == 0 else p1_picks)
-        dr_rec = _dr_recommend(comp_mode, phase, all_bans, all_picks, dr_my, dr_enemy)
+        dr_rec = _dr_recommend(_draft_mode(comp_mode), phase, all_bans, all_picks, dr_my, dr_enemy, first_picker == dr_team,
+                               "먼저 고를 쪽을 정하는 중…" if coin_phase else ("AI가 고르는 중이에요" if _CN() is None and dr_team == 1 else None))
         if _cn is None and not coin_phase and choosing and (phase == 1 or (phase == 3 and current_picker == 1)):
             _ai_wait = globals().get('_BS_AI_DRAFT', [0.0])
             _ai_wait[0] += dt
             globals()['_BS_AI_DRAFT'] = _ai_wait
-            if _ai_wait[0] > 1.2:
+            _v86_a = _v86_ai_turn(phase == 1, unavailable, archetypes, dr_my, dr_enemy, None, _draft_mode(comp_mode), first_picker == 1)
+            if _ai_wait[0] > 1.2 and _v86_a is not None:
                 _ai_wait[0] = 0.0
                 _lst = dr_rec.get("bans" if phase == 1 else "picks") or []
                 _lst = [x[0] for x in _lst if x[0] not in unavailable]
@@ -44048,7 +44050,7 @@ def select_competitive_lineups(screen, font, comp_mode=None, comp_map_name=None,
                     _BS_CUR_MODE[0] = (comp_mode if comp_mode in ('knockout', 'gemgrab', 'hotzone', 'heist') else 'knockout')
                     if _BS_CUR_MODE[0] == 'hotzone' and globals().get('_BOSS_NEXT') and _V73_BOSSDRAFT[0]:
                         _BS_CUR_MODE[0] = 'boss'
-                    commit_selection((_ai3_human_pick if _V71_USE[0] else _v70_pick)(phase == 1, unavailable, archetypes, dr_my, dr_enemy, _lst[0]), fx_t=0.9, _remote=True)
+                    commit_selection(_v86_a, fx_t=0.9, _remote=True)
                     idx = _sv
                     temp_select_idx = None
                     all_bans = p1_bans + p2_bans
@@ -44638,7 +44640,7 @@ def select_competitive_lineups(screen, font, comp_mode=None, comp_map_name=None,
             overlay = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
             overlay.fill((0, 0, 0, 220))
             screen.blit(overlay, (0, 0))
-            map_title = font.render(f"맵 미리보기: {comp_map_name} ({comp_mode})", True, (255, 255, 255))
+            map_title = font.render("맵 미리보기: %s (%s)" % (comp_map_name, _DR_MODE_KO.get(_draft_mode(comp_mode), comp_mode)), True, (255, 255, 255))
             screen.blit(map_title, (WIDTH//2 - map_title.get_width()//2, 50))
             map_w = len(comp_map_data[0])
             map_h = len(comp_map_data)
@@ -47412,9 +47414,9 @@ def main():
             # 4번 모드: 랜덤 브롤러 3명 + 랜덤 게임모드 + 무조건 평지 맵
             # 랜덤 게임모드 선택 (추첨 애니메이션 없음)
             duel_mode = random.choice(["gemgrab", "knockout", "hotzone", "heist", "boss"])
+            globals()["_BOSS_NEXT"] = duel_mode == "boss"
             if duel_mode == "boss":
                 duel_mode = "hotzone"
-                globals()["_BOSS_NEXT"] = True
             duel_map_data = generate_empty_map()  # 무조건 평지 맵
             # 랜덤으로 브롤러 3명씩 선택 (전체 pool 공유 → 양팀 중복 캐릭터 금지)
             shared_pool = BRAWLER_TYPES.copy()
@@ -47451,7 +47453,7 @@ def main():
             if online_sess is not None and online_sess.n >= 3:
                 random.seed(online_sess.seed ^ 0x7171)
             if online_sess is None:
-                competitive_lineups = (list(competitive_lineups[0]), _v84_game_order(competitive_lineups[1], competitive_lineups[0], comp_mode))
+                competitive_lineups = (list(competitive_lineups[0]), _v84_game_order(competitive_lineups[1], competitive_lineups[0], _draft_mode(comp_mode)))
             competitive_loadouts = {_t: [random_loadout_for_brawler(_a) for _a in competitive_lineups[_t]] for _t in (0, 1)}
             if competitive_loadouts is not None and online_sess is not None and online_sess.n == 2:
                 competitive_loadouts = NETPLAY.COMP.exchange_loadouts(screen, font, competitive_loadouts)
@@ -50624,6 +50626,8 @@ class StatsRecorder:
         if is_3p and comp_mode:
             mode = f"3p_{comp_mode}"
         map_id = comp_map_name or mode or "default"
+        if getattr(world, "boss_hunt", False) and mode == "hotzone":
+            mode, map_id = "boss", ("boss" if map_id == "hotzone" else map_id)
         duration = max(0.1, getattr(world, "time", 0.0))
         has_humans = StatsRecorder.has_real_humans(world)
         rounds_won = [
@@ -51935,7 +51939,6 @@ def _ai3_plan(self, iv):
     MG = float(getattr(self, '_ai3_mg', 16.0))
     WL = float(getattr(self, '_ai3_wl', 0.25))
     rr = float(getattr(self, "radius", 20) or 20)
-    _bw_on = _ai3_k(self, '_ai3_bw')
     bl = []
     for b in w.bullets:
         if not b.alive or b.owner is None or getattr(b.owner, "team", None) == self.team:
@@ -51947,12 +51950,6 @@ def _ai3_plan(self, iv):
         rel = p0 - b.pos
         if rel.length_squared() > 640000.0:
             continue
-        if _bw_on and not getattr(b, 'bypass_terrain', False):
-            try:
-                if not w.grid.los((b.pos.x, b.pos.y), (p0.x, p0.y)):
-                    continue
-            except Exception:
-                pass
         vl = vs ** 0.5
         tmax = H
         md = getattr(b, "max_dist", None)
@@ -51989,16 +51986,6 @@ def _ai3_plan(self, iv):
     il = iv.length() if iv is not None else 0.0
     inn = iv / il if il > 1e-6 else vec2(0, 0)
     use_sp = _ai3_k(self, '_ai3_sp') and foe is not None and not objm
-    _cvw = float(_ai3_k(self, '_ai3_cv') or 0.0) if foe is not None else 0.0
-    _cvP = 0.5
-    if _cvw:
-        if objm:
-            _cvw *= 0.5
-        if _ai3_k(self, '_ai3_cvp'):
-            try:
-                _cvP = _ai3_fight_p(self, foe)
-            except Exception:
-                _cvP = 0.5
     want = _ai3_want_dist(self, foe) if use_sp else 0.0
     perp = None
     if foe is not None:
@@ -52055,11 +52042,6 @@ def _ai3_plan(self, iv):
             s += c.dot(perp) * (WL if il > 1e-6 else WL * 0.5)
         if orb is not None and (c.x or c.y):
             s += c.dot(orb[0]) * orb[1]
-        if _cvw:
-            try:
-                s += _cvw * _ai3_cover_val(self, pe, foe, _cvP)
-            except Exception:
-                pass
         if hz is not None:
             dz = (pe - hz[0]).length()
             if dz > hz[1] * 0.9:
@@ -53078,13 +53060,11 @@ def _ai3_move3(self, dt, grid, input_vec):
 Player.move = _ai3_move3
 
 
-# ======================= AI3d: 손해 보는 공격 안 하기 · 맞을 때 쓰는 스킬 · 사람 상대 밴픽 =======================
+# ======================= AI3d: 손해 보는 공격 안 하기 · 맞을 때 쓰는 스킬 =======================
 # 표는 evo/svl.py 가 시뮬레이션으로 찾음 (캐릭터 이름을 손으로 적지 않음)
 #   _ai3_nf  : 상대가 '때리면 손해'인 상태(예: 맞으면 회복·최대체력 증가, 반사)일 때 평타·스킬을 멈춤
 #   _ai3_svi : 곧 맞을 탄이 있을 때 쓰면 이득이 큰 스킬(방어·반격형)을 그 순간 바로 씀
-#   사람 상대 밴픽(로컬 경쟁전): 이 기기에서 P1(사람)이 잘 이기는 브롤러를 먼저 밴
 import json as _ai3d_json
-import sqlite3 as _ai3d_sql
 
 _AI3D_J = _ai3d_json.loads(r'''{"hold":{"sacrifice":["sacrifice_ruler_until"],"charger":["charger_emergency_eject_until"],"aizen":["shield_until"],"gojo":["gojo_awakening_cutscene_until"],"full_rage":["full_rage_hidden_invincible_until"]},"ctx":{"ranger":{"q":{"0":[0.0849,0.0187,609,621],"1":[0.0732,0.0197,448,486]},"e":{"0":[0.0554,0.0193,614,598],"1":[0.0636,0.0212,437,463]}},"mogger":{"q":{"0":[0.1933,0.0242,661,670],"1":[0.2648,0.037,290,344]},"e":{"0":[0.1383,0.0251,581,588],"1":[0.1854,0.0363,302,326]}},"bunnyhop":{"q":{"0":[0.0924,0.0162,1235,1147],"1":[0.0989,0.0275,442,483]},"e":{"0":[0.0719,0.0168,1142,1041],"1":[0.1411,0.0289,430,406]}},"charger":{"q":{"0":[0.0478,0.017,894,977],"1":[0.0258,0.0311,290,322]},"e":{"0":[0.0463,0.016,862,890],"1":[0.0877,0.0272,375,335]}},"vanguard":{"q":{"0":[0.178,0.0181,1059,964],"1":[0.2709,0.0287,532,509]},"e":{"0":[0.0449,0.0185,1016,1003],"1":[0.0509,0.0293,455,466]}},"shadow":{"q":{"0":[-0.0365,0.0187,863,932],"1":[-0.0551,0.0249,622,657]},"e":{"0":[0.606,0.0245,409,407],"1":[0.6855,0.038,203,224]}},"gojo_shibuya":{"q":{"0":[0.0078,0.0134,1014,1125],"1":[0.0186,0.0176,651,659]},"e":{"0":[0.1223,0.0167,568,540],"1":[0.1731,0.026,280,296]}},"death_deal":{"q":{"0":[-0.0027,0.0225,879,916],"1":[-0.0106,0.0386,341,331]},"e":{"0":[0.0447,0.0229,794,774],"1":[0.1027,0.0413,258,297]}},"makima":{"q":{"0":[0.0832,0.0148,771,820],"1":[0.108,0.0168,651,683]},"e":{"0":[0.028,0.0184,521,502],"1":[0.0183,0.0226,391,416]}},"soul_master":{"q":{"0":[0.0964,0.0176,924,854],"1":[0.0747,0.0223,581,546]},"e":{"0":[-0.1042,0.0176,812,761],"1":[-0.1131,0.0238,484,511]}},"storm":{"q":{"0":[-0.0061,0.0223,770,755],"1":[0.0504,0.0318,414,451]},"e":{"0":[0.0325,0.0231,724,625],"1":[0.0049,0.0316,391,382]}},"eclipse":{"q":{"0":[0.0006,0.0173,671,695],"1":[0.0254,0.0261,336,377]},"e":{"0":[-0.0757,0.0151,911,909],"1":[-0.0292,0.0216,490,494]}},"guardian":{"q":{"0":[0.1989,0.0127,1106,1025],"1":[0.2417,0.0193,479,465]},"e":{"0":[0.102,0.0135,891,904],"1":[0.0988,0.0201,411,487]}},"ember":{"q":{"0":[0.0067,0.0126,1017,1091],"1":[0.042,0.0154,589,588]},"e":{"0":[0.0369,0.0133,852,951],"1":[0.0381,0.0161,555,554]}},"coco":{"q":{"0":[0.2247,0.0191,791,786],"1":[0.2454,0.0246,466,452]},"e":{"0":[0.0669,0.0226,483,514],"1":[0.0751,0.0344,242,238]}},"grabber":{"q":{"0":[0.0557,0.0148,1121,1100],"1":[0.083,0.0192,673,661]},"e":{"0":[0.0321,0.0144,696,1130],"1":[0.0212,0.0199,403,786]}},"shockworld":{"q":{"0":[0.0538,0.0205,857,825],"1":[0.0859,0.0278,488,474]},"e":{"0":[0.1454,0.021,668,631],"1":[0.1998,0.031,321,331]}},"frost":{"q":{"0":[0.1945,0.0223,663,645],"1":[0.2213,0.0316,350,313]},"e":{"0":[0.346,0.0202,851,825],"1":[0.3513,0.0255,450,514]}},"marionettist":{"q":{"0":[0.0094,0.016,1016,1084],"1":[-0.0116,0.0238,606,615]},"e":{"0":[0.2299,0.0184,728,727],"1":[0.2495,0.0239,507,444]}},"aizo":{"q":{"0":[0.2827,0.0173,918,902],"1":[0.357,0.0245,517,530]},"e":{"0":[0.0153,0.0166,1098,1024],"1":[0.0154,0.0258,494,499]}},"yoin":{"q":{"0":[0.4456,0.0208,968,943],"1":[0.5581,0.0289,490,517]},"e":{"0":[0.0396,0.0259,720,722],"1":[0.0537,0.0398,346,323]}},"denji":{"q":{"0":[0.0152,0.0249,772,792],"1":[0.0773,0.0354,407,379]},"e":{"0":[0.0192,0.0233,932,870],"1":[0.0576,0.0319,491,471]}},"voltrix":{"q":{"0":[0.1079,0.0178,936,961],"1":[0.1027,0.0218,641,668]},"e":{"0":[0.0979,0.0191,817,832],"1":[0.0324,0.0233,589,581]}},"saber":{"q":{"0":[0.0486,0.0212,875,901],"1":[0.0711,0.0393,310,318]},"e":{"0":[0.0435,0.0214,881,891],"1":[0.0846,0.0365,340,329]}},"aizen":{"q":{"0":[0.0757,0.018,580,606],"1":[0.0885,0.0292,300,298]},"e":{"0":[0.066,0.0204,407,377],"1":[0.0338,0.0281,183,195]}},"gojo":{"q":{"0":[0.0138,0.018,901,900],"1":[0.0384,0.0234,530,562]},"e":{"0":[0.185,0.021,749,696],"1":[0.1997,0.026,442,484]}},"bad_idol":{"q":{"0":[0.042,0.0218,780,785],"1":[0.038,0.0341,329,345]},"e":{"0":[0.3924,0.0219,706,720],"1":[0.5338,0.0309,310,339]}},"higuruma":{"q":{"0":[0.0964,0.0154,737,759],"1":[0.0731,0.021,524,502]},"e":{"0":[0.0962,0.0176,488,472],"1":[0.1311,0.0212,329,325]}},"nytrom":{"q":{"0":[-0.0091,0.0156,1022,962],"1":[0.0063,0.0216,558,573]},"e":{"0":[-0.0147,0.0181,750,734],"1":[-0.0377,0.0246,401,380]}},"yuta":{"q":{"0":[0.0743,0.0143,868,896],"1":[0.0492,0.02,415,424]},"e":{"0":[0.0036,0.0168,472,476],"1":[0.0463,0.0281,293,243]}},"leesin_corrupted":{"q":{"0":[0.0255,0.0159,1058,1028],"1":[0.0416,0.0198,662,652]},"e":{"0":[0.2477,0.017,825,804],"1":[0.2949,0.0242,476,499]}},"trickster":{"q":{"0":[0.2062,0.0134,1242,1150],"1":[0.2349,0.016,684,685]},"e":{"1":[0.0307,0.0187,592,596],"0":[0.0255,0.0133,1281,1302]}},"mahoraga":{"q":{"0":[-0.0199,0.0107,1203,1206],"1":[-0.0005,0.0395,142,110]},"e":{"0":[0.0438,0.012,969,911],"1":[0.0455,0.0295,106,104]}},"assassin":{"q":{"0":[0.0407,0.0165,942,959],"1":[0.0523,0.0273,434,421]},"e":{"0":[-0.0533,0.018,903,927],"1":[-0.0052,0.0252,479,478]}},"avantgarde":{"q":{"0":[-0.0477,0.0168,925,1027],"1":[-0.0704,0.0208,505,549]},"e":{"0":[0.2646,0.0199,743,753],"1":[0.2555,0.0242,494,475]}},"greek_gifter":{"q":{"0":[0.0808,0.015,1006,1070],"1":[0.0777,0.0252,391,390]},"e":{"0":[0.0251,0.0175,690,672],"1":[0.012,0.0326,241,238]}},"alphamale":{"q":{"0":[0.001,0.0174,925,934],"1":[-0.0367,0.0325,284,299]},"e":{"0":[0.0268,0.0188,804,811],"1":[-0.0536,0.0368,245,250]}},"memory_patcher":{"q":{"0":[0.0225,0.0158,940,947],"1":[0.0057,0.0219,493,510]},"e":{"0":[-0.0617,0.0201,404,1386],"1":[-0.0634,0.0243,265,702]}},"leesin":{"q":{"0":[0.0225,0.0137,1230,1157],"1":[-0.0017,0.0166,694,745]},"e":{"0":[0.0288,0.014,1011,1016],"1":[0.0659,0.0192,632,576]}},"reaper":{"q":{"0":[0.1591,0.0188,986,927],"1":[0.2427,0.0344,351,375]},"e":{"0":[0.1884,0.0204,781,793],"1":[0.1872,0.036,305,306]}},"oblivion":{"q":{"0":[0.2599,0.0229,626,655],"1":[0.2683,0.0308,378,365]},"e":{"0":[-0.0482,0.0215,753,762],"1":[-0.0519,0.0295,388,428]}},"void_worm":{"q":{"0":[0.1083,0.0141,981,959],"1":[0.1555,0.024,326,314]},"e":{"0":[0.22,0.0164,816,847],"1":[0.2167,0.0256,393,328]}},"toji":{"q":{"0":[0.0796,0.0122,1295,1275],"1":[0.0402,0.0214,414,443]},"e":{"0":[0.0918,0.0121,1167,1060],"1":[0.1211,0.0202,455,476]}},"bruiser":{"q":{"0":[0.1159,0.0196,750,775],"1":[0.1124,0.0259,372,366]},"e":{"0":[0.0301,0.0182,872,897],"1":[0.0297,0.026,389,389]}},"death_creator":{"q":{"0":[0.1127,0.0137,763,799],"1":[0.0563,0.0306,214,183]},"e":{"0":[0.1062,0.0159,682,643],"1":[0.0482,0.0345,149,167]}},"grenadier":{"q":{"0":[0.2734,0.0226,820,783],"1":[0.4015,0.0287,593,586]},"e":{"0":[0.0799,0.0242,740,692],"1":[0.064,0.0325,562,552]}},"corrupted_toxic":{"q":{"0":[0.0158,0.0174,969,980],"1":[0.0205,0.0236,541,534]},"e":{"0":[0.1295,0.0178,998,955],"1":[0.0813,0.0241,527,567]}},"alea":{"q":{"0":[-0.0298,0.0165,992,1022],"1":[-0.0465,0.0232,632,581]},"e":{"0":[0.1785,0.0196,725,726],"1":[0.2663,0.0272,459,434]}},"sukuna":{"q":{"0":[0.0395,0.0262,641,624],"1":[0.0129,0.0386,388,412]},"e":{"0":[0.1795,0.0255,546,548],"1":[0.0596,0.0421,304,281]}},"hitman":{"q":{"0":[-0.0224,0.0144,967,972],"1":[0.02,0.0209,533,543]},"e":{"0":[0.0335,0.0162,770,686],"1":[0.0132,0.0224,470,437]}},"rainbowking":{"q":{"0":[0.1751,0.014,988,973],"1":[0.1492,0.0246,346,397]},"e":{"0":[-0.0116,0.0131,1149,1088],"1":[0.0252,0.0218,414,427]}},"sheep_eat_human":{"q":{"0":[0.1489,0.0207,784,775],"1":[0.1423,0.0257,569,587]},"e":{"0":[0.0565,0.0232,663,624],"1":[0.0634,0.0281,517,471]}},"sans":{"q":{"0":[0.0295,0.0278,828,811],"1":[0.0272,0.0511,283,242]},"e":{"0":[0.0296,0.0315,615,591],"1":[0.1072,0.0647,169,186]}},"marcus":{"q":{"0":[0.0791,0.0159,935,930],"1":[0.1968,0.0254,335,399]},"e":{"0":[0.0942,0.0171,869,855],"1":[0.1154,0.0286,291,329]}},"infinity_detector":{"q":{"0":[0.0497,0.0179,750,800],"1":[0.076,0.0218,432,450]},"e":{"0":[0.1201,0.0173,791,779],"1":[0.1102,0.0205,533,525]}},"infinity_drone":{"q":{"0":[0.0078,0.0182,1326,1307],"1":[0.0296,0.024,640,680]}},"despair":{"q":{"0":[0.0099,0.0169,778,774],"1":[0.0665,0.0229,510,466]},"e":{"0":[0.0743,0.0178,624,575],"1":[0.1178,0.0254,369,396]}},"midorini":{"q":{"0":[0.1158,0.0211,775,795],"1":[0.2178,0.0304,482,458]},"e":{"0":[0.1321,0.0231,571,638],"1":[0.3026,0.0281,499,452]}},"nebulloid":{"q":{"0":[-0.0505,0.0154,1076,1141],"1":[-0.031,0.0297,411,395]},"e":{"0":[0.1597,0.0192,784,887],"1":[0.2334,0.0334,322,335]}},"crashno":{"q":{"0":[0.0163,0.0106,1289,1205],"1":[0.0047,0.0161,471,506]},"e":{"0":[-0.0373,0.0112,1112,1115],"1":[-0.0162,0.0169,448,462]}},"perfect_face":{"q":{"0":[0.0316,0.0239,689,649],"1":[-0.0053,0.0385,325,308]},"e":{"0":[-0.0377,0.0211,836,841],"1":[-0.0631,0.0342,405,384]}},"medic":{"q":{"0":[-0.0847,0.02,1117,1139],"1":[-0.1145,0.0301,424,451]},"e":{"0":[0.1681,0.02,1185,1129],"1":[0.172,0.031,401,443]}},"subaru":{"q":{"0":[0.1009,0.0224,558,564],"1":[0.125,0.0335,246,267]},"e":{"0":[0.0276,0.0216,688,720],"1":[0.0235,0.0323,311,319]}},"shironi":{"q":{"0":[0.0306,0.0232,725,770],"1":[0.0532,0.0378,314,284]},"e":{"0":[0.1028,0.0236,618,610],"1":[0.163,0.0376,257,304]}},"mocobomb":{"q":{"0":[0.0538,0.0154,972,986],"1":[0.1014,0.0194,668,644]},"e":{"0":[0.1733,0.0168,797,826],"1":[0.2162,0.0206,571,604]}},"aoni":{"q":{"0":[0.1277,0.0208,908,949],"1":[0.1266,0.034,443,417]},"e":{"0":[0.0308,0.0241,669,667],"1":[0.0554,0.0445,268,259]}},"reguard":{"q":{"0":[0.1164,0.0164,712,704],"1":[0.2142,0.0217,482,487]},"e":{"0":[-0.0001,0.0161,751,699],"1":[-0.0396,0.0284,365,353]}},"inferno":{"q":{"0":[0.0851,0.0161,881,835],"1":[0.0973,0.0234,474,493]},"e":{"0":[0.0923,0.0192,524,531],"1":[0.1306,0.0269,355,339]}},"bibimmyeon":{"q":{"0":[0.1036,0.0182,847,824],"1":[0.1574,0.03,347,322]},"e":{"0":[-0.0213,0.0162,951,1005],"1":[-0.0107,0.0248,425,434]}},"lane_devil":{"q":{"0":[0.0641,0.019,1005,1016],"1":[0.0741,0.0357,335,345]},"e":{"0":[0.0977,0.0211,749,766],"1":[0.1752,0.0346,323,306]}},"akani":{"q":{"0":[0.0265,0.0152,722,745],"1":[0.0067,0.0267,380,329]},"e":{"0":[0.0429,0.016,653,641],"1":[0.0789,0.0261,299,339]}},"villain":{"q":{"0":[0.1644,0.0176,873,999],"1":[0.209,0.0228,527,559]},"e":{"0":[0.001,0.019,737,705],"1":[-0.0185,0.025,446,499]}},"tokyo_madness":{"q":{"0":[0.1238,0.0175,582,579],"1":[0.1597,0.0261,404,411]},"e":{"0":[0.0033,0.0172,672,670],"1":[0.028,0.0223,533,497]}},"cheater":{"q":{"0":[0.0153,0.0139,1039,1139],"1":[0.0411,0.0295,320,372]},"e":{"0":[-0.0195,0.0147,995,983],"1":[0.0138,0.031,297,328]}},"yoon_suk_yeol":{"q":{"0":[0.0374,0.0163,997,1032],"1":[0.1104,0.0395,171,150]},"e":{"0":[0.1227,0.018,884,784],"1":[0.2789,0.0436,180,159]}},"sacrifice":{"q":{"0":[0.3443,0.0191,707,681],"1":[0.4837,0.0234,492,543]},"e":{"0":[0.1118,0.0206,596,599],"1":[0.0596,0.0295,404,387]}},"zeropang_summon":{"e":{"0":[0.0271,0.0084,8379,8444],"1":[0.0664,0.0186,1575,1594]},"q":{"0":[-0.0086,0.0105,6095,6024],"1":[0.0324,0.0253,1019,1124]}},"gundevil":{"q":{"0":[-0.049,0.026,495,478],"1":[-0.0193,0.0303,393,375]},"e":{"0":[0.0392,0.0295,279,286],"1":[0.0138,0.0402,208,207]}},"claude":{"q":{"0":[0.0335,0.0118,935,919],"1":[0.0451,0.018,518,582]},"e":{"0":[-0.007,0.0117,1036,1079],"1":[-0.0212,0.0154,667,675]}},"slasher":{"q":{"0":[0.0606,0.0225,935,925],"1":[0.0933,0.0386,339,331]},"e":{"0":[0.0535,0.0223,967,951],"1":[0.0175,0.0381,337,358]}},"ragdoller":{"q":{"0":[0.0872,0.0141,981,929],"1":[0.195,0.0233,376,373]},"e":{"0":[0.0674,0.0128,1275,1257],"1":[0.0971,0.022,420,399]}},"shield_counter":{"q":{"0":[0.0397,0.0165,956,1058],"1":[0.0281,0.0222,653,578]},"e":{"0":[0.156,0.0198,642,628],"1":[0.1279,0.0262,432,435]}},"rewinder":{"q":{"0":[0.1836,0.0187,957,906],"1":[0.2331,0.0272,487,454]},"e":{"0":[0.0252,0.02,756,865],"1":[-0.0538,0.0318,325,381]}},"reze":{"q":{"0":[-0.0256,0.0234,987,933],"1":[0.0233,0.0324,539,593]},"e":{"0":[0.6392,0.0218,714,706],"1":[0.5935,0.0327,419,443]}},"nebula":{"q":{"0":[0.0005,0.0159,861,814],"1":[0.0056,0.0229,431,459]},"e":{"0":[0.0061,0.0158,920,887],"1":[-0.0148,0.0227,447,453]}},"jogo":{"q":{"0":[-0.0045,0.0205,645,627],"1":[0.0079,0.0263,488,439]},"e":{"0":[0.202,0.0249,406,370],"1":[0.2749,0.0343,250,228]}},"reinhard":{"q":{"0":[-0.0196,0.0243,748,682],"1":[0.063,0.0401,286,279]},"e":{"0":[0.1025,0.0264,431,437],"1":[0.1593,0.0521,175,184]}},"saptipus":{"q":{"0":[0.0876,0.0145,1104,1016],"1":[0.1502,0.0229,428,426]},"e":{"0":[0.141,0.0156,824,860],"1":[0.0972,0.0284,327,314]}},"naoya":{"q":{"0":[0.0083,0.0164,1126,1103],"1":[0.0081,0.0311,313,343]},"e":{"0":[0.1008,0.016,1166,1168],"1":[0.0633,0.029,392,338]}},"excusemesir":{"q":{"0":[0.2289,0.0192,586,1135],"1":[0.3199,0.0254,254,577]},"e":{"0":[0.0785,0.0173,887,820],"1":[0.1217,0.0268,370,364]}},"artillery":{"q":{"0":[0.0265,0.0167,979,942],"1":[0.1076,0.0319,293,326]},"e":{"0":[-0.0244,0.0178,881,857],"1":[0.0287,0.029,307,245]}},"chaos_rand":{"q":{"0":[0.1103,0.0204,840,815],"1":[0.1423,0.0314,389,351]},"e":{"0":[0.0294,0.0209,740,767],"1":[0.0405,0.0313,381,326]}},"baldwin_iv":{"q":{"0":[0.0169,0.0229,546,509],"1":[0.0475,0.0314,365,387]},"e":{"0":[0.0342,0.0241,460,449],"1":[0.0387,0.0303,324,303]}},"yokai":{"q":{"0":[0.0821,0.0212,802,794],"1":[0.0706,0.0376,341,347]},"e":{"0":[0.013,0.0209,831,796],"1":[0.0785,0.0352,371,359]}},"indominus":{"q":{"0":[0.0628,0.02,779,821],"1":[0.0904,0.0352,283,271]},"e":{"0":[0.2304,0.0186,949,907],"1":[0.1499,0.0346,348,345]}},"obsidian":{"q":{"0":[-0.0134,0.0162,899,876],"1":[-0.0105,0.0326,237,243]},"e":{"0":[0.1055,0.0185,799,763],"1":[0.1925,0.0367,204,247]}},"okinawa":{"q":{"0":[0.0342,0.0187,812,781],"1":[0.0352,0.0294,426,467]},"e":{"0":[-0.0307,0.0189,907,969],"1":[-0.0683,0.0255,548,528]}},"yoru":{"q":{"0":[0.0232,0.0174,764,809],"1":[0.0195,0.0238,452,457]},"e":{"0":[0.1662,0.0174,781,750],"1":[0.1777,0.0211,551,529]}},"magma":{"q":{"0":[0.0055,0.0195,821,849],"1":[0.0202,0.025,551,570]},"e":{"0":[0.0583,0.0212,693,675],"1":[0.0156,0.0275,454,463]}},"saitama":{"q":{"0":[0.0107,0.0117,1142,1094],"1":[0.0275,0.0159,726,689]},"e":{"0":[0.0937,0.0168,496,525],"1":[0.113,0.0234,330,336]}},"warigari":{"q":{"0":[0.0304,0.0217,928,912],"1":[0.006,0.0294,541,497]},"e":{"0":[0.0642,0.0245,735,773],"1":[0.058,0.0325,380,346]}},"toxic":{"q":{"0":[0.1955,0.0201,861,871],"1":[0.2508,0.0283,514,434]},"e":{"0":[0.1585,0.0217,832,801],"1":[0.1387,0.0306,401,450]}},"trapper":{"q":{"0":[0.0234,0.0196,940,915],"1":[0.0301,0.0264,559,575]},"e":{"0":[0.1069,0.021,768,843],"1":[0.0712,0.0305,458,467]}},"erceus":{"q":{"0":[-0.0553,0.0199,669,695],"1":[-0.0281,0.0247,399,470]},"e":{"0":[0.1203,0.0236,537,493],"1":[0.1639,0.0272,369,376]}},"chunram":{"q":{"0":[0.0202,0.0157,885,937],"1":[0.0165,0.0191,573,553]},"e":{"0":[0.0986,0.0161,749,727],"1":[0.1168,0.0219,467,430]}},"spiderman":{"q":{"0":[0.0811,0.0177,885,858],"1":[0.0642,0.028,396,375]},"e":{"0":[0.1359,0.0182,919,840],"1":[0.1212,0.0259,465,414]}},"scout":{"q":{"0":[0.0205,0.0146,1201,1071],"1":[-0.0423,0.0218,532,504]},"e":{"0":[-0.0494,0.0151,985,1000],"1":[-0.0064,0.0229,431,423]}},"tank":{"q":{"0":[0.0155,0.0124,795,837],"1":[0.0353,0.0152,634,660]},"e":{"0":[0.1597,0.0119,750,796],"1":[0.1818,0.0158,524,524]}},"dragunov":{"q":{"0":[0.0154,0.0164,977,1042],"1":[-0.1564,0.0346,233,216]},"e":{"0":[0.1654,0.0189,723,736],"1":[0.2914,0.0311,345,394]}},"zeropang":{"q":{"0":[0.3416,0.0168,1219,1280],"1":[0.406,0.0423,199,222]},"e":{"0":[0.0412,0.0182,1038,1142],"1":[-0.0453,0.048,187,181]}},"warden":{"q":{"0":[0.1781,0.0181,822,821],"1":[0.2292,0.0211,603,660]}},"nonbreath":{"q":{"0":[0.0583,0.0186,812,764],"1":[0.0321,0.0268,389,388]},"e":{"0":[0.0859,0.0185,916,939],"1":[0.0786,0.0274,447,446]}},"hakari":{"q":{"0":[0.0414,0.0125,1173,1156],"1":[0.0034,0.0203,500,508]},"e":{"0":[0.0362,0.0145,879,934],"1":[0.0752,0.021,401,404]}},"full_rage":{"q":{"0":[0.1182,0.0178,867,917],"1":[0.1818,0.0233,601,601]}},"psyker":{"q":{"0":[0.149,0.0124,1371,1445],"1":[0.1369,0.0225,417,411]},"e":{"0":[0.0229,0.0136,1123,1110],"1":[0.0202,0.0256,360,335]}},"red_dragon_apocalypse":{"q":{"0":[0.0597,0.0172,819,847],"1":[0.0768,0.0237,479,481]},"e":{"0":[0.0874,0.0181,618,606],"1":[0.0787,0.0249,398,405]}}},"inc_th":0.04}''')
 _AI3_HOLD = _AI3D_J.get("hold") or {}
@@ -53223,53 +53203,6 @@ def _ai3_skill_policy(self):
     except Exception:
         pass
     return _ai3d_sp_prev(self)
-
-
-# ---- 사람 상대 밴픽 (로컬 경쟁전 화면에서만 부름 — 시뮬·온라인에는 영향 없음) ----
-_AI3_HT = {"t": -1e9, "v": {}}
-
-
-def _ai3_human_threats():
-    import time as _t
-    now = _t.time()
-    if now - _AI3_HT["t"] < 20.0:
-        return _AI3_HT["v"]
-    out = {}
-    try:
-        conn = _ai3d_sql.connect(STATS_DB_PATH, timeout=2.0)
-        try:
-            rows = conn.execute(
-                "SELECT p.brawler_id, SUM(CASE WHEN p.result='WIN' THEN 1 ELSE 0 END), COUNT(*) "
-                "FROM player_match_stats p JOIN (SELECT match_id FROM matches WHERE is_3p=0 AND is_practice=0 "
-                "ORDER BY timestamp DESC LIMIT 200) m ON p.match_id=m.match_id "
-                "WHERE p.is_human=1 AND p.team_id=0 GROUP BY p.brawler_id").fetchall()
-        finally:
-            conn.close()
-        for b, wns, n in rows:
-            n = int(n or 0)
-            if n >= 2 and b in BRAWLER_TYPES:
-                wr = (float(wns or 0) + 1.0) / (n + 2.0)          # 표본 적을 때 50% 쪽으로 당김
-                out[b] = (wr - 0.5) * min(1.0, n / 4.0)
-    except Exception:
-        out = {}
-    _AI3_HT["t"], _AI3_HT["v"] = now, out
-    return out
-
-
-def _ai3_human_pick(ban, unavailable, archetypes, my, enemy, default):
-    try:
-        if ban and _CN() is None:
-            th = _ai3_human_threats()
-            av = [a for a in archetypes if a not in unavailable and a not in ("heist_safe", "sandbag", "random")]
-            cand = [(th[a], a) for a in av if th.get(a, 0.0) >= 0.10]
-            if cand:
-                return max(cand)[1]
-    except Exception:
-        pass
-    try:
-        return _v84_game_pick(ban, unavailable, archetypes, my, enemy, default)
-    except NameError:
-        return _v71_pick(ban, unavailable, archetypes, my, enemy, default)
 
 
 # ---- 조준: 상대의 '지금 누르고 있는 이동 방향'까지 써서 예측 (_ai3_ain, 로컬 전용 숨은 정보) ----
@@ -53800,205 +53733,6 @@ def _v84_game_order(ai_picks, human_picks, mode):
     return _v69_order(ai_picks, mode)
 
 
-# ======================= AI3e: 상성 기반 전투 판단 (싸울지·뺄지·쫓을지) =======================
-# 지금 붙으면 이길 확률 = 1대1 상성표(시뮬 실측 쌍 승률) + 지금 체력 비율.  캐릭터 이름 손으로 적은 규칙 없음.
-#   _ai3_jk : 녹아웃 — 질 싸움이면 사거리 끝에서 견제, 이길 싸움이면 붙어서 압박
-#   _ai3_jo : 목표 모드 — 젬그랩: 질 싸움에 보석 들고 있으면 피하고 / 이길 싸움이면 보석 든 상대 사냥
-#                         핫존: 이길 싸움이면 존 안 상대를 밀어냄 / 하이스트: 이길 싸움이면 상대 처치, 질 싸움이면 금고 경주
-#   _ai3_jf : 마무리 — 체력 25% 이하 상대가 가까우면 쫓아가 처치 (내가 더 건강할 때)
-import math as _ai3e_m
-
-for _k in ('_ai3_jk', '_ai3_jo', '_ai3_jf'):
-    _AI3_DEF.setdefault(_k, 0.0)
-
-
-def _ai3_mode_key(w):
-    if getattr(w, "boss_hunt", False):
-        return "boss"
-    m = getattr(w, "mode", "knockout")
-    return m if m in ("knockout", "gemgrab", "hotzone", "heist") else "knockout"
-
-
-def _ai3_fight_p(self, foe):
-    """지금 이 상대와 붙으면 이길 확률 (0~1)"""
-    try:
-        p = _v71_pwin(self.archetype, foe.archetype, _ai3_mode_key(self.world))
-        p = min(0.97, max(0.03, float(p)))
-        lg = _ai3e_m.log(p / (1.0 - p))
-        hm = max(0.05, self.hp / max(1.0, self.max_hp))
-        hf = max(0.05, foe.hp / max(1.0, foe.max_hp))
-        lg += 1.6 * _ai3e_m.log(hm / hf)
-        return 1.0 / (1.0 + _ai3e_m.exp(-lg))
-    except Exception:
-        return 0.5
-
-
-_ai3e_wd_prev = _ai3_want_dist
-
-
-def _ai3_want_dist(self, foe):
-    base = _ai3e_wd_prev(self, foe)
-    try:
-        if foe is not None and _ai3_k(self, '_ai3_jk'):
-            P = _ai3_fight_p(self, foe)
-            mr = float(getattr(self, "range", 300) or 300)
-            if P < 0.35:
-                return max(base, mr * 0.95)
-            if P > 0.65:
-                return min(base, max(80.0, mr * 0.6))
-            return base * (1.0 + 0.4 * (0.5 - P))
-    except Exception:
-        pass
-    return base
-
-
-def _ai3e_fighters(self):
-    return [e for e in self.world.players if e.team != self.team and e.alive and e.archetype not in ("heist_safe", "sandbag", "bruiser_turret")
-            and not getattr(e, "is_boss", False) and e.team in (0, 1)]
-
-
-_ai3e_objt_prev = _bs_obj_target
-
-
-def _bs_obj_target(self, target, enemies):
-    r0 = _ai3e_objt_prev(self, target, enemies)
-    try:
-        w = self.world
-        mode = getattr(w, "mode", "")
-        if getattr(w, "boss_hunt", False) or getattr(w, "is_training", False):
-            return r0
-        jo, jf = _ai3_k(self, '_ai3_jo'), _ai3_k(self, '_ai3_jf')
-        if not (jo or jf):
-            return r0
-        fs = _ai3e_fighters(self)
-        if not fs:
-            return r0
-        foe = min(fs, key=lambda e: (e.pos - self.pos).length_squared())
-        d = (foe.pos - self.pos).length()
-        reach = max(float(getattr(self, "range", 300) or 300), 220.0)
-        P = _ai3_fight_p(self, foe)
-        if jf and foe.hp < foe.max_hp * 0.25 and d < reach * 1.2 and self.hp / max(1.0, self.max_hp) > foe.hp / max(1.0, foe.max_hp):
-            return foe
-        if jo:
-            if mode == "heist":
-                safes = [e for e in enemies if e.archetype == "heist_safe"]
-                if d < reach * 1.3:
-                    if P >= 0.6:
-                        return foe
-                    if P < 0.42 and safes:
-                        return min(safes, key=lambda e: (e.pos - self.pos).length_squared())
-            elif mode == "gemgrab":
-                car = [e for e in fs if getattr(e, "gems_count", 0) >= 2 and (e.pos - self.pos).length() < reach * 1.6]
-                if car and P >= 0.55:
-                    return max(car, key=lambda e: getattr(e, "gems_count", 0))
-    except Exception:
-        pass
-    return r0
-
-
-_ai3e_objm_prev = _bs_obj_move
-
-
-def _bs_obj_move(self, mv, target, dist, enemies):
-    out = _ai3e_objm_prev(self, mv, target, dist, enemies)
-    try:
-        w = self.world
-        mode = getattr(w, "mode", "")
-        if getattr(w, "boss_hunt", False) or getattr(w, "is_training", False):
-            return out
-        jo, jf = _ai3_k(self, '_ai3_jo'), _ai3_k(self, '_ai3_jf')
-        if not (jo or jf):
-            return out
-        fs = _ai3e_fighters(self)
-        if not fs:
-            return out
-        foe = min(fs, key=lambda e: (e.pos - self.pos).length_squared())
-        dv = foe.pos - self.pos
-        d = dv.length()
-        if d < 1:
-            return out
-        reach = max(float(getattr(self, "range", 300) or 300), 220.0)
-        P = _ai3_fight_p(self, foe)
-        toward = dv / d
-        if jf and foe.hp < foe.max_hp * 0.25 and d < reach * 1.2 and self.hp / max(1.0, self.max_hp) > foe.hp / max(1.0, foe.max_hp):
-            return toward if out is None or out.length_squared() < 1e-6 else (out.normalize() * 0.35 + toward * 0.65)
-        if not jo:
-            return out
-        frange = float(getattr(foe, "range", 300) or 300)
-        if mode == "gemgrab":
-            mine = getattr(self, "gems_count", 0)
-            if mine >= 3 and P < 0.45 and d < frange + 160:
-                away = -toward
-                return away if out is None or out.length_squared() < 1e-6 else (out.normalize() * 0.25 + away * 0.75)
-            if P >= 0.6 and getattr(foe, "gems_count", 0) >= 3 and d < reach * 2.0:
-                return toward if out is None or out.length_squared() < 1e-6 else (out.normalize() * 0.3 + toward * 0.7)
-        elif mode == "hotzone":
-            try:
-                c, R = w.hotzone_center, float(w.hotzone_radius)
-                if P >= 0.62 and (foe.pos - c).length() < R * 1.15 and (self.pos - c).length() < R * 1.1 and d < reach * 1.4:
-                    return toward if out is None or out.length_squared() < 1e-6 else (out.normalize() * 0.45 + toward * 0.55)
-            except Exception:
-                pass
-        elif mode == "heist":
-            if P < 0.42 and d < frange + 120 and getattr(target, "archetype", "") == "heist_safe":
-                tv = target.pos - self.pos
-                if tv.length_squared() > 1:
-                    side = vec2(-toward.y, toward.x)
-                    if side.dot(tv) < 0:
-                        side = -side
-                    return (tv.normalize() * 0.6 + side * 0.4)
-    except Exception:
-        pass
-    return out
-
-
-# ======================= AI3f: 엄폐·사거리 우위 자리 판단 + 벽에 막힐 탄 무시 =======================
-#   _ai3_bw : 벽에 막혀 나한테 못 오는 탄은 피하지 않음 (헛무빙 줄이기)
-#   _ai3_cv : 자리 판단 — 나는 맞히고 상대는 못 맞히는 자리(사거리 우위 / 벽 엄폐)를 고름, 그 반대 자리는 피함
-#   _ai3_cvp: 서로 맞히는 거리에서는 상성표(지금 체력 반영)로 이길 싸움이면 붙고 질 싸움이면 피함
-#   투척(벽 넘김) 공격은 실제로 쏜 탄을 보고 판단 — 캐릭터 이름 규칙 없음
-for _k in ('_ai3_bw', '_ai3_cv', '_ai3_cvp'):
-    _AI3_DEF.setdefault(_k, 0.0)
-
-
-def _ai3_cover_val(self, pe, foe, P):
-    d = (pe - foe.pos).length()
-    mr = float(getattr(self, "range", 300) or 300)
-    er = float(getattr(foe, "range", 300) or 300)
-    if d > max(mr, er) * 1.15:
-        return 0.0
-    try:
-        los = self.world.grid.los((pe.x, pe.y), (foe.pos.x, foe.pos.y))
-    except Exception:
-        los = True
-    me = d <= mr * 0.95 and (los or getattr(self, "_ai3_lob", False))
-    fe = d <= er * 0.95 and (los or getattr(foe, "_ai3_lob", False))
-    if me and fe:
-        return (2.0 * P - 1.0) * 0.8
-    return (1.0 if me else 0.0) - (1.0 if fe else 0.0)
-
-
-_ai3f_sb_prev = Player._spawn_bullets
-
-
-def _ai3f_spawn_bullets(self, aim, dmg, bs):
-    w = self.world
-    n0 = len(w.bullets)
-    r = _ai3f_sb_prev(self, aim, dmg, bs)
-    try:
-        if not getattr(self, "_ai3_lob", False):
-            for b in w.bullets[n0:]:
-                if getattr(b, "bypass_terrain", False):
-                    self._ai3_lob = True
-                    break
-    except Exception:
-        pass
-    return r
-
-
-Player._spawn_bullets = _ai3f_spawn_bullets
-
-
 # ======================= V85 밴픽: 출전 순서까지 서로 수 싸움 (내쉬 균형) + 모드별 릴레이 보정 =======================
 # 완성된 두 조합의 값 = 양쪽이 서로 순서를 최선으로 고를 때의 릴레이 승률 (6x6 순서 게임의 균형값).
 #   V84 는 "상대는 강한 순으로 나온다"고 가정 → 상대가 순서를 바꾸면 깨지는 조합을 좋게 봤음.
@@ -54250,152 +53984,329 @@ def _v84_game_order(ai_picks, human_picks, mode):
     return _v85_go_prev(ai_picks, human_picks, mode)
 
 
-# ======================= AI3g: 브롤러별 판단 스타일 (시뮬레이션으로 찾은 표) =======================
-# 브롤러마다 잘 맞는 싸움 방식이 다름 (붙을지·뺄지, 스킬을 언제 아낄지).  손으로 캐릭터 규칙을 쓰지 않고
-# 시뮬레이션 A/B 로 브롤러마다 가장 이기는 스타일을 골라 표(_AI3_STY_T)에 담음.
-#   _ai3_sd : 녹아웃 간격 배율 (작을수록 붙음)
-#   _ai3_skh: 긴 쿨 스킬 아끼기 — 1 상대 체력 낮거나 묶였을 때, 2 내 체력 낮을 때, 3 가까울 때, 4 멀어도 바로
-_AI3_STY_T = {}          # {"*": {arch: {knob: val}}, mode: {...}}
-for _k in ('_ai3_sd', '_ai3_skh'):
-    _AI3_DEF.setdefault(_k, 0.0)
+# ======================= V86: 보스 사냥을 핫존과 분리 + 밴픽은 전적을 안 보고 모드별 실측표로만 =======================
+# 보스 사냥은 핫존 맵을 빌려 써서 내부 모드 이름이 'hotzone' 이다 → 화면 표시·추천·출전 순서·기록에서 핫존으로 섞이던 것을 여기서 가른다.
+_DR_MODE_KO["boss"] = "보스 사냥"
+_DR_MODE_BAN_TIP["boss"] = "보스 막타 +34점! 순간 화력 센 브롤러를 넘겨주면 위험해!"
+MAP_NAMES["boss"] = "보스 사냥 맵"
 
 
-def _ai3_sty_get(self, name):
-    st = getattr(self, '_ai3_sty', None)
-    if st:
-        d = st.get(self.archetype)
-        if d is not None and name in d:
-            return d[name]
-    if _AI3_STY_T:
-        try:
-            m = _ai3_mode_key(self.world)
-        except Exception:
-            m = "knockout"
-        for key in (m, "*"):
-            d = (_AI3_STY_T.get(key) or {}).get(self.archetype)
-            if d is not None and name in d:
-                return d[name]
-    return None
+def _draft_mode(mode):
+    """밴픽·추천·출전 순서에 쓰는 진짜 모드 (보스 사냥이면 'boss')"""
+    return "boss" if mode == "hotzone" and globals().get("_BOSS_NEXT") else mode
 
 
-def _ai3_k(self, name):
-    try:
-        if _CN() is not None:
-            return 0.0
-    except Exception:
-        pass
-    v = _ai3_sty_get(self, name)
-    if v is not None:
-        return v
-    return getattr(self, name, _AI3_DEF.get(name, 0.0))
+def _tl_mode_tier(a, mode):
+    """그 모드의 티어 (모드 표에 없으면 전체 티어)"""
+    for t, v in ((globals().get("_TL_MODE") or {}).get(mode) or {}).items():
+        if a in v.split():
+            return t
+    return _dr_tier_of(a)
 
 
-def _bs_kv(self, name, default=0.0):
-    if _CN() is not None:
-        return default
-    v = _ai3_sty_get(self, name)
-    if v is not None:
-        return v
-    return getattr(self, name, _BS_KDEF.get(name, default))
+# ======================= V86 밴픽 엔진: 자리별 맞대결 무게 + 몇 수 앞까지 탐색 =======================
+# 경쟁전 로그로 '내 i번 선수 대 상대 j번 선수' 상성이 경기 승부에 주는 무게(_V86_W)를 재 보니 모드마다 완전히 다르다:
+#   하이스트·보스 사냥 = 1번끼리가 거의 전부 / 젬그랩 = 1번 > 2번 / 녹아웃(경기 전체 릴레이) = 마지막 3번이 제일 큼.
+# 점수 = Σ 무게[i][j] × (1대1 승률[i][j] − 0.5).  상성은 전 브롤러 × 전 브롤러를 모드마다 직접 붙여 잰 표.
+# 사람은 고른 순서대로 나오고(공개 정보) AI 는 마지막에 순서를 정하므로, 그걸 전제로 알파베타 탐색. 전적은 전혀 안 본다.
+import math as _v86_m
+
+_V86_PERM = ((0, 1, 2), (0, 2, 1), (1, 0, 2), (1, 2, 0), (2, 0, 1), (2, 1, 0))
+_V86_W = {"knockout": (0.7, 0.2, 0.0, 0.9, 0.7, 1.6), "gemgrab": (1.8, 0.6, 0.5, 1.1, 0.4, 0.1), "hotzone": (1.5, 0.8, 0.6, 0.7, 0.5, 0.7),
+          "heist": (2.8, 0.1, 0.0, 0.1, 0.2, 0.0), "boss": (1.8, 0.5, 0.4, 0.2, 0.2, 0.2)}      # 무게 11, 12, 13, 22, 23, 33 (좌우 대칭). 표에 "w" 가 있으면 그걸 씀
+_V86_K = {"eta": 3.5, "ban": 12, "beam": (0, 0, 14, 8, 6, 5, 10), "bbeam": (0, 0, 6, 4, 3, 3, 5), "rbeam": (0, 0, 10, 6, 5, 4, 8)}      # 더 넓게 봐도 결과가 같아서(±0.2%p) 폰에서 빠른 크기로
 
 
-_ai3g_wd_prev = _ai3_want_dist
+class _V86Eng:
+    def __init__(self, tbl, mode, ids):
+        t = (tbl.get("modes") or {})
+        mt = t.get(mode) or t.get("knockout") or {}
+        self.ids = ids
+        self.ix = {a: i for i, a in enumerate(ids)}
+        self.X = [[(_v86_p(tbl, mt, a, b) - 0.5) if a != b else 0.0 for b in ids] for a in ids]
+        a, b, c, d, e, f = (tbl.get("w") or {}).get(mode) or _V86_W.get(mode) or _V86_W["knockout"]
+        self.W = [[a, b, c], [b, d, e], [c, e, f]]
+        W = self.W
+        self.wj = [0.5 * (W[0][j] + W[1][j] + W[2][j]) / 3.0 + 0.5 * max(W[0][j], W[1][j], W[2][j]) for j in range(3)]
+        self.meta = self._meta(float(_V86_K["eta"]))
+        self.rank = sorted(range(len(ids)), key=lambda i: -self.meta[i])
+
+    def _meta(self, eta, it=30):
+        """메타 강함: 강한 브롤러일수록 자주 만난다고 보고 잰 평균 승률"""
+        X, n = self.X, len(self.X)
+        q, s = [1.0 / n] * n, [0.0] * n
+        for _ in range(it):
+            s = [0.5 * a + 0.5 * sum(x * y for x, y in zip(q, r)) for a, r in zip(s, X)]
+            m = max(s)
+            e = [_v86_m.exp(eta * (v - m) * 2.0) for v in s]
+            t = sum(e)
+            q = [0.5 * a + 0.5 * b / t for a, b in zip(q, e)]
+        return s
+
+    # A = AI (순서를 마지막에 정함), F = 사람 (고른 순서대로 나옴). 점수는 항상 A 기준 로짓.
+    def slot(self, A, F):
+        X, W = self.X, self.W
+        return [[W[i][0] * X[a][F[0]] + W[i][1] * X[a][F[1]] + W[i][2] * X[a][F[2]] for i in range(3)] for a in A]
+
+    def order(self, A, F):
+        c = self.slot(A, F)
+        p = max(_V86_PERM, key=lambda p: c[p[0]][0] + c[p[1]][1] + c[p[2]][2])
+        return [A[k] for k in p]
+
+    def cand_a(self, F, av, k):
+        X, wj, me, nf = self.X, self.wj, self.meta, len(F)
+        rest = sum(wj[nf:])
+        sc = [(sum(wj[j] * X[a][F[j]] for j in range(nf)) + rest * me[a], a) for a in av]
+        sc.sort(reverse=True)
+        return [a for _s, a in sc[:k]]
+
+    def cand_f(self, A, F, av, k):
+        X, me, na = self.X, self.meta, len(A)
+        sc = [(-sum(X[a][b] for a in A) + (3 - na) * me[b], b) for b in av]
+        sc.sort(reverse=True)
+        return [b for _s, b in sc[:k]]
+
+    def last_f(self, A, F, av, lo):
+        X, W = self.X, self.W
+        c = [[W[i][0] * X[a][F[0]] + W[i][1] * X[a][F[1]] for i in range(3)] for a in A]
+        w0, w1, w2 = W[0][2], W[1][2], W[2][2]
+        x0, x1, x2 = X[A[0]], X[A[1]], X[A[2]]
+        base = [(c[p[0]][0] + c[p[1]][1] + c[p[2]][2], p) for p in _V86_PERM]
+        best, bb = 1e9, None
+        for b in av:
+            y = (x0[b], x1[b], x2[b])
+            m = -1e9
+            for s, p in base:
+                v = s + w0 * y[p[0]] + w1 * y[p[1]] + w2 * y[p[2]]
+                if v > m:
+                    m = v
+                    if m >= best:
+                        break
+            if m < best:
+                best, bb = m, b
+                if best <= lo:
+                    break
+        return best, bb
+
+    def last_a(self, A, F, av, hi):
+        W = self.W
+        c = self.slot(A, F)
+        a0, a1 = c[0], c[1]
+        r0, r1, r2 = max(a0[1] + a1[2], a0[2] + a1[1]), max(a0[0] + a1[2], a0[2] + a1[0]), max(a0[0] + a1[1], a0[1] + a1[0])
+        best, bb = -1e9, None
+        f0, f1, f2 = F
+        W0, W1, W2 = W
+        for a in av:
+            r = self.X[a]
+            x, y, z = r[f0], r[f1], r[f2]
+            v = max(W0[0] * x + W0[1] * y + W0[2] * z + r0, W1[0] * x + W1[1] * y + W1[2] * z + r1, W2[0] * x + W2[1] * y + W2[2] * z + r2)
+            if v > best:
+                best, bb = v, a
+                if best >= hi:
+                    break
+        return best, bb
+
+    def search(self, A, F, av, turn_a, beam, lo=-1e9, hi=1e9):
+        """알파베타. beam[k] = 남은 픽 k개일 때 볼 후보 수 (0 = 전부)"""
+        left = 6 - len(A) - len(F)
+        if left <= 0:
+            c = self.slot(A, F)
+            return max(c[p[0]][0] + c[p[1]][1] + c[p[2]][2] for p in _V86_PERM), None
+        k = beam[left]
+        if turn_a:
+            cs = self.cand_a(F, av, k) if k else av
+            if left == 1:
+                return self.last_a(A, F, cs, hi)
+            best, bb = -1e9, None
+            for a in cs:
+                v = self.search(A + [a], F, [x for x in av if x != a], False, beam, max(lo, best), hi)[0]
+                if v > best:
+                    best, bb = v, a
+                    if best >= hi:
+                        break
+            return best, bb
+        cs = self.cand_f(A, F, av, k) if k else av
+        if left == 1:
+            return self.last_f(A, F, cs, lo)
+        best, bb = 1e9, None
+        for b in cs:
+            v = self.search(A, F + [b], [x for x in av if x != b], True, beam, lo, min(hi, best))[0]
+            if v < best:
+                best, bb = v, b
+                if best <= lo:
+                    break
+        return best, bb
+
+    def ban(self, un, a_first, for_a=True, top=1):
+        """이 브롤러를 뺐을 때 끝까지 고른 결과가 제일 좋은 밴. AI 는 밴을 나중에 연달아 하므로 하나씩 최선으로, 사람 추천은 AI 밴 3개가 강한 순으로 더 빠진다고 봄"""
+        av = [i for i in range(len(self.ids)) if i not in un]
+        pos = {x: k for k, x in enumerate(self.rank)}
+        rk = sorted(av, key=lambda i: pos[i])
+        nb = 0 if for_a else min(3, max(0, 5 - len(un)))
+        out = []
+        for b in rk[:int(_V86_K["ban"])]:
+            rest = [x for x in rk if x != b][nb:]
+            fs = (a_first,) if a_first is not None else (True, False)
+            v = sum(self.search([], [], rest, f, _V86_K["bbeam"])[0] for f in fs) / len(fs)
+            out.append((v if for_a else -v, b))
+        out.sort(key=lambda x: -x[0])
+        return out[:top]
 
 
-def _ai3_want_dist(self, foe):
-    w = _ai3g_wd_prev(self, foe)
-    try:
-        sd = float(_ai3_k(self, '_ai3_sd') or 0.0)
-        if sd > 0 and abs(sd - 1.0) > 1e-6:
-            mr = float(getattr(self, "range", 300) or 300)
-            w = max(70.0, min(mr * 1.02, w * sd))
-    except Exception:
-        pass
-    return w
+def _v86_p(tbl, mt, a, b):
+    """1대1 승률: 전 브롤러 상성표(mat)가 있으면 그 값, 없으면 예전 방식(실력+쌍 기록)"""
+    raw = mt.get("mat")
+    if raw is not None:
+        dec = mt.get("_dec")
+        if dec is None:
+            import base64
+            dec = mt["_dec"] = (base64.b64decode(raw), {x: i for i, x in enumerate(tbl.get("ids") or [])})
+        by, ix = dec
+        i, j = ix.get(a), ix.get(b)
+        if i is not None and j is not None and i != j:
+            n = len(ix)
+            lo, hi = (i, j) if i < j else (j, i)
+            p = by[lo * n - lo * (lo + 1) // 2 + hi - lo - 1] / 255.0
+            return p if i < j else 1.0 - p
+    g = mt.get("g", {})
+    ga, gb = float(g.get(a, 1.0)), float(g.get(b, 1.0))
+    p = ga / (ga + gb)
+    w, n = mt.get("pair", {}).get(a + "|" + b, (0.0, 0))
+    k = float(tbl.get("k", 3.0))
+    return (w + k * p) / (n + k) if n else p
 
 
-def _ai3g_skill(self, mode_):
-    w = self.world
-    t = w.time
-    if t < getattr(self, "frozen_until", 0.0):
-        return
-    tg = getattr(self, "target", None)
-    if tg is None or not getattr(tg, "alive", False) or tg.team == self.team:
-        tg = _ai3_foe(self)
-    if tg is None:
-        return
-    d = tg.pos - self.pos
-    L = d.length()
-    if L < 1:
-        return
-    mr = float(getattr(self, "range", 300) or 300)
-    try:
-        los = w.grid.los((self.pos.x, self.pos.y), (tg.pos.x, tg.pos.y))
-    except Exception:
-        los = True
-    if not los and L > 160:
-        return
-    for nm, cast in (("skill_q", self.cast_skill_q), ("skill_e", self.cast_skill_e)):
-        s = getattr(self, nm, None)
-        if s is None or (nm == "skill_e" and s is getattr(self, "skill_q", None)):
-            continue
-        try:
-            if not s.can_use(t):
-                setattr(self, "_ai3_rdy_" + nm, None)
-                continue
-        except Exception:
-            continue
-        cd = float(getattr(s, "cooldown", 6.0) or 6.0)
-        since = getattr(self, "_ai3_rdy_" + nm, None)
-        if since is None:
-            setattr(self, "_ai3_rdy_" + nm, t)
-            since = t
-        if cd <= 4.5:
-            ok = L < mr * 1.15
-        else:
-            near = L < mr * 0.95
-            if mode_ == 1:
-                cond = tg.hp < tg.max_hp * 0.55 or t < getattr(tg, "frozen_until", 0.0) or t < getattr(tg, "slow_until", 0.0)
-            elif mode_ == 2:
-                cond = self.hp < self.max_hp * 0.55
-            elif mode_ == 3:
-                cond = L < mr * 0.6
-            else:
-                cond = True
-                near = L < mr * 1.15
-            ok = near and (cond or t - since > 6.0)
-        if ok:
+def _v71_pwin(a, b, mode):
+    if a == b:
+        return 0.5
+    t = _v71_table()
+    m = t.get("modes") or {}
+    return _v86_p(t, m.get(mode) or m.get("knockout") or {}, a, b)
+
+
+_V86_E = {}
+
+
+def _v86_eng(mode):
+    t = _v71_table()
+    k = (id(t), mode)
+    e = _V86_E.get(k)
+    if e is None:
+        if len(_V86_E) > 12:
+            _V86_E.clear()
+        e = _V86_E[k] = _V86Eng(t, mode, [a for a in BRAWLER_TYPES if a not in ("heist_safe", "sandbag", "random")])
+    return e
+
+
+def _v86_pick(ban, unavailable, my, enemy, mode, ai_first=None):
+    """AI 의 밴/픽 한 번. enemy = 사람이 고른 순서 그대로"""
+    e = _v86_eng(mode)
+    un = {e.ix[a] for a in unavailable if a in e.ix}
+    if ban:
+        return e.ids[e.ban(un, ai_first)[0][1]]
+    A, F = [e.ix[a] for a in my], [e.ix[a] for a in enemy]
+    return e.ids[e.search(A, F, [i for i in range(len(e.ids)) if i not in un], True, _V86_K["beam"])[1]]
+
+
+def _v86_order(my, enemy, mode):
+    e = _v86_eng(mode)
+    return [e.ids[i] for i in e.order([e.ix[a] for a in my], [e.ix[a] for a in enemy])]
+
+
+# ---- 폰에서 화면이 안 멈추게 뒤에서 계산 ----
+_V86_JOB = {}
+
+
+def _v86_bg(key, fn):
+    """key 의 계산이 끝났으면 (True, 값), 아니면 (False, None) 을 주고 뒤에서 계산"""
+    j = _V86_JOB.get(key)
+    if j is None:
+        import threading
+        if len(_V86_JOB) > 80:
+            _V86_JOB.clear()
+        j = _V86_JOB[key] = [False, None]
+
+        def run():
             try:
-                cast(t, d)
+                j[1] = fn()
             except Exception:
-                pass
-            setattr(self, "_ai3_rdy_" + nm, None)
-            return
+                j[1] = None
+            j[0] = True
+        threading.Thread(target=run, daemon=True).start()
+    return j[0], j[1]
 
 
-_ai3g_sp_prev = _ai3_skill_policy
+def _v86_ai_turn(ban, unavailable, archetypes, my, enemy, default, mode, ai_first):
+    """로컬 경쟁전 AI 차례: 계산이 끝나면 브롤러 id, 아직이면 None"""
+    key = ("ai", ban, mode, ai_first, tuple(unavailable), tuple(my), tuple(enemy))
+    done, r = _v86_bg(key, lambda: _v86_pick(ban, list(unavailable), list(my), list(enemy), mode, ai_first))
+    if not done:
+        return None
+    if r in archetypes and r not in unavailable:
+        return r
+    _BS_CUR_MODE[0] = mode                 # 계산이 실패해도 밴픽이 멈추지 않게: 이전 방식 → 그래도 안 되면 아무나
+    r = _v84_game_pick(ban, unavailable, archetypes, my, enemy, default)
+    if r in archetypes and r not in unavailable:
+        return r
+    return next(a for a in archetypes if a not in unavailable)
 
 
-def _ai3_skill_policy(self):
+def _v86_rec_calc(phase, un, my, enemy, mode, me_first):
+    """추천 패널: 고른 순서대로 나가는 사람(F) 입장에서 좋은 순 3개 (예상 승률, 브롤러)"""
+    e = _v86_eng(mode)
+    ux = {e.ix[a] for a in un if a in e.ix}
+    if phase < 3:
+        return [(None, e.ids[b]) for _v, b in e.ban(ux, None if me_first is None else not me_first, False, 3)]
+    A, F = [e.ix[a] for a in enemy], [e.ix[a] for a in my]
+    av = [i for i in range(len(e.ids)) if i not in ux]
+    out = []
+    lim = []
+    for b in e.cand_f(A, F, av, 16):
+        hi = sorted(lim)[2] if len(lim) >= 3 else 1e9          # 3등보다 나쁜 건 대충만 봄
+        v = e.search(A, F + [b], [x for x in av if x != b], True, _V86_K["rbeam"], -1e9, hi)[0]
+        lim.append(v)
+        out.append((v, e.ids[b]))
+    out.sort(key=lambda x: x[0])
+    return [(1.0 / (1.0 + _v86_m.exp(v)), a) for v, a in out[:3]]
+
+
+def _dr_recommend(rec_mode, phase, bans, picks, my_picks, enemy_picks, me_first=None, idle=None):
+    """밴/픽 추천 패널: 내 전적이 아니라 AI 밴픽과 같은 모드별 실측 계산으로"""
+    mode = rec_mode if rec_mode in (_v71_table().get("modes") or {}) else "knockout"
+    un = list(dict.fromkeys(list(bans) + list(picks)))
+    res = {"mode_key": rec_mode or "competitive", "phase": phase, "bans": [], "picks": [], "counters": [], "tip": "",
+           "counter_boost": {}, "my_picks": list(my_picks), "enemy_picks": list(enemy_picks)}
+    if idle:                                # 동전 던지는 중·AI 차례: 추천은 계산하지 않고, 엔진 준비만 미리
+        _v86_bg(("eng", mode), lambda: _v86_eng(mode) and None)
+        res["tip"] = idle
+        return res
+    key = ("rec", mode, min(phase, 3), me_first, tuple(un), tuple(my_picks), tuple(enemy_picks))
+    done, top = _v86_bg(key, lambda: _v86_rec_calc(phase, un, list(my_picks), list(enemy_picks), mode, me_first))
+    if not done or not top:
+        res["tip"] = "가장 좋은 %s 계산하는 중…" % ("픽" if phase >= 3 else "밴")
+        return res
+    if phase >= 3:
+        res["picks"] = [(a, _drafter_role(a), v * 100.0) for v, a in top]
+        if enemy_picks:
+            av = [a for a in BRAWLER_TYPES if a not in un and a not in ("heist_safe", "sandbag", "random")]
+            res["counters"] = sorted(av, key=lambda a: -sum(_v71_pwin(a, e, mode) for e in enemy_picks))[:4]
+        res["tip"] = "%s 실측 상성 기준 1순위예요" % _DR_MODE_KO.get(rec_mode, "이 모드")
+        if _CN() is None:
+            res["tip"] = "%s 실측 상성 기준 · AI가 최선으로 받아쳐도 예상 승률 %d%%" % (_DR_MODE_KO.get(rec_mode, "이 모드"), round(top[0][0] * 100))
+    else:
+        res["bans"] = [(a, _drafter_role(a)) for _v, a in top]
+        res["tip"] = _DR_MODE_BAN_TIP.get(rec_mode, "가장 강한 브롤러를 밴하면 편해져요")
+    return res
+
+
+_v86_go_prev = _v84_game_order
+
+
+def _v84_game_order(ai_picks, human_picks, mode):
     try:
-        m = int(_ai3_k(self, '_ai3_skh') or 0)
+        return _v86_order(list(ai_picks), list(human_picks), mode)
     except Exception:
-        m = 0
-    if m:
-        return _ai3g_skill(self, m)
-    return _ai3g_sp_prev(self)
-
-
-_ai3g_pt_prev = _bs_pro_tick
-
-
-def _bs_pro_tick(self, target, enemies):
-    try:
-        if int(_ai3_k(self, '_ai3_skh') or 0):
-            return          # 스킬은 _ai3_skill_policy(스타일) 가 결정
-    except Exception:
-        pass
-    return _ai3g_pt_prev(self, target, enemies)
+        return _v86_go_prev(ai_picks, human_picks, mode)
 
 
 if __name__ == "__main__":

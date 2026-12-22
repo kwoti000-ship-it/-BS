@@ -239,13 +239,18 @@ def _job_body(t):
     try:
         mode = t["mode"]
         if t["kind"] == "draft":
-            random.seed(t["seed"] * 4 + t["first"] * 2 + 1)          # 무작위로 고르는 상대도 같은 판이면 같게
+            random.seed(t["seed"] * 4 + t["first"] * 2 + (t["new_team"] if t.get("new") == t.get("base") else 1))          # 무작위로 고르는 상대도 같은 판이면 같게 (양쪽 다 무작위면 판마다 다르게)
             pols = {t["new_team"]: _policy(B, t["new"]), 1 - t["new_team"]: _policy(B, t["base"])}
             bans, picks = _draft(B, pols, t["first"], t["pool"], mode)
             om = "hotzone" if mode == "boss" else mode      # 실제 게임: 보스 사냥 출전 순서는 핫존 기준
             la, lb = B._v69_order(picks[0], om), B._v69_order(picks[1], om)
             no = t.get("new_order") or ""
-            if no == "v72":
+            if no == "pick":
+                if t["new_team"] == 0:
+                    la = list(picks[0])
+                else:
+                    lb = list(picks[1])
+            elif no == "v72":
                 if t["new_team"] == 0:
                     la = B._v72_order(picks[0], lb, mode)
                 else:
