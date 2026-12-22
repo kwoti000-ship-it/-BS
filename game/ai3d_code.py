@@ -1,10 +1,8 @@
-# ======================= AI3d: 손해 보는 공격 안 하기 · 맞을 때 쓰는 스킬 · 사람 상대 밴픽 =======================
+# ======================= AI3d: 손해 보는 공격 안 하기 · 맞을 때 쓰는 스킬 =======================
 # 표는 evo/svl.py 가 시뮬레이션으로 찾음 (캐릭터 이름을 손으로 적지 않음)
 #   _ai3_nf  : 상대가 '때리면 손해'인 상태(예: 맞으면 회복·최대체력 증가, 반사)일 때 평타·스킬을 멈춤
 #   _ai3_svi : 곧 맞을 탄이 있을 때 쓰면 이득이 큰 스킬(방어·반격형)을 그 순간 바로 씀
-#   사람 상대 밴픽(로컬 경쟁전): 이 기기에서 P1(사람)이 잘 이기는 브롤러를 먼저 밴
 import json as _ai3d_json
-import sqlite3 as _ai3d_sql
 
 _AI3D_J = _ai3d_json.loads(r'''__AI3D_J__''')
 _AI3_HOLD = _AI3D_J.get("hold") or {}
@@ -143,53 +141,6 @@ def _ai3_skill_policy(self):
     except Exception:
         pass
     return _ai3d_sp_prev(self)
-
-
-# ---- 사람 상대 밴픽 (로컬 경쟁전 화면에서만 부름 — 시뮬·온라인에는 영향 없음) ----
-_AI3_HT = {"t": -1e9, "v": {}}
-
-
-def _ai3_human_threats():
-    import time as _t
-    now = _t.time()
-    if now - _AI3_HT["t"] < 20.0:
-        return _AI3_HT["v"]
-    out = {}
-    try:
-        conn = _ai3d_sql.connect(STATS_DB_PATH, timeout=2.0)
-        try:
-            rows = conn.execute(
-                "SELECT p.brawler_id, SUM(CASE WHEN p.result='WIN' THEN 1 ELSE 0 END), COUNT(*) "
-                "FROM player_match_stats p JOIN (SELECT match_id FROM matches WHERE is_3p=0 AND is_practice=0 "
-                "ORDER BY timestamp DESC LIMIT 200) m ON p.match_id=m.match_id "
-                "WHERE p.is_human=1 AND p.team_id=0 GROUP BY p.brawler_id").fetchall()
-        finally:
-            conn.close()
-        for b, wns, n in rows:
-            n = int(n or 0)
-            if n >= 2 and b in BRAWLER_TYPES:
-                wr = (float(wns or 0) + 1.0) / (n + 2.0)          # 표본 적을 때 50% 쪽으로 당김
-                out[b] = (wr - 0.5) * min(1.0, n / 4.0)
-    except Exception:
-        out = {}
-    _AI3_HT["t"], _AI3_HT["v"] = now, out
-    return out
-
-
-def _ai3_human_pick(ban, unavailable, archetypes, my, enemy, default):
-    try:
-        if ban and _CN() is None:
-            th = _ai3_human_threats()
-            av = [a for a in archetypes if a not in unavailable and a not in ("heist_safe", "sandbag", "random")]
-            cand = [(th[a], a) for a in av if th.get(a, 0.0) >= 0.10]
-            if cand:
-                return max(cand)[1]
-    except Exception:
-        pass
-    try:
-        return _v84_game_pick(ban, unavailable, archetypes, my, enemy, default)
-    except NameError:
-        return _v71_pick(ban, unavailable, archetypes, my, enemy, default)
 
 
 # ---- 조준: 상대의 '지금 누르고 있는 이동 방향'까지 써서 예측 (_ai3_ain, 로컬 전용 숨은 정보) ----

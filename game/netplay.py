@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
-유준스타즈 온라인 1:1 (방코드) — 서버 없이 공개 MQTT 릴레이만 사용하는 락스텝 넷코드.
+유준스타즈 온라인 (방코드) — 게임 데이터는 폰끼리 직접연결(P2P)로만 주고받는 락스텝 넷코드.
 
 원리
 - 두 기기가 같은 시드로 같은 시뮬레이션을 60Hz 고정 틱으로 돌린다.
 - 매 틱마다 서로의 '입력(7비트)'만 주고받는다. (캐릭터 위치 같은 상태는 안 보냄)
 - 상대 입력이 도착해야 다음 틱으로 넘어간다 (락스텝).
-- 방코드 6자리 = 공개 브로커의 토픽 이름. 내 서버는 없다.
+- 방코드 6자리 = 공개 브로커의 토픽 이름. 브로커는 방 찾기·주소 교환에만 쓴다 (내 서버는 없다).
 """
 import os
 import sys
@@ -26,7 +26,7 @@ BROKERS = [
     ("test.mosquitto.org", 1883),
 ]
 TOPIC_ROOT = "yjbs1"
-BUILD = 85                  # 새 빌드마다 올림: 빌드 번호가 다르면 같은 방에 못 들어간다 (구버전 차단)
+BUILD = 86                  # 새 빌드마다 올림: 빌드 번호가 다르면 같은 방에 못 들어간다 (구버전 차단)
 HOST_ID = "h00000000"       # 모든 id 는 9글자 고정 (UDP 패킷 헤더/ S 메시지 목록에서 사용)
 TICK_HZ = 60
 KEEP_TICKS = 900           # 입력 기록 보관(15초): 지연이 커도 재전송이 항상 진짜 입력을 담도록
@@ -68,40 +68,269 @@ def probe_brokers(timeout=1.0):
     return sorted(range(len(BROKERS)), key=lambda i: res.get(i, 99.0)), res
 
 
-STUN_SERVERS = [("stun.l.google.com", 19302), ("stun.cloudflare.com", 3478), ("stun1.l.google.com", 19302)]
+# ----------------------------------------------------------------------------
+# 직접연결(P2P) — 게임 데이터는 폰끼리 직접 주고받는다. 공개 브로커(MQTT)는 방 찾기·주소 교환(신호)에만 쓴다.
+#   1) 같은 와이파이(내부 주소)      2) IPv6 (통신사 LTE/5G)
+#   3) 공유기 포트 열기 (UPnP · NAT-PMP · PCP)
+#   4) UDP 구멍 뚫기 (STUN 으로 공인 주소 확인)
+#   5) 통신사 대칭 NAT: 그쪽은 소켓 256개를 열고 상대는 포트를 훑어서 맞춘다 (생일 문제: 몇 초면 맞음)
+#   6) 3명 이상에서 참가자끼리 안 뚫리면 방장 폰이 넘겨준다 (서버 릴레이 아님)
+# ----------------------------------------------------------------------------
+STUN_SERVERS = [("stun.l.google.com", 19302), ("stun.cloudflare.com", 3478), ("stun1.l.google.com", 19302),
+                ("stun.nextcloud.com", 3478), ("stun2.l.google.com", 19302), ("stun.sipgate.net", 3478)]
+STUN_IPS = [("74.125.250.129", 19302), ("162.159.207.0", 3478)]      # DNS 가 안 될 때
+FAN_N = 256                 # 대칭 NAT 쪽이 여는 소켓 수
+PATH_DEAD = 2.0             # 왕복 확인이 이만큼 없으면 죽은 길
 
 
-def _stun_query(sock, server, timeout=1.0):
-    """STUN Binding 요청으로 이 UDP 소켓의 공인 (ip, port) 를 알아낸다. 실패 시 None."""
-    import socket
-    tid = os.urandom(12)
-    req = struct.pack(">HHI", 0x0001, 0, 0x2112A442) + tid
+def _ip4_private(ip):
     try:
-        addr = socket.gethostbyname(server[0])
-        sock.sendto(req, (addr, server[1]))
-        sock.settimeout(timeout)
-        while True:
-            data, _a = sock.recvfrom(2048)
-            if len(data) >= 20 and data[8:20] == tid and data[0:2] == b"\x01\x01":
-                i = 20
-                while i + 4 <= len(data):
-                    t, l = struct.unpack(">HH", data[i:i + 4])
-                    v = data[i + 4:i + 4 + l]
-                    if t == 0x0020 and l >= 8 and v[1] == 1:      # XOR-MAPPED-ADDRESS (IPv4)
-                        port = struct.unpack(">H", v[2:4])[0] ^ 0x2112
-                        ip = bytes(b ^ m for b, m in zip(v[4:8], b"\x21\x12\xa4\x42"))
-                        return ".".join(str(x) for x in ip), port
-                    if t == 0x0001 and l >= 8 and v[1] == 1:      # MAPPED-ADDRESS
-                        return ".".join(str(x) for x in v[4:8]), struct.unpack(">H", v[2:4])[0]
-                    i += 4 + ((l + 3) & ~3)
+        a, b = [int(x) for x in str(ip).split(".")[:2]]
+    except Exception:
+        return False
+    return a == 10 or a == 127 or (a == 192 and b == 168) or (a == 172 and 16 <= b <= 31) or (a == 100 and 64 <= b <= 127) or (a == 169 and b == 254)
+
+
+def _android_net():
+    """(안드로이드, 메인 스레드에서만) 기본 네트워크 종류·공유기 주소. 다른 환경에선 빈 값."""
+    r = {"net": "", "gw": []}
+    if "ANDROID_ARGUMENT" not in os.environ:
+        return r
+    try:
+        from jnius import autoclass, cast
+        act = autoclass("org.kivy.android.PythonActivity").mActivity
+        cm = cast("android.net.ConnectivityManager", act.getSystemService("connectivity"))
+        nw = cm.getActiveNetwork()
+        if nw is None:
+            return r
+        cap = cm.getNetworkCapabilities(nw)
+        if cap is not None:
+            r["net"] = "wifi" if cap.hasTransport(1) else ("cell" if cap.hasTransport(0) else "")
+        lp = cm.getLinkProperties(nw)
+        rt = lp.getRoutes()
+        for i in range(rt.size()):
+            x = rt.get(i)
+            g = x.getGateway()
+            if x.isDefaultRoute() and g is not None:
+                h = g.getHostAddress()
+                if h and ":" not in h and h != "0.0.0.0" and h not in r["gw"]:
+                    r["gw"].append(h)
+    except Exception:
+        pass
+    return r
+
+
+_WIFI_LOCK = [None]
+
+
+def _wifi_lock(on):
+    """(안드로이드) 와이파이 절전 끄기: 절전 때문에 핑이 수십~수백ms 튀는 것 방지"""
+    if "ANDROID_ARGUMENT" not in os.environ:
+        return
+    try:
+        if on and _WIFI_LOCK[0] is None:
+            from jnius import autoclass, cast
+            act = autoclass("org.kivy.android.PythonActivity").mActivity
+            wm = cast("android.net.wifi.WifiManager", act.getApplicationContext().getSystemService("wifi"))
+            sdk = autoclass("android.os.Build$VERSION").SDK_INT
+            lk = wm.createWifiLock(4 if sdk >= 29 else 3, "yjbs:p2p")      # 4 = 저지연, 3 = 고성능
+            lk.setReferenceCounted(False)
+            lk.acquire()
+            _WIFI_LOCK[0] = lk
+        elif not on and _WIFI_LOCK[0] is not None:
+            _WIFI_LOCK[0].release()
+            _WIFI_LOCK[0] = None
+    except Exception:
+        pass
+
+
+# ---------------- 공유기 포트 열기 ----------------
+def _gw_guess(ip):
+    b = str(ip).rsplit(".", 1)[0]
+    return [b + ".1", b + ".254"]
+
+
+def _ssdp(lip, gws, wait=1.6):
+    """UPnP 공유기 찾기 → 설명서 주소(LOCATION) 목록"""
+    import socket
+    out = []
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.bind((lip, 0))
+        s.settimeout(0.2)
+        try:
+            s.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 2)
+            s.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_IF, socket.inet_aton(lip))
+        except Exception:
+            pass
+    except Exception:
+        return out
+    sts = ("urn:schemas-upnp-org:device:InternetGatewayDevice:1", "urn:schemas-upnp-org:device:InternetGatewayDevice:2",
+           "urn:schemas-upnp-org:service:WANIPConnection:1", "urn:schemas-upnp-org:service:WANPPPConnection:1")
+    t0 = time.monotonic()
+    n = 0
+    while time.monotonic() - t0 < wait:
+        if n < 3 and time.monotonic() - t0 >= n * 0.3:
+            n += 1
+            for st in sts:
+                m = ("M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 1\r\nST: %s\r\n\r\n" % st).encode()
+                for d in ["239.255.255.250"] + list(gws):
+                    try:
+                        s.sendto(m, (d, 1900))
+                    except Exception:
+                        pass
+        try:
+            data, _a = s.recvfrom(4096)
+        except Exception:
+            if out and time.monotonic() - t0 > 0.5:
+                break
+            continue
+        for ln in data.decode("latin-1").split("\r\n"):
+            if ln.lower().startswith("location:"):
+                u = ln.split(":", 1)[1].strip()
+                if u not in out:
+                    out.append(u)
+    try:
+        s.close()
+    except Exception:
+        pass
+    return out
+
+
+def _http_req(url, body=None, headers=None, timeout=2.0):
+    import http.client
+    import re
+    m = re.match(r"http://([^/:]+)(?::(\d+))?(/.*)?$", url)
+    if not m:
+        return 0, ""
+    c = http.client.HTTPConnection(m.group(1), int(m.group(2) or 80), timeout=timeout)
+    try:
+        c.request("POST" if body is not None else "GET", m.group(3) or "/", body, headers or {})
+        r = c.getresponse()
+        return r.status, r.read(200000).decode("utf-8", "replace")
+    finally:
+        c.close()
+
+
+def _igd_find(lip, gws):
+    """→ (제어 주소, 서비스 종류) 또는 None"""
+    import re
+    for loc in _ssdp(lip, gws):
+        try:
+            code, x = _http_req(loc)
+            root = re.match(r"(http://[^/]+)", loc).group(1)
+            mb = re.search(r"<URLBase>\s*(http://[^<\s]+)", x)
+            if mb:
+                root = re.match(r"(http://[^/]+)", mb.group(1)).group(1)
+            for sv in re.findall(r"<service>(.*?)</service>", x, re.S):
+                ty = re.search(r"<serviceType>\s*([^<\s]+)", sv)
+                cu = re.search(r"<controlURL>\s*([^<\s]+)", sv)
+                if ty and cu and ("WANIPConnection" in ty.group(1) or "WANPPPConnection" in ty.group(1)):
+                    u = cu.group(1)
+                    return (u if u.startswith("http://") else root + ("" if u.startswith("/") else "/") + u), ty.group(1)
+        except Exception:
+            continue
+    return None
+
+
+def _igd_call(igd, action, args=()):
+    import re
+    url, ty = igd
+    b = ('<?xml version="1.0"?>\r\n<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">'
+         '<s:Body><u:%s xmlns:u="%s">%s</u:%s></s:Body></s:Envelope>\r\n') % (action, ty, "".join("<%s>%s</%s>" % (k, v, k) for k, v in args), action)
+    code, x = _http_req(url, b.encode(), {"Content-Type": 'text/xml; charset="utf-8"', "SOAPAction": '"%s#%s"' % (ty, action), "Connection": "close"})
+    er = re.search(r"<errorCode>\s*(\d+)", x)
+    return code == 200, x, int(er.group(1)) if er else 0
+
+
+def _igd_map(igd, lip, lport, want):
+    """공유기에 UDP 포트 열기 → (공인 IP, 포트) 또는 None"""
+    import re
+    ok, x, _e = _igd_call(igd, "GetExternalIPAddress")
+    m = re.search(r"<NewExternalIPAddress>\s*([0-9.]+)", x)
+    ext = m.group(1) if ok and m else None
+    if not ext or ext == "0.0.0.0":
+        return None
+    for ep in [want] + [want + 1000 + i * 37 for i in range(4)]:
+        for lease in (7200, 0):
+            ok, x, er = _igd_call(igd, "AddPortMapping", (("NewRemoteHost", ""), ("NewExternalPort", ep), ("NewProtocol", "UDP"), ("NewInternalPort", lport),
+                                  ("NewInternalClient", lip), ("NewEnabled", 1), ("NewPortMappingDescription", "yujunbs"), ("NewLeaseDuration", lease)))
+            if ok:
+                return ext, ep
+            if er == 718:            # 이미 다른 기기가 쓰는 포트
+                break
+    return None
+
+
+def _natpmp_map(gw, lip, lport, want):
+    """NAT-PMP, 안 되면 PCP 로 UDP 포트 열기 → (공인 IP, 포트) 또는 None"""
+    import socket
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.bind((lip, 0))
+        s.settimeout(0.3)
+        ext = mp = None
+        nonce = os.urandom(12)
+        pcp = (struct.pack(">BBHI", 2, 1, 0, 7200) + b"\0" * 10 + b"\xff\xff" + socket.inet_aton(lip)
+               + nonce + struct.pack(">BBHHH", 17, 0, 0, lport, want) + b"\0" * 10 + b"\xff\xff" + b"\0" * 4)
+        for _ in range(3):
+            try:
+                s.sendto(b"\0\0", (gw, 5351))
+                s.sendto(struct.pack(">BBHHHI", 0, 1, 0, lport, want, 7200), (gw, 5351))
+                s.sendto(pcp, (gw, 5351))
+            except Exception:
                 return None
+            t0 = time.monotonic()
+            while time.monotonic() - t0 < 0.4:
+                try:
+                    d, a = s.recvfrom(1200)
+                except Exception:
+                    break
+                if a[0] != gw or len(d) < 8:
+                    continue
+                if d[0] == 0 and d[1] == 128 and len(d) >= 12 and d[2:4] == b"\0\0":
+                    ext = ".".join(str(x) for x in d[8:12])
+                elif d[0] == 0 and d[1] == 129 and len(d) >= 16 and d[2:4] == b"\0\0":
+                    mp = struct.unpack(">H", d[10:12])[0]
+                elif d[0] == 2 and d[1] == 129 and len(d) >= 60 and d[3] == 0 and d[24:36] == nonce:
+                    return ".".join(str(x) for x in d[56:60]), struct.unpack(">H", d[42:44])[0]
+                if ext and mp:
+                    return ext, mp
+        return None
     except Exception:
         return None
     finally:
-        try:
-            sock.settimeout(None)
-        except Exception:
-            pass
+        s.close()
+
+
+class _Path:
+    """상대에게 가는 길 하나 (내 소켓 + 상대 주소)"""
+    __slots__ = ("sock", "addr", "v6", "rx", "ok", "rtt", "tc")
+
+    def __init__(self, sock, addr, v6):
+        self.sock, self.addr, self.v6 = sock, addr, v6
+        self.rx = self.ok = self.tc = -99.0
+        self.rtt = None
+
+
+class _Peer:
+    def __init__(self, sid, now):
+        self.sid = sid
+        self.cands = []            # [(ip, port, 종류)]  l=내부 6=IPv6 s=STUN 공인 m=공유기 포트
+        self.nat = "?"             # cone / sym / x(UDP 막힘) / ?
+        self.net = ""
+        self.ips = []              # 공인 IP 들
+        self.rng = None            # 대칭 NAT 가 쓰는 포트 범위 (좁을 때만)
+        self.t_sig = self.t_rx = now
+        self.t_try = None          # 연결 시도 시작
+        self.t_conn = -99.0
+        self.t_punch = -99.0
+        self.paths = {}
+        self.best = self.alt = None
+        self.links = set()
+        self.fan_i = self.fan_r = 0
+        self.fan_t = -99.0
+        self.sp_n, self.sp_last, self.sp_t0, self.sp_gen = 0, now, now, None
 
 
 class MqttTransport:
@@ -114,13 +343,47 @@ class MqttTransport:
         self.client = None
         self.base = "%s/%s/" % (TOPIC_ROOT, code)
         self.t_out = self.base + my_id
-        # ---- UDP 직접연결(P2P) 상태 ----
-        self.usock = None
-        self.my_cands = []
-        self.peers = {}          # sid -> {"cands": [...], "addr": None, "last": 0.0}
+        # ---- 직접연결 상태 ----
         self.p2p_on = False
+        self.direct_only = False           # True(게임 중): 게임 데이터는 직접연결로만
         self._stop = False
+        self.lk = threading.RLock()
+        self.tok = struct.pack("<H", zlib.crc32(("yj2" + str(code)).encode()) & 0xFFFF)
+        self.idb = my_id.encode()
+        self.hd = b"Y" + self.tok + self.idb          # 데이터
+        self.hc = b"y" + self.tok + self.idb          # 연결 확인(c/k)·연결 목록(L)
+        self.usock = self.usock6 = None
+        self.sel = None
+        self.peers = {}                    # sid -> _Peer
+        self.gone = {}
+        self.members = None                # 게임 중: 참가자 id 목록 (그 외 사람은 무시)
+        self.fan = []                      # 대칭 NAT 용 추가 소켓
+        self.fan_t0 = 0.0
+        self.unacked = {}                  # (sid, seq) -> [데이터, 다음 시각, 횟수, 시작, 신호서버로도 보냈나]
+        self.rseq = random.getrandbits(15)
+        self.rx_rel = {}                   # sid -> {"exp","seen","order","hold"}
+        self.lip = None
+        self.net, self.gw = "", []
+        self.stun_ip = {}                  # 서버 이름 -> (ip, port)
+        self.tids = {}
+        self.stun = {}                     # 서버 ip -> (공인 ip, 포트, 시각)
+        self.fan_map = []                  # 보조 소켓들의 (공인 ip, 포트)
+        self.nat = "?"
+        self.mapped = None                 # 공유기 포트 (공인 ip, 포트)
+        self.igd = None
+        self.t_start = time.monotonic()
+        self.t_pub = self.t_stun = -99.0
+        self._want_net = False
+        self._dirty = True
+        self.errs = []                     # 네트워크 스레드에서 난 오류 (진단용)
+        self.rnd = random.Random(os.urandom(8))      # 네트워크 스레드 전용 난수. 전역 random 을 쓰면 시뮬레이션 난수열이 밀려서 두 폰의 게임이 어긋남
 
+    def _err(self, where):
+        if len(self.errs) < 30:
+            import traceback
+            self.errs.append(where + ": " + traceback.format_exc()[-400:])
+
+    # ---------------- 신호(MQTT) ----------------
     def connect(self, timeout=7.0, patient=False):
         """1883 평문 → 실패하면 8883 TLS(통신사가 1883을 막는 경우 대비) 순서로 시도. 각 시도에서 재시도도 함."""
         # 방장(patient=False): 안 붙으면 바로 다음 서버로 넘어가도록 짧게. 참가자는 서버를 못 바꾸니 조금 더 끈질기게.
@@ -155,22 +418,20 @@ class MqttTransport:
                     pass
                 client.subscribe(self.base + "+", qos=1)
                 self.connected.set()
+                self._dirty = True
 
         def on_message(client, userdata, msg):
             sid = msg.topic.rsplit("/", 1)[-1]
-            if sid == self.my_id:
+            if sid == self.my_id or len(sid) != 9:
                 return
             pl = bytes(msg.payload)
-            if pl[:1] == b"U":
-                self._on_cands(sid, pl[1:])
-                return
-            if pl[:1] == b"P":
-                try:
-                    client.publish(self.t_out, b"O" + pl[1:], qos=0)
-                except Exception:
-                    pass
-                return
-            self.q.put((sid, pl))
+            try:
+                if pl[:1] == b"U":
+                    self._on_sig(sid, pl[1:])
+                elif pl:
+                    self._deliver(sid, pl, "m")
+            except Exception:
+                self._err("mqtt")
 
         c.on_connect = on_connect
         c.on_message = on_message
@@ -192,308 +453,891 @@ class MqttTransport:
             self.start_p2p()
         return True
 
-    # ---------------- UDP P2P ----------------
-    def start_p2p(self):
-        import socket
+    def _pub(self, payload, qos=0):
+        c = self.client
+        if c is None:
+            return
         try:
-            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-            s.bind(("0.0.0.0", 0))
+            c.publish(self.t_out, payload, qos=qos)
+        except Exception:
+            pass
+
+    # ---------------- 소켓 열기 ----------------
+    def _mk_sock(self, port=0, fam=4):
+        import socket
+        s = socket.socket(socket.AF_INET if fam == 4 else socket.AF_INET6, socket.SOCK_DGRAM)
+        try:
+            if fam == 6:
+                try:
+                    s.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 1)
+                except Exception:
+                    pass
+            s.bind(("0.0.0.0" if fam == 4 else "::", port))
+        except Exception:
+            s.close()
+            raise
+        s.setblocking(False)
+        return s
+
+    def _open_main(self):
+        """주 소켓(IPv4/IPv6). 포트는 내 내부주소로 정해서 공유기에 같은 포트가 계속 쌓이지 않게 한다."""
+        import socket
+        olds = [self.usock, self.usock6]
+        s = None
+        try:
+            last = int(str(self.lip).split(".")[-1])
+        except Exception:
+            last = self.rnd.randrange(256)
+        for k in range(6):
             try:
-                s.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 1 << 20)
-                s.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 1 << 20)
-                s.setsockopt(socket.IPPROTO_IP, socket.IP_TOS, 0xB8)   # 게임 패킷 우선순위
+                s = self._mk_sock(41000 + last * 8 + k)
+                break
+            except Exception:
+                s = None
+        if s is None:
+            s = self._mk_sock(0)
+        s6 = None
+        if os.environ.get("BS_NO_V6") != "1":
+            try:
+                s6 = self._mk_sock(0, 6)
+            except Exception:
+                s6 = None
+        for x in (s, s6):
+            if x is None:
+                continue
+            for lv, op, v in ((socket.SOL_SOCKET, socket.SO_RCVBUF, 1 << 20), (socket.SOL_SOCKET, socket.SO_SNDBUF, 1 << 20)):
+                try:
+                    x.setsockopt(lv, op, v)
+                except Exception:
+                    pass
+            try:
+                if x is s:
+                    x.setsockopt(socket.IPPROTO_IP, socket.IP_TOS, 0xB8)      # 게임 패킷 우선순위
+                else:
+                    x.setsockopt(socket.IPPROTO_IPV6, 67, 0xB8)               # IPV6_TCLASS
             except Exception:
                 pass
+            self.sel.register(x, 1)
+        self.usock, self.usock6 = s, s6
+        for x in olds:
+            self._drop_sock(x)
+
+    def _drop_sock(self, x):
+        if x is None:
+            return
+        try:
+            self.sel.unregister(x)
+        except Exception:
+            pass
+        try:
+            x.close()
+        except Exception:
+            pass
+
+    def start_p2p(self):
+        import selectors
+        if self.p2p_on:
+            return
+        try:
+            self.sel = selectors.DefaultSelector()
+            self.lip = self._local_ip()
+            self._open_main()
         except Exception:
             return
-        self.usock = s
-        self.usock6 = None
-        if os.environ.get("BS_NO_V6") != "1":
-            try:                                    # IPv6: 통신사 망(LTE/5G)은 대부분 IPv6 라 NAT 없이 바로 직접연결되는 경우가 많다
-                s6 = socket.socket(socket.AF_INET6, socket.SOCK_DGRAM)
-                try:
-                    s6.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 1)
-                except Exception:
-                    pass
-                s6.bind(("::", 0))
-                try:
-                    s6.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 1 << 20)
-                    s6.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 1 << 20)
-                except Exception:
-                    pass
-                self.usock6 = s6
-            except Exception:
-                self.usock6 = None
+        a = _android_net()                 # 자바 호출은 메인 스레드에서만
+        self.net, self.gw = a["net"], a["gw"]
+        _wifi_lock(True)
         self.p2p_on = True
+        self.t_start = time.monotonic()
         try:
             sys.setswitchinterval(0.0005)
         except Exception:
             pass
-        threading.Thread(target=self._p2p_setup, daemon=True).start()
-        threading.Thread(target=self._udp_rx, daemon=True).start()
-        if self.usock6 is not None:
-            threading.Thread(target=self._udp_rx, args=(6,), daemon=True).start()
-        threading.Thread(target=self._udp_punch, daemon=True).start()
+        for f in (self._rx_loop, self._gather_loop, self._drive_loop):
+            threading.Thread(target=f, daemon=True).start()
+        threading.Thread(target=self._map_job, args=(self.lip,), daemon=True).start()
 
     def _local_ip(self):
         import socket
-        try:
-            t = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-            t.connect(("8.8.8.8", 80))
-            ip = t.getsockname()[0]
-            t.close()
-            return ip
-        except Exception:
-            return None
+        for d in ("8.8.8.8", "192.168.0.1"):
+            t = None
+            try:
+                t = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+                t.connect((d, 80))
+                ip = t.getsockname()[0]
+                if ip and ip != "0.0.0.0" and not ip.startswith("127."):
+                    return ip
+            except Exception:
+                pass
+            finally:
+                if t is not None:
+                    t.close()
+        return None
 
     def _local_ip6(self):
         import socket
+        t = None
         try:
             t = socket.socket(socket.AF_INET6, socket.SOCK_DGRAM)
             t.connect(("2001:4860:4860::8888", 80))
             ip = t.getsockname()[0].split("%")[0]
-            t.close()
-            h = ip.lower()
-            if h[:1] in ("2", "3") and ":" in h:          # 전역 유니캐스트(2000::/3)만
+            if ip[:1] in ("2", "3") and ":" in ip:          # 전역 유니캐스트(2000::/3)만
                 return ip
         except Exception:
             pass
+        finally:
+            if t is not None:
+                t.close()
         return None
 
-    def _p2p_setup(self):
-        import json
+    # ---------------- 내 주소 모으기 ----------------
+    def _resolve(self, srv):
         import socket
-        port = self.usock.getsockname()[1]
-        lip = self._local_ip()
-        self.my_cands = [[lip, port]] if lip else []
-        if getattr(self, "usock6", None) is not None:
-            ip6 = self._local_ip6()
-            if ip6:
-                self.my_cands.append([ip6, self.usock6.getsockname()[1]])
-        self._stun_res = None
-        self._stun_evt = threading.Event()
-        threading.Thread(target=self._stun_job, daemon=True).start()
-        # 후보를 MQTT 로 알린다: 로컬 후보는 즉시, STUN(공인주소) 후보가 생기면 갱신해서 계속 (연결될 때까지)
-        while not self._stop:
-            if self.client is not None and self.my_cands:
-                try:
-                    self.client.publish(self.t_out, b"U" + json.dumps(self.my_cands).encode(), qos=0)
-                except Exception:
-                    pass
-            ok = self.p2p_all_ready()
-            time.sleep(3.0 if ok else 0.3)
-
-    def _stun_job(self):
-        import socket
-        results = []
-        for srv in STUN_SERVERS:
-            try:
-                self._stun_tid = os.urandom(12)
-                self._stun_res = None
-                self._stun_evt.clear()
-                req = struct.pack(">HHI", 0x0001, 0, 0x2112A442) + self._stun_tid
-                self.usock.sendto(req, (socket.gethostbyname(srv[0]), srv[1]))
-            except Exception:
-                continue
-            if self._stun_evt.wait(1.0) and self._stun_res:
-                results.append(self._stun_res)
-                if len(results) >= 2:
-                    break
-        if results:
-            cands = [c for c in self.my_cands if c[0] != results[0][0]]
-            for r in results:
-                if list(r) not in cands:
-                    cands.append(list(r))
-            if len(results) == 2 and results[0][1] != results[1][1]:
-                # 서버마다 포트가 다름 = 대칭 NAT. 다음 매핑 포트를 추정해서 후보에 추가
-                d = results[1][1] - results[0][1]
-                for k in (1, 2):
-                    pp = results[1][1] + d * k
-                    if 1024 < pp < 65536:
-                        cands.append([results[1][0], pp])
-                self.symmetric = True
-            self.my_cands = cands
-
-    def _on_cands(self, sid, body):
-        import json
         try:
-            c = [tuple(x) for x in json.loads(body.decode())]
-        except Exception:
-            return
-        p = self.peers.setdefault(sid, {"cands": [], "addr": None, "last": 0.0})
-        p["cands"] = c
-
-    def _parse_stun(self, data):
-        if len(data) >= 20 and data[0:2] == b"\x01\x01" and data[8:20] == getattr(self, "_stun_tid", b""):
-            i = 20
-            while i + 4 <= len(data):
-                t, l = struct.unpack(">HH", data[i:i + 4])
-                v = data[i + 4:i + 4 + l]
-                if t == 0x0020 and l >= 8 and v[1] == 1:
-                    port = struct.unpack(">H", v[2:4])[0] ^ 0x2112
-                    ip = bytes(b ^ m for b, m in zip(v[4:8], b"\x21\x12\xa4\x42"))
-                    self._stun_res = (".".join(str(x) for x in ip), port)
-                    self._stun_evt.set()
-                    return True
-                if t == 0x0001 and l >= 8 and v[1] == 1:
-                    self._stun_res = (".".join(str(x) for x in v[4:8]), struct.unpack(">H", v[2:4])[0])
-                    self._stun_evt.set()
-                    return True
-                i += 4 + ((l + 3) & ~3)
-        return False
-
-    def _udp_rx(self, fam=4):
-        idb = self.my_id.encode()
-        while not self._stop:
-            sk = self.usock if fam == 4 else getattr(self, "usock6", None)
-            if sk is None:
-                return
-            try:
-                data, addr = sk.recvfrom(2048)
-            except Exception:
-                if self._stop:
-                    return
-                time.sleep(0.01)
-                continue
-            if data[:1] != b"Y":
-                if fam == 4:
-                    self._parse_stun(data)
-                continue
-            if len(data) < 1 + 9 + 1:
-                continue
-            sid = data[1:10].decode(errors="ignore")
-            if sid == self.my_id:
-                continue
-            pl = data[10:]
-            p = self.peers.setdefault(sid, {"cands": [], "addr": None, "last": 0.0})
-            if fam == 4:
-                p["addr"] = addr
-                p["last"] = time.time()
-            else:
-                p["addr6"] = addr
-                p["last6"] = time.time()
-            kind = pl[:1]
-            if kind == b"K":                      # 펀칭 패킷: 답장
-                try:
-                    sk.sendto(b"Y" + idb + b"K", addr)
-                except Exception:
-                    pass
-                continue
-            if kind == b"P":                      # 핑: 즉시 답장
-                try:
-                    sk.sendto(b"Y" + idb + b"O" + pl[1:], addr)
-                except Exception:
-                    pass
-                continue
-            self.q.put((sid, pl))
-
-    def _udp_punch(self):
-        idb = self.my_id.encode()
-        while not self._stop:
-            now = time.time()
-            for sid, p in list(self.peers.items()):
-                fresh = p["addr"] is not None and now - p["last"] < 2.0
-                s6 = getattr(self, "usock6", None)
-                fresh6 = p.get("addr6") is not None and now - p.get("last6", 0.0) < 2.0
-                if s6 is not None:
-                    if not fresh6:
-                        for c in p["cands"]:
-                            if ":" in str(c[0]):
-                                try:
-                                    s6.sendto(b"Y" + idb + b"K", (c[0], int(c[1])))
-                                except Exception:
-                                    pass
-                    elif now - p.get("ka6", 0) > 0.4:
-                        p["ka6"] = now
-                        try:
-                            s6.sendto(b"Y" + idb + b"K", p["addr6"])
-                        except Exception:
-                            pass
-                if not fresh:
-                    pub = [c for c in p["cands"] if ":" not in str(c[0]) and not str(c[0]).startswith(("10.", "192.168.", "172."))]
-                    for c in p["cands"]:
-                        if ":" in str(c[0]):
-                            continue
-                        try:
-                            self.usock.sendto(b"Y" + idb + b"K", (c[0], int(c[1])))
-                        except Exception:
-                            pass
-                    if len(set(int(c[1]) for c in pub)) > 1:       # 상대가 대칭 NAT 로 보임
-                        sc = p.get("scan", 0)
-                        p["scan"] = (sc + 1) % 6
-                        base = max(int(c[1]) for c in pub)
-                        for off in range(-6 + sc * 8, 2 + sc * 8):
-                            for c in pub[-1:]:
-                                pt = base + off
-                                if 1024 < pt < 65536:
-                                    try:
-                                        self.usock.sendto(b"Y" + idb + b"K", (c[0], pt))
-                                    except Exception:
-                                        pass
-                else:
-                    # 연결 유지(NAT 매핑)용
-                    if now - p.get("ka", 0) > 0.4:
-                        p["ka"] = now
-                        try:
-                            self.usock.sendto(b"Y" + idb + b"K", p["addr"])
-                        except Exception:
-                            pass
-            time.sleep(0.02 if not self.p2p_all_ready() else 0.1)
-
-    def p2p_pending(self):
-        """상대가 있는데 아직 UDP 직접연결이 안 된 상태인가 (로비에서 연결을 잠깐 기다릴 때 사용)."""
-        if not self.p2p_on:
-            return False
-        return not self.p2p_all_ready()
-
-    def p2p_all_ready(self):
-        if not self.peers:
-            return False
-        now = time.time()
-        return all((p["addr"] is not None and now - p["last"] < 2.0) or (p.get("addr6") is not None and now - p.get("last6", 0.0) < 2.0) for p in self.peers.values())
-
-    def path_name(self):
-        if not (self.p2p_on and self.p2p_all_ready()):
-            return "릴레이"
-        now = time.time()
-        if all(not (p["addr"] is not None and now - p["last"] < 2.0) for p in self.peers.values()):
-            return "직접(P2P·v6)"
-        return "직접(P2P)"
-
-    def send(self, payload, reliable=False):
-        if self.p2p_on and self.usock is not None and self.peers:
-            now = time.time()
-            all_fresh = True
-            idb = self.my_id.encode()
-            s6 = getattr(self, "usock6", None)
-            for sid, p in list(self.peers.items()):
-                f4 = p["addr"] is not None and now - p["last"] < 0.3
-                f6 = s6 is not None and p.get("addr6") is not None and now - p.get("last6", 0.0) < 0.3
-                if f4 or f6:
-                    pk = b"Y" + idb + payload
-                    try:
-                        if f4:
-                            self.usock.sendto(pk, p["addr"])
-                        if f6:
-                            s6.sendto(pk, p["addr6"])
-                        if not reliable and not (f4 and f6):               # 경로가 하나뿐이면 같은 패킷을 한 번 더 (무작위 유실 대비)
-                            (self.usock if f4 else s6).sendto(pk, p["addr"] if f4 else p["addr6"])
-                    except Exception:
-                        pass
-                else:
-                    all_fresh = False
-            if all_fresh and not reliable:
-                self._rl = getattr(self, "_rl", 0) + 1
-                if self._rl % 4:          # P2P가 건강하면 6번에 1번만 릴레이로도 보내 (P2P가 조용히 죽어도 끊기지 않게)
-                    return
-        if self.client is None:
-            return
-        try:
-            self.client.publish(self.t_out, payload, qos=1 if reliable else 0)
+            self.stun_ip[srv] = (socket.gethostbyname(srv[0]), srv[1])
+            self.t_stun = -99.0
         except Exception:
             pass
 
+    def _stun_send(self, socks=None):
+        srv = list(dict.fromkeys(self.stun_ip.values()))
+        if not srv or (len(srv) < 2 and time.monotonic() - self.t_start > 2.5):
+            srv += [x for x in STUN_IPS if x not in srv] if STUN_SERVERS and not STUN_SERVERS[0][0][:1].isdigit() else []
+        now = time.monotonic()
+        if len(self.tids) > 400:
+            self.tids = {k: v for k, v in self.tids.items() if now - v[2] < 5.0}
+        for i, sk in enumerate(socks if socks is not None else [self.usock]):
+            for a in (srv if socks is None else srv[i % max(1, len(srv)):][:1]):
+                tid = os.urandom(12)
+                self.tids[tid] = (a[0], sk, now)
+                try:
+                    sk.sendto(struct.pack(">HHI", 0x0001, 0, 0x2112A442) + tid, a)
+                except Exception:
+                    pass
+
+    def _on_stun(self, sk, d):
+        t = self.tids.pop(d[8:20], None)
+        if t is None:
+            return
+        i = 20
+        got = None
+        while i + 4 <= len(d):
+            ty, ln = struct.unpack(">HH", d[i:i + 4])
+            v = d[i + 4:i + 4 + ln]
+            if ty == 0x0020 and ln >= 8 and v[1] == 1:
+                got = (".".join(str(b ^ m) for b, m in zip(v[4:8], b"\x21\x12\xa4\x42")), struct.unpack(">H", v[2:4])[0] ^ 0x2112)
+                break
+            if ty == 0x0001 and ln >= 8 and v[1] == 1:
+                got = (".".join(str(x) for x in v[4:8]), struct.unpack(">H", v[2:4])[0])
+            i += 4 + ((ln + 3) & ~3)
+        if got is None:
+            return
+        if sk is not self.usock:
+            self.fan_map = (self.fan_map + [got])[-40:]
+            self._dirty = True
+            return
+        self.stun[t[0]] = got + (time.monotonic(),)
+        self._calc_nat()
+
+    def _calc_nat(self):
+        now = time.monotonic()
+        v = sorted((x for x in self.stun.values() if now - x[2] < 45.0), key=lambda x: -x[2])
+        old = (self.nat, self._srflx())
+        if len(v) >= 2:
+            # 같은 때에 물어본 답끼리만 비교 (주소가 바뀐 직후의 옛 답과 섞이지 않게)
+            w = [x[:2] for x in v if v[0][2] - x[2] < 1.5]
+            if len(w) >= 2:
+                self.nat = "cone" if len(set(w)) == 1 else "sym"
+        if old != (self.nat, self._srflx()):
+            self._dirty = True
+
+    def _srflx(self):
+        v = sorted(self.stun.values(), key=lambda x: -x[2])
+        return v[0][:2] if v else None
+
+    def _my_info(self):
+        c = []
+        if self.lip and self.usock is not None:
+            c.append([self.lip, self.usock.getsockname()[1], "l"])
+        if self.usock6 is not None:
+            ip6 = self._local_ip6()
+            if ip6:
+                c.append([ip6, self.usock6.getsockname()[1], "6"])
+        if self.mapped:
+            c.append([self.mapped[0], self.mapped[1], "m"])
+        sx = self._srflx()
+        if sx:
+            c.append([sx[0], sx[1], "s"])
+        smp = [x[:2] for x in self.stun.values()] + (self.fan_map[-16:] if self.nat == "sym" else [])
+        ips = []
+        for ip, _p in sorted(smp, key=lambda x: -sum(1 for y in smp if y[0] == x[0])):
+            if ip not in ips:
+                ips.append(ip)
+        d = {"c": c, "n": self.nat, "i": ips[:4], "w": self.net}
+        if self.nat == "sym" and len(smp) >= 5:
+            ps = [p for _i, p in smp]
+            if max(ps) - min(ps) < 6000:
+                d["r"] = [min(ps), max(ps)]
+        return d
+
+    def _probe_ports(self):
+        """대칭 NAT: 임시 소켓 몇 개로 통신사가 쓰는 공인 IP·포트 범위를 알아본다"""
+        socks = []
+        try:
+            for _ in range(10):
+                s = self._mk_sock(0)
+                self.sel.register(s, 1)
+                socks.append(s)
+            self._stun_send(socks)
+            time.sleep(1.0)
+        except Exception:
+            pass
+        for s in socks:
+            self._drop_sock(s)
+
+    def _gather_loop(self):
+        import json
+        for srv in STUN_SERVERS:
+            threading.Thread(target=self._resolve, args=(srv,), daemon=True).start()
+        chg = 0
+        probed = False
+        t_ip = t_lk = 0.0
+        while not self._stop:
+            try:
+                now = time.monotonic()
+                if now - t_ip > 0.5:                       # 와이파이 ↔ 데이터 전환 감지
+                    t_ip = now
+                    ip = self._local_ip()
+                    if ip and ip != self.lip:
+                        chg += 1
+                        if chg >= 2 or self.lip is None:
+                            chg = 0
+                            probed = False
+                            self._net_changed(ip)
+                    else:
+                        chg = 0
+                ps = list(self.peers.values())
+                conn = bool(ps) and all(p.best is not None for p in ps)
+                gap = 20.0 if conn else (8.0 if len(self.stun) >= 2 else 0.6)      # 계속 물어봐서 공유기의 임시 포트가 닫히지 않게
+                if now - self.t_stun > gap:
+                    self.t_stun = now
+                    self._stun_send()
+                if self.nat != "cone" and not self.stun and now - self.t_start > 6.0 and self.nat != "x":
+                    self.nat = "x"                          # STUN 답이 하나도 없음 = UDP 막힌 망
+                    self._dirty = True
+                elif self.nat == "x" and self.stun:
+                    self.nat = "?"
+                if self.nat == "sym" and not probed:
+                    probed = True
+                    threading.Thread(target=self._probe_ports, daemon=True).start()
+                gap = 3.0 if conn else (0.7 if ps else 2.0)
+                if now - self.t_pub > gap or (self._dirty and now - self.t_pub > 0.1):
+                    self.t_pub = now
+                    self._dirty = False
+                    self._pub(b"U" + json.dumps(self._my_info(), separators=(",", ":")).encode())
+                if len(ps) > 1 and now - t_lk > 0.3:
+                    t_lk = now
+                    for p in ps:                            # 3명 이상: 내가 직접 닿는 사람 목록 공유
+                        b = p.best
+                        if b is not None:
+                            self._raw(b.sock, self.hc + b"L" + b"".join(x.sid.encode() for x in ps if x.best is not None and x is not p), b.addr)
+            except Exception:
+                self._err("gather")
+            time.sleep(0.05)
+
+    def _net_changed(self, ip):
+        with self.lk:
+            self.lip = ip
+            self.stun, self.fan_map, self.nat, self.mapped, self.igd = {}, [], "?", None, None
+            try:
+                self._open_main()
+            except Exception:
+                pass
+            self._fan_close()
+            for p in self.peers.values():
+                p.paths, p.best, p.alt, p.t_try = {}, None, None, None
+        self.t_stun = -99.0
+        self.t_start = time.monotonic()
+        self._want_net = True
+        self._dirty = True
+        for srv in STUN_SERVERS:
+            threading.Thread(target=self._resolve, args=(srv,), daemon=True).start()
+        threading.Thread(target=self._map_job, args=(ip,), daemon=True).start()
+        try:                                                # 신호 서버도 옛 네트워크에 묶여 있으니 바로 다시 붙게
+            import socket
+            self.client.socket().shutdown(socket.SHUT_RDWR)
+        except Exception:
+            pass
+
+    def _map_job(self, lip):
+        try:
+            self._map_run(lip)
+        except Exception:
+            self._err("map")
+
+    def _map_run(self, lip):
+        """공유기 포트 열기 (백그라운드). 되면 상대가 대칭 NAT 여도 한 번에 붙는다."""
+        if not lip or not _ip4_private(lip) or os.environ.get("BS_NO_UPNP") == "1":
+            return
+        t_end = time.monotonic() + 1.0
+        while not self.gw and "ANDROID_ARGUMENT" in os.environ and time.monotonic() < t_end:
+            time.sleep(0.1)
+        if self.net == "cell":                              # 데이터망엔 열 공유기가 없음
+            return
+        gws = list(dict.fromkeys(list(self.gw) + _gw_guess(lip)))
+        port = self.usock.getsockname()[1]
+        res = []
+
+        def upnp():
+            try:
+                g = _igd_find(lip, gws)
+                r = _igd_map(g, lip, port, port) if g else None
+                if r and _ip4_private(r[0]):                # 공유기 안에 공유기: 바깥 공유기에도 열어 본다
+                    g2 = _igd_find(lip, _gw_guess(r[0]))
+                    r2 = _igd_map(g2, r[0], r[1], r[1]) if g2 and g2[0] != g[0] else None
+                    r = r2 if r2 and not _ip4_private(r2[0]) else None
+                if r:
+                    self.igd = (g, r[1])
+                    res.append(r)
+            except Exception:
+                pass
+
+        def pmp(gw):
+            r = _natpmp_map(gw, lip, port, port)
+            if r and not _ip4_private(r[0]):
+                res.append(r)
+        th = [threading.Thread(target=upnp, daemon=True)] + [threading.Thread(target=pmp, args=(g,), daemon=True) for g in gws]
+        for t in th:
+            t.start()
+        t0 = time.monotonic()
+        while time.monotonic() - t0 < 12.0 and not res and any(t.is_alive() for t in th):
+            time.sleep(0.05)
+        if res and lip == self.lip and not self._stop:
+            self.mapped = res[0]
+            self._dirty = True
+
+    # ---------------- 받기 ----------------
+    def _on_sig(self, sid, body):
+        import json
+        if self._blocked(sid):
+            return
+        d = json.loads(body.decode())
+        if not isinstance(d, dict):
+            return
+        now = time.monotonic()
+        with self.lk:
+            p = self.peers.get(sid)
+            if p is None:
+                p = self.peers[sid] = _Peer(sid, now)
+                self._dirty = True
+            p.t_sig = now
+            c = [(str(x[0]), int(x[1]), str(x[2])) for x in d.get("c", []) if 0 < int(x[1]) < 65536][:10]
+            if c != p.cands and p.best is None:
+                p.t_punch = -99.0
+            p.cands = c
+            p.nat, p.net = str(d.get("n", "?")), str(d.get("w", ""))
+            p.ips = [str(x) for x in d.get("i", [])][:4]
+            r = d.get("r")
+            if r and (p.rng is None or p.rng != tuple(r)):
+                p.rng, p.sp_gen = tuple(int(x) for x in r), None
+
+    def _rx_loop(self):
+        while not self._stop:
+            try:
+                evs = self.sel.select(0.1)
+            except Exception:
+                time.sleep(0.005)
+                continue
+            if not evs and os.name == "nt":
+                time.sleep(0.001)
+            for key, _m in evs:
+                sk = key.fileobj
+                for _ in range(96):
+                    try:
+                        data, addr = sk.recvfrom(2048)
+                    except (BlockingIOError, InterruptedError):
+                        break
+                    except ConnectionError:
+                        continue
+                    except Exception:
+                        break
+                    try:
+                        self._on_dgram(sk, data, addr)
+                    except Exception:
+                        self._err("rx")
+
+    def _on_dgram(self, sk, data, addr):
+        m = data[:1]
+        if m == b"Y" or m == b"y":
+            if len(data) < 13 or data[1:3] != self.tok:
+                return
+            sid = data[3:12].decode(errors="ignore")
+            if sid == self.my_id:
+                return
+            now = time.monotonic()
+            p = self.peers.get(sid)
+            if p is None:
+                if self._blocked(sid):
+                    return
+                with self.lk:
+                    p = self.peers.setdefault(sid, _Peer(sid, now))
+            k = (sk, addr)
+            x = p.paths.get(k)
+            if x is None:
+                if len(p.paths) > 24:
+                    return
+                x = p.paths[k] = _Path(sk, addr, sk is self.usock6)
+            x.rx = p.t_rx = now
+            if m == b"Y":
+                self._deliver(sid, data[12:], "u")
+                return
+            ty = data[12:13]
+            if ty == b"c":                                  # 연결 확인 → 그대로 답하고, 이 길을 나도 바로 확인
+                self._raw(sk, self.hc + b"k" + data[13:21], addr)
+                if now - x.tc > 0.2:
+                    self._check(x, now)
+            elif ty == b"k" and len(data) >= 21:
+                r = now - struct.unpack("<d", data[13:21])[0]
+                if 0.0 <= r < 5.0:
+                    x.rtt = r if x.rtt is None or r < x.rtt * 0.5 else x.rtt * 0.75 + r * 0.25
+                    x.ok = now
+                    if p.best is None:
+                        self._pick(p, now)
+            elif ty == b"L":
+                b = data[13:]
+                p.links = set(b[i:i + 9].decode(errors="ignore") for i in range(0, len(b) - 8, 9))
+        elif m == b"Z":                                     # 방장 폰이 넘겨주는 참가자끼리의 데이터
+            if len(data) < 22 or data[1:3] != self.tok:
+                return
+            org, dst = data[3:12].decode(errors="ignore"), data[12:21].decode(errors="ignore")
+            if dst == self.my_id:
+                if org in self.peers:
+                    self._deliver(org, data[21:], "z")
+            elif self.my_id == HOST_ID:
+                q = self.peers.get(dst)
+                if q is not None and q.best is not None and org in self.peers:
+                    self._raw(q.best.sock, data, q.best.addr)
+        elif data[:2] == b"\x01\x01" and len(data) >= 20:
+            self._on_stun(sk, data)
+
+    def _deliver(self, sid, pl, via):
+        k = pl[:1]
+        if via == "m" and self.p2p_on and sid not in self.peers:
+            if self._blocked(sid):
+                return
+            with self.lk:
+                self.peers.setdefault(sid, _Peer(sid, time.monotonic()))
+        if k == b"\x02":                                    # 확실 전송의 받음 확인
+            if len(pl) >= 3:
+                self.unacked.pop((sid, struct.unpack("<H", pl[1:3])[0]), None)
+            return
+        if k == b"\x01":
+            if len(pl) < 4:
+                return
+            p = self.peers.get(sid)
+            if p is not None:
+                self._to_peer(p, b"\x02" + pl[1:3])
+            for x in self._reorder(sid, struct.unpack("<H", pl[1:3])[0], pl[3:]):
+                self._deliver(sid, x, "r")
+            return
+        if k == b"P":
+            p = self.peers.get(sid)
+            if via == "m":
+                if p is None or p.best is None:
+                    self._pub(b"O" + pl[1:])
+            elif p is not None:
+                self._to_peer(p, b"O" + pl[1:])
+            return
+        if k == b"O":
+            pl = pl[:9] + struct.pack("<d", time.time())    # 도착 시각을 여기서 적음 → 프레임 대기 시간이 핑에 안 섞임
+        self.q.put((sid, pl))
+
+    def _reorder(self, sid, seq, pl):
+        """확실 전송: 중복 제거 + 보낸 순서대로 (빠진 게 있으면 최대 0.35초 기다림)"""
+        with self.lk:
+            r = self.rx_rel.setdefault(sid, {"exp": None, "seen": set(), "order": [], "hold": {}})
+            if seq in r["seen"]:
+                return []
+            r["seen"].add(seq)
+            r["order"].append(seq)
+            if len(r["order"]) > 4000:
+                for x in r["order"][:1000]:
+                    r["seen"].discard(x)
+                del r["order"][:1000]
+            if r["exp"] is None or seq == r["exp"]:
+                out = [pl]
+                r["exp"] = (seq + 1) & 0xFFFF
+                while r["exp"] in r["hold"]:
+                    out.append(r["hold"].pop(r["exp"])[1])
+                    r["exp"] = (r["exp"] + 1) & 0xFFFF
+                return out
+            if ((seq - r["exp"]) & 0xFFFF) < 2000:
+                r["hold"][seq] = (time.monotonic(), pl)
+                return []
+            return [pl]
+
+    def _flush_hold(self, now):
+        for sid, r in list(self.rx_rel.items()):
+            if not r["hold"]:
+                continue
+            out = []
+            with self.lk:
+                if r["hold"] and now - min(v[0] for v in r["hold"].values()) > 0.35:
+                    e = r["exp"]
+                    s0 = min(r["hold"], key=lambda s: (s - e) & 0xFFFF)
+                    r["exp"] = s0
+                    while r["exp"] in r["hold"]:
+                        out.append(r["hold"].pop(r["exp"])[1])
+                        r["exp"] = (r["exp"] + 1) & 0xFFFF
+            for x in out:
+                self._deliver(sid, x, "r")
+
+    # ---------------- 보내기 ----------------
+    @staticmethod
+    def _raw(sk, data, addr):
+        try:
+            sk.sendto(data, addr)
+            return True
+        except Exception:
+            return False
+
+    def _check(self, x, now):
+        x.tc = now
+        self._raw(x.sock, self.hc + b"c" + struct.pack("<d", now), x.addr)
+
+    def _via_host(self, p):
+        if self.my_id == HOST_ID or p.sid == HOST_ID:
+            return None
+        h = self.peers.get(HOST_ID)
+        return h if h is not None and h.best is not None and p.sid in h.links else None
+
+    def _to_peer(self, p, payload, dup=False):
+        b = p.best
+        if b is not None:
+            pk = self.hd + payload
+            ok = self._raw(b.sock, pk, b.addr)
+            if dup:                                          # 다른 길이 있으면 그 길로, 없으면 같은 길로 한 번 더 (유실 대비)
+                a = p.alt or b
+                ok = self._raw(a.sock, pk, a.addr) or ok
+            return ok
+        h = self._via_host(p)
+        if h is not None:
+            pk = b"Z" + self.tok + self.idb + p.sid.encode() + payload
+            if dup:
+                self._raw(h.best.sock, pk, h.best.addr)
+            return self._raw(h.best.sock, pk, h.best.addr)
+        return False
+
+    def send(self, payload, reliable=False):
+        ps = list(self.peers.values()) if self.p2p_on else []
+        if reliable:
+            with self.lk:
+                self.rseq = (self.rseq + 1) & 0xFFFF
+                seq = self.rseq
+            payload = b"\x01" + struct.pack("<H", seq) + payload
+        miss = not ps
+        now = time.monotonic()
+        for p in ps:
+            if reliable:
+                self.unacked[(p.sid, seq)] = [payload, now + max(0.05, 1.5 * self._rtt(p) + 0.02), 0, now, False]
+            if not self._to_peer(p, payload, not reliable):
+                miss = True
+        if miss and (reliable or not self.direct_only):      # 신호 서버는 연결 전·대기실, 그리고 꼭 가야 하는 알림(밴픽·나가기)의 비상용만
+            self._pub(payload, 1 if reliable else 0)
+            for p in ps:
+                u = self.unacked.get((p.sid, seq)) if reliable else None
+                if u is not None:
+                    u[4] = True
+
+    @staticmethod
+    def _rtt(p):
+        return p.best.rtt if p.best is not None and p.best.rtt is not None else 0.12
+
+    def _arq(self, now):
+        for k, u in list(self.unacked.items()):
+            if now < u[1]:
+                continue
+            p = self.peers.get(k[0])
+            if p is None or now - u[3] > 10.0:
+                self.unacked.pop(k, None)
+                continue
+            u[2] += 1
+            self._to_peer(p, u[0])
+            u[1] = now + max(0.05, 1.5 * self._rtt(p) + 0.02) * min(6.0, 1.25 ** u[2])
+            if u[2] >= 5 and not u[4]:
+                u[4] = True
+                self._pub(u[0], 1)
+
+    # ---------------- 연결 뚫기·유지 ----------------
+    def _pick(self, p, now):
+        live = [x for x in list(p.paths.values()) if now - x.ok < PATH_DEAD and now - x.rx < 1.2 and x.rtt is not None]
+        if not live:
+            if p.best is not None:
+                p.best = p.alt = None
+                p.t_try = None
+            return
+        live.sort(key=lambda x: x.rtt)
+        cur, top = p.best, live[0]
+        if cur not in live or (top is not cur and (now - cur.rx > 0.35 or (top.rtt < cur.rtt * 0.8 and cur.rtt - top.rtt > 0.003))):
+            if cur is None:
+                p.t_conn = now
+            p.best = cur = top
+        p.alt = next((x for x in live if x is not cur and x.rtt < cur.rtt + 0.03), None)
+
+    def _drive_peer(self, p, now):
+        self._pick(p, now)
+        n = 0
+        for k, x in list(p.paths.items()):
+            if now - x.rx < 3.0:
+                if now - x.tc > 0.25 and n < 6:             # 살아 있는 길: 핑 재기 + 공유기 포트 유지
+                    n += 1
+                    self._check(x, now)
+            elif now - x.rx > 12.0 and x is not p.best:
+                p.paths.pop(k, None)
+        if p.best is not None:
+            p.t_try = None
+            if now - p.t_punch > (0.25 if now - p.t_conn < 4.0 else 2.0):      # 더 빠른 길이 있는지 계속 찾아봄
+                p.t_punch = now
+                self._punch(p, now)
+            return False
+        if not p.cands:
+            return True
+        if p.t_try is None:
+            p.t_try = now
+            p.sp_n, p.sp_gen, p.sp_last, p.sp_t0, p.fan_i = 0, None, now, now, 0
+        el = now - p.t_try
+        if self.direct_only and self._via_host(p) is not None:
+            if now - p.t_punch > 1.0:
+                p.t_punch = now
+                self._punch(p, now)
+            return False
+        if now - p.t_punch >= (0.04 if el < 8.0 else 0.1):
+            p.t_punch = now
+            self._punch(p, now, el < 0.3)
+        if el > 0.5:
+            self._birthday(p, now, el)
+        return True
+
+    @staticmethod
+    def _raw_low(sk, data, addr, ttl=4):
+        """멀리 못 가는 패킷: 내 공유기 문만 열고 상대 공유기엔 닿지 않게 (먼저 닿으면 포트가 바뀌어 버리는 공유기가 있음)"""
+        import socket
+        try:
+            sk.sendmsg([data], [(socket.IPPROTO_IP, socket.IP_TTL, struct.pack("i", ttl))], 0, addr)
+        except Exception:
+            try:
+                sk.sendto(data, addr)
+            except Exception:
+                pass
+
+    def _punch(self, p, now, low=False):
+        pk = self.hc + b"c" + struct.pack("<d", now)
+        for ip, port, k in p.cands:
+            if ":" in ip:
+                if self.usock6 is not None:
+                    self._raw(self.usock6, pk, (ip, port))
+            elif low and k == "s":
+                self._raw_low(self.usock, pk, (ip, port))
+            else:
+                self._raw(self.usock, pk, (ip, port))
+
+    def _birthday(self, p, now, el):
+        """통신사 대칭 NAT 뚫기: 대칭 쪽은 소켓 256개로 상대 주소를 두드려 포트 256개를 열어 두고, 상대는 그 IP 의 포트를 훑는다."""
+        late = 3.0 if self.nat == "cone" and p.nat == "cone" else 4.0     # 일반 공유기끼리도 이만큼 안 되면 같은 방법으로 뚫는다
+        sym_me = self.nat == "sym" or el > late
+        sym_him = p.nat == "sym" or el > late
+        if self.nat == "sym" and p.nat == "sym" and p.rng is None:       # 둘 다 대칭 + 포트가 전 범위로 흩어짐: 맞출 방법 없음
+            return
+        if sym_me:
+            self._fan_open(now)
+            tgt = [(c[0], c[1]) for c in p.cands if c[2] == "s"][:1]
+            if tgt and not (sym_him and p.nat == "sym"):
+                if p.fan_i >= len(self.fan) and now - p.fan_t > (1.2 if p.fan_r == 0 else 2.0):
+                    p.fan_i = 0
+                    p.fan_r += 1
+                if p.fan_i == 0:
+                    p.fan_t = now
+                pk = self.hc + b"c" + struct.pack("<d", now)
+                for sk in self.fan[p.fan_i:p.fan_i + 12]:
+                    if p.fan_r == 0:                          # 첫 바퀴는 내 쪽 문만 열고, 그다음부터는 끝까지 보냄 (통신사 장비가 멀리 있는 경우)
+                        self._raw_low(sk, pk, tgt[0], 5)
+                    else:
+                        self._raw(sk, pk, tgt[0])
+                p.fan_i += 12
+        if not sym_him or not p.ips:
+            return
+        if p.sp_n >= 2800:                                    # 한 바퀴 훑었으면 잠깐 쉬고 다시 (공유기 연결 표가 꽉 차지 않게)
+            if now - p.sp_t0 < 14.0:
+                p.sp_last = now
+                return
+            p.sp_n, p.sp_t0, p.sp_gen = 0, now, None
+        k = min(8, int((now - p.sp_last) * (500.0 if p.sp_n < 900 else 320.0)))
+        if k <= 0:
+            return
+        p.sp_last = now
+        if p.sp_gen is None:
+            p.sp_gen = self._ports(p.rng)
+        pk = self.hc + b"c" + struct.pack("<d", now)
+        fan = self.fan if self.nat == "sym" and self.fan else None         # 내 포트가 고정이면 주 소켓으로 훑어야 상대 공유기가 받아 줌
+        for _ in range(k):
+            p.sp_n += 1
+            self._raw(self.rnd.choice(fan) if fan else self.usock, pk, (p.ips[p.sp_n % len(p.ips)], next(p.sp_gen)))
+
+    def _ports(self, rng):
+        """훑을 포트 순서: 통신사가 쓰는 범위(좁으면)를 먼저, 나머지는 전체에서 무작위"""
+        near = []
+        if rng:
+            near = [x for x in range(max(1024, rng[0] - 300), min(65535, rng[1] + 500) + 1)]
+            self.rnd.shuffle(near)
+        i = 0
+        while True:
+            i += 1
+            if near and i % 5:
+                yield near.pop()
+                if not near:
+                    near = [x for x in range(max(1024, rng[0] - 300), min(65535, rng[1] + 500) + 1)]
+                    self.rnd.shuffle(near)
+            else:
+                yield self.rnd.randrange(1024, 65536)
+
+    def _fan_open(self, now):
+        if self.fan:
+            return
+        with self.lk:
+            out = []
+            try:
+                for _ in range(FAN_N):
+                    s = self._mk_sock(0)
+                    self.sel.register(s, 1)
+                    out.append(s)
+            except Exception:
+                pass
+            self.fan = out
+            self.fan_t0 = now
+            for p in self.peers.values():
+                p.fan_i = p.fan_r = 0
+
+    def _fan_close(self, keep=()):
+        fan, self.fan = self.fan, [s for s in self.fan if s in keep]
+        for s in fan:
+            if s not in keep:
+                self._drop_sock(s)
+
+    def _fan_manage(self, now):
+        if not self.fan:
+            return
+        ps = list(self.peers.values())
+        used = {x.sock for p in ps for x in list(p.paths.values()) if now - x.rx < 4.0}
+        if all(p.best is not None and now - p.t_conn > 1.5 for p in ps):
+            if len(self.fan) > len(used & set(self.fan)):
+                self._fan_close(used)                         # 다 붙었으면 쓰는 소켓만 남김
+        elif now - self.fan_t0 > 16.0 and not any(s in used for s in self.fan):
+            self._fan_close()                                 # 오래 안 맞으면 새 포트 묶음으로 다시
+
+    def _drive_loop(self):
+        while not self._stop:
+            now = time.monotonic()
+            busy = False
+            for p in list(self.peers.values()):
+                try:
+                    if not self.direct_only and now - max(p.t_sig, p.t_rx) > 9.0:       # 대기실에서 사라진 사람은 지움
+                        self.drop_peer(p.sid, False)
+                        continue
+                    busy = self._drive_peer(p, now) or busy
+                except Exception:
+                    self._err("drive")
+            try:
+                self._arq(now)
+                self._flush_hold(now)
+                self._fan_manage(now)
+            except Exception:
+                self._err("tick")
+            time.sleep(0.008 if busy or self.unacked else 0.03)
+
+    def _blocked(self, sid):
+        return (self.members is not None and sid not in self.members) or (sid in self.gone and time.monotonic() - self.gone[sid] < 10.0)
+
+    def set_members(self, sids):
+        """게임 시작: 참가자만 남기고 정리 (나간 사람을 계속 기다리거나 두드리지 않게). None 이면 대기실로 되돌림"""
+        self.members = None if sids is None else set(sids)
+        if sids is not None:
+            for x in [x for x in self.peers if x not in self.members]:
+                self.drop_peer(x)
+
+    def drop_peer(self, sid, block=True):
+        """나간 사람 정리 (안 지우면 그 사람을 계속 기다리느라 '전원 직접연결'이 영영 안 됨)"""
+        with self.lk:
+            self.peers.pop(sid, None)
+            self.rx_rel.pop(sid, None)
+            for k in [k for k in self.unacked if k[0] == sid]:
+                self.unacked.pop(k, None)
+            if block:
+                self.gone[sid] = time.monotonic()
+
+    # ---------------- 상태 ----------------
+    def _reach(self, p):
+        return p.best is not None or self._via_host(p) is not None
+
+    def p2p_pending(self):
+        """상대가 있는데 아직 직접연결이 안 된 상태인가"""
+        return self.p2p_on and not self.p2p_all_ready()
+
+    def p2p_all_ready(self, sids=None):
+        ps = [self.peers.get(s) for s in sids] if sids is not None else list(self.peers.values())
+        return bool(ps) and all(p is not None and self._reach(p) for p in ps)
+
+    def pair_rtt_ms(self):
+        """(방장) 참가자끼리 직접 못 닿아 방장 폰을 거치는 쌍의 왕복 시간 중 최대 (없으면 0)"""
+        if self.my_id != HOST_ID:
+            return 0.0
+        ps = [p for p in list(self.peers.values()) if p.best is not None and p.best.rtt is not None]
+        m = 0.0
+        for i, a in enumerate(ps):
+            for b in ps[i + 1:]:
+                if b.sid not in a.links or a.sid not in b.links:
+                    m = max(m, (a.best.rtt + b.best.rtt) * 1000.0)
+        return m
+
+    def path_name(self):
+        ps = list(self.peers.values())
+        if not self.p2p_on:
+            return "릴레이"
+        if not ps or not all(self._reach(p) for p in ps):
+            return "직접연결 잇는 중"
+        if any(p.best is None for p in ps):
+            return "직접(P2P·방장 경유)"
+        return "직접(P2P·v6)" if all(p.best.v6 for p in ps) else "직접(P2P)"
+
+    def p2p_status(self):
+        """대기실 표시용: {"ok", "ms", "sec", "hint"}"""
+        now = time.monotonic()
+        ps = list(self.peers.values())
+        bad = [p for p in ps if not self._reach(p)]
+        ms = [p.best.rtt * 1000 for p in ps if p.best is not None and p.best.rtt is not None]
+        r = {"ok": bool(ps) and not bad, "ms": int(max(ms)) if ms else None, "sec": 0, "hint": None}
+        if bad:
+            p = bad[0]
+            r["sec"] = int(now - p.t_try) if p.t_try is not None else 0
+            if r["sec"] >= 12:
+                same = bool(self._srflx() and p.ips and self._srflx()[0] in p.ips)
+                if self.nat == "x":
+                    r["hint"] = "내 %s가 게임 연결을 막고 있어요 → %s로 바꿔 보세요" % (("데이터", "와이파이") if self.net == "cell" else ("와이파이", "데이터"))
+                elif p.nat == "x":
+                    r["hint"] = "상대 %s가 게임 연결을 막고 있어요 → 상대가 %s로 바꿔 보세요" % (("데이터", "와이파이") if p.net == "cell" else ("와이파이", "데이터"))
+                elif same and self.nat != "sym":
+                    r["hint"] = "같은 와이파이인데 공유기가 기기끼리 연결을 막아요 → 한 명만 데이터로 바꿔 보세요"
+                elif self.nat == "sym" and p.nat == "sym":
+                    r["hint"] = "둘 다 통신사 데이터라 막혔어요 → 한 명만 와이파이로 바꾸면 바로 돼요"
+                else:
+                    r["hint"] = "연결이 오래 걸려요 → 한 명이 와이파이·데이터를 바꿔 보세요"
+        return r
+
     def poll(self):
+        if self._want_net:                                    # 네트워크가 바뀌면 메인 스레드에서 다시 확인
+            self._want_net = False
+            a = _android_net()
+            self.net, self.gw = a["net"], a["gw"]
+            self._dirty = True
         out = []
         try:
             while True:
@@ -503,19 +1347,22 @@ class MqttTransport:
         return out
 
     def close(self):
+        if self.p2p_on:                                       # 아직 확인 안 된 알림(나가기 등)은 한 번 더 보내고 닫음
+            for k, u in list(self.unacked.items()):
+                p = self.peers.get(k[0])
+                if p is not None and time.monotonic() - u[3] < 3.0:
+                    self._to_peer(p, u[0], True)
         self._stop = True
-        u, self.usock = self.usock, None
-        if u is not None:
-            try:
-                u.close()
-            except Exception:
-                pass
-        u6, self.usock6 = getattr(self, "usock6", None), None
-        if u6 is not None:
-            try:
-                u6.close()
-            except Exception:
-                pass
+        on, self.p2p_on = self.p2p_on, False
+        ig, self.igd = self.igd, None
+        if ig is not None:
+            threading.Thread(target=self._unmap, args=ig, daemon=True).start()
+        for s in [self.usock, self.usock6] + self.fan:
+            self._drop_sock(s)
+        self.usock = self.usock6 = None
+        self.fan = []
+        if on:
+            _wifi_lock(False)
         c, self.client = self.client, None
         if c is not None:
             try:
@@ -523,6 +1370,13 @@ class MqttTransport:
                 c.disconnect()
             except Exception:
                 pass
+
+    @staticmethod
+    def _unmap(igd, port):
+        try:
+            _igd_call(igd, "DeletePortMapping", (("NewRemoteHost", ""), ("NewExternalPort", port), ("NewProtocol", "UDP")))
+        except Exception:
+            pass
 
 
 class LoopbackHub:
@@ -637,6 +1491,8 @@ class Session:
         self.host_ready = False
         self.guest_ready = {}      # sid -> bool (방장 기준)
         self.guest_seen = {}
+        self.guest_p2p = {}        # sid -> 그 참가자가 나머지 전원과 직접연결됐나
+        self.kicked = {}
         self.go = False
         self.last_m = 0.0
         self.m_dirty = True
@@ -651,6 +1507,7 @@ class Session:
         self.pins = []             # (pid, pin_id, ts) — 인게임 핀(감정표현)
         self.last_pin = 0.0
         self.pendD = None          # (적용 틱, 새 D)
+        self.pendQ = []            # (참가자) 방장이 예약한 지연 변경들
         self.rtt_hist = {}         # sid -> 최근 핑 표본
         self.stall_marks = []
         self.peer_stat = {}        # sid -> (최근 6초 멈춤 수, 프레임 ms, 받은 시각)
@@ -733,11 +1590,16 @@ class Session:
 
     def kick_guest(self):
         """(방장) 참가자 추방"""
+        self._tx(b"X", b"", True)
         for g in list(self.guests):
-            self._tx(b"X", b"", True)
+            self.kicked[g] = time.time()
+            _t = threading.Timer(1.0, getattr(self.tr, "drop_peer", lambda *_a: None), args=(g,))
+            _t.daemon = True
+            _t.start()
             self.guests.remove(g)
             self.guest_ready.pop(g, None)
             self.guest_seen.pop(g, None)
+            self.guest_p2p.pop(g, None)
         self.ids = {HOST_ID: 0}
         self.host_ready = False
         self.ver += 1
@@ -748,6 +1610,9 @@ class Session:
         now = time.time()
         self.rounds += 1
         self.started = False
+        self.tr.direct_only = False
+        getattr(self.tr, "set_members", lambda *_a: None)(None)
+        self.guest_p2p = {}
         self.go = False
         self.tick = 0
         self.local, self.remote = {}, {}
@@ -775,7 +1640,7 @@ class Session:
         self.measure_t0 = None
         self.wait_t0 = None
         self.ready = False
-        self.pendD = None
+        self.pendD, self.pendQ = None, []
         self.stall_marks = []
         self.rtt_samples = {}
         self.extra = []
@@ -828,6 +1693,8 @@ class Session:
 
     def _on(self, sid, kind, body):
         if kind == b"J" and self.host:
+            if time.time() - self.kicked.get(sid, -99.0) < 10.0:
+                return
             if sid not in self.guests and not self.started and len(self.guests) < self.n - 1:
                 self.guests.append(sid)
                 self.ids[sid] = len(self.guests)
@@ -836,6 +1703,8 @@ class Session:
                 self.guest_seen[sid] = time.time()
                 if len(body) >= 2:
                     self.guest_ready[sid] = bool(body[0]) and body[1] == (self.ver & 255)
+                if len(body) >= 3:
+                    self.guest_p2p[sid] = bool(body[2])
         elif kind == b"M" and not self.host and not self.started:
             if len(body) >= 4:
                 comp, ver, hr, ng = body[0] & 15, body[1], body[2], body[3]
@@ -939,7 +1808,8 @@ class Session:
             self._tx(b"O", body)             # (MQTT 는 전송 계층이 즉시 처리)
         elif kind == b"O":
             (t0,) = struct.unpack("<d", body[:8])
-            r = (time.time() - t0) * 1000.0
+            t1 = struct.unpack("<d", body[8:16])[0] if len(body) >= 16 else time.time()     # 전송 계층이 적어 준 도착 시각
+            r = max(0.1, (t1 - t0) * 1000.0)
             old = self.rtts.get(sid)
             self.rtts[sid] = r if old is None else old * 0.8 + r * 0.2
             self.rtt_samples.setdefault(sid, []).append(r)
@@ -958,8 +1828,9 @@ class Session:
             self.closed_reason = "방장이 추방했어요"
         elif kind == b"D" and not self.host:
             t, nd = struct.unpack("<IB", body[:5])
-            if t > self.tick:
-                self.pendD = (t, nd)
+            if t > self.tick and all(t != x[0] for x in self.pendQ):      # 앞선 변경이 아직 적용 전이어도 잃지 않게 줄 세움 (덮어쓰면 그 틱의 입력이 서로 달라져 어긋남)
+                self.pendQ.append((t, nd))
+                self.pendQ.sort()
         elif kind == b"W" and self.host:
             if sid in self.ids and sid not in self.rs_want:
                 self.rs_want.append(sid)
@@ -979,7 +1850,9 @@ class Session:
                         self.ids[g] = i + 1
                     self.guest_ready.pop(sid, None)
                     self.guest_seen.pop(sid, None)
+                    self.guest_p2p.pop(sid, None)
                     self.m_dirty = True
+                getattr(self.tr, "drop_peer", lambda *_a: None)(sid)
             else:
                 self.closed_reason = "방장이 방을 닫았어요" if (not self.host and not self.started) else "상대가 방을 나갔어요"
 
@@ -987,6 +1860,8 @@ class Session:
         if self.started:
             return
         self.started = True
+        self.tr.direct_only = True            # 여기부터 게임 데이터는 직접연결로만 (릴레이 안 씀)
+        getattr(self.tr, "set_members", lambda *_a: None)([i for i in (self.guests if self.host else self.ids) if i != self.my_id])
         self.last_dchg = time.time()          # 시작 직후엔 지연을 바로 줄이지 않음
         for t in range(self.D):
             self.local[t] = 0
@@ -1026,11 +1901,13 @@ class Session:
                     self.guests.remove(g)
                     self.guest_ready.pop(g, None)
                     self.guest_seen.pop(g, None)
+                    self.guest_p2p.pop(g, None)
+                    getattr(self.tr, "drop_peer", lambda *_a: None)(g)
                     self.ids = {HOST_ID: 0}
                     for i, gg in enumerate(self.guests):
                         self.ids[gg] = i + 1
                     self.m_dirty = True
-            if not self.go and now - self.last_m > 1.0 or self.m_dirty:
+            if now - self.last_m > 1.0 or self.m_dirty:          # 직접연결을 기다리는 동안에도 계속 보냄 (안 보내면 참가자가 8초 뒤 나가 버림)
                 self.last_m = now
                 body = bytes([(self.comp & 15) | (self.n << 4), self.ver & 255, 1 if self.host_ready else 0, len(self.guests)]) + self.title.encode("utf-8")[:60]
                 self._tx(b"M", body, self.m_dirty)
@@ -1040,20 +1917,23 @@ class Session:
                 self.go = True
         if self.host and not self.started and self.go:
             if len(self.guests) >= self.n - 1:
-                # 모두 입장: 핑을 재서 입력 지연(D)을 정한다
+                # 모두 입장: 직접연결이 전원 될 때까지 시작하지 않는다 (릴레이로 느리게 시작하는 일 없음)
                 if self.wait_t0 is None:
                     self.wait_t0 = now
-                pend = getattr(self.tr, "p2p_pending", lambda: False)()
-                if pend and now - self.wait_t0 < 5.0:
-                    return self.started          # UDP 직접연결 시도 중 (최대 5초)
+                if not self.p2p_ready():
+                    self.measure_t0 = None
+                    self.rtt_samples = {}
+                    self.ready = False
+                    return self.started
+                # 핑을 재서 입력 지연(D)을 정한다
                 if self.measure_t0 is None:
                     self.measure_t0 = now
                     self.next_ping = 0.0
                 if not self.ready:
                     if now >= self.next_ping:
-                        self.next_ping = now + 0.12
+                        self.next_ping = now + 0.05
                         self._tx(b"P", struct.pack("<d", now))
-                    enough = all(len(self.rtt_samples.get(g, [])) >= 6 for g in self.guests)
+                    enough = all(len(self.rtt_samples.get(g, [])) >= 10 for g in self.guests)
                     if enough or (now - self.measure_t0 > 2.5 and any(self.rtt_samples.get(g) for g in self.guests)) or now - self.measure_t0 > 6.0:
                         worst = 0.0
                         for g in self.guests:
@@ -1064,6 +1944,7 @@ class Session:
                                 worst = max(worst, _p9 + 0.5 * max(0.0, _p9 - _sl[len(_sl) // 2]))
                             else:
                                 worst = max(worst, 120.0)
+                        worst = max(worst, getattr(self.tr, "pair_rtt_ms", lambda: 0.0)())
                         self.D = delay_for_rtt(worst) + 1          # 시작은 1틱 넉넉하게 → 첫 몇 초 끊김 방지 (멈춤 없으면 곧 다시 줄어듦)
                         self.ready = True
                 elif now - self.last_ctrl > 0.5:
@@ -1073,10 +1954,19 @@ class Session:
         elif not self.host and not self.started:
             if now - self.last_ctrl > 0.6:
                 self.last_ctrl = now
-                self._tx(b"J", bytes([1 if self.my_ready else 0, self.ver & 255]), False)
+                self._tx(b"J", bytes([1 if self.my_ready else 0, self.ver & 255, 1 if self.p2p_ready() else 0]), False)
             if self.got_m and now - self.m_rx > 8.0:
                 self.closed_reason = "방장 연결이 끊겼어요"
         return self.started
+
+    def p2p_ready(self):
+        """전원 직접연결 됐나. 방장: 참가자 전원 + 참가자들이 자기 쪽도 다 됐다고 알려야 함."""
+        f = getattr(self.tr, "p2p_all_ready", None)
+        if f is None or not getattr(self.tr, "p2p_on", False):
+            return True                       # 테스트용 메모리 전송 / P2P 를 끈 개발 실행
+        if not self.host:
+            return f()
+        return bool(self.guests) and f(self.guests) and (self.n == 2 or all(self.guest_p2p.get(g) for g in self.guests))
 
     def close(self, notify=True):
         if notify and self.started and self.closed_reason is None:
@@ -1225,6 +2115,7 @@ class Session:
                 worst = max(worst, _p90 + 0.5 * max(0.0, _p90 - _lo[len(_lo) // 2]))
         if worst <= 0:
             return
+        worst = max(worst, getattr(self.tr, "pair_rtt_ms", lambda: 0.0)())
         _pf = [self.my_frame_ms] + [v[1] for v in self.peer_stat.values() if now - v[2] < 3.0]
         worst += 2.0 * (max(0.0, min(30.0, max(_pf)) - 16.7) + 2.0)   # 60fps 못 내는 기기는 입력이 프레임 단위로 늦게 나감 → 그만큼 여유 (왕복 기준이라 ×2)
         base = delay_for_rtt(worst)
@@ -1243,6 +2134,8 @@ class Session:
             self._tx(b"D", struct.pack("<IB", T, tgt), True)
 
     def advance(self, local_bits_now):
+        if self.pendD is None and self.pendQ:
+            self.pendD = self.pendQ.pop(0)
         if self.pendD is not None and self.tick >= self.pendD[0]:
             self._apply_D()
         tgt = self.tick + self.D
@@ -1689,7 +2582,7 @@ def run_frame(sess, world, screen, font, clock):
         else:
             notice(screen, font, sess.closed_reason)
         return "leave"
-    if t_now - sess.last_rx > 10.0:
+    if t_now - sess.last_rx > 15.0:
         _fr = _forfeit(sess, world, False)
         sess.close(notify=False)
         if _fr is not None:
@@ -1699,7 +2592,7 @@ def run_frame(sess, world, screen, font, clock):
             except Exception:
                 pass
         else:
-            notice(screen, font, "상대와 연결이 끊겼어요 (10초 무응답)")
+            notice(screen, font, "상대와 연결이 끊겼어요 (15초 무응답)")
         return "leave"
 
     if sess.n == 2 and sess.tick == 1 and not getattr(sess, "_pend_set", False):
@@ -2917,7 +3810,8 @@ def draw_hud(sess, world, screen, font, stalled):
         x += fs.size(txt)[0] + 34
     if stalled and sess.stall_since and now - sess.stall_since > 0.35:
         n = int(now * 3) % 4
-        m = "상대 입력 기다리는 중" + "." * n
+        _pd = getattr(sess.tr, "p2p_pending", lambda: False)()
+        m = ("직접연결 다시 잇는 중" if _pd and now - sess.stall_since > 1.2 else "상대 입력 기다리는 중") + "." * n
         wv = f.size(m)[0] + 60
         r2 = pygame.Rect(0, 72, wv, 46)
         r2.centerx = W // 2
@@ -3255,7 +4149,7 @@ def lobby(screen, font, sess_in=None):
 
     def start_host():
         nonlocal sess, last_pub
-        screen_msg("가장 빠른 릴레이 찾는 중…")
+        screen_msg("방 여는 중…")
         order, res = probe_brokers()
         for bi in order:
             if res.get(bi, 99) >= 99:
@@ -3264,7 +4158,7 @@ def lobby(screen, font, sess_in=None):
             first = random.choice({0: "0123", 1: "456", 2: "789"}[bi])
             code = first + "".join(random.choice("0123456789") for _ in range(5))
             tr = MqttTransport(host, port, code, HOST_ID)
-            screen_msg("서버(릴레이) 연결 중… " + host)
+            screen_msg("방 여는 중… " + host)
             if tr.connect():
                 sess = Session(tr, HOST_ID, code, n=2, host=True)
                 sess.title = "유준의 방"
@@ -3272,7 +4166,7 @@ def lobby(screen, font, sess_in=None):
                 last_pub = 0.0
                 go("room")
                 return
-        ui.toast("인터넷 연결을 확인해 주세요 (공개 릴레이 접속 실패)")
+        ui.toast("인터넷 연결을 확인해 주세요 (방 서버 접속 실패)")
 
     def start_join(code):
         nonlocal sess, joined_at, code_in
@@ -3572,7 +4466,7 @@ def lobby(screen, font, sess_in=None):
         ui.text(st, "ONLINE", (cx, 52), 76, (255, 220, 120), center=True)
 
         if state == "menu":
-            ui.text(st, "서버 없이 공개 릴레이 + 직접연결(P2P)", (cx, 170), 30, (150, 175, 225), center=True, bold=False)
+            ui.text(st, "폰끼리 직접연결(P2P) · 와이파이도 데이터도 OK", (cx, 170), 30, (150, 175, 225), center=True, bold=False)
             ui.button(st, L["host"], "방 만들기", "host", (60, 110, 230), size=54, sub="제목 · 모드(경쟁전/1대1) 설정 · 추방/파괴 가능")
             ui.button(st, L["list"], "열린 방 목록", "list", (80, 70, 200), size=54, sub="지금 열려 있는 방에 바로 입장")
             ui.button(st, L["join"], "방 코드로 참가", "join", (45, 130, 130), size=46)
@@ -3689,11 +4583,16 @@ def lobby(screen, font, sess_in=None):
             ui.button(st, L["send"], "전송", "send", (50, 140, 90), size=30)
             if host and "kick" in L:
                 ui.button(st, L["kick"], "추방", "kick", (170, 70, 50), size=34)
-            pn = getattr(sess.tr, "path_name", None)
-            if pn and (sess.guests or not host):
-                pth = pn()
-                ui.text(st, "연결: " + pth + ("  (빠름)" if "P2P" in pth else "  (느림 · 직접연결 시도 중…)"),
-                        (cx, 730), 28, (140, 255, 160) if "P2P" in pth else (255, 200, 130), center=True, bold=False)
+            pst = getattr(sess.tr, "p2p_status", None)
+            if pst and (sess.guests or not host):
+                ps = pst()
+                if ps["ok"]:
+                    ptx = "연결: " + sess.tr.path_name() + ("  핑 %dms" % ps["ms"] if ps["ms"] is not None else "")
+                elif ps["hint"]:
+                    ptx = ps["hint"]
+                else:
+                    ptx = "폰끼리 직접 연결하는 중" + "." * (1 + int(t_now * 2) % 3) + ("  (%d초)" % ps["sec"] if ps["sec"] >= 3 else "")
+                ui.text(st, ptx, (cx, 730), 28 if ps["ok"] or not ps["hint"] else 32, (140, 255, 160) if ps["ok"] else (255, 200, 130), center=True, bold=bool(ps["hint"]))
             mine_ready = sess.host_ready if host else sess.my_ready
             can = host or sess.got_m
             lab = ("준비 취소" if mine_ready else "준비") if can else "방 정보 받는 중…"
@@ -3703,7 +4602,7 @@ def lobby(screen, font, sess_in=None):
             if mine_ready and not sess.go:
                 ui.text(st, "상대도 준비하면 바로 시작돼요", (cx, 1015), 28, (255, 230, 150), center=True, bold=False)
             elif sess.go:
-                ui.text(st, "연결 확인 중… 곧 시작!", (cx, 1015), 28, (150, 255, 190), center=True, bold=False)
+                ui.text(st, "곧 시작!" if sess.p2p_ready() else "직접연결이 되면 바로 시작돼요", (cx, 1015), 28, (150, 255, 190), center=True, bold=False)
             if host:
                 ui.button(st, L["destroy"], "방 파괴", "destroy", (130, 40, 50), size=34)
         elif state == "title":

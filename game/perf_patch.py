@@ -6982,7 +6982,7 @@ _j109 = _json109.dumps({"hold": _d109.get("hold") or {}, "ctx": _d109.get("ctx")
 assert "'''" not in _j109
 rep('if __name__ == "__main__":\n    main()', open("ai3d_code.py", encoding="utf-8").read().replace("__AI3D_J__", _j109) + '\n\nif __name__ == "__main__":\n    main()')
 rep("commit_selection((_v71_pick if _V71_USE[0] else _v70_pick)(phase == 1, unavailable, archetypes, dr_my, dr_enemy, _lst[0])",
-    "commit_selection((_ai3_human_pick if _V71_USE[0] else _v70_pick)(phase == 1, unavailable, archetypes, dr_my, dr_enemy, _lst[0])")
+    "commit_selection((_v84_game_pick if _V71_USE[0] else _v70_pick)(phase == 1, unavailable, archetypes, dr_my, dr_enemy, _lst[0])")
 
 
 # ================= 110. V84 티어표 화면 새로 (버전 ◀▶, 칩 승률, 역할 필터, 모드별 카드) =================
@@ -7041,3 +7041,33 @@ rep('if __name__ == "__main__":\n    main()', open("draft85_code.py", encoding="
 # [V85 제외: 시험 중] rep('if __name__ == "__main__":\n    main()', open("ai3g_code.py", encoding="utf-8").read() + '\n\nif __name__ == "__main__":\n    main()')
 # [V85 제외: 시험 중] rep("getattr(self, '_bs_obj_k', 1.0)", "_bs_kv(self, '_bs_obj_k', 1.0)")
 # [V85 제외: 시험 중] rep("getattr(self, '_bs_skill_wait', 1.2)", "_bs_kv(self, '_bs_skill_wait', 1.2)")
+
+
+# ================= 116. V86 — 보스 사냥을 핫존과 분리 (맵 미리보기·추천·출전 순서·기록) + 밴픽 추천도 모드별 실측표로 =================
+rep('if __name__ == "__main__":\n    main()', open("draft86_code.py", encoding="utf-8").read() + '\n\nif __name__ == "__main__":\n    main()')
+rep('            map_title = font.render(f"맵 미리보기: {comp_map_name} ({comp_mode})", True, (255, 255, 255))',
+    '            map_title = font.render("맵 미리보기: %s (%s)" % (comp_map_name, _DR_MODE_KO.get(_draft_mode(comp_mode), comp_mode)), True, (255, 255, 255))')
+rep("        dr_rec = _dr_recommend(comp_mode, phase, all_bans, all_picks, dr_my, dr_enemy)",
+    "        dr_rec = _dr_recommend(_draft_mode(comp_mode), phase, all_bans, all_picks, dr_my, dr_enemy, first_picker == dr_team,\n"
+    "                               \"먼저 고를 쪽을 정하는 중…\" if coin_phase else (\"AI가 고르는 중이에요\" if _CN() is None and dr_team == 1 else None))")
+# AI 차례: 뒤에서 계산이 끝나면 고름 (최소 1.2초 뜸들이기는 그대로)
+rep("            if _ai_wait[0] > 1.2:\n                _ai_wait[0] = 0.0\n",
+    "            _v86_a = _v86_ai_turn(phase == 1, unavailable, archetypes, dr_my, dr_enemy, None, _draft_mode(comp_mode), first_picker == 1)\n"
+    "            if _ai_wait[0] > 1.2 and _v86_a is not None:\n                _ai_wait[0] = 0.0\n")
+rep("                    commit_selection((_v84_game_pick if _V71_USE[0] else _v70_pick)(phase == 1, unavailable, archetypes, dr_my, dr_enemy, _lst[0]), fx_t=0.9, _remote=True)",
+    "                    commit_selection(_v86_a, fx_t=0.9, _remote=True)")
+rep("_v84_game_order(competitive_lineups[1], competitive_lineups[0], comp_mode))",
+    "_v84_game_order(competitive_lineups[1], competitive_lineups[0], _draft_mode(comp_mode)))")
+rep('        sub = "%s · %s티어" % (_DR_ROLE_KO.get(role, "만능형"), _dr_tier_of(a))',
+    '        sub = "%s · %s티어" % (_DR_ROLE_KO.get(role, "만능형"), _tl_mode_tier(a, rec.get("mode_key")))')
+# 룰렛·1대1: 보스 사냥 표시를 매번 새로 정함 (밴픽을 취소하고 나가면 다음 핫존이 보스 사냥으로 바뀌던 버그)
+rep('    if target == "boss":\n        globals()["_BOSS_NEXT"] = True\n        target = "hotzone"\n',
+    '    globals()["_BOSS_NEXT"] = target == "boss"\n    if target == "boss":\n        target = "hotzone"\n')
+rep('            if duel_mode == "boss":\n                duel_mode = "hotzone"\n                globals()["_BOSS_NEXT"] = True\n',
+    '            globals()["_BOSS_NEXT"] = duel_mode == "boss"\n            if duel_mode == "boss":\n                duel_mode = "hotzone"\n')
+# 전적 기록: 보스 사냥은 보스 사냥으로
+rep('        map_id = comp_map_name or mode or "default"\n        duration = max(0.1, getattr(world, "time", 0.0))\n',
+    '        map_id = comp_map_name or mode or "default"\n'
+    '        if getattr(world, "boss_hunt", False) and mode == "hotzone":\n'
+    '            mode, map_id = "boss", ("boss" if map_id == "hotzone" else map_id)\n'
+    '        duration = max(0.1, getattr(world, "time", 0.0))\n')
