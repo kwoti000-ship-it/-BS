@@ -1,0 +1,68 @@
+# 전 브롤러 × 전 브롤러 1대1 상성표 (16대). evo/matrix_queue.json 을 푸시하면 실행: {"minutes": 45, "all": 4, "top": 45, "dense": 12, "table": "evo/data/ai_tables_v84.json"}
+name: evo-matrix
+on:
+  push:
+    branches: [main]
+    paths: ["evo/matrix_queue.json"]
+permissions:
+  contents: write
+concurrency:
+  group: evo-matrix
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pygame==2.6.1
+      - name: matrix
+        env:
+          BS_GAME: game
+          EVO_TAG: gh-${{ github.run_id }}-${{ matrix.shard }}
+          SDL_VIDEODRIVER: dummy
+          SDL_AUDIODRIVER: dummy
+        run: |
+          read -r M A T D TB <<< "$(python -c "import json;q=json.load(open('evo/matrix_queue.json'));print(q.get('minutes',45),q.get('all',4),q.get('top',45),q.get('dense',12),q.get('table','-'))")"
+          python evo/matrix.py run --shard ${{ matrix.shard }} --nshards 16 --workers 4 --minutes $M --all $A --top $T --dense $D --table $TB
+      - uses: actions/upload-artifact@v4
+        with:
+          name: matrix-${{ matrix.shard }}
+          path: evo/data/matrix/*-gh-${{ github.run_id }}-*.json
+          if-no-files-found: ignore
+  collect:
+    needs: run
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: matrix-*
+          path: dl
+          merge-multiple: true
+      - name: commit
+        run: |
+          git config user.name "evo-bot"
+          git config user.email "evo-bot@users.noreply.github.com"
+          for i in 1 2 3 4 5 6; do
+            git fetch -q origin main && git reset -q --hard origin/main
+            mkdir -p evo/data/matrix
+            cp dl/*.json evo/data/matrix/ 2>/dev/null || true
+            git add evo/data/matrix
+            git commit -qm "evo: 전 브롤러 상성표 데이터 (run ${{ github.run_id }})" || exit 0
+            if git push origin HEAD:main; then exit 0; fi
+            sleep $((RANDOM % 30 + 10))
+          done
+          exit 1
