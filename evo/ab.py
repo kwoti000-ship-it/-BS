@@ -30,10 +30,37 @@ def _tbl(path):
 
 
 def _w84(spec):
-    """'v84:m=0.7,carry=0.55' 같은 가중치 지정 → dict"""
+    """'v84:m=0.7,carry=0.55' 같은 가중치 지정 → dict (숫자 아닌 값은 문자열 그대로)"""
     if ":" not in spec:
         return {}
-    return {k: float(v) for k, v in (x.split("=") for x in spec.split(":", 1)[1].split(",") if "=" in x)}
+    out = {}
+    for x in spec.split(":", 1)[1].split(","):
+        if "=" not in x:
+            continue
+        k, v = x.split("=", 1)
+        try:
+            out[k] = float(v)
+        except ValueError:
+            out[k] = v
+    return out
+
+
+class _WX:
+    """V85_W 등 임의 가중치 dict 를 잠깐 바꿨다가 되돌림"""
+    def __init__(self, D, w):
+        self.D, self.w = D, {k: v for k, v in w.items() if not isinstance(v, str) and k != "known"}
+
+    def __enter__(self):
+        self.old = dict(self.D) if self.D is not None else None
+        if self.D is not None:
+            self.D.update(self.w)
+        return self
+
+    def __exit__(self, *a):
+        if self.old is not None:
+            self.D.clear()
+            self.D.update(self.old)
+        return False
 
 
 class _W84:
@@ -55,6 +82,24 @@ class _W84:
 
 
 def _policy(B, name):
+    if "@" in name and name.split("@", 1)[0].split(":")[0] == "v85":
+        spec, path = name.split("@", 1)
+        w = _w84(spec)
+        tbl = _tbl(path)
+        known = bool(w.get("known", 0))
+
+        def f85(ban, un, pool, my, en, mode):
+            old = B._V71_T[0]
+            ok = B._V85_KNOWN[0]
+            B._V71_T[0] = tbl
+            B._V85_KNOWN[0] = known
+            try:
+                with _WX(B._V85_W, w):
+                    return B._v85_pick(ban, un, pool, my, en, pool[0])
+            finally:
+                B._V71_T[0] = old
+                B._V85_KNOWN[0] = ok
+        return f85
     if "@" in name and name.split("@", 1)[0].split(":")[0] in ("v71", "v84"):
         spec, path = name.split("@", 1)
         fnm = spec.split(":")[0]
@@ -180,6 +225,44 @@ def _job_body(t):
                             lb = B._v84_order(picks[1], picks[0], om)
                 finally:
                     B._V71_T[0] = old
+            elif no.startswith("v85"):          # V85: 순서 수 싸움 균형(how=nash) / 상대 수읽기(how=l2) / 상대 순서를 아는 경우(base_order=pick)
+                old = B._V71_T[0]
+                if "@" in no:
+                    B._V71_T[0] = _tbl(no.split("@", 1)[1])
+                w85 = _w84(no.split("@", 1)[0])
+                try:
+                    with _WX(B._V85_W, w85):
+                        nt = t["new_team"]
+                        mine, theirs = picks[nt], picks[1 - nt]
+                        fixed = list(theirs) if t.get("base_order") == "pick" else None
+                        o = B._v85_order(mine, theirs, om, en_fixed=fixed, how=str(w85.get("how", "nash")), salt=int(t["seed"]))
+                        if nt == 0:
+                            la = o
+                        else:
+                            lb = o
+                finally:
+                    B._V71_T[0] = old
+            bo = t.get("base_order") or ""
+            if bo:                               # 이전 버전 쪽 출전 순서: pick=픽 순서 그대로(사람처럼), v84@표=V84 방식
+                bt = 1 - t["new_team"]
+                if bo == "pick":
+                    ob = list(picks[bt])
+                elif bo.startswith("v84"):
+                    old = B._V71_T[0]
+                    if "@" in bo:
+                        B._V71_T[0] = _tbl(bo.split("@", 1)[1])
+                    try:
+                        with _W84(B, _w84(bo.split("@", 1)[0])):
+                            ob = B._v84_order(picks[bt], picks[1 - bt], om)
+                    finally:
+                        B._V71_T[0] = old
+                else:
+                    ob = None
+                if ob is not None:
+                    if bt == 0:
+                        la = ob
+                    else:
+                        lb = ob
             knobs = None
             if t.get("knobs") or t.get("base_knobs"):     # 밴픽 + 전투 손잡이 같이 (새 버전 vs 이전 버전 통째 비교)
                 knobs = {t["new_team"]: t.get("knobs") or {}, 1 - t["new_team"]: t.get("base_knobs") or {}}

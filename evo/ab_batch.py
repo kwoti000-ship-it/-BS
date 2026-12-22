@@ -30,7 +30,7 @@ def build(q, ids):
                         tasks.append({"kind": kind, "mode": m, "seed": ex["seed0"] * 1000 + s, "new_team": nt, "first": first,
                                       "new_first": nt == first, "new": ex.get("new", "v71"), "base": ex.get("base", "v71"),
                                       "knobs": ex.get("knob", {}), "base_knobs": ex.get("base_knob", {}), "pool": pool,
-                                      "new_order": ex.get("new_order"), "unit": ex.get("unit", "round"), "mirror": ex.get("mirror", True),
+                                      "new_order": ex.get("new_order"), "base_order": ex.get("base_order"), "unit": ex.get("unit", "round"), "mirror": ex.get("mirror", True),
                                       "exp": name, "batch": q.get("batch", "")})
     return tasks
 
