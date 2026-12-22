@@ -82,6 +82,42 @@ class _W84:
 
 
 def _policy(B, name):
+    """이름 → 함수(ban, un, pool, my, en, mode, first).  first = 이 팀이 먼저 고르나 (동전 결과, 공개 정보)"""
+    f = _policy0(B, name)
+    if getattr(f, "wants_first", False):
+        return f
+    return lambda ban, un, pool, my, en, mode, first=None: f(ban, un, pool, my, en, mode)
+
+
+def _policy0(B, name):
+    if name.startswith("v86"):              # v86[:k=v..]@표 : 자리별 무게 + 탐색 (상대 = 고른 순서대로 나온다고 봄)
+        spec, path = name.split("@", 1)
+        kw = _w84(spec)
+        tbl = _tbl(path)
+
+        def f86(ban, un, pool, my, en, mode, first=None):
+            old, ok = B._V71_T[0], dict(B._V86_K)
+            B._V71_T[0] = tbl
+            B._V86_K.update({k: v for k, v in kw.items() if k in B._V86_K})
+            try:
+                ps = set(pool)
+                return B._v86_pick(ban, [x for x in B._v86_eng(mode).ids if x not in ps or x in un], my, en, mode, None if kw.get("nofirst") else first)
+            finally:
+                B._V71_T[0] = old
+                B._V86_K.clear()
+                B._V86_K.update(ok)
+        f86.wants_first = True
+        return f86
+    if name.startswith("top"):              # top:k=25@표 : 티어표 상위에서 아무거나 고르는 사람
+        spec, path = name.split("@", 1)
+        k = int(_w84(spec).get("k", 25))
+        tbl = _tbl(path)
+
+        def ftop(ban, un, pool, my, en, mode):
+            g = tbl["modes"][mode]["g"]
+            c = sorted((a for a in pool if a not in un), key=lambda a: -g.get(a, 1.0))[:k]
+            return random.choice(c)
+        return ftop
     if "@" in name and name.split("@", 1)[0].split(":")[0] == "v85":
         spec, path = name.split("@", 1)
         w = _w84(spec)
@@ -152,11 +188,11 @@ def _draft(B, pols, first, pool, mode):
     for tm in (0, 1):
         for _ in range(3):
             un = bans[0] + bans[1]
-            bans[tm].append(pols[tm](True, un, pool, picks[tm], picks[1 - tm], mode))
+            bans[tm].append(pols[tm](True, un, pool, picks[tm], picks[1 - tm], mode, first == tm))
     cur = first
     while len(picks[0]) < 3 or len(picks[1]) < 3:
         un = bans[0] + bans[1] + picks[0] + picks[1]
-        picks[cur].append(pols[cur](False, un, pool, picks[cur], picks[1 - cur], mode))
+        picks[cur].append(pols[cur](False, un, pool, picks[cur], picks[1 - cur], mode, first == cur))
         cur = 1 - cur
     return bans, picks
 
@@ -203,6 +239,7 @@ def _job_body(t):
     try:
         mode = t["mode"]
         if t["kind"] == "draft":
+            random.seed(t["seed"] * 4 + t["first"] * 2 + 1)          # 무작위로 고르는 상대도 같은 판이면 같게
             pols = {t["new_team"]: _policy(B, t["new"]), 1 - t["new_team"]: _policy(B, t["base"])}
             bans, picks = _draft(B, pols, t["first"], t["pool"], mode)
             om = "hotzone" if mode == "boss" else mode      # 실제 게임: 보스 사냥 출전 순서는 핫존 기준
@@ -225,6 +262,18 @@ def _job_body(t):
                             lb = B._v84_order(picks[1], picks[0], om)
                 finally:
                     B._V71_T[0] = old
+            elif no.startswith("v86"):          # V86: 상대(고른 순서대로)를 보고 자리별 무게로 최선 배치
+                old = B._V71_T[0]
+                B._V71_T[0] = _tbl(no.split("@", 1)[1])
+                try:
+                    nt = t["new_team"]
+                    o = B._v86_order(picks[nt], picks[1 - nt], mode)
+                    if nt == 0:
+                        la = o
+                    else:
+                        lb = o
+                finally:
+                    B._V71_T[0] = old
             elif no.startswith("v85"):          # V85: 순서 수 싸움 균형(how=nash) / 상대 수읽기(how=l2) / 상대 순서를 아는 경우(base_order=pick)
                 old = B._V71_T[0]
                 if "@" in no:
@@ -235,7 +284,7 @@ def _job_body(t):
                         nt = t["new_team"]
                         mine, theirs = picks[nt], picks[1 - nt]
                         fixed = list(theirs) if t.get("base_order") == "pick" else None
-                        o = B._v85_order(mine, theirs, mode, en_fixed=fixed, how=str(w85.get("how", "nash")), salt=int(t["seed"]))
+                        o = B._v85_order(mine, theirs, "hotzone" if mode == "boss" and w85.get("bossbug") else mode, en_fixed=fixed, how=str(w85.get("how", "nash")), salt=int(t["seed"]))
                         if nt == 0:
                             la = o
                         else:
