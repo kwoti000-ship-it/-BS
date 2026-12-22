@@ -39,7 +39,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: svl-${{ matrix.shard }}
-          path: evo/data/svl/svl-*.jsonl.gz
+          path: |
+            evo/data/svl/svl-*.jsonl.gz
+            evo/data/svl/feed-*.json
           if-no-files-found: ignore
   collect:
     needs: svl
@@ -62,6 +64,7 @@ jobs:
             git fetch -q origin main && git reset -q --hard origin/main
             mkdir -p evo/data/svl
             cp dl/*.jsonl.gz evo/data/svl/ 2>/dev/null || true
+            cp dl/feed-*.json evo/data/svl/ 2>/dev/null || true
             git add evo/data/svl
             git commit -qm "evo: 스킬 가치 학습 데이터 (run ${{ github.run_id }})" || exit 0
             if git push origin HEAD:main; then exit 0; fi
