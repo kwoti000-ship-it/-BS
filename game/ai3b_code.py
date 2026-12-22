@@ -120,3 +120,53 @@ def _bs_boss_target(self, target, enemies):
     except Exception:
         pass
     return _ai3_bosst_prev(self, target, enemies)
+
+
+# ---- 점멸 마무리: 체력 낮은 적이 사거리 바로 밖이면 점멸로 붙어서 처치 ----
+_AI3_DEF.update({'_ai3_blk': 0.0})
+
+
+def _ai3_blink_kill(self):
+    w = self.world
+    t = w.time
+    if t < getattr(self, "blink_ready_at", 0.0):
+        return
+    foe = _ai3_foe(self)
+    if foe is None:
+        return
+    d = foe.pos - self.pos
+    L = d.length()
+    mr = float(getattr(self, "range", 300) or 300)
+    if L < mr * 0.95 or L > mr + 190:
+        return
+    if foe.hp > float(self.damage) * getattr(self, "_orb_dm", 1.0) * 1.6:
+        return
+    if self.hp < self.max_hp * 0.3:
+        return
+    q = self.pos + d / L * 180.0
+    try:
+        if w.grid.blocked(int(q.x // TILE), int(q.y // TILE)):
+            return
+    except Exception:
+        pass
+    self.last_move_dir = d / L
+    try:
+        self.aim = d / L * 100
+    except Exception:
+        pass
+    self.blink(t)
+
+
+_ai3_move_prev3 = Player.move
+
+
+def _ai3_move3(self, dt, grid, input_vec):
+    try:
+        if getattr(self, "_aih_on", False) and _ai3_k(self, '_ai3_blk') and self.alive and _ai3_is_ai(self) and self.archetype not in ("heist_safe", "sandbag", "bruiser_turret"):
+            _ai3_blink_kill(self)
+    except Exception:
+        pass
+    return _ai3_move_prev3(self, dt, grid, input_vec)
+
+
+Player.move = _ai3_move3

@@ -6911,3 +6911,43 @@ _seg = _seg.replace("        a = int(255 * (1 - u) ** 0.6)\n        try:\n",
                     "        try:\n", 1)
 src = src[:_i1] + "def _bs_fxsurf(size, flags=0):\n    if _bs_fx_low():\n        return pygame.Surface((1, 1), pygame.SRCALPHA)\n    return pygame.Surface(size, flags)\n\n\n" + _seg + src[_i2:]
 rep('if __name__ == "__main__":\n    main()', open("feat_code.py", encoding="utf-8").read() + '\n\nif __name__ == "__main__":\n    main()')
+
+# ================= 106. AI3b 후보 (교전 계산 · 보스 막타) — 손잡이 기본 꺼짐 =================
+rep('if __name__ == "__main__":\n    main()', open("ai3b_code.py", encoding="utf-8").read() + '\n\nif __name__ == "__main__":\n    main()')
+
+
+# ================= 107. AI3c 스킬 가치표 (evo/svl.py 학습 → game/ai_skill.json 을 빌드 때 문자열로 넣음) — 손잡이 기본 꺼짐 =================
+import os as _os107
+_p107 = "/home/claude/bsapk/game/ai_skill.json"
+_j107 = open(_p107, encoding="utf-8").read() if _os107.path.exists(_p107) else "{}"
+assert "'''" not in _j107
+# (V82: A/B 결과 효과 없음 → 빌드에서 뺌. 실험용 코드 파일은 남겨둠)
+# rep('if __name__ == "__main__":\n    main()', open("ai3c_code.py", encoding="utf-8").read().replace("__AI3_SKJ__", _j107) + '\n\nif __name__ == "__main__":\n    main()')
+
+
+# ================= 108. 버그: 반사 피해 무한 되돌림 (보두앵 '왕의 고통' ↔ 아이조 '시공 쉴드', 같은 반사끼리) =================
+# 반사된 피해가 다시 반사되며 끝없이 이어져 재귀 한도 초과(멈춤/튕김). 반사 피해는 다시 반사되지 않게 한 번만 튕김.
+rep("                    attacker.take_damage(ref_dmg, self)\n",
+    "                    if not _BS_REFLECTING[0]:\n"
+    "                        _BS_REFLECTING[0] = True\n"
+    "                        try:\n"
+    "                            attacker.take_damage(ref_dmg, self)\n"
+    "                        finally:\n"
+    "                            _BS_REFLECTING[0] = False\n")
+rep("                        attacker.take_damage(reflect_dmg, self)\n",
+    "                        if not _BS_REFLECTING[0]:\n"
+    "                            _BS_REFLECTING[0] = True\n"
+    "                            try:\n"
+    "                                attacker.take_damage(reflect_dmg, self)\n"
+    "                            finally:\n"
+    "                                _BS_REFLECTING[0] = False\n")
+rep("def _normalize_unique_lineup(lineups, loadouts=None):\n",
+    "_BS_REFLECTING = [False]\n\n\ndef _normalize_unique_lineup(lineups, loadouts=None):\n")
+# 절망 '영혼 연결' 피해 공유도 같은 방식: 공유된 피해는 다시 공유/반사되지 않음 (절망끼리 서로 연결되면 무한 반복)
+rep("                    link.take_damage(shared_dmg, attacker)\n",
+    "                    if not _BS_REFLECTING[0]:\n"
+    "                        _BS_REFLECTING[0] = True\n"
+    "                        try:\n"
+    "                            link.take_damage(shared_dmg, attacker)\n"
+    "                        finally:\n"
+    "                            _BS_REFLECTING[0] = False\n")
