@@ -1,99 +1,105 @@
 {
- "batch": "ai3-r10",
+ "batch": "ai3-r11",
  "experiments": [
   {
-   "cand": "nf_sac",
+   "cand": "ain1",
    "phase": "explore",
-   "seeds": 40,
-   "seed0": 1010000,
-   "kind": "combat",
-   "knob": {
-    "_ai3_nf": 1
-   },
-   "base_knob": {},
-   "unit": "round",
-   "mirror": false,
-   "force_b": [
-    "sacrifice"
-   ]
-  },
-  {
-   "cand": "nf_sac",
-   "phase": "validate",
-   "seeds": 40,
+   "seeds": 50,
    "seed0": 1110000,
    "kind": "combat",
    "knob": {
-    "_ai3_nf": 1
+    "_ai3_ain": 1
    },
    "base_knob": {},
    "unit": "round",
-   "mirror": false,
-   "force_b": [
-    "sacrifice"
-   ]
+   "mirror": "exact"
   },
   {
-   "cand": "nf_hold5",
-   "phase": "explore",
-   "seeds": 40,
-   "seed0": 1020000,
+   "cand": "ain1",
+   "phase": "validate",
+   "seeds": 50,
+   "seed0": 1210000,
    "kind": "combat",
    "knob": {
-    "_ai3_nf": 1
+    "_ai3_ain": 1
    },
    "base_knob": {},
    "unit": "round",
-   "mirror": false,
-   "force_b": [
-    "sacrifice",
-    "charger",
-    "aizen",
-    "gojo",
-    "full_rage"
-   ]
+   "mirror": "exact"
   },
   {
-   "cand": "nf_hold5",
-   "phase": "validate",
-   "seeds": 40,
+   "cand": "ain2",
+   "phase": "explore",
+   "seeds": 50,
    "seed0": 1120000,
    "kind": "combat",
    "knob": {
-    "_ai3_nf": 1
+    "_ai3_ain": 2
    },
    "base_knob": {},
    "unit": "round",
-   "mirror": false,
-   "force_b": [
-    "sacrifice",
-    "charger",
-    "aizen",
-    "gojo",
-    "full_rage"
-   ]
+   "mirror": "exact"
   },
   {
-   "cand": "nf_gen",
-   "phase": "explore",
+   "cand": "ain2",
+   "phase": "validate",
    "seeds": 50,
-   "seed0": 1030000,
+   "seed0": 1220000,
    "kind": "combat",
    "knob": {
-    "_ai3_nf": 1
+    "_ai3_ain": 2
+   },
+   "base_knob": {},
+   "unit": "round",
+   "mirror": "exact"
+  },
+  {
+   "cand": "ain1_nm",
+   "phase": "explore",
+   "seeds": 40,
+   "seed0": 1130000,
+   "kind": "combat",
+   "knob": {
+    "_ai3_ain": 1
    },
    "base_knob": {},
    "unit": "round",
    "mirror": false
   },
   {
-   "cand": "nf_gen",
+   "cand": "ain1_nm",
    "phase": "validate",
-   "seeds": 50,
-   "seed0": 1130000,
+   "seeds": 40,
+   "seed0": 1230000,
    "kind": "combat",
    "knob": {
-    "_ai3_nf": 1
+    "_ai3_ain": 1
+   },
+   "base_knob": {},
+   "unit": "round",
+   "mirror": false
+  },
+  {
+   "cand": "ain2_nm",
+   "phase": "explore",
+   "seeds": 40,
+   "seed0": 1140000,
+   "kind": "combat",
+   "knob": {
+    "_ai3_ain": 2
+   },
+   "base_knob": {},
+   "unit": "round",
+   "mirror": false
+  },
+  {
+   "cand": "ain2_nm",
+   "phase": "validate",
+   "seeds": 40,
+   "seed0": 1240000,
+   "kind": "combat",
+   "knob": {
+    "_ai3_ain": 2
    },
    "base_knob": {},
    "unit": "round",
