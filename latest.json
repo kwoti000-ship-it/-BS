@@ -1,5 +1,5 @@
 {
- "build": 83,
+ "build": 84,
  "url": "https://github.com/kwoti000-ship-it/-BS/raw/refs/heads/main/apk/yujun-stars-BS-latest.apk",
- "notes": "V83: 때리면 손해인 상태(세크리파이스 통치자 등) 공격 멈춤, 네 전적 보고 밴, 밴픽표 84,082판, 배경음 멈춤 버그 수정"
+ "notes": "V84: 밴픽 AI(내다보기+출전 순서 최적화, V83 상대 경쟁전 63%), 상위 28명 상성 정밀 측정, 티어표 새 디자인"
 }

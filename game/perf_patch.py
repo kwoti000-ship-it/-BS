@@ -6983,3 +6983,14 @@ assert "'''" not in _j109
 rep('if __name__ == "__main__":\n    main()', open("ai3d_code.py", encoding="utf-8").read().replace("__AI3D_J__", _j109) + '\n\nif __name__ == "__main__":\n    main()')
 rep("commit_selection((_v71_pick if _V71_USE[0] else _v70_pick)(phase == 1, unavailable, archetypes, dr_my, dr_enemy, _lst[0])",
     "commit_selection((_ai3_human_pick if _V71_USE[0] else _v70_pick)(phase == 1, unavailable, archetypes, dr_my, dr_enemy, _lst[0])")
+
+
+# ================= 110. V84 티어표 화면 새로 (버전 ◀▶, 칩 승률, 역할 필터, 모드별 카드) =================
+rep('if __name__ == "__main__":\n    main()', open("tier_ui_code.py", encoding="utf-8").read() + '\n\nif __name__ == "__main__":\n    main()')
+
+
+# ================= 111. V84 밴픽 — 끝까지 내다보는 픽/밴 + 출전 순서 최적화 (_v84_pick / _v84_order) =================
+rep('if __name__ == "__main__":\n    main()', open("draft84_code.py", encoding="utf-8").read() + '\n\nif __name__ == "__main__":\n    main()')
+
+rep("                competitive_lineups = (list(competitive_lineups[0]), _v69_order(competitive_lineups[1], comp_mode))",
+    "                competitive_lineups = (list(competitive_lineups[0]), _v84_game_order(competitive_lineups[1], competitive_lineups[0], comp_mode))")

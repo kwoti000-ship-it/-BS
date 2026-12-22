@@ -186,4 +186,116 @@ def _ai3_human_pick(ban, unavailable, archetypes, my, enemy, default):
                 return max(cand)[1]
     except Exception:
         pass
-    return _v71_pick(ban, unavailable, archetypes, my, enemy, default)
+    try:
+        return _v84_game_pick(ban, unavailable, archetypes, my, enemy, default)
+    except NameError:
+        return _v71_pick(ban, unavailable, archetypes, my, enemy, default)
+
+
+# ---- 조준: 상대의 '지금 누르고 있는 이동 방향'까지 써서 예측 (_ai3_ain, 로컬 전용 숨은 정보) ----
+_AI3_DEF.setdefault('_ai3_ain', 0.0)
+_ai3d_mv_inner = _ai3_move_prev
+
+
+def _ai3d_mv_rec(self, dt, grid, input_vec):
+    try:
+        self._ai3_inv = vec2(input_vec[0], input_vec[1]) if input_vec is not None else None
+        self._ai3_inv_t = self.world.time
+    except Exception:
+        pass
+    return _ai3d_mv_inner(self, dt, grid, input_vec)
+
+
+_ai3_move_prev = _ai3d_mv_rec
+_ai3d_tvel_prev = _bs_tvel
+
+
+def _bs_tvel(self, target):
+    v = _ai3d_tvel_prev(self, target)
+    try:
+        lam = float(_ai3_k(self, '_ai3_ain') or 0.0)
+        if lam > 0 and target is not None:
+            iv = getattr(target, "_ai3_inv", None)
+            if iv is not None and self.world.time - getattr(target, "_ai3_inv_t", -9.0) < 0.1:
+                L = iv.length()
+                tr = getattr(self, "_ai3_tr", None)
+                base = float(getattr(target, "speed", 250.0) or 250.0)
+                sp = max(tr.v1.length() if tr is not None else 0.0, base * 0.6)
+                vi = iv * (sp / L) if L > 0.05 else vec2(0, 0)
+                lam = min(1.0, lam * 0.5)
+                return v * (1.0 - lam) + vi * lam
+    except Exception:
+        pass
+    return v
+
+
+# ---- 미리 피하기 (_ai3_pre, 로컬 전용 숨은 정보): 곧 쏠 상대(재장전 0.12초 안)가 나를 노린 '가상 탄'을 미리 넣고 계획 ----
+_AI3_DEF.setdefault('_ai3_pre', 0.0)
+
+
+class _Ai3VB:
+    __slots__ = ("alive", "owner", "vel", "pos", "origin", "max_dist", "radius", "damage")
+
+    def __init__(self, owner, pos, vel, md, rad, dmg):
+        self.alive = True
+        self.owner = owner
+        self.pos = pos
+        self.origin = vec2(pos.x, pos.y)
+        self.vel = vel
+        self.max_dist = md
+        self.radius = rad
+        self.damage = dmg
+
+
+_ai3d_plan_prev = _ai3_plan
+
+
+def _ai3_plan(self, iv):
+    w = self.world
+    vbs = []
+    try:
+        if _ai3_k(self, '_ai3_pre'):
+            try:       # 내 속도 (가상 탄 조준점 계산용) — 계획을 부를 때마다 갱신
+                tn = w.time
+                p0 = getattr(self, "_ai3_mylp", None)
+                if p0 is not None and tn - p0[0] > 1e-4:
+                    v = (self.pos - p0[1]) / (tn - p0[0])
+                    mv = getattr(self, "_ai3_myv", vec2(0, 0))
+                    self._ai3_myv = mv + (v - mv) * min(1.0, (tn - p0[0]) / 0.12)
+                self._ai3_mylp = (tn, vec2(self.pos.x, self.pos.y))
+            except Exception:
+                pass
+            cache = getattr(self, "_ai3_pc", None)
+            t = w.time
+            if cache is None or t >= cache[0]:
+                myv = getattr(self, "_ai3_myv", vec2(0, 0))
+                for e in w.players:
+                    if e.team == self.team or not e.alive or e.archetype in ("heist_safe", "sandbag", "bruiser_turret") or getattr(e, "is_boss", False):
+                        continue
+                    if float(getattr(e, "next_fire", 0.0) or 0.0) - t > 0.12:
+                        continue
+                    d = self.pos - e.pos
+                    dist = d.length()
+                    rng = float(getattr(e, "range", 300) or 300)
+                    if dist < 30 or dist > rng * 1.05:
+                        continue
+                    bs = float(getattr(e, "bullet_speed", 700) or 700)
+                    aimp = self.pos + myv * min(0.8, dist / max(200.0, bs))
+                    a = aimp - e.pos
+                    if a.length_squared() < 1:
+                        continue
+                    vbs.append(_Ai3VB(e, vec2(e.pos.x, e.pos.y), a.normalize() * bs, rng, 9.0, float(getattr(e, "damage", 100) or 100)))
+                if vbs:
+                    w.bullets.extend(vbs)
+    except Exception:
+        vbs = vbs
+    try:
+        return _ai3d_plan_prev(self, iv)
+    finally:
+        if vbs:
+            try:
+                for vb in vbs:
+                    w.bullets.remove(vb)
+            except Exception:
+                w.bullets[:] = [b for b in w.bullets if not isinstance(b, _Ai3VB)]
+
