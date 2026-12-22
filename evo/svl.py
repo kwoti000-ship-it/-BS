@@ -44,12 +44,76 @@ def _install(B):
     P._svl_inst = True
 
 
+FEED = collections.defaultdict(lambda: [0, 0.0, 0.0])     # (피해자 브롤러, 상태플래그) -> [횟수, 명목피해 합, 실제 이득 합]
+
+
+def _owner(x):
+    o = getattr(x, "owner", None)
+    return o if o is not None else x
+
+
+def _install_feed(B):
+    """피해 이벤트마다: 공격팀 실제 이득 = 상대 체력 감소 - 상대 최대체력 증가 - 공격자가 되받은 피해.
+    피해자의 켜져 있는 *_until 상태별로 모음 → 이득이 마이너스인 상태 = 때리면 손해 (회복/반사)"""
+    P = B.Player
+    if getattr(P, "_feed_inst", False):
+        return
+    prev = P.take_damage
+
+    def td(self, dmg, attacker=None, *a, **k):
+        att = _owner(attacker) if attacker is not None else None
+        ok = (att is not None and att is not self and getattr(att, "team", None) in (0, 1) and getattr(self, "team", None) in (0, 1)
+              and att.team != self.team and getattr(self, "archetype", "") != "heist_safe" and not getattr(self, "is_boss", False)
+              and getattr(self, "alive", False) and isinstance(dmg, (int, float)) and dmg > 0)
+        if not ok:
+            return prev(self, dmg, attacker, *a, **k)
+        h0, m0, ah0 = self.hp, self.max_hp, att.hp
+        r = prev(self, dmg, attacker, *a, **k)
+        try:
+            gain = (h0 - self.hp) - max(0.0, self.max_hp - m0) - max(0.0, ah0 - att.hp)
+            now = self.world.time
+            flags = sorted(kk for kk, v in vars(self).items() if kk.endswith("_until") and not kk.startswith("_")
+                           and "stuck" not in kk and "dodge" not in kk and isinstance(v, (int, float)) and v > now)
+            c = FEED[(self.archetype, ",".join(flags))]
+            c[0] += 1
+            c[1] += float(dmg)
+            c[2] += float(gain)
+        except Exception:
+            pass
+        return r
+    P.take_damage = td
+    P._feed_inst = True
+
+
+def incoming(w, p, T=0.6):
+    """앞으로 T초 안에 나에게 맞을 상대 탄환 피해 합 (내가 가만히 있다고 할 때)"""
+    tot = 0.0
+    for b in getattr(w, "bullets", []):
+        o = _owner(b)
+        if getattr(o, "team", p.team) == p.team:
+            continue
+        v = getattr(b, "vel", None)
+        if v is None:
+            continue
+        rx, ry = b.pos.x - p.pos.x, b.pos.y - p.pos.y
+        vv = v.x * v.x + v.y * v.y
+        if vv < 1:
+            continue
+        tt = max(0.0, min(T, -(rx * v.x + ry * v.y) / vv))
+        dx, dy = rx + v.x * tt, ry + v.y * tt
+        rr = p.radius + float(getattr(b, "radius", 6) or 6) + 4
+        if dx * dx + dy * dy < rr * rr:
+            tot += float(getattr(b, "damage", 0) or 0)
+    return tot
+
+
 def _init():
     import common
     common.limit_memory()
     time.sleep(random.random() * 2)
     B = common.load_game()
     _install(B)
+    _install_feed(B)
     _W["B"] = B
 
 
@@ -147,7 +211,8 @@ def play_round(B, mode, a, b, seed):
                     los = True
                 rec = {"a": p.archetype, "o": tg.archetype, "slot": slot, "cd": round(float(getattr(s, "cooldown", 0) or 0), 2),
                        "mode": mode, "d": round(d), "b": bucket(d), "los": los, "h": round(_hpf(p), 3), "g": round(_hpf(tg), 3),
-                       "tf": t < getattr(tg, "frozen_until", 0.0) or t < getattr(tg, "slow_until", 0.0), "arm": int(arm), "t": round(t, 1)}
+                       "tf": t < getattr(tg, "frozen_until", 0.0) or t < getattr(tg, "slow_until", 0.0), "arm": int(arm), "t": round(t, 1),
+                       "inc": round(incoming(w, p) / max(1.0, p.max_hp), 3)}
                 if arm:
                     ra0 = getattr(s, "ready_at", None)
                     p._svl_allow = slot
@@ -186,7 +251,10 @@ def _job(t):
     try:
         import common
         common.watch_task()
-        return {"recs": play_round(B, t["mode"], t["a"], t["b"], t["seed"]), "task": t}
+        FEED.clear()
+        recs = play_round(B, t["mode"], t["a"], t["b"], t["seed"])
+        feed = {"%s|%s" % (k[0], k[1]): v for k, v in FEED.items()}
+        return {"recs": recs, "task": t, "feed": feed}
     except BaseException as e:
         import traceback
         return {"err": repr(e)[:1500], "tb": traceback.format_exc()[-1500:], "task": t}
@@ -218,6 +286,11 @@ def cmd_run(a):
     out = gzip.open(os.path.join(OUT, "%s.jsonl.gz" % tag), "at", encoding="utf-8")
     deadline = time.time() + a.minutes * 60
     n = 0
+    feed_tot = collections.defaultdict(lambda: [0, 0.0, 0.0])
+    feed_path = os.path.join(OUT, "feed-%s.json" % tag)
+
+    def save_feed():
+        json.dump({k: [v[0], round(v[1], 1), round(v[2], 1)] for k, v in feed_tot.items()}, open(feed_path, "w"), separators=(",", ":"))
     with Pool(a.workers, initializer=_init) as pool:
         it = pool.imap_unordered(_job, tasks)
         while True:
@@ -227,6 +300,7 @@ def cmd_run(a):
                 break
             except multiprocessing.TimeoutError:
                 out.close()
+                save_feed()
                 print("deadline: 남은 판 버리고 종료", n, "of", len(tasks), flush=True)
                 os._exit(0)
             if "err" in r:
@@ -237,12 +311,19 @@ def cmd_run(a):
                 for k in ("lt", "lm", "t"):
                     x.pop(k, None)
                 out.write(json.dumps(x, ensure_ascii=False, separators=(",", ":")) + "\n")
+            for k, v in (r.get("feed") or {}).items():
+                c = feed_tot[k]
+                c[0] += v[0]; c[1] += v[1]; c[2] += v[2]
+            if n % 20 == 0:
+                save_feed()
             n += 1
             if time.time() > deadline:
                 out.close()
+                save_feed()
                 print("deadline", n, "of", len(tasks), flush=True)
                 os._exit(0)
     out.close()
+    save_feed()
     print("done", n, "of", len(tasks), flush=True)
 
 
@@ -279,16 +360,88 @@ def fit(recs, min_n=10):
     return out
 
 
+INC_TH = 0.04      # 앞으로 0.6초 안에 최대체력 4% 이상 맞을 예정이면 '공격받는 중'
+
+
+def fit_ctx(recs, min_n=12):
+    """(브롤러, 칸) 별: 공격받는 중(inc 높음) / 아닐 때 '지금 쓰기' 가치 → 방어·반격형 스킬 찾기"""
+    cell = collections.defaultdict(lambda: [[], []])
+    for r in recs:
+        if "inc" not in r:
+            continue
+        cell[(r["a"], r["slot"], int(r["inc"] >= INC_TH))][r["arm"]].append(r["y"])
+    out = {}
+    for (a, sl, k), (h, c) in cell.items():
+        if len(h) < min_n or len(c) < min_n:
+            continue
+        mc, mh = sum(c) / len(c), sum(h) / len(h)
+        vc = sum((x - mc) ** 2 for x in c) / max(1, len(c) - 1)
+        vh = sum((x - mh) ** 2 for x in h) / max(1, len(h) - 1)
+        se = math.sqrt(vc / len(c) + vh / len(h))
+        out.setdefault(a, {}).setdefault(sl, {})[str(k)] = [round(mc - mh, 4), round(se, 4), len(c), len(h)]
+    return out
+
+
+def fit_hold(min_n=25, th=-0.05):
+    """피해자 상태(*_until) 중 '때리면 손해'(공격팀 실제 이득/명목피해 < th)인 것"""
+    tot = collections.defaultdict(lambda: [0, 0.0, 0.0])
+    for f in glob.glob(os.path.join(OUT, "feed-*.json")):
+        try:
+            d = json.load(open(f))
+        except Exception:
+            continue
+        for k, v in d.items():
+            c = tot[k]
+            c[0] += v[0]; c[1] += v[1]; c[2] += v[2]
+    # 브롤러별 (상태 조합 → 합계). 같이 켜지는 상태에 묻히지 않게: 가장 손해인 상태부터 하나씩 확정하고,
+    # 확정된 상태가 켜진 피해는 빼고 나머지 상태를 다시 계산
+    by = collections.defaultdict(list)
+    for k, v in tot.items():
+        arch, fl = k.split("|", 1)
+        by[arch].append((frozenset(x for x in fl.split(",") if x), v))
+    hold, info = {}, {}
+    for arch, rows in by.items():
+        nb = sum(v[1] for fs, v in rows if not fs)
+        gb = sum(v[2] for fs, v in rows if not fs)
+        rb = gb / nb if nb > 0 else 1.0
+        chosen = []
+        while True:
+            cand = {}
+            for fs, v in rows:
+                if any(c in fs for c in chosen):
+                    continue
+                for f in fs:
+                    c = cand.setdefault(f, [0, 0.0, 0.0])
+                    c[0] += v[0]; c[1] += v[1]; c[2] += v[2]
+            best = None
+            for f, (n, nom, g) in cand.items():
+                if n < min_n or nom <= 0:
+                    continue
+                r = g / nom
+                info.setdefault(arch, {})[f] = [round(r, 3), n, round(rb, 3)]
+                if r < th and (best is None or r < best[0]):
+                    best = (r, f)
+            if best is None:
+                break
+            chosen.append(best[1])
+        if chosen:
+            hold[arch] = chosen
+    return hold, info
+
+
 def cmd_fit(a):
     recs = load_all()
     tbl = fit(recs, a.min_n)
-    doc = {"v": 1, "edges": EDGES, "win": WIN, "n": len(recs), "t": time.strftime("%Y-%m-%d %H:%M"), "skills": tbl}
+    ctx = fit_ctx(recs)
+    hold, hinfo = fit_hold()
+    doc = {"v": 2, "edges": EDGES, "win": WIN, "n": len(recs), "t": time.strftime("%Y-%m-%d %H:%M"), "skills": tbl,
+           "inc_th": INC_TH, "ctx": ctx, "hold": hold, "hold_info": hinfo}
     for d in ("game", "cand"):
         dd = os.path.join(REPO, d)
         if os.path.isdir(dd) and (d == "game" or os.path.exists(os.path.join(dd, "brawl.py"))):
             json.dump(doc, open(os.path.join(dd, "ai_skill.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     ncell = sum(len(v) for s in tbl.values() for v in s.values())
-    print("samples", len(recs), "brawlers", len(tbl), "cells", ncell)
+    print("samples", len(recs), "brawlers", len(tbl), "cells", ncell, "ctx", sum(len(v) for s in ctx.values() for v in s.values()), "hold", hold)
 
 
 def main():
