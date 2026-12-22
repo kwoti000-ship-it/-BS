@@ -1,0 +1,71 @@
+# 상위 브롤러끼리 1대1 상성 정밀 측정 (깃허브 서버 16대). 결과: evo/data/pairs/pairs-<run>-<shard>.jsonl → python3 evo/pairs.py fit
+name: evo-pairs
+on:
+  workflow_dispatch:
+    inputs:
+      top:
+        default: "24"
+      seeds:
+        default: "15"
+      seed0:
+        default: "3"
+      minutes:
+        default: "45"
+permissions:
+  contents: write
+concurrency:
+  group: evo-pairs
+  cancel-in-progress: false
+jobs:
+  pairs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pygame==2.6.1
+      - name: pairs
+        env:
+          BS_GAME: game
+          EVO_TAG: pairs-${{ github.run_id }}-${{ matrix.shard }}
+          SDL_VIDEODRIVER: dummy
+          SDL_AUDIODRIVER: dummy
+        run: python evo/pairs.py run --shard ${{ matrix.shard }} --nshards 16 --minutes ${{ inputs.minutes }} --workers 4 --top ${{ inputs.top }} --seeds ${{ inputs.seeds }} --seed0 ${{ inputs.seed0 }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pairs-${{ matrix.shard }}
+          path: evo/data/pairs/pairs-*.jsonl
+          if-no-files-found: ignore
+  collect:
+    needs: pairs
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: pairs-*
+          path: dl
+          merge-multiple: true
+      - name: commit
+        run: |
+          git config user.name "evo-bot"
+          git config user.email "evo-bot@users.noreply.github.com"
+          for i in 1 2 3 4 5 6; do
+            git fetch -q origin main && git reset -q --hard origin/main
+            mkdir -p evo/data/pairs
+            cp dl/*.jsonl evo/data/pairs/ 2>/dev/null || true
+            git add evo/data/pairs
+            git commit -qm "evo: 상위 브롤러 상성 데이터 (run ${{ github.run_id }})" || exit 0
+            if git push origin HEAD:main; then exit 0; fi
+            sleep $((RANDOM % 30 + 10))
+          done
+          exit 1
