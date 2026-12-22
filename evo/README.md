@@ -25,6 +25,9 @@ python3 evo/release.py --version 72 --title "제목" --item "개선|내용" --no
 | `sweep.py` | 모드별 1대1 라운드 병렬 시뮬. 브롤러×모드마다 `target_per_mode`판이 될 때까지 모자란 곳부터 채움. `--shard i --nshards n`으로 여러 대에 나눠 돌림 |
 | `fit.py` | 모드별 Bradley–Terry 실력 + 쌍별 상성(표본 수만큼만 믿는 보정) → `evo/data/tables.json`, `game/ai_tables.json` |
 | `tier.py` | 실력표로 티어표 생성 (전체 = 4개 모드 평균, 모드별 티어, 예상 승률, 버전별 변동 기록) |
+| `matrix.py` | 전 브롤러 × 전 브롤러 1대1 (모드 5개, 한 쌍도 빠짐없이). `evo/matrix_queue.json` 푸시 → 깃허브 16대에서 실행, 쌍별 합계로 `data/matrix/` 에 저장 |
+| `fit_matrix.py` | matrix + 무작위 대진 → 모드별 1대1 승률표(1쌍 1바이트)와 실력(BT). `--cv` 면 예측식을 교차검증으로 고름 |
+| `fit_match.py` | 경쟁전(3대3) 로그 → 자리별 맞대결 무게(w)와 브롤러별 경쟁전 세기(v). 결과를 표에 합쳐 게임 `ai_tables.json` 으로 |
 | `ab.py` | A/B 판정. 평지·경기 끝까지·같은 시드에서 진영과 선픽만 바꿈. `v71@경로.json`으로 실력표끼리도 비교 가능 |
 | `crash.py` | 전 모드 크래시 검사 |
 | `release.py` | 검사 → 빌드 → 공개 릴리스 |
@@ -37,6 +40,13 @@ python3 evo/release.py --version 72 --title "제목" --item "개선|내용" --no
 
 `.github/workflows/evo-sweep.yml`: `game/brawl.py`가 바뀌어 푸시될 때(= 릴리스할 때마다)와 6시간마다 자동으로 16대가 나눠서 시뮬하고, 실력표를 다시 계산해서 evo-bot 이 저장소에 커밋해. 수동 실행은 Actions 탭 → evo-sweep → Run workflow.
 바뀐 브롤러가 없고 데이터가 충분하면 시뮬할 게 없어서 금방 끝남. APK 빌드·공식 릴리스는 로컬 `release.py`/`run.py auto` (푸시 전에 봇 커밋을 먼저 받아옴).
+
+## V86 밴픽 엔진이 쓰는 표
+
+점수 = Σ w[i][j]×(1대1 승률[내 i번][상대 j번]−0.5) + Σ v[자리][내 선수] − Σ v[자리][상대 선수]
+- 1대1 승률: `matrix.py` → `fit_matrix.py` (전 브롤러 쌍 직접 측정)
+- w, v: 3대3 경쟁전 로그 → `fit_match.py`. 1대1에서 센 브롤러와 경쟁전에서 센 브롤러가 달라서 v 가 꼭 필요 (적중률 64%→71%)
+- 다시 만들기: `matrix_queue.json` 푸시 → 무작위 3대3 A/B 큐(`top:k=999`) 푸시 → `fit_matrix.py` → `fit_match.py --adopt`
 
 ## 신규 브롤러·패치가 들어오면
 
