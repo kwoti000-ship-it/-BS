@@ -1,109 +1,103 @@
 {
- "batch": "ai3-r11",
+ "batch": "ai3-r12",
  "experiments": [
   {
-   "cand": "ain1",
+   "cand": "tbl84",
    "phase": "explore",
-   "seeds": 50,
-   "seed0": 1110000,
-   "kind": "combat",
-   "knob": {
-    "_ai3_ain": 1
-   },
-   "base_knob": {},
-   "unit": "round",
-   "mirror": "exact"
-  },
-  {
-   "cand": "ain1",
-   "phase": "validate",
-   "seeds": 50,
+   "seeds": 24,
    "seed0": 1210000,
-   "kind": "combat",
-   "knob": {
-    "_ai3_ain": 1
-   },
-   "base_knob": {},
-   "unit": "round",
-   "mirror": "exact"
+   "kind": "draft",
+   "new": "v71@evo/data/ai_tables_v84.json",
+   "base": "v71@evo/data/ai_tables_v81big.json"
   },
   {
-   "cand": "ain2",
-   "phase": "explore",
-   "seeds": 50,
-   "seed0": 1120000,
-   "kind": "combat",
-   "knob": {
-    "_ai3_ain": 2
-   },
-   "base_knob": {},
-   "unit": "round",
-   "mirror": "exact"
-  },
-  {
-   "cand": "ain2",
+   "cand": "tbl84",
    "phase": "validate",
-   "seeds": 50,
+   "seeds": 24,
+   "seed0": 1310000,
+   "kind": "draft",
+   "new": "v71@evo/data/ai_tables_v84.json",
+   "base": "v71@evo/data/ai_tables_v81big.json"
+  },
+  {
+   "cand": "tbl84_ord",
+   "phase": "explore",
+   "seeds": 24,
    "seed0": 1220000,
-   "kind": "combat",
-   "knob": {
-    "_ai3_ain": 2
-   },
-   "base_knob": {},
-   "unit": "round",
-   "mirror": "exact"
+   "kind": "draft",
+   "new": "v71@evo/data/ai_tables_v84.json",
+   "base": "v71@evo/data/ai_tables_v81big.json",
+   "new_order": "v84@evo/data/ai_tables_v84.json"
   },
   {
-   "cand": "ain1_nm",
-   "phase": "explore",
-   "seeds": 40,
-   "seed0": 1130000,
-   "kind": "combat",
-   "knob": {
-    "_ai3_ain": 1
-   },
-   "base_knob": {},
-   "unit": "round",
-   "mirror": false
-  },
-  {
-   "cand": "ain1_nm",
+   "cand": "tbl84_ord",
    "phase": "validate",
-   "seeds": 40,
+   "seeds": 24,
+   "seed0": 1320000,
+   "kind": "draft",
+   "new": "v71@evo/data/ai_tables_v84.json",
+   "base": "v71@evo/data/ai_tables_v81big.json",
+   "new_order": "v84@evo/data/ai_tables_v84.json"
+  },
+  {
+   "cand": "d84_tbl84",
+   "phase": "explore",
+   "seeds": 24,
    "seed0": 1230000,
-   "kind": "combat",
-   "knob": {
-    "_ai3_ain": 1
-   },
-   "base_knob": {},
-   "unit": "round",
-   "mirror": false
+   "kind": "draft",
+   "new": "v84@evo/data/ai_tables_v84.json",
+   "base": "v71@evo/data/ai_tables_v81big.json",
+   "new_order": "v84@evo/data/ai_tables_v84.json"
   },
   {
-   "cand": "ain2_nm",
-   "phase": "explore",
-   "seeds": 40,
-   "seed0": 1140000,
-   "kind": "combat",
-   "knob": {
-    "_ai3_ain": 2
-   },
-   "base_knob": {},
-   "unit": "round",
-   "mirror": false
-  },
-  {
-   "cand": "ain2_nm",
+   "cand": "d84_tbl84",
    "phase": "validate",
-   "seeds": 40,
+   "seeds": 24,
+   "seed0": 1330000,
+   "kind": "draft",
+   "new": "v84@evo/data/ai_tables_v84.json",
+   "base": "v71@evo/data/ai_tables_v81big.json",
+   "new_order": "v84@evo/data/ai_tables_v84.json"
+  },
+  {
+   "cand": "d84_old",
+   "phase": "explore",
+   "seeds": 24,
    "seed0": 1240000,
-   "kind": "combat",
-   "knob": {
-    "_ai3_ain": 2
-   },
-   "base_knob": {},
-   "unit": "round",
-   "mirror": false
+   "kind": "draft",
+   "new": "v84@evo/data/ai_tables_v81big.json",
+   "base": "v71@evo/data/ai_tables_v81big.json",
+   "new_order": "v84@evo/data/ai_tables_v81big.json"
+  },
+  {
+   "cand": "d84_old",
+   "phase": "validate",
+   "seeds": 24,
+   "seed0": 1340000,
+   "kind": "draft",
+   "new": "v84@evo/data/ai_tables_v81big.json",
+   "base": "v71@evo/data/ai_tables_v81big.json",
+   "new_order": "v84@evo/data/ai_tables_v81big.json"
+  },
+  {
+   "cand": "ord_only",
+   "phase": "explore",
+   "seeds": 24,
+   "seed0": 1250000,
+   "kind": "draft",
+   "new": "v71@evo/data/ai_tables_v81big.json",
+   "base": "v71@evo/data/ai_tables_v81big.json",
+   "new_order": "v84@evo/data/ai_tables_v81big.json"
+  },
+  {
+   "cand": "ord_only",
+   "phase": "validate",
+   "seeds": 24,
+   "seed0": 1350000,
+   "kind": "draft",
+   "new": "v71@evo/data/ai_tables_v81big.json",
+   "base": "v71@evo/data/ai_tables_v81big.json",
+   "new_order": "v84@evo/data/ai_tables_v81big.json"
   }
  ]
 }

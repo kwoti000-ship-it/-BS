@@ -53273,6 +53273,78 @@ def _bs_tvel(self, target):
     return v
 
 
+# ---- 미리 피하기 (_ai3_pre, 로컬 전용 숨은 정보): 곧 쏠 상대(재장전 0.12초 안)가 나를 노린 '가상 탄'을 미리 넣고 계획 ----
+_AI3_DEF.setdefault('_ai3_pre', 0.0)
+
+
+class _Ai3VB:
+    __slots__ = ("alive", "owner", "vel", "pos", "origin", "max_dist", "radius", "damage")
+
+    def __init__(self, owner, pos, vel, md, rad, dmg):
+        self.alive = True
+        self.owner = owner
+        self.pos = pos
+        self.origin = vec2(pos.x, pos.y)
+        self.vel = vel
+        self.max_dist = md
+        self.radius = rad
+        self.damage = dmg
+
+
+_ai3d_plan_prev = _ai3_plan
+
+
+def _ai3_plan(self, iv):
+    w = self.world
+    vbs = []
+    try:
+        if _ai3_k(self, '_ai3_pre'):
+            try:       # 내 속도 (가상 탄 조준점 계산용) — 계획을 부를 때마다 갱신
+                tn = w.time
+                p0 = getattr(self, "_ai3_mylp", None)
+                if p0 is not None and tn - p0[0] > 1e-4:
+                    v = (self.pos - p0[1]) / (tn - p0[0])
+                    mv = getattr(self, "_ai3_myv", vec2(0, 0))
+                    self._ai3_myv = mv + (v - mv) * min(1.0, (tn - p0[0]) / 0.12)
+                self._ai3_mylp = (tn, vec2(self.pos.x, self.pos.y))
+            except Exception:
+                pass
+            cache = getattr(self, "_ai3_pc", None)
+            t = w.time
+            if cache is None or t >= cache[0]:
+                myv = getattr(self, "_ai3_myv", vec2(0, 0))
+                for e in w.players:
+                    if e.team == self.team or not e.alive or e.archetype in ("heist_safe", "sandbag", "bruiser_turret") or getattr(e, "is_boss", False):
+                        continue
+                    if float(getattr(e, "next_fire", 0.0) or 0.0) - t > 0.12:
+                        continue
+                    d = self.pos - e.pos
+                    dist = d.length()
+                    rng = float(getattr(e, "range", 300) or 300)
+                    if dist < 30 or dist > rng * 1.05:
+                        continue
+                    bs = float(getattr(e, "bullet_speed", 700) or 700)
+                    aimp = self.pos + myv * min(0.8, dist / max(200.0, bs))
+                    a = aimp - e.pos
+                    if a.length_squared() < 1:
+                        continue
+                    vbs.append(_Ai3VB(e, vec2(e.pos.x, e.pos.y), a.normalize() * bs, rng, 9.0, float(getattr(e, "damage", 100) or 100)))
+                if vbs:
+                    w.bullets.extend(vbs)
+    except Exception:
+        vbs = vbs
+    try:
+        return _ai3d_plan_prev(self, iv)
+    finally:
+        if vbs:
+            try:
+                for vb in vbs:
+                    w.bullets.remove(vb)
+            except Exception:
+                w.bullets[:] = [b for b in w.bullets if not isinstance(b, _Ai3VB)]
+
+
+
 # ======================= V84 티어표 화면 새로 (폰 가로 화면 기준) =======================
 # - 버전 칩 줄이 화면 밖으로 넘치던 것 → ◀ 버전 ▶ 한 칸으로
 # - 칩마다 예상 승률 숫자, 같은 티어 안은 승률 높은 순
@@ -53586,6 +53658,90 @@ def _tier_screen(screen, font):
         ui.button(screen, back, "돌아가기", "tl_back", (60, 140, 170), size=38)
         ui.draw_toasts(screen)
         pygame.display.flip()
+
+
+# ======================= V84 밴픽: 끝까지 내다보기 (상대도 계속 고른다고 보고 3명 릴레이 승률로 판단) =======================
+# 후보마다 남은 밴·픽을 양쪽이 무난하게(강함+상성) 채운다고 굴려 본 뒤, 완성된 두 조합의 릴레이 승률(출전 순서까지 최적)로 비교.
+# 상성은 실력표 + 상위 브롤러끼리 정밀 측정한 1대1 쌍 승률 (_v71_pwin).  공개 정보(밴·픽)만 씀.
+_V84_W = {"m": 0.5, "nc": 14, "nb": 10}
+
+
+def _v84_val(c, opp, mode):
+    s = _v71_str(c, mode)
+    if not opp:
+        return s
+    m = sum(_v71_pwin(c, e, mode) for e in opp) / len(opp)
+    return (1.0 - _V84_W["m"]) * s + _V84_W["m"] * m
+
+
+def _v84_order(my, en, mode):
+    """내 출전 순서: 상대가 강한 순(모드 기준)으로 나온다고 보고 릴레이 승률 최대"""
+    try:
+        import itertools
+        eo = _v69_order(list(en), mode) if en else []
+        if not eo:
+            return _v69_order(list(my), mode)
+        return list(max(itertools.permutations(list(my)), key=lambda o: _v72_relay_p(list(o), eo, mode)))
+    except Exception:
+        return _v69_order(list(my), mode)
+
+
+def _v84_eval(my, en, mode):
+    try:
+        mo = _v84_order(my, en, mode)
+        eo = _v69_order(list(en), mode)
+        return _v72_relay_p(mo, eo, mode)
+    except Exception:
+        return 0.5
+
+
+def _v84_roll(my, en, av, mode, me_next):
+    my, en = list(my), list(en)
+    pool = sorted(av, key=lambda x: -_v71_str(x, mode))[:24]
+    turn = 0 if me_next else 1
+    while (len(my) < 3 or len(en) < 3) and pool:
+        if turn == 0 and len(my) < 3:
+            c = max(pool, key=lambda x: _v84_val(x, en, mode))
+            my.append(c)
+            pool.remove(c)
+        elif turn == 1 and len(en) < 3:
+            c = max(pool, key=lambda x: _v84_val(x, my, mode))
+            en.append(c)
+            pool.remove(c)
+        turn = 1 - turn
+    return _v84_eval(my, en, mode)
+
+
+def _v84_pick(ban, unavailable, archetypes, my, enemy, default):
+    try:
+        if not _v71_table().get("modes"):
+            return _v71_pick(ban, unavailable, archetypes, my, enemy, default)
+        mode = _BS_CUR_MODE[0]
+        av = [a for a in archetypes if a not in unavailable and a not in ("heist_safe", "sandbag", "random")]
+        if not av:
+            return default
+        if ban:
+            # 밴 단계: 이 브롤러를 빼면 (남은 밴은 양쪽이 가장 강한 걸 뺀다고 보고) 픽 결과가 나에게 얼마나 좋아지나
+            cand = sorted(av, key=lambda a: -_v71_str(a, mode))[:int(_V84_W["nb"])]
+            nb_left = max(0, 5 - len([x for x in unavailable]))      # 대략: 남은 밴 수
+            best, bv = None, -1.0
+            for b in cand:
+                rest = [x for x in av if x != b]
+                rest2 = sorted(rest, key=lambda a: -_v71_str(a, mode))[min(nb_left, 4):]
+                v = 0.5 * _v84_roll(my, enemy, rest2, mode, True) + 0.5 * _v84_roll(my, enemy, rest2, mode, False)
+                if v > bv:
+                    bv, best = v, b
+            return best or default
+        cand = sorted(av, key=lambda a: -_v84_val(a, enemy, mode))[:int(_V84_W["nc"])]
+        best, bv = None, -1.0
+        for c in cand:
+            rest = [x for x in av if x != c]
+            v = _v84_roll(list(my) + [c], enemy, rest, mode, False)
+            if v > bv:
+                bv, best = v, c
+        return best or default
+    except Exception:
+        return default
 
 
 if __name__ == "__main__":
