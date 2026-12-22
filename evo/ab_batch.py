@@ -21,6 +21,10 @@ def build(q, ids):
             for s in range(ex["seeds"]):
                 R = random.Random(ex["seed0"] * 1000003 + s * 7 + MODES.index(m))
                 pool = R.sample(ids, 60) if kind == "draft" else R.sample(ids, 6)
+                fb = [x for x in ex.get("force_b", []) if x in ids]
+                if fb and kind != "draft":          # 특정 브롤러 상대 시험: 두 번째 자리(상대)를 목록에서 뽑음
+                    pick = R.choice(fb)
+                    pool = [x for x in pool if x != pick][:1] + [pick] + [x for x in pool if x != pick][1:5]
                 for nt in (0, 1):
                     for first in ((0, 1) if kind == "draft" else (0,)):
                         tasks.append({"kind": kind, "mode": m, "seed": ex["seed0"] * 1000 + s, "new_team": nt, "first": first,
