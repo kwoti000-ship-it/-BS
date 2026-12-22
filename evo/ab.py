@@ -29,9 +29,36 @@ def _tbl(path):
     return _TBL[path]
 
 
+def _w84(spec):
+    """'v84:m=0.7,carry=0.55' 같은 가중치 지정 → dict"""
+    if ":" not in spec:
+        return {}
+    return {k: float(v) for k, v in (x.split("=") for x in spec.split(":", 1)[1].split(",") if "=" in x)}
+
+
+class _W84:
+    def __init__(self, B, w):
+        self.B, self.w = B, w
+
+    def __enter__(self):
+        W = getattr(self.B, "_V84_W", None)
+        self.old = dict(W) if W is not None else None
+        if W is not None:
+            W.update(self.w)
+        return self
+
+    def __exit__(self, *a):
+        if self.old is not None:
+            self.B._V84_W.clear()
+            self.B._V84_W.update(self.old)
+        return False
+
+
 def _policy(B, name):
-    if "@" in name and name.split("@", 1)[0] in ("v71", "v84"):
-        fnm, path = name.split("@", 1)
+    if "@" in name and name.split("@", 1)[0].split(":")[0] in ("v71", "v84"):
+        spec, path = name.split("@", 1)
+        fnm = spec.split(":")[0]
+        w = _w84(spec)
         tbl = _tbl(path)
         fn = getattr(B, "_%s_pick" % fnm)
 
@@ -39,7 +66,8 @@ def _policy(B, name):
             old = B._V71_T[0]
             B._V71_T[0] = tbl
             try:
-                return fn(ban, un, pool, my, en, pool[0])
+                with _W84(B, w):
+                    return fn(ban, un, pool, my, en, pool[0])
             finally:
                 B._V71_T[0] = old
         return f
@@ -140,15 +168,16 @@ def _job_body(t):
                     la = B._v72_order(picks[0], lb, mode)
                 else:
                     lb = B._v72_order(picks[1], la, mode)
-            elif no.startswith("v84"):          # V84: 상대가 강한 순으로 나온다고 보고 내 순서 최적화 (표 지정 가능 v84@경로)
+            elif no.startswith("v84"):          # V84: 상대가 강한 순으로 나온다고 보고 내 순서 최적화 (표 v84@경로, 가중치 v84:carry=0.55@경로)
                 old = B._V71_T[0]
                 if "@" in no:
                     B._V71_T[0] = _tbl(no.split("@", 1)[1])
                 try:
-                    if t["new_team"] == 0:
-                        la = B._v84_order(picks[0], picks[1], om)
-                    else:
-                        lb = B._v84_order(picks[1], picks[0], om)
+                    with _W84(B, _w84(no.split("@", 1)[0])):
+                        if t["new_team"] == 0:
+                            la = B._v84_order(picks[0], picks[1], om)
+                        else:
+                            lb = B._v84_order(picks[1], picks[0], om)
                 finally:
                     B._V71_T[0] = old
             knobs = None

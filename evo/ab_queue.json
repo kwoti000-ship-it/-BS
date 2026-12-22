@@ -1,103 +1,93 @@
 {
- "batch": "ai3-r12",
+ "batch": "ai3-r13",
  "experiments": [
   {
-   "cand": "tbl84",
+   "cand": "final84_c60",
    "phase": "explore",
-   "seeds": 24,
-   "seed0": 1210000,
-   "kind": "draft",
-   "new": "v71@evo/data/ai_tables_v84.json",
-   "base": "v71@evo/data/ai_tables_v81big.json"
-  },
-  {
-   "cand": "tbl84",
-   "phase": "validate",
-   "seeds": 24,
+   "seeds": 30,
    "seed0": 1310000,
    "kind": "draft",
-   "new": "v71@evo/data/ai_tables_v84.json",
-   "base": "v71@evo/data/ai_tables_v81big.json"
-  },
-  {
-   "cand": "tbl84_ord",
-   "phase": "explore",
-   "seeds": 24,
-   "seed0": 1220000,
-   "kind": "draft",
-   "new": "v71@evo/data/ai_tables_v84.json",
+   "new": "v84:carry=0.6@evo/data/ai_tables_v84.json",
    "base": "v71@evo/data/ai_tables_v81big.json",
-   "new_order": "v84@evo/data/ai_tables_v84.json"
+   "new_order": "v84:carry=0.6@evo/data/ai_tables_v84.json"
   },
   {
-   "cand": "tbl84_ord",
+   "cand": "final84_c60",
    "phase": "validate",
-   "seeds": 24,
+   "seeds": 30,
+   "seed0": 1410000,
+   "kind": "draft",
+   "new": "v84:carry=0.6@evo/data/ai_tables_v84.json",
+   "base": "v71@evo/data/ai_tables_v81big.json",
+   "new_order": "v84:carry=0.6@evo/data/ai_tables_v84.json"
+  },
+  {
+   "cand": "final84_c72",
+   "phase": "explore",
+   "seeds": 30,
    "seed0": 1320000,
    "kind": "draft",
-   "new": "v71@evo/data/ai_tables_v84.json",
+   "new": "v84@evo/data/ai_tables_v84.json",
    "base": "v71@evo/data/ai_tables_v81big.json",
    "new_order": "v84@evo/data/ai_tables_v84.json"
   },
   {
-   "cand": "d84_tbl84",
-   "phase": "explore",
-   "seeds": 24,
-   "seed0": 1230000,
+   "cand": "final84_c72",
+   "phase": "validate",
+   "seeds": 30,
+   "seed0": 1420000,
    "kind": "draft",
    "new": "v84@evo/data/ai_tables_v84.json",
    "base": "v71@evo/data/ai_tables_v81big.json",
    "new_order": "v84@evo/data/ai_tables_v84.json"
   },
   {
-   "cand": "d84_tbl84",
-   "phase": "validate",
-   "seeds": 24,
+   "cand": "v84_vs_v80",
+   "phase": "explore",
+   "seeds": 20,
    "seed0": 1330000,
    "kind": "draft",
-   "new": "v84@evo/data/ai_tables_v84.json",
-   "base": "v71@evo/data/ai_tables_v81big.json",
-   "new_order": "v84@evo/data/ai_tables_v84.json"
+   "new": "v84:carry=0.6@evo/data/ai_tables_v84.json",
+   "base": "v71@evo/data/ai_tables_v81game.json",
+   "new_order": "v84:carry=0.6@evo/data/ai_tables_v84.json",
+   "knob": {},
+   "base_knob": {
+    "_ai3_mv": 0,
+    "_ai3_aim": 0,
+    "_ai3_sp": 0,
+    "_ai3_obj": 0,
+    "_ai3_sk": 0,
+    "_ai3_spam": 0,
+    "_ai3_hst": 0,
+    "_ai3_bl": 0,
+    "_ai3_hsh": 0,
+    "_ai3_orb": 0,
+    "_ai3_nf": 0
+   }
   },
   {
-   "cand": "d84_old",
-   "phase": "explore",
-   "seeds": 24,
-   "seed0": 1240000,
-   "kind": "draft",
-   "new": "v84@evo/data/ai_tables_v81big.json",
-   "base": "v71@evo/data/ai_tables_v81big.json",
-   "new_order": "v84@evo/data/ai_tables_v81big.json"
-  },
-  {
-   "cand": "d84_old",
+   "cand": "v84_vs_v80",
    "phase": "validate",
-   "seeds": 24,
-   "seed0": 1340000,
+   "seeds": 20,
+   "seed0": 1430000,
    "kind": "draft",
-   "new": "v84@evo/data/ai_tables_v81big.json",
-   "base": "v71@evo/data/ai_tables_v81big.json",
-   "new_order": "v84@evo/data/ai_tables_v81big.json"
-  },
-  {
-   "cand": "ord_only",
-   "phase": "explore",
-   "seeds": 24,
-   "seed0": 1250000,
-   "kind": "draft",
-   "new": "v71@evo/data/ai_tables_v81big.json",
-   "base": "v71@evo/data/ai_tables_v81big.json",
-   "new_order": "v84@evo/data/ai_tables_v81big.json"
-  },
-  {
-   "cand": "ord_only",
-   "phase": "validate",
-   "seeds": 24,
-   "seed0": 1350000,
-   "kind": "draft",
-   "new": "v71@evo/data/ai_tables_v81big.json",
-   "base": "v71@evo/data/ai_tables_v81big.json",
-   "new_order": "v84@evo/data/ai_tables_v81big.json"
+   "new": "v84:carry=0.6@evo/data/ai_tables_v84.json",
+   "base": "v71@evo/data/ai_tables_v81game.json",
+   "new_order": "v84:carry=0.6@evo/data/ai_tables_v84.json",
+   "knob": {},
+   "base_knob": {
+    "_ai3_mv": 0,
+    "_ai3_aim": 0,
+    "_ai3_sp": 0,
+    "_ai3_obj": 0,
+    "_ai3_sk": 0,
+    "_ai3_spam": 0,
+    "_ai3_hst": 0,
+    "_ai3_bl": 0,
+    "_ai3_hsh": 0,
+    "_ai3_orb": 0,
+    "_ai3_nf": 0
+   }
   }
  ]
 }

@@ -47440,7 +47440,7 @@ def main():
             if online_sess is not None and online_sess.n >= 3:
                 random.seed(online_sess.seed ^ 0x7171)
             if online_sess is None:
-                competitive_lineups = (list(competitive_lineups[0]), _v69_order(competitive_lineups[1], comp_mode))
+                competitive_lineups = (list(competitive_lineups[0]), _v84_game_order(competitive_lineups[1], competitive_lineups[0], comp_mode))
             competitive_loadouts = {_t: [random_loadout_for_brawler(_a) for _a in competitive_lineups[_t]] for _t in (0, 1)}
             if competitive_loadouts is not None and online_sess is not None and online_sess.n == 2:
                 competitive_loadouts = NETPLAY.COMP.exchange_loadouts(screen, font, competitive_loadouts)
@@ -53233,7 +53233,10 @@ def _ai3_human_pick(ban, unavailable, archetypes, my, enemy, default):
                 return max(cand)[1]
     except Exception:
         pass
-    return _v71_pick(ban, unavailable, archetypes, my, enemy, default)
+    try:
+        return _v84_game_pick(ban, unavailable, archetypes, my, enemy, default)
+    except NameError:
+        return _v71_pick(ban, unavailable, archetypes, my, enemy, default)
 
 
 # ---- 조준: 상대의 '지금 누르고 있는 이동 방향'까지 써서 예측 (_ai3_ain, 로컬 전용 숨은 정보) ----
@@ -53663,7 +53666,7 @@ def _tier_screen(screen, font):
 # ======================= V84 밴픽: 끝까지 내다보기 (상대도 계속 고른다고 보고 3명 릴레이 승률로 판단) =======================
 # 후보마다 남은 밴·픽을 양쪽이 무난하게(강함+상성) 채운다고 굴려 본 뒤, 완성된 두 조합의 릴레이 승률(출전 순서까지 최적)로 비교.
 # 상성은 실력표 + 상위 브롤러끼리 정밀 측정한 1대1 쌍 승률 (_v71_pwin).  공개 정보(밴·픽)만 씀.
-_V84_W = {"m": 0.5, "nc": 14, "nb": 10}
+_V84_W = {"m": 0.5, "nc": 14, "nb": 10, "carry": 0.72}
 
 
 def _v84_val(c, opp, mode):
@@ -53681,7 +53684,8 @@ def _v84_order(my, en, mode):
         eo = _v69_order(list(en), mode) if en else []
         if not eo:
             return _v69_order(list(my), mode)
-        return list(max(itertools.permutations(list(my)), key=lambda o: _v72_relay_p(list(o), eo, mode)))
+        c = float(_V84_W.get("carry", 0.72))
+        return list(max(itertools.permutations(list(my)), key=lambda o: _v72_relay_p(list(o), eo, mode, c)))
     except Exception:
         return _v69_order(list(my), mode)
 
@@ -53690,7 +53694,7 @@ def _v84_eval(my, en, mode):
     try:
         mo = _v84_order(my, en, mode)
         eo = _v69_order(list(en), mode)
-        return _v72_relay_p(mo, eo, mode)
+        return _v72_relay_p(mo, eo, mode, float(_V84_W.get("carry", 0.72)))
     except Exception:
         return 0.5
 
@@ -53742,6 +53746,25 @@ def _v84_pick(ban, unavailable, archetypes, my, enemy, default):
         return best or default
     except Exception:
         return default
+
+
+# ---- 실제 게임 연결 (A/B 결과로 켬) ----
+_V84_USE = {"pick": False, "order": False}
+
+
+def _v84_game_pick(ban, unavailable, archetypes, my, enemy, default):
+    if _V84_USE["pick"]:
+        return _v84_pick(ban, unavailable, archetypes, my, enemy, default)
+    return _v71_pick(ban, unavailable, archetypes, my, enemy, default)
+
+
+def _v84_game_order(ai_picks, human_picks, mode):
+    if _V84_USE["order"]:
+        try:
+            return _v84_order(list(ai_picks), list(human_picks), mode)
+        except Exception:
+            pass
+    return _v69_order(ai_picks, mode)
 
 
 if __name__ == "__main__":
