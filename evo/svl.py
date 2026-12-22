@@ -433,7 +433,7 @@ def cmd_fit(a):
     recs = load_all()
     tbl = fit(recs, a.min_n)
     ctx = fit_ctx(recs)
-    hold, hinfo = fit_hold()
+    hold, hinfo = fit_hold(th=a.hold_th)
     doc = {"v": 2, "edges": EDGES, "win": WIN, "n": len(recs), "t": time.strftime("%Y-%m-%d %H:%M"), "skills": tbl,
            "inc_th": INC_TH, "ctx": ctx, "hold": hold, "hold_info": hinfo}
     for d in ("game", "cand"):
@@ -456,6 +456,7 @@ def main():
     r.add_argument("--seed0", type=int, default=7)
     f = sub.add_parser("fit")
     f.add_argument("--min-n", type=int, default=10)
+    f.add_argument("--hold-th", type=float, default=-0.25)    # 이득/명목피해가 이보다 낮으면 '때리면 손해' (회복·강한 반사·무적 연출)
     a = ap.parse_args()
     if a.cmd == "run":
         cmd_run(a)
