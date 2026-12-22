@@ -6994,3 +6994,50 @@ rep('if __name__ == "__main__":\n    main()', open("draft84_code.py", encoding="
 
 rep("                competitive_lineups = (list(competitive_lineups[0]), _v69_order(competitive_lineups[1], comp_mode))",
     "                competitive_lineups = (list(competitive_lineups[0]), _v84_game_order(competitive_lineups[1], competitive_lineups[0], comp_mode))")
+
+
+# ================= 112. AI3e — 상성 기반 전투 판단 (_ai3_jk 녹아웃 간격, _ai3_jo 목표모드 싸움/회피, _ai3_jf 마무리) =================
+# [V85 제외: A/B 47~50%] rep('if __name__ == "__main__":\n    main()', open("ai3e_code.py", encoding="utf-8").read() + '\n\nif __name__ == "__main__":\n    main()')
+
+
+# ================= 113. AI3f — 벽 뒤 탄 무시(_ai3_bw), 엄폐·사거리 우위 자리(_ai3_cv, _ai3_cvp) =================
+# [V85 제외: A/B 48~51%] rep("        rel = p0 - b.pos\n        if rel.length_squared() > 640000.0:\n            continue\n",
+# [V85 제외: A/B 48~51%]     "        rel = p0 - b.pos\n        if rel.length_squared() > 640000.0:\n            continue\n"
+# [V85 제외: A/B 48~51%]     "        if _bw_on and not getattr(b, 'bypass_terrain', False):\n"
+# [V85 제외: A/B 48~51%]     "            try:\n"
+# [V85 제외: A/B 48~51%]     "                if not w.grid.los((b.pos.x, b.pos.y), (p0.x, p0.y)):\n"
+# [V85 제외: A/B 48~51%]     "                    continue\n"
+# [V85 제외: A/B 48~51%]     "            except Exception:\n"
+# [V85 제외: A/B 48~51%]     "                pass\n")
+# [V85 제외: A/B 48~51%] rep("    rr = float(getattr(self, \"radius\", 20) or 20)\n    bl = []\n    for b in w.bullets:\n        if not b.alive or b.owner is None or getattr(b.owner, \"team\", None) == self.team:\n            continue\n        v = b.vel\n",
+# [V85 제외: A/B 48~51%]     "    rr = float(getattr(self, \"radius\", 20) or 20)\n    _bw_on = _ai3_k(self, '_ai3_bw')\n    bl = []\n    for b in w.bullets:\n        if not b.alive or b.owner is None or getattr(b.owner, \"team\", None) == self.team:\n            continue\n        v = b.vel\n")
+# [V85 제외: A/B 48~51%] rep("    use_sp = _ai3_k(self, '_ai3_sp') and foe is not None and not objm\n",
+# [V85 제외: A/B 48~51%]     "    use_sp = _ai3_k(self, '_ai3_sp') and foe is not None and not objm\n"
+# [V85 제외: A/B 48~51%]     "    _cvw = float(_ai3_k(self, '_ai3_cv') or 0.0) if foe is not None else 0.0\n"
+# [V85 제외: A/B 48~51%]     "    _cvP = 0.5\n"
+# [V85 제외: A/B 48~51%]     "    if _cvw:\n"
+# [V85 제외: A/B 48~51%]     "        if objm:\n"
+# [V85 제외: A/B 48~51%]     "            _cvw *= 0.5\n"
+# [V85 제외: A/B 48~51%]     "        if _ai3_k(self, '_ai3_cvp'):\n"
+# [V85 제외: A/B 48~51%]     "            try:\n"
+# [V85 제외: A/B 48~51%]     "                _cvP = _ai3_fight_p(self, foe)\n"
+# [V85 제외: A/B 48~51%]     "            except Exception:\n"
+# [V85 제외: A/B 48~51%]     "                _cvP = 0.5\n")
+# [V85 제외: A/B 48~51%] rep("        if hz is not None:\n            dz = (pe - hz[0]).length()\n",
+# [V85 제외: A/B 48~51%]     "        if _cvw:\n"
+# [V85 제외: A/B 48~51%]     "            try:\n"
+# [V85 제외: A/B 48~51%]     "                s += _cvw * _ai3_cover_val(self, pe, foe, _cvP)\n"
+# [V85 제외: A/B 48~51%]     "            except Exception:\n"
+# [V85 제외: A/B 48~51%]     "                pass\n"
+# [V85 제외: A/B 48~51%]     "        if hz is not None:\n            dz = (pe - hz[0]).length()\n")
+# [V85 제외: A/B 48~51%] rep('if __name__ == "__main__":\n    main()', open("ai3f_code.py", encoding="utf-8").read() + '\n\nif __name__ == "__main__":\n    main()')
+
+
+# ================= 114. V85 밴픽 — 출전 순서 수 싸움(내쉬)·모드별 릴레이 이월·사람 픽 순서 카운터 =================
+rep('if __name__ == "__main__":\n    main()', open("draft85_code.py", encoding="utf-8").read() + '\n\nif __name__ == "__main__":\n    main()')
+
+
+# ================= 115. AI3g — 브롤러별 판단 스타일 표(_AI3_STY_T): 간격(_ai3_sd)·긴 쿨 스킬 아끼기(_ai3_skh) =================
+# [V85 제외: 시험 중] rep('if __name__ == "__main__":\n    main()', open("ai3g_code.py", encoding="utf-8").read() + '\n\nif __name__ == "__main__":\n    main()')
+# [V85 제외: 시험 중] rep("getattr(self, '_bs_obj_k', 1.0)", "_bs_kv(self, '_bs_obj_k', 1.0)")
+# [V85 제외: 시험 중] rep("getattr(self, '_bs_skill_wait', 1.2)", "_bs_kv(self, '_bs_skill_wait', 1.2)")
