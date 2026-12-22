@@ -25,11 +25,17 @@ def build(q, ids):
                 if fb and kind != "draft":          # 특정 브롤러 상대 시험: 두 번째 자리(상대)를 목록에서 뽑음
                     pick = R.choice(fb)
                     pool = [x for x in pool if x != pick][:1] + [pick] + [x for x in pool if x != pick][1:5]
+                    if ex.get("force_b_clean"):     # 상대 자리는 스타일 대상이 아닌 브롤러로 (대조군 깨끗하게)
+                        others = [x for x in ids if x not in fb]
+                        pool = [R.choice(others), pick] + pool[2:]
+                kn = dict(ex.get("knob", {}))
+                if ex.get("sty") is not None and fb and kind != "draft":      # 스타일은 시험 대상 브롤러(두 번째 자리)에만
+                    kn["_ai3_sty"] = {pool[1]: dict(ex["sty"])}
                 for nt in (0, 1):
                     for first in ((0, 1) if kind == "draft" else (0,)):
                         tasks.append({"kind": kind, "mode": m, "seed": ex["seed0"] * 1000 + s, "new_team": nt, "first": first,
                                       "new_first": nt == first, "new": ex.get("new", "v71"), "base": ex.get("base", "v71"),
-                                      "knobs": ex.get("knob", {}), "base_knobs": ex.get("base_knob", {}), "pool": pool,
+                                      "knobs": kn, "base_knobs": ex.get("base_knob", {}), "pool": pool,
                                       "new_order": ex.get("new_order"), "base_order": ex.get("base_order"), "unit": ex.get("unit", "round"), "mirror": ex.get("mirror", True),
                                       "exp": name, "batch": q.get("batch", "")})
     return tasks
