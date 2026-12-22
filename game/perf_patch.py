@@ -6943,6 +6943,26 @@ rep("                        attacker.take_damage(reflect_dmg, self)\n",
     "                                _BS_REFLECTING[0] = False\n")
 rep("def _normalize_unique_lineup(lineups, loadouts=None):\n",
     "_BS_REFLECTING = [False]\n\n\ndef _normalize_unique_lineup(lineups, loadouts=None):\n")
+# 아이조 '애증의 앙코르' BGM 끄기: pygame 의 music.fadeout() 은 페이드가 끝날 때까지 게임을 멈춰 세움(라운드 끝마다 1초 정지,
+# 오디오 장치가 멈춰 있으면 영영 멈춤) → 바로 정지로 바꿈
+rep("""            if pygame.mixer.get_init() and pygame.mixer.music.get_busy():
+                pygame.mixer.music.fadeout(1000)
+""", """            if not getattr(self, "_madness_bgm_on", False):
+                return
+            self._madness_bgm_on = False
+            pygame.mixer.music.stop()
+""")
+# 실제로 틀었을 때만 표시 (배경음이 꺼진 빌드에선 끄기 함수가 믹서를 건드리지 않음 — 매 프레임 믹서 호출하다 오디오 스레드와 맞물려 멈추던 문제)
+rep("""            pygame.mixer.music.play()
+        except Exception:
+            pass
+
+    def _stop_madness_bgm(self):""", """            pygame.mixer.music.play()
+            self._madness_bgm_on = True
+        except Exception:
+            pass
+
+    def _stop_madness_bgm(self):""")
 # 절망 '영혼 연결' 피해 공유도 같은 방식: 공유된 피해는 다시 공유/반사되지 않음 (절망끼리 서로 연결되면 무한 반복)
 rep("                    link.take_damage(shared_dmg, attacker)\n",
     "                    if not _BS_REFLECTING[0]:\n"
@@ -6951,3 +6971,15 @@ rep("                    link.take_damage(shared_dmg, attacker)\n",
     "                            link.take_damage(shared_dmg, attacker)\n"
     "                        finally:\n"
     "                            _BS_REFLECTING[0] = False\n")
+
+
+# ================= 109. AI3d — 손해 보는 공격 멈춤(_ai3_nf) · 맞을 때 스킬(_ai3_svi) · 사람 상대 밴픽 =================
+import os as _os109, json as _json109
+_p109 = "/home/claude/bsapk/game/ai_skill.json"
+_d109 = _json109.load(open(_p109, encoding="utf-8")) if _os109.path.exists(_p109) else {}
+_j109 = _json109.dumps({"hold": _d109.get("hold") or {}, "ctx": _d109.get("ctx") or {}, "inc_th": _d109.get("inc_th") or 0.04},
+                       ensure_ascii=False, separators=(",", ":"))
+assert "'''" not in _j109
+rep('if __name__ == "__main__":\n    main()', open("ai3d_code.py", encoding="utf-8").read().replace("__AI3D_J__", _j109) + '\n\nif __name__ == "__main__":\n    main()')
+rep("commit_selection((_v71_pick if _V71_USE[0] else _v70_pick)(phase == 1, unavailable, archetypes, dr_my, dr_enemy, _lst[0])",
+    "commit_selection((_ai3_human_pick if _V71_USE[0] else _v70_pick)(phase == 1, unavailable, archetypes, dr_my, dr_enemy, _lst[0])")
