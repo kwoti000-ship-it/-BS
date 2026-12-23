@@ -46301,6 +46301,11 @@ def _draw_update_popup(screen, ui):
 
 
 PATCH_NOTES = [      # 최신이 맨 위. 새 빌드마다 맨 앞에 한 덩어리 추가
+    {"ver": 90, "date": "2026-12-23", "title": "치트 기능 추가 (누구나 사용 가능)", "items": [
+        ("신규", "치트 창: 검색 버튼 → 맵 버튼 (2초 안). 온라인에서도 누구나 켤 수 있고, 상대가 켰는지는 화면에 안 보임"),
+        ("신규", "자동 회피·점멸·슬라이딩, 자동 스킬"),
+        ("신규", "쿨타임 8% 단축, 무적, 풀 하이퍼, ESP, 히트박스"),
+    ]},
     {"ver": 89, "date": "2026-12-23", "title": "신캐 3명 · 스킬 범위 표시 · 새 방 알람", "items": [
         ("신캐", "키모이 — 얼굴에 달라붙고 허물을 벗는 컨트롤러"),
         ("신캐", "헌터 아이즈 — 눈빛으로 사냥하는 저격수"),
@@ -55234,6 +55239,18 @@ _ch_prev_update = World.update
 def _ch_update(self, *a, **k):
     if NETPLAY is not None:
         NETPLAY.cheat_offline(self)
+        if not getattr(self, '_online', False) and NETPLAY.CHEAT & {'AutoDodge', 'AutoSkill'}:
+            bits = NETPLAY._cheat_bits(0, self)
+            if bits:
+                real = pygame.key.get_pressed
+                held, extra = real(), NETPLAY.keys_from_bits(self, [bits])
+                class _K:
+                    def __getitem__(s, key): return extra[key] or held[key]
+                pygame.key.get_pressed = lambda: _K()
+                try:
+                    return _ch_prev_update(self, *a, **k)
+                finally:
+                    pygame.key.get_pressed = real
     return _ch_prev_update(self, *a, **k)
 World.update = _ch_update
 

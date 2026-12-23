@@ -266,6 +266,10 @@ def _finger(e):
             _swallow[0] = time.time() + 0.3
             _post_key(pygame.K_SLASH)
             return
+        if "map" in LEFT_BTNS and LEFT_BTNS["map"][0].inflate(20, 20).collidepoint(x, y):
+            _swallow[0] = time.time() + 0.3
+            _post_key(pygame.K_m)
+            return
         for name, (cx, cy, r, bit, _l, _c) in BUTTONS.items():
             if name == "s" and not (CD and CD.get("s")):
                 continue
@@ -645,9 +649,10 @@ def draw_overlay(surf, dx=0):
         for name, (rect, label, _k, _h) in LEFT_BTNS.items():
             surf.blit(_sprite("top", label=label), (rect.x + dx, rect.y))
         return
-    if "search" in LEFT_BTNS:
-        _sr, _sl = LEFT_BTNS["search"][0], LEFT_BTNS["search"][1]
-        surf.blit(_sprite("top", label=_sl), (_sr.x + dx, _sr.y))
+    for _n in ("search", "map"):
+        if _n in LEFT_BTNS:
+            _sr, _sl = LEFT_BTNS[_n][0], LEFT_BTNS[_n][1]
+            surf.blit(_sprite("top", label=_sl), (_sr.x + dx, _sr.y))
     bx, by = _joy["base"]
     base = _sprite("joy_base")
     surf.blit(base, (bx - JOY_R - 2 + dx, by - JOY_R - 2))

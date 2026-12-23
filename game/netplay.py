@@ -26,7 +26,7 @@ BROKERS = [
     ("test.mosquitto.org", 1883),
 ]
 TOPIC_ROOT = "yjbs1"
-BUILD = 89                  # 새 빌드마다 올림: 빌드 번호가 다르면 같은 방에 못 들어간다 (구버전 차단)
+BUILD = 90                  # 새 빌드마다 올림: 빌드 번호가 다르면 같은 방에 못 들어간다 (구버전 차단)
 HOST_ID = "h00000000"       # 모든 id 는 9글자 고정 (UDP 패킷 헤더/ S 메시지 목록에서 사용)
 TICK_HZ = 60
 KEEP_TICKS = 900           # 입력 기록 보관(15초): 지연이 커도 재전송이 항상 진짜 입력을 담도록
@@ -4694,12 +4694,20 @@ def local_pin_frame(world, screen):
 # ======================= 치트 · 새 방 알람 (게임 전체에서 동작) =======================
 MY_CODES = set()
 CHEAT = set()                       # 켜 둔 치트 이름
-CHEAT_ITEMS = [("GodMode", "무적"), ("FullHyperCharge", "풀 하이퍼"), ("ESP", "ESP"), ("AutoDodge", "자동 회피"), ("Hitbox", "히트박스")]
+CHEAT_ITEMS = [("AutoDodge", "자동 회피·점멸"), ("AutoSkill", "자동 스킬"), ("Edge", "쿨타임 8% 단축"), ("GodMode", "무적"), ("FullHyperCharge", "풀 하이퍼"), ("ESP", "ESP"), ("Hitbox", "히트박스")]
 _G = {"panel": False, "slash": -9.0, "dir": None, "seen": set(), "banner": None, "next": 0.0, "world": None}
 
 
 def _cheat_flags():
-    return (1 if "GodMode" in CHEAT else 0) | (2 if "FullHyperCharge" in CHEAT else 0)
+    return (1 if "GodMode" in CHEAT else 0) | (2 if "FullHyperCharge" in CHEAT else 0) | (4 if "Edge" in CHEAT else 0)
+
+
+def _edge(p):
+    """쿨타임 8% 단축: 1틱마다 남은 시간을 조금 더 줄인다."""
+    for n in ("skill_q", "skill_e"):
+        sk = getattr(p, n, None)
+        if sk is not None and hasattr(sk, "ready_at"):
+            sk.ready_at -= DT * 0.087
 
 
 def _cheat_step(sess, world):
@@ -4722,37 +4730,64 @@ def _cheat_step(sess, world):
                 p.hyper_charge = p.hyper_charge_max
                 p.hyper_charge_active = True
                 p.hyper_charge_until = world.time + 1.0
+        for p in world.players:
+            if st.get(p.team, 0) & 4 and p.alive:
+                _edge(p)
         for n in ("ESP", "Hitbox"):
             world.cheat.flags[n] = n in CHEAT
     except Exception:
         pass
 
 
-def _cheat_bits(bits):
-    """자동 회피(온라인): 내 입력만 바꾸므로 동기화에 안전."""
-    w = _G.get("world")
-    if "AutoDodge" not in CHEAT or w is None:
+def _cheat_bits(bits, world=None):
+    """자동 회피·점멸·슬라이딩·스킬: 내 입력만 바꾸므로 온라인 동기화에 안전."""
+    w = world or _G.get("world")
+    if w is None or not (CHEAT & {"AutoDodge", "AutoSkill"}):
         return bits
     try:
         import touchui as tu
-        me = w._find_me()
+        me = w._find_me() if getattr(w, "_online", False) else w.human
+        if not me.alive or w.state != "playing":
+            return bits
+        danger = None
         for b in w.bullets:
             if not b.alive or b.owner is None or b.owner.team == me.team:
                 continue
             rel = me.pos - b.pos
             v = b.vel
-            if rel.length_squared() > 40000 or v.length_squared() == 0:
+            if rel.length_squared() > 90000 or v.length_squared() == 0:
                 continue
             t = rel.dot(v) / v.length_squared()
-            if 0 < t < 0.6 and (rel - v * t).length() < me.radius + b.radius + 14:
-                side = 1 if v.x * rel.y - v.y * rel.x >= 0 else -1
-                dx, dy = -v.y * side, v.x * side
-                bits &= ~(tu.B_UP | tu.B_DOWN | tu.B_LEFT | tu.B_RIGHT)
-                if abs(dx) > abs(dy) * 0.4:
-                    bits |= tu.B_RIGHT if dx > 0 else tu.B_LEFT
-                if abs(dy) > abs(dx) * 0.4:
-                    bits |= tu.B_DOWN if dy > 0 else tu.B_UP
-                break
+            if 0 < t < 0.6 and (rel - v * t).length() < me.radius + b.radius + 14 and (danger is None or t < danger[0]):
+                danger = (t, rel, v)
+        if danger and "AutoDodge" in CHEAT:
+            t, rel, v = danger
+            side = 1 if v.x * rel.y - v.y * rel.x >= 0 else -1
+            dx, dy = -v.y * side, v.x * side
+            bits &= ~(tu.B_UP | tu.B_DOWN | tu.B_LEFT | tu.B_RIGHT)
+            if abs(dx) > abs(dy) * 0.4:
+                bits |= tu.B_RIGHT if dx > 0 else tu.B_LEFT
+            if abs(dy) > abs(dx) * 0.4:
+                bits |= tu.B_DOWN if dy > 0 else tu.B_UP
+            if t < 0.16:                                  # 맞기 직전에만 점멸·슬라이딩
+                bits |= tu.B_BLINK | tu.B_SLIDE
+        if "AutoSkill" in CHEAT:
+            foes = [e for e in w.players if e.alive and e.team != me.team and e.archetype != "heist_safe"]
+            if foes:
+                dist = min((e.pos - me.pos).length() for e in foes)
+                spec = getattr(sys.modules.get(type(w).__module__), "_SU", {}).get(me.archetype, {})
+                kinds = spec.get("i", ["attack", "attack"])
+                rng = spec.get("r", [None, None])
+                for i, (bit, sk) in enumerate(((tu.B_Q, me.skill_q), (tu.B_E, me.skill_e))):
+                    if sk is None or w.time < sk.ready_at:
+                        continue
+                    if kinds[i] in ("heal", "shield"):
+                        use = bool(danger) or me.hp < me.max_hp * 0.55
+                    else:
+                        reach = rng[i][1] if rng[i] else getattr(me, "range", 400)
+                        use = dist <= reach * 0.9
+                    if use:
+                        bits |= bit
     except Exception:
         pass
     return bits
@@ -4763,11 +4798,14 @@ def cheat_offline(world):
     if getattr(world, "_online", False):
         return
     try:
+        _G["world"] = world
+        if "Edge" in CHEAT and world.human and world.human.alive:
+            _edge(world.human)
         prev = getattr(world, "_cheat_prev", set())
         if prev == CHEAT and "FullHyperCharge" not in CHEAT:
             return
         for n, _k in CHEAT_ITEMS:
-            if n in CHEAT or n in prev:
+            if n in world.cheat.flags and n not in ("AutoDodge", "AutoSkill") and (n in CHEAT or n in prev):
                 world.cheat.flags[n] = n in CHEAT
         world._cheat_prev = set(CHEAT)
         if "FullHyperCharge" in CHEAT and world.human:
@@ -4780,8 +4818,8 @@ def cheat_offline(world):
 
 
 def _panel_rects():
-    r = [(n, k, pygame.Rect(640, 150 + i * 100, 700, 86)) for i, (n, k) in enumerate(CHEAT_ITEMS)]
-    r.append(("close", "닫기", pygame.Rect(640, 150 + len(CHEAT_ITEMS) * 100, 700, 86)))
+    r = [(n, k, pygame.Rect(640, 90 + i * 98, 700, 86)) for i, (n, k) in enumerate(CHEAT_ITEMS)]
+    r.append(("close", "닫기", pygame.Rect(640, 90 + len(CHEAT_ITEMS) * 98, 700, 86)))
     return r
 
 
@@ -4844,7 +4882,7 @@ def _draw_global(surf):
 
 
 def install_global(rooms=True):
-    """검색(/) → ESC 로 치트 창, 다른 사람이 방을 만들면 어느 화면에서든 알람."""
+    """검색(/) → 맵(M) 으로 치트 창, 다른 사람이 방을 만들면 어느 화면에서든 알람."""
     if _G.get("installed"):
         return
     _G["installed"] = True
@@ -4860,7 +4898,7 @@ def install_global(rooms=True):
         for e in _oget(*a, **k):
             if e.type == pygame.KEYDOWN and e.key == pygame.K_SLASH:
                 _G["slash"] = time.time()
-            elif e.type == pygame.KEYDOWN and e.key == pygame.K_ESCAPE and time.time() - _G["slash"] < 2.0:
+            elif e.type == pygame.KEYDOWN and e.key == pygame.K_m and time.time() - _G["slash"] < 2.0:
                 _G["slash"] = -9.0
                 _G["panel"] = not _G["panel"]
                 continue

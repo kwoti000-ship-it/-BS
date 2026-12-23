@@ -11,6 +11,18 @@ _ch_prev_update = World.update
 def _ch_update(self, *a, **k):
     if NETPLAY is not None:
         NETPLAY.cheat_offline(self)
+        if not getattr(self, '_online', False) and NETPLAY.CHEAT & {'AutoDodge', 'AutoSkill'}:
+            bits = NETPLAY._cheat_bits(0, self)
+            if bits:
+                real = pygame.key.get_pressed
+                held, extra = real(), NETPLAY.keys_from_bits(self, [bits])
+                class _K:
+                    def __getitem__(s, key): return extra[key] or held[key]
+                pygame.key.get_pressed = lambda: _K()
+                try:
+                    return _ch_prev_update(self, *a, **k)
+                finally:
+                    pygame.key.get_pressed = real
     return _ch_prev_update(self, *a, **k)
 World.update = _ch_update
 
