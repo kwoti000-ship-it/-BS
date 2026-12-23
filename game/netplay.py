@@ -26,7 +26,7 @@ BROKERS = [
     ("test.mosquitto.org", 1883),
 ]
 TOPIC_ROOT = "yjbs1"
-BUILD = 87                  # 새 빌드마다 올림: 빌드 번호가 다르면 같은 방에 못 들어간다 (구버전 차단)
+BUILD = 88                  # 새 빌드마다 올림: 빌드 번호가 다르면 같은 방에 못 들어간다 (구버전 차단)
 HOST_ID = "h00000000"       # 모든 id 는 9글자 고정 (UDP 패킷 헤더/ S 메시지 목록에서 사용)
 TICK_HZ = 60
 KEEP_TICKS = 900           # 입력 기록 보관(15초): 지연이 커도 재전송이 항상 진짜 입력을 담도록
@@ -1616,6 +1616,7 @@ class Session:
         self.go = False
         self.tick = 0
         self.local, self.remote = {}, {}
+        self.cheat_sched, self.cheat_state, self.cheat_sent = {}, {}, 0
         self.sent_upto = -1
         self.hashes, self.peer_hashes = {}, {}
         self.desync_at = None
@@ -1797,6 +1798,10 @@ class Session:
                     recs.append((x, y, h, bool(a), vx, vy))
                 if recs is not None:
                     self.__dict__.setdefault("host_snaps", {})[T] = recs
+        elif kind == b"X" and len(body) >= 7 and body[0] == (self.epoch & 255):
+            T, pid, fl = struct.unpack("<IBB", body[1:7])
+            if pid == self.ids.get(sid):                      # 자기 치트만 켤 수 있음
+                self.__dict__.setdefault("cheat_sched", {})[T] = self.__dict__.get("cheat_sched", {}).get(T, []) + [(pid, fl)]
         elif kind == b"C":
             p = self.ids.get(sid)
             if p is None or not body or body[0] != (self.epoch & 255):
@@ -2424,7 +2429,7 @@ def keys_from_bits(world, bits_list):
 def local_bits():
     try:
         import touchui
-        return touchui.get_local_bits()
+        return _cheat_bits(touchui.get_local_bits())
     except Exception:
         return 0
 
@@ -2444,6 +2449,7 @@ def _rating_msg(_rt):
 def step_world(sess, world):
     """세션이 허락한 만큼 한 틱 시뮬레이션."""
     bl = sess.bits_for_tick()
+    _cheat_step(sess, world)
     if TEAM_N[0]:
         _b = []
         for _t in (0, 1):
@@ -3933,6 +3939,7 @@ class RoomDir:
         import json
         pl = json.dumps({"t": title, "m": comp, "n": n, "x": nmax, "ts": time.time()}, ensure_ascii=False).encode("utf-8")
         self.my_code = code
+        MY_CODES.add(code)
         for c in self.clients:
             try:
                 c.publish(DIR_TOPIC + code, pl, qos=0, retain=True)
@@ -4682,3 +4689,198 @@ def local_pin_frame(world, screen):
         lp.prev_mouse = down
     draw_pins(lp, world, screen)
     draw_pin_ui(lp, screen)
+
+
+# ======================= 치트 · 새 방 알람 (게임 전체에서 동작) =======================
+MY_CODES = set()
+CHEAT = set()                       # 켜 둔 치트 이름
+CHEAT_ITEMS = [("GodMode", "무적"), ("FullHyperCharge", "풀 하이퍼"), ("ESP", "ESP"), ("AutoDodge", "자동 회피"), ("Hitbox", "히트박스")]
+_G = {"panel": False, "slash": -9.0, "dir": None, "seen": set(), "banner": None, "next": 0.0, "world": None}
+
+
+def _cheat_flags():
+    return (1 if "GodMode" in CHEAT else 0) | (2 if "FullHyperCharge" in CHEAT else 0)
+
+
+def _cheat_step(sess, world):
+    """온라인: 무적/하이퍼는 양쪽이 같은 틱에 적용해야 화면이 안 어긋난다."""
+    world._online = True
+    _G["world"] = world
+    try:
+        fl = _cheat_flags()
+        if sess.pid is not None and fl != getattr(sess, "cheat_sent", 0):
+            sess.cheat_sent = fl
+            T = sess.tick + 45
+            sess.__dict__.setdefault("cheat_sched", {}).setdefault(T, []).append((sess.pid, fl))
+            sess._tx(b"X", bytes([sess.epoch & 255]) + struct.pack("<IBB", T, sess.pid, fl), True)
+        st = sess.__dict__.setdefault("cheat_state", {})
+        for pid, f in sess.__dict__.get("cheat_sched", {}).pop(sess.tick, []):
+            st[pid] = f
+        world.net_god = tuple(t for t, f in st.items() if f & 1)
+        for p in world.players:
+            if st.get(p.team, 0) & 2 and p.alive:
+                p.hyper_charge = p.hyper_charge_max
+                p.hyper_charge_active = True
+                p.hyper_charge_until = world.time + 1.0
+        for n in ("ESP", "Hitbox"):
+            world.cheat.flags[n] = n in CHEAT
+    except Exception:
+        pass
+
+
+def _cheat_bits(bits):
+    """자동 회피(온라인): 내 입력만 바꾸므로 동기화에 안전."""
+    w = _G.get("world")
+    if "AutoDodge" not in CHEAT or w is None:
+        return bits
+    try:
+        import touchui as tu
+        me = w._find_me()
+        for b in w.bullets:
+            if not b.alive or b.owner is None or b.owner.team == me.team:
+                continue
+            rel = me.pos - b.pos
+            v = b.vel
+            if rel.length_squared() > 40000 or v.length_squared() == 0:
+                continue
+            t = rel.dot(v) / v.length_squared()
+            if 0 < t < 0.6 and (rel - v * t).length() < me.radius + b.radius + 14:
+                side = 1 if v.x * rel.y - v.y * rel.x >= 0 else -1
+                dx, dy = -v.y * side, v.x * side
+                bits &= ~(tu.B_UP | tu.B_DOWN | tu.B_LEFT | tu.B_RIGHT)
+                if abs(dx) > abs(dy) * 0.4:
+                    bits |= tu.B_RIGHT if dx > 0 else tu.B_LEFT
+                if abs(dy) > abs(dx) * 0.4:
+                    bits |= tu.B_DOWN if dy > 0 else tu.B_UP
+                break
+    except Exception:
+        pass
+    return bits
+
+
+def cheat_offline(world):
+    """온라인이 아닌 모드: 기존 치트 메뉴 값에 반영."""
+    if getattr(world, "_online", False):
+        return
+    try:
+        prev = getattr(world, "_cheat_prev", set())
+        if prev == CHEAT and "FullHyperCharge" not in CHEAT:
+            return
+        for n, _k in CHEAT_ITEMS:
+            if n in CHEAT or n in prev:
+                world.cheat.flags[n] = n in CHEAT
+        world._cheat_prev = set(CHEAT)
+        if "FullHyperCharge" in CHEAT and world.human:
+            p = world.human
+            p.hyper_charge = p.hyper_charge_max
+            p.hyper_charge_active = True
+            p.hyper_charge_until = world.time + 1.0
+    except Exception:
+        pass
+
+
+def _panel_rects():
+    r = [(n, k, pygame.Rect(640, 150 + i * 100, 700, 86)) for i, (n, k) in enumerate(CHEAT_ITEMS)]
+    r.append(("close", "닫기", pygame.Rect(640, 150 + len(CHEAT_ITEMS) * 100, 700, 86)))
+    return r
+
+
+def _tap(x, y):
+    b = _G["banner"]
+    if _G["panel"]:
+        for n, _k, rc in _panel_rects():
+            if rc.collidepoint(x, y):
+                if n == "close":
+                    _G["panel"] = False
+                elif n in CHEAT:
+                    CHEAT.discard(n)
+                else:
+                    CHEAT.add(n)
+                return True
+    if b and pygame.Rect(560, 0, 860, 110).collidepoint(x, y):
+        _G["banner"] = None
+        return True
+    return False
+
+
+def _font(sz):
+    f = _G.setdefault("fonts", {})
+    if sz not in f:
+        f[sz] = pygame.font.SysFont("malgungothic", sz, True)
+    return f[sz]
+
+
+def _poll_rooms(now):
+    if now < _G["next"] or _G["dir"] is None:
+        return
+    _G["next"] = now + 1.0
+    for code, d in _G["dir"].list():
+        if code in MY_CODES or code in _G["seen"]:
+            continue
+        _G["seen"].add(code)
+        _G["banner"] = ("새 방이 열렸어요!  [%s]  코드 %s" % (str(d.get("t", "방"))[:14], code), now + 6.0)
+
+
+def _draw_global(surf):
+    now = time.time()
+    _poll_rooms(now)
+    b = _G["banner"]
+    if b:
+        if now > b[1]:
+            _G["banner"] = None
+        else:
+            rc = pygame.Rect(560, 8, 860, 92)
+            pygame.draw.rect(surf, (20, 30, 60), rc, border_radius=20)
+            pygame.draw.rect(surf, (255, 210, 60), rc, 5, border_radius=20)
+            t = _font(34).render(b[0], True, (255, 255, 255))
+            surf.blit(t, (rc.centerx - t.get_width() // 2, rc.centery - t.get_height() // 2))
+    if _G["panel"]:
+        for n, k, rc in _panel_rects():
+            on = n in CHEAT
+            pygame.draw.rect(surf, (30, 140, 70) if on else (40, 40, 52), rc, border_radius=16)
+            pygame.draw.rect(surf, (230, 230, 240), rc, 3, border_radius=16)
+            t = _font(38).render(k if n == "close" else "%s : %s" % (k, "켜짐" if on else "꺼짐"), True, (255, 255, 255))
+            surf.blit(t, (rc.centerx - t.get_width() // 2, rc.centery - t.get_height() // 2))
+
+
+def install_global(rooms=True):
+    """검색(/) → ESC 로 치트 창, 다른 사람이 방을 만들면 어느 화면에서든 알람."""
+    if _G.get("installed"):
+        return
+    _G["installed"] = True
+    _oget, _oflip = pygame.event.get, pygame.display.flip
+    try:
+        import touchui as tu
+        tu.TAP_HOOK = _tap
+    except Exception:
+        tu = None
+
+    def get(*a, **k):
+        out = []
+        for e in _oget(*a, **k):
+            if e.type == pygame.KEYDOWN and e.key == pygame.K_SLASH:
+                _G["slash"] = time.time()
+            elif e.type == pygame.KEYDOWN and e.key == pygame.K_ESCAPE and time.time() - _G["slash"] < 2.0:
+                _G["slash"] = -9.0
+                _G["panel"] = not _G["panel"]
+                continue
+            elif e.type == pygame.MOUSEBUTTONDOWN and not (tu and tu.OVERLAY) and getattr(e, "button", 0) == 1 and _tap(*e.pos):
+                continue
+            out.append(e)
+        return out
+
+    def flip():
+        try:
+            _draw_global(pygame.display.get_surface())
+        except Exception:
+            pass
+        _oflip()
+
+    pygame.event.get, pygame.display.flip = get, flip
+    if rooms:
+        try:
+            d = RoomDir()
+            if d.start():
+                _G["dir"] = d
+        except Exception:
+            pass

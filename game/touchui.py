@@ -230,10 +230,16 @@ def _post_key(key):
 TAPS = []
 
 
+TAP_HOOK = None         # 치트 창·알람 배너 탭 (netplay 가 채움)
+
+
 def _finger(e):
     x, y = _to_logical(e)
     fid = e.finger_id
     if e.type == pygame.FINGERDOWN:
+        if TAP_HOOK is not None and TAP_HOOK(x, y):
+            _swallow[0] = time.time() + 0.3
+            return
         for name, (rect, _l, key) in TOP_BTNS.items():
             if rect.inflate(30, 30).collidepoint(x, y):
                 _swallow[0] = time.time() + 0.3
@@ -255,6 +261,10 @@ def _finger(e):
                     _swallow[0] = time.time() + 0.3
                     _post_key(key)
                     return
+            return
+        if "search" in LEFT_BTNS and LEFT_BTNS["search"][0].inflate(20, 20).collidepoint(x, y):
+            _swallow[0] = time.time() + 0.3
+            _post_key(pygame.K_SLASH)
             return
         for name, (cx, cy, r, bit, _l, _c) in BUTTONS.items():
             if name == "s" and not (CD and CD.get("s")):
@@ -635,6 +645,9 @@ def draw_overlay(surf, dx=0):
         for name, (rect, label, _k, _h) in LEFT_BTNS.items():
             surf.blit(_sprite("top", label=label), (rect.x + dx, rect.y))
         return
+    if "search" in LEFT_BTNS:
+        _sr, _sl = LEFT_BTNS["search"][0], LEFT_BTNS["search"][1]
+        surf.blit(_sprite("top", label=_sl), (_sr.x + dx, _sr.y))
     bx, by = _joy["base"]
     base = _sprite("joy_base")
     surf.blit(base, (bx - JOY_R - 2 + dx, by - JOY_R - 2))

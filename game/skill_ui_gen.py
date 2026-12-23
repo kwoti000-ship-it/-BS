@@ -17,10 +17,10 @@ charger attack shield;yoin invis shot;sans shot cc;full_rage aoe buff;tokyo_madn
 alphamale buff stun;shield_counter attack shield;death_creator summon aoe;hitman shot invis;avantgarde trap ult;indominus stun attack;saber shield attack;claude buff cc
 eclipse ult move;slasher pull invis;ragdoller shot trap;nonbreath buff aoe;bibimmyeon aoe heal;rainbowking move cc;memory_patcher cc heal;saptipus trap trap
 marcus shield move;excusemesir stun shield;void_worm move pull;lane_devil buff attack;greek_gifter summon summon;obsidian cc trap;bad_idol buff aoe;chaos_rand ult blink
-death_deal shot skull;dragunov buff trap;kimoi cc summon
+death_deal shot skull;dragunov buff trap;kimoi cc summon;hunter cc shield
 """
 # 범위 표시를 손으로 고치는 것: "-" = 표시 안 함(자기 강화·회복), c=내 주변 원, l=직선, m=이동 거리, t=대상 필요 거리
-RANGE = {"kimoi": ["t:300", "-"], "toji": ["-", "-"], "rewinder": ["-", "-"], "makima": [None, None], "medic": ["-", None], "scout": ["-", "-"],
+RANGE = {"kimoi": ["t:300", "-"], "hunter": ["l:380", "c:190"], "toji": ["-", "-"], "rewinder": ["-", "-"], "makima": [None, None], "medic": ["-", None], "scout": ["-", "-"],
          "cheater": ["-", None], "yuta": [None, "-"], "hakari": [None, "-"], "dragunov": ["-", None], "yoon_suk_yeol": ["-", None],
          "alphamale": ["-", None], "claude": ["-", None], "hitman": [None, "-"], "denji": [None, "-"], "marcus": ["-", None], "lane_devil": ["-", None]}
 
