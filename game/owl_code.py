@@ -10,28 +10,22 @@ def _ow_cast(mode, prev):
         if self.archetype != 'owl':
             return prev(self, t, aim_dir)
         sk = self.skill_q if mode == 'q' else self.skill_e
-        if not sk.can_use(t) or _rw_blocked(self, t) or getattr(self, 'ow_dash', None):
+        if not sk.can_use(t) or _rw_blocked(self, t) or getattr(self, 'ow_grab', None):
             return False
         w = self.world
-        swarm = getattr(self, 'ow_swarm', None)
-        tg = _rw_near(self, 620 if (mode == 'q' or not swarm) else 9999)
-        if tg is None or (mode == 'q' and swarm):
+        tg = _rw_near(self, 520 if mode == 'q' else 650)
+        if tg is None:
             return False
         if mode == 'q':
-            self.ow_tg = tg
-            self.ow_until = t + 4.5
-            self.ow_swarm = [{'pos': vec2(self.pos), 'a': i * 6.283 / 7, 'rest': t + 0.4, 'see': False} for i in range(7)]
-            _rwf(w, 'ow_eyes', tg.pos, 1.3)
-            _rwf(w, 'banner', tg.pos, 1.3, txt='뒤를 보지 마', c=(255, 200, 40))
+            d = _rw_dir(self, tg)
+            self.ow_spin = {'t0': t, 'a': math.atan2(d.y, d.x) - 0.5, 'hit': []}
+            _rwf(w, 'banner', self.pos, 1.3, txt='고개 270도', c=(255, 200, 40))
         else:
-            dest = tg.pos - getattr(tg, 'last_move_dir', vec2(1, 0)) * 60
-            starts = [vec2(s['pos']) for s in swarm] if swarm else [self.pos + vec2(math.cos(i * .785), math.sin(i * .785)) * 130 for i in range(8)]
-            self.ow_dash = {'t0': t, 'from': starts, 'to': vec2(dest), 'split': bool(swarm)}
-            self.ow_swarm = None
-            _rwf(w, 'banner', dest, 1.3, txt='집 결', c=(255, 90, 40))
+            self.ow_grab = {'t0': t, 'tg': tg, 'home': vec2(self.pos), 'at': vec2(tg.pos), 'got': False}
+            _rwf(w, 'banner', tg.pos, 1.2, txt='낚아채기!!', c=(255, 90, 40))
         sk.ready_at = t + sk.cooldown
         if hasattr(w, 'trigger_shake'):
-            w.trigger_shake(12, 0.3)
+            w.trigger_shake(10, 0.25)
         return True
     return f
 
@@ -41,25 +35,15 @@ Player.cast_skill_e = _ow_cast('e', Player.cast_skill_e)
 _ow_take_prev = Player.take_damage
 
 def _ow_take(self, dmg, attacker):
-    if self.archetype == 'owl':
-        if getattr(self, 'ow_dash', None):
-            return 0.0
-        if getattr(self, 'ow_swarm', None):
-            dmg *= 0.35
+    if self.archetype == 'owl' and getattr(self, 'ow_grab', None):
+        dmg *= 0.5
     if attacker is not None and attacker is not self and attacker.archetype == 'owl' and not _ow_facing(self, attacker.pos):
-        dmg *= 1.5
+        dmg *= 1.25
     return _ow_take_prev(self, dmg, attacker)
 
 Player.take_damage = _ow_take
 
-_ow_fire_prev = Player.fire
-
-def _ow_fire(self, t, aim_dir):
-    if self.archetype == 'owl' and (getattr(self, 'ow_swarm', None) or getattr(self, 'ow_dash', None)):
-        return None
-    return _ow_fire_prev(self, t, aim_dir)
-
-Player.fire = _ow_fire
+_OW_SWEEP, _OW_DUR, _OW_R = 4.712, 1.4, 470.0
 
 _ow_up_prev = World.update
 
@@ -67,64 +51,75 @@ def _ow_update(self, *a, **k):
     r = _ow_up_prev(self, *a, **k)
     if getattr(self, 'state', '') != 'playing':
         return r
-    dt = a[0] if a and isinstance(a[0], float) else 1.0 / 60
     t = self.time
     for p in self.players:
         if p.archetype != 'owl':
             continue
         if not p.alive:
-            p.ow_swarm = p.ow_dash = None
+            p.ow_spin = p.ow_grab = None
             continue
-        sw, ds = getattr(p, 'ow_swarm', None), getattr(p, 'ow_dash', None)
-        if sw:
-            tg = p.ow_tg
-            if not tg.alive:
-                tg = p.ow_tg = _rw_near(p) or tg
-            cen = vec2()
-            for s in sw:
-                s['see'] = _ow_facing(tg, s['pos'])
-                if t < s['rest']:
-                    goal, sp = tg.pos + vec2(math.cos(s['a']), math.sin(s['a'])) * 250, 700
-                else:
-                    goal, sp = tg.pos, (0 if s['see'] else 360)
-                d = goal - s['pos']
-                if d.length() > 1 and sp:
-                    s['pos'] += d.normalize() * min(d.length(), sp * dt)
-                if t >= s['rest'] and tg.alive and (s['pos'] - tg.pos).length() < tg.radius + 22:
-                    s['rest'] = t + 0.9
-                    tg.take_damage(90, p)
-                    _rwf(self, 'ring', s['pos'], 0.25, r=55, c=(255, 200, 40))
-                cen += s['pos']
-            p.pos = cen / len(sw)
-            p._bs_skipmove = True
-            if t >= p.ow_until or not tg.alive:
-                p.ow_swarm = None
-                p.pos = vec2(sw[0]['pos'])
-                _rwf(self, 'ring', p.pos, 0.5, r=120, c=(255, 200, 40))
-        elif ds:
-            p._bs_skipmove = True
-            u = (t - ds['t0']) / 0.6
-            if u >= 1:
-                p.ow_dash = None
-                p.pos = vec2(ds['to'])
-                for e in _rw_foes(p):
-                    if (e.pos - p.pos).length() < 170 + e.radius:
-                        e.take_damage(520 if ds['split'] else 300, p)
+        sp = getattr(p, 'ow_spin', None)
+        if sp:
+            u = (t - sp['t0']) / _OW_DUR
+            swept = min(1.0, u) * _OW_SWEEP
+            for e in _rw_foes(p):
+                v = e.pos - p.pos
+                if e in sp['hit'] or v.length() > _OW_R + e.radius:
+                    continue
+                rel = (math.atan2(v.y, v.x) - sp['a']) % 6.2832
+                if rel <= swept + 0.12:
+                    sp['hit'].append(e)
+                    seen = _ow_facing(e, p.pos)
+                    e.take_damage(220, p)
+                    if seen:
+                        e.frozen_until = max(getattr(e, 'frozen_until', 0.0), t + 0.55)
+                    else:
                         e.slow_until, e.slow_amount = max(getattr(e, 'slow_until', 0.0), t + 1.5), 0.5
-                _rwf(self, 'ow_wings', p.pos, 0.8)
-                _rwf(self, 'ring', p.pos, 0.6, r=220, c=(255, 120, 40))
-                if hasattr(self, 'trigger_shake'):
-                    self.trigger_shake(16, 0.35)
+                    _rwf(self, 'ring', e.pos, 0.4, r=90, c=(255, 210, 60))
+            if u >= 1:
+                p.ow_spin = None
+        g = getattr(p, 'ow_grab', None)
+        if g:
+            p._bs_skipmove = True
+            tg = g['tg']
+            el = t - g['t0']
+            if not g['got']:
+                u = min(1.0, el / 0.3)
+                if tg.alive:
+                    g['at'] = vec2(tg.pos)
+                p.pos = g['home'].lerp(g['at'], u)
+                if u >= 1:
+                    g['got'] = True
+                    if not tg.alive:
+                        p.ow_grab = None
+                        p.pos = g['home']
+                    else:
+                        tg.take_damage(150, p)
+                        _rwf(self, 'ow_wings', p.pos, 0.6)
+            else:
+                u = min(1.0, (el - 0.3) / 0.55)
+                p.pos = g['at'].lerp(g['home'], u)
+                if tg.alive:
+                    tg.pos = vec2(p.pos) + vec2(0, 30)
+                    tg.frozen_until = max(getattr(tg, 'frozen_until', 0.0), t + 0.1)
+                if u >= 1:
+                    p.ow_grab = None
+                    p.pos = vec2(g['home'])
+                    if tg.alive:
+                        tg.pos = vec2(g['home'])
+                        tg.frozen_until = max(tg.frozen_until, t + 0.6)
+                        tg.take_damage(200, p)
+                        _rwf(self, 'ring', p.pos, 0.6, r=200, c=(255, 120, 40))
+                        if hasattr(self, 'trigger_shake'):
+                            self.trigger_shake(15, 0.3)
         ai = (not p.is_human) or getattr(p, 'net_ai', False)
-        if ai and t >= getattr(p, 'ow_think', 0.0):
+        if ai and t >= getattr(p, 'ow_think', 0.0) and t >= getattr(p, 'frozen_until', 0.0):
             p.ow_think = t + 0.25
-            e = _rw_near(p, 560)
+            e = _rw_near(p, 640)
             if e is not None:
-                if getattr(p, 'ow_swarm', None):
-                    if t >= p.ow_until - 2.0 or p.hp < p.max_hp * 0.4:
-                        p.cast_skill_e(t, e.pos - p.pos)
-                elif not p.cast_skill_q(t, e.pos - p.pos) and (e.pos - p.pos).length() > 260:
-                    p.cast_skill_e(t, e.pos - p.pos)
+                if (e.pos - p.pos).length() < 430:
+                    p.cast_skill_q(t, e.pos - p.pos)
+                p.cast_skill_e(t, e.pos - p.pos)
     return r
 
 World.update = _ow_update
@@ -151,15 +146,23 @@ def _ow_draw_fx(self):
     for p in self.players:
         if p.archetype != 'owl' or not p.alive:
             continue
-        for s in getattr(p, 'ow_swarm', None) or []:
-            _ow_owl(sc, s['pos'].x, s['pos'].y, 24, s['see'], now)
-        ds = getattr(p, 'ow_dash', None)
-        if ds:
-            u = min(1.0, max(0.0, (now - ds['t0']) / 0.6))
-            for a in ds['from']:
-                q = a.lerp(ds['to'], u * u)
-                pygame.draw.line(sc, (255, 170, 40), (int(a.x), int(a.y)), (int(q.x), int(q.y)), 6)
-                _ow_owl(sc, q.x, q.y, 26, False, now)
+        x, y = p.pos.x, p.pos.y
+        sp = getattr(p, 'ow_spin', None)
+        if sp:
+            ang = sp['a'] + min(1.0, (now - sp['t0']) / _OW_DUR) * _OW_SWEEP
+            lay = pygame.Surface(sc.get_size(), pygame.SRCALPHA)
+            trail = [(x, y)] + [(x + math.cos(ang - i * 0.1) * _OW_R, y + math.sin(ang - i * 0.1) * _OW_R) for i in range(9)]
+            pygame.draw.polygon(lay, (255, 200, 40, 70), trail)
+            sc.blit(lay, (0, 0))
+            end = (x + math.cos(ang) * _OW_R, y + math.sin(ang) * _OW_R)
+            pygame.draw.line(sc, (255, 190, 30), (x, y), end, 26)
+            pygame.draw.line(sc, (255, 250, 200), (x, y), end, 9)
+            _ow_owl(sc, x, y, 52, False, now)
+        g = getattr(p, 'ow_grab', None)
+        if g:
+            if g['got']:
+                pygame.draw.line(sc, (255, 150, 40), (g['home'].x, g['home'].y), (x, y), 5)
+            _ow_owl(sc, x, y - 26, 58, False, now)
     for f in self.__dict__.get('rw_fx', []):
         u = (now - f['t0']) / f['d']
         x, y = int(f['p'].x), int(f['p'].y)
@@ -187,7 +190,7 @@ World.draw_skill_fx = _ow_draw_fx
 _ow_pdraw_prev = Player.draw
 
 def _ow_pdraw(self, *a, **k):
-    if self.archetype == 'owl' and self.alive and (getattr(self, 'ow_swarm', None) or getattr(self, 'ow_dash', None)):
+    if self.archetype == 'owl' and self.alive and getattr(self, 'ow_grab', None):
         return None
     r = _ow_pdraw_prev(self, *a, **k)
     if self.archetype == 'owl' and self.alive and a and isinstance(a[0], pygame.Surface):
