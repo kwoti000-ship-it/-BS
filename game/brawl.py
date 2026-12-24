@@ -9,6 +9,7 @@ import datetime
 import uuid
 import colorsys
 import pygame
+import glassui as GLASSUI
 try:
     import touchui as TOUCHUI
 except Exception:
@@ -11371,9 +11372,7 @@ class Skill:
                         world.grid.grid[gy][gx] = 1
                         # 구운 캐시 Surface 에 벽 타일 직접 렌더링 (투명 벽 방지)
                         tile_rect = pygame.Rect(gx * TILE, gy * TILE, TILE, TILE)
-                        pygame.draw.rect(world.grid._cache, (110, 125, 160), tile_rect)
-                        pygame.draw.rect(world.grid._cache, (75, 90, 130), tile_rect, 3)
-                        pygame.draw.rect(world.grid._cache, (140, 155, 190), tile_rect.inflate(-8, -8), 2)
+                        world.grid.repaint(gx, gy)
                         expire_time = t + 7.0
                         explode_at = None
                         if is_hyper:
@@ -26466,7 +26465,7 @@ class Player:
                 speed *= 0.88
             if self.world.time < getattr(self, "mp_root_until", 0.0):
                 speed *= 0.0
-            speed *= getattr(self, "_orb_sp", 1.0)
+            speed *= getattr(self, "_orb_sp", 1.0) * getattr(self, "_yb_sp", 1.0)      # 유준볼: 공을 들면 조금 느려짐
             # Generic slow effect
             if self.world.time < getattr(self, "slow_until", 0.0):
                 speed *= (1.0 - getattr(self, "slow_amount", 0.0))
@@ -27367,6 +27366,8 @@ class Player:
         for b in self.world.bullets:
             if not b.alive or not b.owner or b.owner.team == self.team:
                 continue
+            if _w5_blocked(self, b):
+                continue
             rel = self.pos - b.pos
             v = b.vel
             if v.length_squared() == 0:
@@ -27654,6 +27655,8 @@ class Player:
             to_me = self.pos - b.pos
             d = to_me.length()
             if d > 260 or d == 0:
+                continue
+            if _w5_blocked(self, b):
                 continue
             v = b.vel
             if v.length_squared() == 0:
@@ -31682,7 +31685,7 @@ def _bs_obj_move(self, mv, target, dist, enemies):
             return vec2()
         if goal is None:
             return mv
-        if getattr(self, '_bs_objpath', _BS_OBJPATH_DEFAULT[0]):
+        if getattr(self, '_bs_objpath', _BS_OBJPATH_DEFAULT[0]) or (getattr(w.grid, 'walls', False) and _ai3_k(self, '_ai5_nav')):
             goal = _bs_obj_waypoint(self, goal)
         v = goal - self.pos
         if v.length_squared() < 4:
@@ -32440,7 +32443,7 @@ class World:
                 return
                                                                                                                                 
             # KOF 릴레이 모드이면 매 라운드 1번 캐릭터부터 다시 시작
-            if self.mode in ("gemgrab", "heist", "hotzone"):
+            if self.mode in ("gemgrab", "heist", "hotzone", "yujunball"):
                 start_idx = 0
                 data["next_index"] = {0: 1, 1: 1}
                 data["spawned"] = {0: 1, 1: 1}
@@ -36468,7 +36471,7 @@ class World:
             p_current = team_players[-1]
             if not p_current.alive:
                 if not hasattr(p_current, "kof_respawn_at"):
-                    p_current.kof_respawn_at = self.time + RESPAWN_TIME
+                    p_current.kof_respawn_at = self.time + (5.0 if self.mode == "yujunball" else RESPAWN_TIME)
                 
                 if self.time >= p_current.kof_respawn_at:
                     total = len(data["lineups"][team])
@@ -36503,7 +36506,7 @@ class World:
                     if hasattr(self, "damage_texts"):
                         self.damage_texts.append([p_new.pos.copy(), "TAG IN!", (100, 255, 100), 1.5])
                     
-                    p_new.shield_until = self.time + 4.0
+                    p_new.shield_until = self.time + (2.0 if self.mode == "yujunball" else 4.0)
                     if hasattr(self, "damage_texts"):
                         self.damage_texts.append([p_new.pos.copy(), "무적 쉴드!", (200,200,255), 1.5])
                     
@@ -36827,17 +36830,14 @@ class World:
                     if not exploded and is_original_wall:
                         # 영구 기본 벽 전환 → _cache 에 벽 타일 확정 렌더링
                         tile_rect = pygame.Rect(gx * TILE, gy * TILE, TILE, TILE)
-                        pygame.draw.rect(self.grid._cache, (110, 125, 160), tile_rect)
-                        pygame.draw.rect(self.grid._cache, (75, 90, 130), tile_rect, 3)
-                        pygame.draw.rect(self.grid._cache, (140, 155, 190), tile_rect.inflate(-8, -8), 2)
+                        self.grid.repaint(gx, gy)
                     else:
                         self.grid.grid[gy][gx] = 0
                         # 철거/폭발 → _cache 에 바닥 체커보드 복구
                         dark = (gx + gy) % 2 == 0
                         base = (48, 56, 72) if dark else (60, 70, 92)
                         tile_rect = pygame.Rect(gx * TILE, gy * TILE, TILE, TILE)
-                        pygame.draw.rect(self.grid._cache, base, tile_rect)
-                        pygame.draw.rect(self.grid._cache, (40, 48, 64), tile_rect, 1)
+                        self.grid.repaint(gx, gy)
             else:
                 alive.append(wd)
         self.cheater_walls = alive
@@ -40484,13 +40484,17 @@ class World:
         
         # 3. 플레이어 HUD (1P 좌측, 2P 우측 분할) - 3P는 별도로 중앙 상단에
         hud_h = 80
-        self.screen.blit(self._hud_bg_overlay, (0, HEIGHT - hud_h))
 
         # 가스 정보 (중앙 하단)
         gas_info = max(0.0, self.gas_start - self.time_in_round)
         if 0 < gas_info < 600:
             g_str = f"자기장 {int(gas_info)}초"
-            self.blit_text_with_outline(g_str, (WIDTH//2, HEIGHT - 25), (255, 100, 255), center=True)
+            _gk = 1.4 if TOUCHUI.ANDROID else 1.0
+            _gf = self.get_font(int(18 * _gk), True)
+            _gw = _gf.size(g_str)[0] + int(34 * _gk)
+            _gy = int(94 * _gk)
+            self.screen.blit(_bs_panel(_gw, int(30 * _gk), (70, 30, 96), 205), (WIDTH // 2 - _gw // 2, _gy))
+            self.blit_text_with_outline(g_str, (WIDTH // 2, _gy + int(15 * _gk) - _gf.get_height() // 2), (255, 170, 255), font=_gf, center=True)
 
         hud_players = []
         for team in teams:
@@ -40500,247 +40504,7 @@ class World:
             if p is not None:
                 hud_players.append(p)
 
-        for p in hud_players:
-            is_p1 = (p.team == 0)
-            is_p2 = (p.team == 1)
-            is_p3 = (p.team == 2)
-            
-            # 스킬 박스와 게이지 위치를 먼저 결정 (화면 중앙에서 양옆으로 / 3P는 별도 영역)
-            _HK = 1.75 if TOUCHUI.ANDROID else 1.0
-            box_size = int(40 * _HK)
-            gap = int(15 * _HK) # 스킬 박스 사이 간격
-            
-            skills = []
-            if hasattr(p, "skill_q") and getattr(p, "skill_e", None) is not None:
-                skills.append(("Q", p.skill_q))
-                skills.append(("E", p.skill_e))
-            elif hasattr(p, "skill"):
-                 skills.append(("SKILL", p.skill))
-            
-            # 점멸(DASH) 추가
-            class DummySkill:
-                def __init__(self, ready_at): self.ready_at = ready_at
-            
-            skills.append(("DASH", DummySkill(p.blink_ready_at)))
-            
-            # 스킬 박스 시작 위치
-            if is_p1:
-                start_bx = WIDTH//2 - 420 if self.is_3p else WIDTH//2 - int(250 * _HK)
-                dx = box_size + gap
-            elif is_p2:
-                skills.reverse()
-                total_w = len(skills) * box_size + (len(skills) - 1) * gap
-                start_bx = WIDTH//2 + (420 - total_w) if self.is_3p else WIDTH//2 + int(250 * _HK) - total_w
-                dx = box_size + gap
-            else: # P3
-                skills.reverse()
-                total_w = len(skills) * box_size + (len(skills) - 1) * gap
-                start_bx = WIDTH//2 - total_w//2
-                dx = box_size + gap
-            
-            by = HEIGHT - int(35 * _HK) - box_size
-            
-            # 플레이어 이름 및 체력 텍스트 위치 (스킬 박스 위쪽 중앙 정렬)
-            tcode = BRAWLER_KO_NAME.get(p.archetype, p.archetype)
-            p_label = f"P{p.team+1}"
-            name_str = f"{tcode} ({p_label})"
-            hp_str = f"{int(p.hp)} / {int(p.max_hp)}"
-            hp_col = (100, 255, 100) if p.hp > p.max_hp*0.3 else (255, 100, 100)
-            
-            # 스킬 박스 전체 영역의 중앙 x 좌표 계산
-            total_width = len(skills) * box_size + (len(skills) - 1) * gap
-            center_x = start_bx + total_width / 2
-            
-            name_font = self.get_font(int(16 * _HK), True)
-            hp_font = self.get_font(int(13 * _HK), True)
-            info_y = by - int(54 * _HK)
-            name_max_width = total_width + 80
-            name_str = fit_text_to_width(name_font, name_str, name_max_width)
-            hp_str = fit_text_to_width(hp_font, hp_str, name_max_width)
-            self.blit_text_with_outline(name_str, (center_x, info_y), (255, 255, 255), font=name_font, center=True)
-            bar_w = max(120, total_width + 20)
-            bar_h = int(12 * _HK) + (6 if TOUCHUI.ANDROID else 0)
-            bar_x = center_x - bar_w / 2
-            bar_y = by - int(28 * _HK)
-            pygame.draw.rect(self.screen, (0, 0, 0), (bar_x - 2, bar_y - 2, bar_w + 4, bar_h + 4))
-            pygame.draw.rect(self.screen, (55, 35, 35), (bar_x, bar_y, bar_w, bar_h))
-            hp_ratio = max(0.0, min(1.0, getattr(p, "display_hp", p.hp) / max(1, p.max_hp)))
-            pygame.draw.rect(self.screen, hp_col, (bar_x, bar_y, bar_w * hp_ratio, bar_h))
-            self.blit_text_with_outline(hp_str, (center_x, bar_y - 1), (255, 255, 255), font=hp_font, center=True)
-
-            # 고죠 사토루: 주력 게이지 (HP바 아래)
-            if p.archetype == "gojo":
-                ce = getattr(p, "cursed_energy", 0.0)
-                ce_max = getattr(p, "cursed_energy_max", 100.0)
-                ce_ratio = max(0.0, min(1.0, ce / max(1.0, ce_max)))
-                ce_bar_h = 6
-                ce_bar_y = bar_y + bar_h + 4
-                inf_status = getattr(p, "infinity_active", False)
-                # 배경
-                pygame.draw.rect(self.screen, (0, 0, 0), (bar_x - 2, ce_bar_y - 2, bar_w + 4, ce_bar_h + 4))
-                pygame.draw.rect(self.screen, (30, 50, 90), (bar_x, ce_bar_y, bar_w, ce_bar_h))
-                awakened = getattr(p, "gojo_awakened", False)
-                # 활성 상태에 따른 색상
-                if awakened:
-                    ce_col = (200, 120, 255)
-                elif inf_status:
-                    ce_col = (140, 220, 255)
-                else:
-                    ce_col = (90, 140, 200)
-                if ce_ratio > 0:
-                    pygame.draw.rect(self.screen, ce_col, (bar_x, ce_bar_y, bar_w * ce_ratio, ce_bar_h))
-                # 레이블
-                if awakened:
-                    ce_str = f"각성 모드"
-                else:
-                    ce_str = f"무하한 ON" if inf_status else f"주력 회복중"
-                ce_font = self.get_font(9, False)
-                self.blit_text_with_outline(ce_str, (center_x, ce_bar_y + ce_bar_h + 1), ce_col, font=ce_font, center=True)
-            
-            # 폰트 캐싱용 (스킬 이름용은 10pt)
-            small_font = self.get_font(int(10 * _HK), False) if not TOUCHUI.ANDROID else self.get_font(17, True)
-            default_font = self.get_font(int(18 * _HK), True) if TOUCHUI.ANDROID else self.font
-            
-            for idx, (label, skill_obj) in enumerate(skills):
-                bx = start_bx + idx * dx
-                
-                # 기본 박스
-                pygame.draw.rect(self.screen, (40, 40, 60), (bx, by, box_size, box_size))
-                
-                # 라벨 렌더링 (문자열 고정이므로 캐시)
-                l_surf = self.get_cached_text(label, (200, 200, 200), default_font)
-                
-                # 스킬 이름 찾기
-                skill_name = ""
-                if p.archetype in BRAWLER_SKILL_NAMES and label in BRAWLER_SKILL_NAMES[p.archetype]:
-                    skill_name = BRAWLER_SKILL_NAMES[p.archetype][label]
-                
-                # 쿨타임 계산
-                cd = max(0.0, skill_obj.ready_at - self.time)
-                
-                if cd > 0:
-                    # 쿨타임 중: 어둡게 + 시간 표시
-                    s = self.get_cached_surface(box_size, box_size)
-                    s.fill((0, 0, 0, 190))
-                    self.screen.blit(s, (bx, by))
-                    _tot = max(1.0, getattr(skill_obj, 'cooldown', 0) or getattr(skill_obj, 'cd', 0) or 10.0)
-                    _fr = max(0.0, min(1.0, 1.0 - cd / _tot))
-                    pygame.draw.rect(self.screen, (255, 190, 80), (bx, by + box_size - 5, int(box_size * _fr), 5))
-                    
-                    cd_txt = f"{cd:.1f}" if cd < 10 else f"{int(cd)}"
-                    cd_surf = self.get_cached_text(cd_txt, (255, 235, 150), default_font)
-                    
-                    tx = bx + box_size/2 - cd_surf.get_width()/2
-                    ty = by + box_size/2 - cd_surf.get_height()/2
-                    self.screen.blit(cd_surf, (tx, ty))
-                    
-                    # 라벨 작게 표시
-                    l_sw, l_sh = l_surf.get_size()
-                    l_s_w = int(l_sw * 0.7)
-                    l_s_h = int(l_sh * 0.7)
-                    if l_s_w > 0 and l_s_h > 0:
-                        l_small = pygame.transform.scale(l_surf, (l_s_w, l_s_h))
-                        self.screen.blit(l_small, (bx+2, by+2))
-                    
-                    # 테두리 (회색)
-                    pygame.draw.rect(self.screen, (100, 100, 100), (bx, by, box_size, box_size), 2)
-                else:
-                    # 준비됨: 밝은 테두리 + 중앙 라벨
-                    lx = bx + box_size/2 - l_surf.get_width()/2
-                    ly = by + box_size/2 - l_surf.get_height()/2
-                    self.screen.blit(l_surf, (lx, ly))
-                    _gp = 0.5 + 0.5 * _msin(self.time * 6.0)
-                    pygame.draw.rect(self.screen, (int(90 + 60 * _gp), 255, int(90 + 60 * _gp)), (bx, by, box_size, box_size), 3 if TOUCHUI.ANDROID else 2)
-                    
-                _bs_hud_icon(self, p, label, bx, by, box_size)
-                # 스킬 이름 아래에 표시 (정적 문자열이므로 모두 캐시)
-                if skill_name:
-                    words = skill_name.split()
-                    if len(words) >= 2 and len(skill_name) > 6:
-                        half = len(words) // 2
-                        line1 = " ".join(words[:half])
-                        line2 = " ".join(words[half:])
-                        surf1 = self.get_cached_text(line1, (220, 220, 220), small_font)
-                        surf2 = self.get_cached_text(line2, (220, 220, 220), small_font)
-                        nx1 = bx + box_size/2 - surf1.get_width()/2
-                        ny1 = by + box_size + 4
-                        nx2 = bx + box_size/2 - surf2.get_width()/2
-                        ny2 = ny1 + surf1.get_height()
-                        self.screen.blit(surf1, (nx1, ny1))
-                        self.screen.blit(surf2, (nx2, ny2))
-                    else:
-                        name_surf = self.get_cached_text(skill_name, (220, 220, 220), small_font)
-                        nx = bx + box_size/2 - name_surf.get_width()/2
-                        ny = by + box_size + 6
-                        self.screen.blit(name_surf, (nx, ny))
-            
-            # 폭파병 패시브 버프 남은 시간 (스킬 아이콘 위에 표시)
-            if p.archetype == "grenadier":
-                now_gp = self.time
-                remain_gp = max(0.0, getattr(p, "grenadier_p_buff_until", 0.0) - now_gp)
-                g_font = self.get_font(11, True)
-                if p.grenadier_p_buff_active and remain_gp > 0:
-                    g_txt = f"보호막 {remain_gp:.1f}s"
-                    g_col = (120, 255, 200)
-                else:
-                    left_gp = max(0.0, 5.0 - (now_gp - getattr(p, "grenadier_p_last_damaged_at", 0.0)))
-                    g_txt = f"보호막 {left_gp:.0f}s 후"
-                    g_col = (170, 210, 190)
-                g_surf = self.get_cached_text(g_txt, g_col, g_font)
-                g_tx = start_bx + box_size / 2 - g_surf.get_width() / 2
-                g_ty = by - g_surf.get_height() - 2
-                self.blit_text_with_outline(g_txt, (start_bx + box_size / 2, g_ty + g_surf.get_height() / 2),
-                                            g_col, center=True, font=g_font)
-
-            # 하이퍼 차지 원형 게이지 그리기 (스킬 박스 옆에 대칭으로 배치)
-            hc_radius = int(22 * _HK)
-            hc_gap = int(20 * _HK)
-            if is_p1:
-                # P1: 전체 스킬 박스의 오른쪽에
-                hc_x = start_bx + total_width + hc_gap + hc_radius
-            else:
-                # P2: 전체 스킬 박스의 왼쪽에
-                hc_x = start_bx - hc_gap - hc_radius
-            hc_y = by + box_size/2
-            
-            # 배경 원
-            pygame.draw.circle(self.screen, (40, 20, 60), (int(hc_x), int(hc_y)), hc_radius)
-            pygame.draw.circle(self.screen, (20, 10, 40), (int(hc_x), int(hc_y)), hc_radius - 2)
-            
-            # 게이지 채우기 (원형)
-            hc_ratio = min(1.0, p.hyper_charge / p.hyper_charge_max)
-            if hc_ratio > 0:
-                # 원형 게이지 그리기
-                import math
-                # 테두리 색
-                border_color = (180, 100, 255)
-                # 활성화 시 깜빡임
-                if p.hyper_charge_active and self.time < p.hyper_charge_until:
-                    flash = 0.5 + 0.5 * math.sin(self.time * 10)
-                    border_color = (int(180 + 75*flash), int(100 + 50*flash), 255)
-                
-                # 호(arc)로 게이지 그리기
-                start_angle = -math.pi/2
-                end_angle = start_angle + 2 * math.pi * hc_ratio
-                # 호를 그리기 위한 Rect
-                arc_rect = pygame.Rect(hc_x - hc_radius, hc_y - hc_radius, hc_radius*2, hc_radius*2)
-                # 호 그리기 (두꺼운 선)
-                pygame.draw.arc(self.screen, border_color, arc_rect, start_angle, end_angle, 5)
-                
-            # 활성화 시 중앙에 표시
-            if p.hyper_charge_active and self.time < p.hyper_charge_until:
-                # "HYPER" 텍스트
-                hyper_surf = self.get_font(10, False).render("HYPER", True, (255, 255, 255))
-                self.screen.blit(hyper_surf, (hc_x - hyper_surf.get_width()/2, hc_y - hyper_surf.get_height()/2))
-            else:
-                # 게이지 퍼센트 표시
-                hc_percent = int(hc_ratio * 100)
-                hc_txt = f"{hc_percent}%"
-                hc_surf = self.font.render(hc_txt, True, (180, 100, 255))
-                self.screen.blit(hc_surf, (hc_x - hc_surf.get_width()/2, hc_y - hc_surf.get_height()/2))
-            
-            # 테두리
-            pygame.draw.circle(self.screen, (100, 50, 150), (int(hc_x), int(hc_y)), hc_radius, 2)
+        _ui95_player_huds(self, hud_players)
 
         # 4. 경쟁 모드 정보 (HUD 위로 이동, 겹치지 않게)
         if self.is_competitive and self.competitive_data:
@@ -40749,6 +40513,8 @@ class World:
             default_spawned = {t: 1 for t in teams_iter}
             for team in teams_iter:
                 lineup = data["lineups"][team]
+                if getattr(self, "mirror", None):          # 미러전: 다음 캐릭터는 미리 안 보여줌
+                    lineup = [lineup[max(0, self.round - 1) % len(lineup)]]
                 wins = self.rounds_won.get(team, 0)
                 
                 if self.is_3p:
@@ -40787,9 +40553,7 @@ class World:
                 _pc = self.__dict__.setdefault("_lineup_panel_cache", {})
                 _pn = _pc.get(_pk)
                 if _pn is None:
-                    _pn = pygame.Surface((_pw, _ph), pygame.SRCALPHA)
-                    pygame.draw.rect(_pn, (12, 16, 36, 190), (0, 0, _pw, _ph), border_radius=_ph // 2)
-                    pygame.draw.rect(_pn, (*_tc, 255), (0, 0, _pw, _ph), 2, border_radius=_ph // 2)
+                    _pn = GLASSUI.slab(_pw, _ph, (24, 32, 66), 200, _ph // 2, 4, (255, 255, 255), _tc)
                     _pc[_pk] = _pn
                 self.screen.blit(_pn, (x, y))
                 _hf = self.get_font(int(16 * _S), True)
@@ -40842,81 +40606,10 @@ class World:
 
         # 5. 상태 메시지 (라운드 종료 등)
         if self.state == "round_over":
-            msg = "ROUND OVER"
-            if self.round_winner == 0: msg = "P1 라운드 승리!"
-            elif self.round_winner == 1: msg = "P2 라운드 승리!"
-            elif self.round_winner == 2: msg = "P3 라운드 승리!"
-            elif self.round_winner == -1: msg = "무승부!"
-            
-            big_font = self.get_font(60, True)
-            msg_surf = big_font.render(msg, True, (255, 255, 0))
-            self.screen.blit(msg_surf, (WIDTH//2 - msg_surf.get_width()//2, HEIGHT//2 - 100))
-            
-            # 경쟁 모드와 일반 모드의 안내 문구 구분
-            if self.is_competitive:
-                hint_str = "잠시 후 다음 라운드가 시작됩니다..."
-            else:
-                hint_str = "Press [R] to Restart Match"
-            
-            hint = self.get_cached_text(hint_str, (200, 200, 200))
-            self.screen.blit(hint, (WIDTH//2 - hint.get_width()//2, HEIGHT//2 - 20))
-            
+            _ui95_round_over(self)
+
         elif self.state == "match_over":
-            # 1. 배경 어둡게 처리
-            overlay = self.get_cached_surface(WIDTH, HEIGHT)
-            overlay.fill((0, 0, 0, 200))
-            self.screen.blit(overlay, (0, 0))
-            
-            # 2. 메인 메시지
-            msg = "MATCH OVER"
-            if self.match_winner == 0: msg = "P1 최종 승리!"
-            elif self.match_winner == 1: msg = "P2 최종 승리!"
-            elif self.match_winner == 2: msg = "P3 최종 승리!"
-            elif self.match_winner == -1: msg = "무승부!"
-            
-            big_font = self.get_font(70, True)
-            msg_surf = big_font.render(msg, True, (255, 215, 0))
-            self.screen.blit(msg_surf, (WIDTH//2 - msg_surf.get_width()//2, 60))
-            
-            # 3. 상세 전투 결과 (Stats) 표시
-            stats = self.generate_competitive_stats()
-            y_start = 160
-            for i, line in enumerate(stats):
-                color = (255, 255, 255)
-                if "P1" in line: color = (100, 180, 255)
-                elif "P2" in line: color = (255, 120, 120)
-                elif "P3" in line: color = (120, 230, 120)
-                elif "---" in line: color = (200, 200, 100)
-                
-                txt = self.get_cached_text(line, color)
-                self.screen.blit(txt, (WIDTH//2 - txt.get_width()//2, y_start + i*28))
-            
-            # 3P 모드 부가 정보
-            extra_y = y_start + len(stats)*28 + 20
-            if self.is_3p:
-                mode_name_kor = {"knockout":"녹아웃", "gemgrab":"젬 그랩", "heist":"하이스트", "hotzone":"핫 존"}
-                cur_mode_name = mode_name_kor.get(self.mode, self.mode)
-                mode_info = self.get_cached_text(f"▶ 진행 모드: {cur_mode_name}  |  맵: 평지  |  브롤러: 랜덤", (200, 220, 255))
-                self.screen.blit(mode_info, (WIDTH//2 - mode_info.get_width()//2, extra_y))
-                key_info = self.get_cached_text("P1:WASD/Q/E/F  P2:방향키/PGUP/PGDN/DEL  P3:GVBN/M/K/L", (230, 230, 180))
-                self.screen.blit(key_info, (WIDTH//2 - key_info.get_width()//2, extra_y + 28))
-                extra_y += 60
-            
-            # 4. 하단 안내 문구 강조
-            hint_y = HEIGHT - 100
-            if self.is_3p:
-                r_hint = self.get_cached_text("[R] 키를 눌러 랜덤 모드 + 랜덤 브롤러 재시작", (255, 255, 100))
-            else:
-                r_hint = self.get_cached_text("[R] 키를 눌러 매치 재시작", (255, 255, 150))
-            bs_hint = self.get_cached_text("[BACKSPACE] 키를 눌러 메뉴로 돌아가기", (200, 200, 200))
-            if self.is_3p:
-                hint_txt = self.get_cached_text("평지 맵 고정 · 4가지 모드 랜덤 추첨 · 모든 브롤러 랜덤 선택", (180, 255, 200))
-            else:
-                hint_txt = self.get_cached_text("결과를 다 보셨으면 뒤로가기 버튼(Backspace)을 눌러주세요.", (180, 255, 180))
-            
-            self.screen.blit(r_hint, (WIDTH//2 - r_hint.get_width()//2, hint_y))
-            self.screen.blit(bs_hint, (WIDTH//2 - bs_hint.get_width()//2, hint_y + 30))
-            self.screen.blit(hint_txt, (WIDTH//2 - hint_txt.get_width()//2, hint_y + 60))
+            _ui95_match_over(self)
 
     def draw_cheat_menu(self):
         if self.cheat.visible:
@@ -41170,9 +40863,9 @@ def _bs_pick(screen, title, sub="", exclude=(), random_token=False):
         ui.text(screen, title, (WIDTH // 2, 48), 52, (255, 255, 255), center=True, shadow=False)
         if sub:
             ui.text(screen, sub, (WIDTH // 2, 112), 26, (139, 149, 161), center=True, bold=False, shadow=False)
-        pygame.draw.rect(screen, (44, 46, 56), srect, border_radius=31)
+        GLASSUI.rect(screen, (44, 46, 56), srect, border_radius=31)
         if sfocus:
-            pygame.draw.rect(screen, (49, 130, 246), srect, 3, border_radius=31)
+            GLASSUI.rect(screen, (49, 130, 246), srect, 3, border_radius=31)
         _sd = sbox.display()
         if _sd:
             _sf = f_sr.render(_sd, True, (255, 255, 255))
@@ -41185,7 +40878,7 @@ def _bs_pick(screen, title, sub="", exclude=(), random_token=False):
         ui.button(screen, rnd, "랜덤", "pk_rnd", (49, 130, 246), size=30)
         for i, r in enumerate(trect):
             on = i == tab
-            pygame.draw.rect(screen, (49, 130, 246) if on else (44, 46, 56), r, border_radius=31)
+            GLASSUI.rect(screen, (49, 130, 246) if on else (44, 46, 56), r, border_radius=31)
             ui.text(screen, _PK_TABS[i][0], (r.centerx, r.y + 15), 28, (255, 255, 255) if on else (176, 184, 193), center=True, shadow=False)
         screen.set_clip(area)
         if _q and not lst:
@@ -41201,7 +40894,7 @@ def _bs_pick(screen, title, sub="", exclude=(), random_token=False):
                 s = 1.0 + 0.08 * math.sin(min(1.0, (_t.time() - pick_t) / 0.22) * math.pi)
                 rr = rr.inflate(int(rr.w * (s - 1)), int(rr.h * (s - 1)))
             _hv = rr.collidepoint(ui._mouse)
-            pygame.draw.rect(screen, (49, 130, 246) if picked == a else ((52, 55, 66) if _hv else (38, 40, 49)), rr, border_radius=22)
+            GLASSUI.rect(screen, (49, 130, 246) if picked == a else ((52, 55, 66) if _hv else (38, 40, 49)), rr, border_radius=22)
             _rc = {'rng': (49, 130, 246), 'mel': (240, 82, 82), 'sup': (0, 196, 113)}[_PK_ROLE.get(ARCHETYPE_ROLE.get(a, ''), 'rng')]
             pygame.draw.circle(screen, _rc if picked != a else (255, 255, 255), (rr.right - 26, rr.y + 26), 7)
             nm = _tl_name(a)
@@ -41478,15 +41171,17 @@ def play_roulette_animation(screen, font):
     clock = pygame.time.Clock()
     ui = _ui_for_screen()
     ui.enter()
-    modes = ["heist", "gemgrab", "knockout", "hotzone", "boss"]
-    names = {"heist": "하이스트", "gemgrab": "젬 그랩", "knockout": "녹아웃", "hotzone": "핫 존", "boss": "보스 사냥"}
-    descs = {"heist": "상대 금고를 먼저 부숴요", "gemgrab": "보석 10개를 모아 버텨요", "knockout": "한 명도 안 남기면 승리", "hotzone": "구역을 오래 차지해요", "boss": "보스 막타를 노려요"}
-    cols = {"heist": (240, 82, 82), "gemgrab": (160, 100, 255), "knockout": (255, 150, 60), "hotzone": (0, 196, 113), "boss": (200, 60, 60)}
+    modes = ["heist", "gemgrab", "knockout", "hotzone", "boss", "yujunball"]
+    names = {"heist": "하이스트", "gemgrab": "젬 그랩", "knockout": "녹아웃", "hotzone": "핫 존", "boss": "보스 사냥", "yujunball": "유준볼"}
+    descs = {"yujunball": "공을 차서 2골 먼저", "heist": "상대 금고를 먼저 부숴요", "gemgrab": "보석 10개를 모아 버텨요", "knockout": "한 명도 안 남기면 승리", "hotzone": "구역을 오래 차지해요", "boss": "보스 막타를 노려요"}
+    cols = {"heist": (240, 82, 82), "gemgrab": (160, 100, 255), "knockout": (255, 150, 60), "hotzone": (0, 196, 113), "boss": (200, 60, 60), "yujunball": (50, 160, 230)}
+    _mname, _mdata = "평지", None
     target = random.choice(modes)
     total = 1.8
     t = 0.0
-    cw, ch, gap = 300, 300, 20
-    x0 = WIDTH // 2 - (cw * 5 + gap * 4) // 2
+    cw, ch, gap = 286, 300, 18
+    x0 = WIDTH // 2 - (cw * 6 + gap * 5) // 2
+    _mname, _mdata = pick_map(target)
     while t < total + 0.9:
         dt = clock.tick(60) / 1000.0
         t += dt
@@ -41504,7 +41199,7 @@ def play_roulette_animation(screen, font):
         ui.background(screen)
         ttl = "모드를 고르는 중" if t < total else "이번 판은"
         ui.text(screen, ttl, (WIDTH // 2, 150), 60, (255, 255, 255), center=True, shadow=False)
-        ui.text(screen, "경쟁전 · 평지 맵", (WIDTH // 2, 232), 28, (139, 149, 161), center=True, bold=False, shadow=False)
+        ui.text(screen, "경쟁전" if t < total else "경쟁전 · " + _mname, (WIDTH // 2, 232), 28, (139, 149, 161), center=True, bold=False, shadow=False)
         for i, m in enumerate(modes):
             on = i == cur
             k = 1.0
@@ -41515,7 +41210,7 @@ def play_roulette_animation(screen, font):
                 r = r.inflate(int(cw * (k - 1) + 16), int(ch * (k - 1) + 16))
             fade = 255 if (on or t < total) else 90
             s = pygame.Surface(r.size, pygame.SRCALPHA)
-            pygame.draw.rect(s, (*(cols[m] if on else (44, 46, 56)), 255), s.get_rect(), border_radius=32)
+            GLASSUI.rect(s, (*(cols[m] if on else (44, 46, 56)), 255), s.get_rect(), border_radius=32)
             ft = _ui_font_big(52).render(names[m], True, (255, 255, 255))
             s.blit(ft, (32, r.h - 150))
             fd = pygame.font.SysFont("malgungothic", 24).render(descs[m], True, (255, 255, 255) if on else (139, 149, 161))
@@ -41527,7 +41222,7 @@ def play_roulette_animation(screen, font):
     globals()["_BOSS_NEXT"] = target == "boss"
     if target == "boss":
         target = "hotzone"
-    return target, "평지", generate_empty_map()
+    return target, _mname, _mdata
 
 
 def _play_roulette_old(screen, font):
@@ -41538,8 +41233,7 @@ def _play_roulette_old(screen, font):
     
     # 목표 모드 랜덤 결정 + 무조건 평지 맵
     target_mode = random.choice(modes)
-    target_map_name = "평지"
-    target_map_data = generate_empty_map()
+    target_map_name, target_map_data = pick_map(target_mode)
     
     duration = 1.5 # 애니메이션 시간
     time_elapsed = 0.0
@@ -41945,7 +41639,7 @@ def _run_leaderboard(screen, font):
             cw = (WIDTH - 120 - 16 * 3) // 4
             for i, (lab, val) in enumerate(stats):
                 r = pygame.Rect(60 + i * (cw + 16), 160, cw, 116)
-                pygame.draw.rect(screen, (38, 40, 49), r, border_radius=24)
+                GLASSUI.rect(screen, (38, 40, 49), r, border_radius=24)
                 ui.text(screen, lab, (r.x + 24, r.y + 18), 24, (139, 149, 161), bold=False, shadow=False)
                 ui.text(screen, val, (r.x + 24, r.y + 52), 44, (255, 255, 255), shadow=False)
             screen.set_clip(area)
@@ -41959,10 +41653,10 @@ def _run_leaderboard(screen, font):
                 k = max(0.0, min(1.0, (now - min(i, 12) * 0.03) * 4.0))
                 k = 1 - (1 - k) ** 3
                 r = pygame.Rect(area.x, y + int((1 - k) * 30), area.w, RH)
-                pygame.draw.rect(screen, (38, 40, 49), r, border_radius=24)
+                GLASSUI.rect(screen, (38, 40, 49), r, border_radius=24)
                 rc = {1: (255, 196, 0), 2: (176, 184, 193), 3: (205, 127, 50)}.get(rk, (49, 130, 246) if rk else (80, 84, 96))
                 chip = pygame.Rect(r.x + 22, r.y + 22, 60, 60)
-                pygame.draw.rect(screen, rc, chip, border_radius=18)
+                GLASSUI.rect(screen, rc, chip, border_radius=18)
                 ui.text(screen, str(rk) if rk else "-", (chip.centerx, chip.y + 12), 30, (255, 255, 255), center=True, shadow=False)
                 ui.text(screen, _tl_name(s["brawler_id"]), (r.x + 106, r.y + 18), 36, (255, 255, 255), shadow=False)
                 ui.text(screen, "%d경기 · %d승 %d패%s" % (s["matches"], s["wins"], s["losses"], "" if rk else " · 데이터 부족"), (r.x + 106, r.y + 62), 24, (139, 149, 161), bold=False, shadow=False)
@@ -41970,8 +41664,8 @@ def _run_leaderboard(screen, font):
                 wc = (49, 130, 246) if wr >= 53 else ((240, 82, 82) if wr <= 47 else (255, 255, 255))
                 bw = 260
                 bx = r.right - bw - 230
-                pygame.draw.rect(screen, (55, 58, 70), (bx, r.centery - 7, bw, 14), border_radius=7)
-                pygame.draw.rect(screen, wc, (bx, r.centery - 7, int(bw * max(0.0, min(1.0, wr / 100.0))), 14), border_radius=7)
+                GLASSUI.rect(screen, (55, 58, 70), (bx, r.centery - 7, bw, 14), border_radius=7)
+                GLASSUI.rect(screen, wc, (bx, r.centery - 7, int(bw * max(0.0, min(1.0, wr / 100.0))), 14), border_radius=7)
                 ui.text(screen, "%.1f%%" % wr, (r.right - 200, r.y + 22), 40, wc, shadow=False)
                 ui.text(screen, "KDA %.2f" % s["kda"], (r.right - 200, r.y + 66), 22, (139, 149, 161), bold=False, shadow=False)
             screen.set_clip(None)
@@ -41985,12 +41679,12 @@ def _run_leaderboard(screen, font):
             for i, (lab, val) in enumerate(items):
                 cx, cy = divmod(i, 2)
                 r = pygame.Rect(60 + (i % 3) * (cw + 16), 180 + (i // 3) * 150, cw, 134)
-                pygame.draw.rect(screen, (38, 40, 49), r, border_radius=24)
+                GLASSUI.rect(screen, (38, 40, 49), r, border_radius=24)
                 ui.text(screen, lab, (r.x + 26, r.y + 22), 26, (139, 149, 161), bold=False, shadow=False)
                 ui.text(screen, val, (r.x + 26, r.y + 58), 52, (255, 255, 255), shadow=False)
             for j, (ttl, lst, col) in enumerate((("잘 이기는 상대", s.get("_good", []), (49, 130, 246)), ("힘든 상대", s.get("_bad", []), (240, 82, 82)))):
                 r = pygame.Rect(60 + j * ((WIDTH - 136) // 2 + 16), 500, (WIDTH - 136) // 2, HEIGHT - 540)
-                pygame.draw.rect(screen, (38, 40, 49), r, border_radius=24)
+                GLASSUI.rect(screen, (38, 40, 49), r, border_radius=24)
                 ui.text(screen, ttl, (r.x + 26, r.y + 22), 32, col, shadow=False)
                 if not lst:
                     ui.text(screen, "아직 데이터가 적어요", (r.x + 26, r.y + 84), 26, (139, 149, 161), bold=False, shadow=False)
@@ -43734,7 +43428,7 @@ def _draw_drafter_fairy(screen, rec, phase, picker, fx_pulse):
     px = WIDTH - 36 - pw
     py = 148
     ph = HEIGHT - 44 - py
-    pygame.draw.rect(screen, (32, 33, 40), (px, py, pw, ph), border_radius=28)
+    GLASSUI.rect(screen, (32, 33, 40), (px, py, pw, ph), border_radius=28)
     turn = picker if phase >= 3 else (0 if phase == 0 else 1)
     is_ban = phase < 3
     f = _ui_font_big
@@ -43743,7 +43437,7 @@ def _draw_drafter_fairy(screen, rec, phase, picker, fx_pulse):
     t1 = f(40).render(head, True, (255, 255, 255))
     screen.blit(t1, (px + 28, py + 24))
     chip = pygame.Rect(px + 40 + t1.get_width(), py + 32, 84, 40)
-    pygame.draw.rect(screen, (49, 130, 246) if turn == 0 else (255, 150, 60), chip, border_radius=20)
+    GLASSUI.rect(screen, (49, 130, 246) if turn == 0 else (255, 150, 60), chip, border_radius=20)
     ct = f(24).render("P%d" % (turn + 1), True, (255, 255, 255))
     screen.blit(ct, (chip.centerx - ct.get_width() // 2, chip.centery - ct.get_height() // 2))
     mt = pygame.font.SysFont("malgungothic", 24).render(_DR_MODE_KO.get(rec.get("mode_key"), "경쟁전"), True, (139, 149, 161))
@@ -43754,9 +43448,9 @@ def _draw_drafter_fairy(screen, rec, phase, picker, fx_pulse):
         a, role = it[0], it[1]
         card = pygame.Rect(px + 20, y, pw - 40, 118)
         k = 0.5 + 0.5 * math.sin(fx_pulse * 3 + i)
-        pygame.draw.rect(screen, (44, 46, 56) if i else (int(44 + 8 * k), int(46 + 10 * k), int(60 + 16 * k)), card, border_radius=22)
+        GLASSUI.rect(screen, (44, 46, 56) if i else (int(44 + 8 * k), int(46 + 10 * k), int(60 + 16 * k)), card, border_radius=22)
         rk = pygame.Rect(card.x + 18, card.y + 22, 46, 46)
-        pygame.draw.rect(screen, hc if i == 0 else (70, 74, 88), rk, border_radius=14)
+        GLASSUI.rect(screen, hc if i == 0 else (70, 74, 88), rk, border_radius=14)
         n_ = f(26).render(str(i + 1), True, (255, 255, 255))
         screen.blit(n_, (rk.centerx - n_.get_width() // 2, rk.centery - n_.get_height() // 2))
         nm = f(32).render(_tl_name(a), True, (255, 255, 255))
@@ -43782,7 +43476,7 @@ def _draw_drafter_fairy(screen, rec, phase, picker, fx_pulse):
                 line = (line + " " + w_).strip()
         lines.append(line)
         box = pygame.Rect(px + 20, y + 6, pw - 40, 30 + 34 * len(lines[:5]))
-        pygame.draw.rect(screen, (38, 52, 80), box, border_radius=20)
+        GLASSUI.rect(screen, (38, 52, 80), box, border_radius=20)
         for j, ln in enumerate(lines[:5]):
             screen.blit(tf.render(ln, True, (210, 225, 255)), (box.x + 22, box.y + 16 + j * 34))
     cts = rec.get("counters") or []
@@ -43795,7 +43489,7 @@ def _draw_drafter_fairy(screen, rec, phase, picker, fx_pulse):
             r = pygame.Rect(xx, cy + 36, s.get_width() + 28, 44)
             if r.right > px + pw - 20:
                 break
-            pygame.draw.rect(screen, (52, 55, 66), r, border_radius=22)
+            GLASSUI.rect(screen, (52, 55, 66), r, border_radius=22)
             screen.blit(s, (r.x + 14, r.centery - s.get_height() // 2))
             xx = r.right + 8
 
@@ -44429,7 +44123,7 @@ def select_competitive_lineups(screen, font, comp_mode=None, comp_map_name=None,
                         hit = True
                         break
 
-        screen.fill((18, 18, 24))
+        screen.blit(GLASSUI.backdrop(WIDTH, HEIGHT), (0, 0))
 
         if coin_phase:
             coin_timer += dt
@@ -44531,34 +44225,34 @@ def select_competitive_lineups(screen, font, comp_mode=None, comp_map_name=None,
             count_str = f"{len(p1_picks if turn_team==0 else p2_picks)}/3"
             accent_col = (120, 200, 255) if turn_team == 0 else (255, 190, 100)
 
-        HEADER_H = 130
-        pygame.draw.rect(screen, (22, 22, 30), (0, 0, WIDTH, HEADER_H))
-        pygame.draw.line(screen, accent_col, (0, HEADER_H - 1), (WIDTH, HEADER_H - 1), 2)
+        HEADER_H = 152
+        screen.blit(GLASSUI.slab(WIDTH, HEADER_H - 7, (26, 34, 70), 178, 0, 7), (0, 0))
+        pygame.draw.line(screen, accent_col, (0, HEADER_H - 1), (WIDTH, HEADER_H - 1), 3)
 
         big_team_col = (110, 170, 255) if turn_team == 0 else (255, 160, 160)
         turn_team_txt = f"P{turn_team + 1}"
         ttf = pygame.font.SysFont("malgungothic", 42, bold=True)
         turn_lbl = ttf.render(turn_team_txt, True, big_team_col)
-        stage_fnt = pygame.font.SysFont("malgungothic", 20, bold=True)
+        stage_fnt = pygame.font.SysFont("malgungothic", 27, bold=True)
         stage_lbl = stage_fnt.render(f"{stage_label}  {count_str}", True, (255, 255, 255))
         header_total_w = turn_lbl.get_width() + 24 + stage_lbl.get_width()
         hx = WIDTH // 2 - header_total_w // 2
-        screen.blit(turn_lbl, (hx, 16))
-        pygame.draw.rect(screen, accent_col, (hx + turn_lbl.get_width() + 10, 24, 2, 36))
-        screen.blit(stage_lbl, (hx + turn_lbl.get_width() + 24, 30))
-        sub_fnt = pygame.font.SysFont("malgungothic", 14)
-        sub_lbl = sub_fnt.render(f"{turn_team_txt}의 {stage_sub} — 좌클릭 1회: 임시선택 / 다시 누르면 확정", True, (180, 180, 195))
-        screen.blit(sub_lbl, (WIDTH//2 - sub_lbl.get_width()//2, 78))
+        screen.blit(turn_lbl, (hx, 2))
+        GLASSUI.rect(screen, accent_col, (hx + turn_lbl.get_width() + 10, 14, 3, 36))
+        screen.blit(stage_lbl, (hx + turn_lbl.get_width() + 24, 12))
+        sub_fnt = pygame.font.SysFont("malgungothic", 20)
+        sub_lbl = sub_fnt.render(f"{turn_team_txt}의 {stage_sub} · 한 번 누르면 고르고, 한 번 더 누르면 확정", True, (180, 180, 195))
+        screen.blit(sub_lbl, (WIDTH//2 - sub_lbl.get_width()//2, 58))
 
         p1_bar_w = WIDTH // 2 - 60
         p2_bar_w = WIDTH // 2 - 60
-        bar_h = 28
+        bar_h = 46
         p1_bar_x = 40
         p2_bar_x = WIDTH - 40 - p2_bar_w
-        bar_y = 102
+        bar_y = 94
 
         def draw_team_bar(bar_x, bar_y, bw, is_left, bans, picks, team_col):
-            pygame.draw.rect(screen, (28, 28, 38), (bar_x, bar_y, bw, bar_h), border_radius=6)
+            GLASSUI.rect(screen, (22, 28, 58), (bar_x, bar_y, bw, bar_h), border_radius=12, lip=3)
             pygame.draw.line(screen, team_col, (bar_x, bar_y), (bar_x + bw, bar_y), 1)
             gap = 6
             total_slot = 6
@@ -44569,7 +44263,7 @@ def select_competitive_lineups(screen, font, comp_mode=None, comp_map_name=None,
                 if is_left:
                     sx = slot_area_x + s * (sw + gap)
                 else:
-                    sx = slot_area_x + slot_area_w - (s + 1) * sw - (total_slot - 1 - s) * gap
+                    sx = slot_area_x + slot_area_w - (s + 1) * sw - s * gap
                 sy = bar_y + 4
                 sr = pygame.Rect(sx, sy, sw, bar_h - 8)
                 is_ban_slot = s < 3
@@ -44579,19 +44273,19 @@ def select_competitive_lineups(screen, font, comp_mode=None, comp_map_name=None,
                 if filled:
                     col_bg = (65, 30, 35) if is_ban_slot else ((35, 70, 50) if is_left else (70, 60, 30))
                     col_bd = (200, 80, 90) if is_ban_slot else ((100, 200, 140) if is_left else (220, 190, 90))
-                    pygame.draw.rect(screen, col_bg, sr, border_radius=4)
-                    pygame.draw.rect(screen, col_bd, sr, 1, border_radius=4)
+                    GLASSUI.rect(screen, col_bg, sr, border_radius=9, lip=2)
+                    GLASSUI.rect(screen, col_bd, sr, 2, border_radius=9)
                     nm = BRAWLER_KO_NAME.get(list_item, list_item)
-                    tf = pygame.font.SysFont("malgungothic", 12)
+                    tf = pygame.font.SysFont("malgungothic", 20, bold=True)
                     tdisp = truncate_text(nm, tf, sw - 14, (230, 230, 230))
                     screen.blit(tdisp, (sr.centerx - tdisp.get_width()//2, sr.centery - tdisp.get_height()//2))
                     if is_ban_slot:
                         pygame.draw.line(screen, (255, 90, 100, 200), (sr.x + 4, sr.bottom - 4), (sr.right - 4, sr.y + 4), 1)
                 else:
-                    pygame.draw.rect(screen, (44, 44, 56), sr, 1, border_radius=4)
+                    GLASSUI.rect(screen, (74, 86, 132), sr, 1, border_radius=9)
             tag = "P1" if is_left else "P2"
             tag_col = (110, 170, 255) if is_left else (255, 150, 150)
-            tf = pygame.font.SysFont("malgungothic", 14, bold=True)
+            tf = pygame.font.SysFont("malgungothic", 22, bold=True)
             tl = tf.render(tag, True, tag_col)
             if is_left:
                 screen.blit(tl, (bar_x + 14, bar_y + bar_h//2 - tl.get_height()//2))
@@ -44628,11 +44322,9 @@ def select_competitive_lineups(screen, font, comp_mode=None, comp_map_name=None,
         sort_btn = pygame.Rect(LIST_LEFT + LIST_W - _B1 - _B2 - 12, LIST_TOP, _B1, SEARCH_H)
         fav_btn = pygame.Rect(LIST_LEFT + LIST_W - _B2, LIST_TOP, _B2, SEARCH_H)
         search_rect = pygame.Rect(LIST_LEFT, LIST_TOP, LIST_W - _B1 - _B2 - 24, SEARCH_H)
-        sbar = pygame.Surface((search_rect.w, search_rect.h), pygame.SRCALPHA)
-        sbar.fill((24, 30, 44, 235))
-        screen.blit(sbar, (search_rect.topleft))
-        pygame.draw.rect(screen, accent_col if search_active else (75, 85, 115), search_rect, 2, border_radius=8)
-        srch_f = pygame.font.SysFont("malgungothic", 15)
+        GLASSUI.rect(screen, (30, 38, 74), search_rect.inflate(0, -6), border_radius=14, lip=4)
+        GLASSUI.rect(screen, accent_col if search_active else (75, 85, 115), search_rect.inflate(0, -6), 2, border_radius=14)
+        srch_f = pygame.font.SysFont("malgungothic", 24 if TOUCHUI.ANDROID else 20)
         icon_l = srch_f.render("검색:", True, (200, 205, 220) if search_active else (150, 158, 178))
         icon_x = search_rect.x + 12
         screen.blit(icon_l, (icon_x, search_rect.centery - icon_l.get_height() // 2))
@@ -44652,7 +44344,7 @@ def select_competitive_lineups(screen, font, comp_mode=None, comp_map_name=None,
                 if c_end <= rx + rtext.get_width() + 4:
                     pygame.draw.line(screen, (255, 230, 120), (cx, search_rect.centery + 7), (c_end, search_rect.centery + 7), 2)
             if int(fx_pulse * 3) % 2 == 0:
-                pygame.draw.rect(screen, (255, 255, 255), (rx + rtext.get_width() + 2, search_rect.y + 8, 2, search_rect.h - 16))
+                GLASSUI.rect(screen, (255, 255, 255), (rx + rtext.get_width() + 2, search_rect.y + 8, 2, search_rect.h - 16))
             hint2 = small_font.render("ESC 닫기 · Enter 확정", True, (110, 118, 140))
             screen.blit(hint2, (search_rect.right - hint2.get_width() - 10, search_rect.centery - hint2.get_height() // 2))
             if not filtered:
@@ -44666,18 +44358,16 @@ def select_competitive_lineups(screen, font, comp_mode=None, comp_map_name=None,
         _bf = pygame.font.SysFont("malgungothic", 21 if TOUCHUI.ANDROID else 16, bold=True)
         for _bt, _lab, _on, _bc in ((sort_btn, "정렬: " + ("유형별" if sort_mode else "출시순"), True, (110, 160, 255)),
                                     (fav_btn, ("지정 끝내기" if fav_edit else "즐겨찾기 지정"), fav_edit, (255, 110, 150))):
-            _bg = pygame.Surface((_bt.w, _bt.h), pygame.SRCALPHA)
-            _bg.fill((_bc[0] // 3, _bc[1] // 3, _bc[2] // 3, 235) if _on else (30, 34, 50, 235))
-            screen.blit(_bg, _bt.topleft)
-            pygame.draw.rect(screen, _bc if _on else (90, 98, 130), _bt, 2, border_radius=8)
+            _bt = _bt.inflate(0, -6)
+            GLASSUI.rect(screen, (_bc[0] // 2, _bc[1] // 2, _bc[2] // 2) if _on else (34, 42, 80), _bt, border_radius=14, lip=5)
             _lx = _bt.x + 14
-            if _bt is fav_btn:
+            if _bt.x == fav_btn.x:
                 _cp_heart(screen, _bt.x + 24, _bt.centery - 1, 9, (255, 100, 140) if fav_edit else (150, 110, 130))
                 _lx = _bt.x + 46
             _tl = truncate_text(_lab, _bf, _bt.right - _lx - 8, (255, 255, 255) if _on else (200, 205, 225))
             screen.blit(_tl, (_lx, _bt.centery - _tl.get_height() // 2))
         if fav_edit:
-            pygame.draw.rect(screen, (255, 110, 150), list_area, 2, border_radius=8)
+            GLASSUI.rect(screen, (255, 110, 150), list_area, 2, border_radius=8)
             _ef = pygame.font.SysFont("malgungothic", 17 if not TOUCHUI.ANDROID else 22, bold=True)
             _et = _ef.render("하트로 지정할 브롤러를 누르세요 · 다시 누르면 해제", True, (255, 170, 195))
             screen.blit(_et, (list_area.centerx - _et.get_width() // 2, list_area.bottom - _et.get_height() - 4))
@@ -44713,7 +44403,7 @@ def select_competitive_lineups(screen, font, comp_mode=None, comp_map_name=None,
                     card_rect = card_rect.inflate(int(6 + 4 * math.sin(fx_pulse * 8)), int(6 + 4 * math.sin(fx_pulse * 8)))
                 elif is_hover:
                     base_col = (52, 55, 66)
-                pygame.draw.rect(screen, base_col, card_rect, border_radius=18)
+                GLASSUI.rect(screen, base_col, card_rect, border_radius=18)
 
                 nm = BRAWLER_KO_NAME.get(arch_name, arch_name)
                 if is_banned:
@@ -44767,13 +44457,13 @@ def select_competitive_lineups(screen, font, comp_mode=None, comp_map_name=None,
         if max_scroll > 0:
             sb_x = LIST_RIGHT - sb_w
             sb_bg = pygame.Rect(sb_x, grid_top, sb_w, grid_h)
-            pygame.draw.rect(screen, (40, 40, 52), sb_bg, border_radius=4)
+            GLASSUI.rect(screen, (40, 40, 52), sb_bg, border_radius=4)
             track_visible = visible_rows / total_rows
             thumb_h = max(20, int(grid_h * track_visible))
             max_thumb_y = grid_h - thumb_h
             thumb_y = grid_top + int((scroll_offset / max_scroll) * max_thumb_y) if max_scroll > 0 else grid_top
             thumb_rect = pygame.Rect(sb_x + 2, thumb_y, sb_w - 4, thumb_h)
-            pygame.draw.rect(screen, accent_col, thumb_rect, border_radius=3)
+            GLASSUI.rect(screen, accent_col, thumb_rect, border_radius=3)
 
         for (fx, t) in fx_ban_effects:
             alpha = int(min(1.0, t / 0.8) * 255)
@@ -44801,7 +44491,7 @@ def select_competitive_lineups(screen, font, comp_mode=None, comp_map_name=None,
 
         turn_hl_x = p1_bar_x if turn_team == 0 else p2_bar_x
         turn_hl_w = p1_bar_w if turn_team == 0 else p2_bar_w
-        pygame.draw.rect(screen, accent_col, (turn_hl_x, bar_y, turn_hl_w, bar_h), 2, border_radius=6)
+        GLASSUI.rect(screen, accent_col, (turn_hl_x, bar_y, turn_hl_w, bar_h), 3, border_radius=12)
 
         keys = pygame.key.get_pressed()
         if (keys[pygame.K_TAB] or keys[pygame.K_m]) and comp_map_data is not None:
@@ -44820,11 +44510,14 @@ def select_competitive_lineups(screen, font, comp_mode=None, comp_map_name=None,
                     char = comp_map_data[my][mx]
                     rect = pygame.Rect(start_x + mx * tile_size, start_y + my * tile_size, tile_size, tile_size)
                     if char == '#':
-                        pygame.draw.rect(screen, (100, 100, 100), rect)
-                        pygame.draw.rect(screen, (50, 50, 50), rect, 1)
+                        pygame.draw.rect(screen, (96, 116, 170), rect)
+                        pygame.draw.rect(screen, (44, 56, 96), rect, 1)
+                    elif char == 'b':
+                        pygame.draw.rect(screen, (34, 120, 66), rect)
+                        pygame.draw.rect(screen, (22, 84, 46), rect, 1)
                     else:
-                        pygame.draw.rect(screen, (30, 30, 30), rect)
-                        pygame.draw.rect(screen, (20, 20, 20), rect, 1)
+                        GLASSUI.rect(screen, (30, 30, 30), rect)
+                        GLASSUI.rect(screen, (20, 20, 20), rect, 1)
             info_text = font.render("키를 떼면 픽밴 화면으로 돌아갑니다.", True, (150, 150, 150))
             screen.blit(info_text, (WIDTH//2 - info_text.get_width()//2, start_y + map_h * tile_size + 20))
         else:
@@ -45095,7 +44788,7 @@ def select_competitive_loadouts(screen, font, competitive_lineups):
             if active_picker is not None:
                 active_picker = None
 
-        screen.fill((12, 14, 20))
+        screen.blit(GLASSUI.backdrop(WIDTH, HEIGHT), (0, 0))
         title = font.render("경쟁전 로드아웃 설정", True, (255, 255, 255))
         subtitle = small_font.render(f"P{team+1} {slot_idx+1}/3  |  {BRAWLER_KO_NAME.get(arch, arch)}", True, (255, 220, 120))
         guide = tiny_font.render("스타파워/가젯/기어 칸을 클릭해서 바로 고르고, 기어는 목록을 스크롤해서 선택하세요.", True, (190, 190, 190))
@@ -45103,8 +44796,8 @@ def select_competitive_loadouts(screen, font, competitive_lineups):
         screen.blit(subtitle, (WIDTH//2 - subtitle.get_width()//2, 56))
         screen.blit(guide, (WIDTH//2 - guide.get_width()//2, 84))
 
-        pygame.draw.rect(screen, (24, 28, 40), left_panel, border_radius=14)
-        pygame.draw.rect(screen, (72, 82, 112), left_panel, 2, border_radius=14)
+        GLASSUI.rect(screen, (24, 28, 40), left_panel, border_radius=14)
+        GLASSUI.rect(screen, (72, 82, 112), left_panel, 2, border_radius=14)
         panel_title = font.render("브롤러 순서", True, (220, 220, 255))
         screen.blit(panel_title, (left_panel.x + 18, left_panel.y + 14))
         cursor = 0
@@ -45128,8 +44821,8 @@ def select_competitive_loadouts(screen, font, competitive_lineups):
                     fill = (44, 88, 62)
                 if cursor == current_step:
                     fill = (104, 90, 48)
-                pygame.draw.rect(screen, fill, entry_rect, border_radius=10)
-                pygame.draw.rect(screen, (145, 155, 190), entry_rect, 2, border_radius=10)
+                GLASSUI.rect(screen, fill, entry_rect, border_radius=10)
+                GLASSUI.rect(screen, (145, 155, 190), entry_rect, 2, border_radius=10)
                 base_name = BRAWLER_KO_NAME.get(picked_arch, picked_arch)
                 sp_name = build_star_power_options(picked_arch)[loadouts[team_id][i]["star_power"]]["name"]
                 gadget_name = build_gadget_options(picked_arch)[loadouts[team_id][i]["gadget"]]["name"]
@@ -45140,11 +44833,11 @@ def select_competitive_loadouts(screen, font, competitive_lineups):
                 screen.blit(tiny_font.render(fit_text_to_width(tiny_font, gear_name, entry_rect.w - 24), True, (190, 190, 190)), (entry_rect.x + 12, entry_rect.y + 50))
                 cursor = (cursor + 1) if _mine else _cur_save
 
-        pygame.draw.rect(screen, (22, 26, 36), main_panel, border_radius=14)
-        pygame.draw.rect(screen, (82, 90, 118), main_panel, 2, border_radius=14)
+        GLASSUI.rect(screen, (22, 26, 36), main_panel, border_radius=14)
+        GLASSUI.rect(screen, (82, 90, 118), main_panel, 2, border_radius=14)
 
-        pygame.draw.rect(screen, (30, 34, 48), header_rect, border_radius=12)
-        pygame.draw.rect(screen, (80, 88, 116), header_rect, 2, border_radius=12)
+        GLASSUI.rect(screen, (30, 34, 48), header_rect, border_radius=12)
+        GLASSUI.rect(screen, (80, 88, 116), header_rect, 2, border_radius=12)
         head_name = font.render(BRAWLER_KO_NAME.get(arch, arch), True, (255, 220, 120))
         head_role = small_font.render(f"역할군: {get_brawler_role(arch)}", True, (200, 200, 220))
         head_hint = tiny_font.render("아래 칸을 클릭하면 바로 선택창이 열립니다.", True, (190, 190, 190))
@@ -45159,8 +44852,8 @@ def select_competitive_loadouts(screen, font, competitive_lineups):
             if active_picker == key:
                 fill = (88, 76, 42)
                 border = (255, 220, 120)
-            pygame.draw.rect(screen, fill, rect, border_radius=12)
-            pygame.draw.rect(screen, border, rect, 2, border_radius=12)
+            GLASSUI.rect(screen, fill, rect, border_radius=12)
+            GLASSUI.rect(screen, border, rect, 2, border_radius=12)
             label_surf = small_font.render(label, True, (225, 225, 235))
             screen.blit(label_surf, (rect.x + 14, rect.y + 12))
             name_surf = font.render(fit_text_to_width(font, selected["name"], rect.w - 28), True, (255, 255, 255))
@@ -45170,8 +44863,8 @@ def select_competitive_loadouts(screen, font, competitive_lineups):
             desc = fit_text_to_width(tiny_font, selected["desc"], rect.w - 28)
             screen.blit(tiny_font.render(desc, True, (190, 190, 200)), (rect.x + 14, rect.y + 92))
 
-        pygame.draw.rect(screen, (30, 34, 46), summary_rect, border_radius=12)
-        pygame.draw.rect(screen, (80, 88, 114), summary_rect, 2, border_radius=12)
+        GLASSUI.rect(screen, (30, 34, 46), summary_rect, border_radius=12)
+        GLASSUI.rect(screen, (80, 88, 114), summary_rect, 2, border_radius=12)
         screen.blit(font.render("현재 세팅", True, (230, 230, 255)), (summary_rect.x + 14, summary_rect.y + 10))
         summary_lines = [
             f"스타파워: {selections['star_power']['name']}",
@@ -45183,8 +44876,8 @@ def select_competitive_loadouts(screen, font, competitive_lineups):
             surf = small_font.render(fit_text_to_width(small_font, line, summary_rect.w - 28), True, (200, 200, 210))
             screen.blit(surf, (summary_rect.x + 14, summary_rect.y + 44 + idx * 24))
 
-        pygame.draw.rect(screen, (30, 34, 48), button_bar, border_radius=12)
-        pygame.draw.rect(screen, (80, 88, 116), button_bar, 2, border_radius=12)
+        GLASSUI.rect(screen, (30, 34, 48), button_bar, border_radius=12)
+        GLASSUI.rect(screen, (80, 88, 116), button_bar, 2, border_radius=12)
         for name, label in button_specs:
             rect = action_buttons[name]
             enabled = not (name == "copy" and slot_idx == 0)
@@ -45193,8 +44886,8 @@ def select_competitive_loadouts(screen, font, competitive_lineups):
                 fill = (140, 120, 60)
             if name == "confirm_all" and enabled:
                 fill = (54, 112, 76)
-            pygame.draw.rect(screen, fill, rect, border_radius=8)
-            pygame.draw.rect(screen, (210, 215, 235) if enabled else (100, 104, 120), rect, 2, border_radius=8)
+            GLASSUI.rect(screen, fill, rect, border_radius=8)
+            GLASSUI.rect(screen, (210, 215, 235) if enabled else (100, 104, 120), rect, 2, border_radius=8)
             txt = small_font.render(label, True, (255, 255, 255) if enabled else (160, 160, 170))
             screen.blit(txt, (rect.centerx - txt.get_width()//2, rect.y + 8))
 
@@ -45204,8 +44897,8 @@ def select_competitive_loadouts(screen, font, competitive_lineups):
             screen.blit(overlay, (0, 0))
 
             picker_rect = pygame.Rect(main_panel.x + 90, main_panel.y + 110, main_panel.w - 180, 460)
-            pygame.draw.rect(screen, (26, 30, 42), picker_rect, border_radius=14)
-            pygame.draw.rect(screen, (255, 220, 120), picker_rect, 2, border_radius=14)
+            GLASSUI.rect(screen, (26, 30, 42), picker_rect, border_radius=14)
+            GLASSUI.rect(screen, (255, 220, 120), picker_rect, 2, border_radius=14)
             options = get_picker_options(active_picker, arch)
             selected_idx = get_picker_selected_index(cfg, active_picker)
             title_map = {
@@ -45228,10 +44921,10 @@ def select_competitive_loadouts(screen, font, competitive_lineups):
             if active_picker in ("gear1", "gear2"):
                 local_scroll_up = pygame.Rect(list_rect.right - 42, list_rect.y, 28, 28)
                 local_scroll_down = pygame.Rect(list_rect.right - 42, list_rect.bottom - 28, 28, 28)
-                pygame.draw.rect(screen, (70, 78, 100), local_scroll_up, border_radius=6)
-                pygame.draw.rect(screen, (70, 78, 100), local_scroll_down, border_radius=6)
-                pygame.draw.rect(screen, (180, 188, 214), local_scroll_up, 1, border_radius=6)
-                pygame.draw.rect(screen, (180, 188, 214), local_scroll_down, 1, border_radius=6)
+                GLASSUI.rect(screen, (70, 78, 100), local_scroll_up, border_radius=6)
+                GLASSUI.rect(screen, (70, 78, 100), local_scroll_down, border_radius=6)
+                GLASSUI.rect(screen, (180, 188, 214), local_scroll_up, 1, border_radius=6)
+                GLASSUI.rect(screen, (180, 188, 214), local_scroll_down, 1, border_radius=6)
                 up_txt = small_font.render("^", True, (255, 255, 255))
                 dn_txt = small_font.render("v", True, (255, 255, 255))
                 screen.blit(up_txt, (local_scroll_up.centerx - up_txt.get_width()//2, local_scroll_up.y + 2))
@@ -45259,8 +44952,8 @@ def select_competitive_loadouts(screen, font, competitive_lineups):
                 elif disabled:
                     fill = (56, 42, 42)
                     border = (150, 100, 100)
-                pygame.draw.rect(screen, fill, row_rect, border_radius=10)
-                pygame.draw.rect(screen, border, row_rect, 2, border_radius=10)
+                GLASSUI.rect(screen, fill, row_rect, border_radius=10)
+                GLASSUI.rect(screen, border, row_rect, 2, border_radius=10)
                 name_color = (255, 255, 255) if not disabled else (180, 160, 160)
                 name_surf = small_font.render(option["name"], True, name_color)
                 desc_surf = tiny_font.render(fit_text_to_width(tiny_font, option["desc"], row_rect.w - 24), True, (195, 195, 205))
@@ -45467,10 +45160,10 @@ def _lobby_font(size):
 _MENU_CARDS = [
     (pygame.K_o, "온라인 1대1", "방 만들기 · 방 목록 · 코드 참가", (70, 90, 235)),
     (pygame.K_7, "경쟁전", "룰렛 · 3:3 픽/밴", (200, 80, 90)),
-    (pygame.K_4, "1대1 듀얼", "평지 일대일", (60, 150, 110)),
-    (pygame.K_1, "기본 3v3", "기본 지형", (60, 120, 190)),
+    (pygame.K_4, "1대1 듀얼", "모드 고르기 · AI 대전", (60, 150, 110)),
+    (pygame.K_1, "기본 3v3", "모드 고르기 · AI 팀원", (60, 120, 190)),
     (pygame.K_2, "연습 모드", "벽/부쉬 없음 3v3", (80, 130, 150)),
-    (pygame.K_5, "1대1 연습장", "캐릭터 선택", (110, 100, 190)),
+    (pygame.K_5, "1대1 연습장", "캐릭터 · 모드 고르기", (110, 100, 190)),
     (pygame.K_8, "3인용", "녹아웃·젬그랩·하이스트", (170, 110, 60)),
     (pygame.K_9, "훈련장", "DPS 측정 샌드백", (120, 120, 130)),
     (pygame.K_0, "리더보드", "통계 · 최근 30경기", (190, 150, 50)),
@@ -46476,7 +46169,7 @@ def _patchnotes_screen(screen, font):
                 ui.text(screen, "v%d   ·   %s" % (v["ver"], v["date"]), (panel.x + 36, y + 4), 42 if vi == 0 else 36, tagc)
                 if vi == 0:
                     nb = pygame.Rect(panel.right - 150, y + 8, 110, 40)
-                    pygame.draw.rect(screen, (60, 150, 90), nb, border_radius=12)
+                    GLASSUI.rect(screen, (60, 150, 90), nb, border_radius=12)
                     ui.text(screen, "NEW", (nb.centerx, nb.y + 4), 28, (235, 255, 240), center=True, shadow=False)
                 ui.text(screen, v["title"], (panel.x + 36, y + 52), 28, (150, 175, 225), bold=False)
             y += HEAD
@@ -46488,14 +46181,14 @@ def _patchnotes_screen(screen, font):
                         x = panel.x + 36 + int((1 - k) * 80)
                         col = _PN_COL.get(tag, (200, 200, 200))
                         chip = pygame.Rect(x, y, 112, ROW - 14)
-                        pygame.draw.rect(screen, tuple(int(c * 0.35) for c in col), chip, border_radius=14)
-                        pygame.draw.rect(screen, col, chip, 2, border_radius=14)
+                        GLASSUI.rect(screen, tuple(int(c * 0.35) for c in col), chip, border_radius=14)
+                        GLASSUI.rect(screen, col, chip, 2, border_radius=14)
                         ui.text(screen, tag, (chip.centerx, chip.y + (chip.h - 30) // 2), 26, col, center=True, shadow=False)
                         _tx = x + 134
                         if tag == "신캐":
                             _nb = pygame.Rect(_tx, y + 6, 74, ROW - 26)
                             _pl = 0.5 + 0.5 * math.sin(now * 6)
-                            pygame.draw.rect(screen, (255, int(170 + 50 * _pl), 0), _nb, border_radius=12)
+                            GLASSUI.rect(screen, (255, int(170 + 50 * _pl), 0), _nb, border_radius=12)
                             ui.text(screen, "NEW", (_nb.centerx, _nb.y + (_nb.h - 26) // 2), 24, (40, 20, 0), center=True, shadow=False)
                             _tx = _nb.right + 14
                         elif tag in ("떡상", "급락"):
@@ -46513,8 +46206,8 @@ def _patchnotes_screen(screen, font):
         if maxs > 0:        # 스크롤바
             bh = max(50, int(view_h * view_h / total))
             by = panel.y + 10 + int((view_h - bh) * (cur / maxs))
-            pygame.draw.rect(screen, (60, 72, 130), (panel.right - 14, panel.y + 10, 6, view_h), border_radius=3)
-            pygame.draw.rect(screen, (150, 175, 255), (panel.right - 14, by, 6, bh), border_radius=3)
+            GLASSUI.rect(screen, (60, 72, 130), (panel.right - 14, panel.y + 10, 6, view_h), border_radius=3)
+            GLASSUI.rect(screen, (150, 175, 255), (panel.right - 14, by, 6, bh), border_radius=3)
         ui.button(screen, back, "돌아가기", "pn_back", (60, 140, 170), size=38)
         ui.draw_toasts(screen)
         pygame.display.flip()
@@ -46609,16 +46302,16 @@ def _loading_screen(screen, steps, min_time=1.5):
         pct = int(prog * 100)
         ui.text(screen, "%d%%" % pct, (cx, cy + 122), 38, (255, 255, 255), center=True)
         # 진행 바 + 흐르는 빛
-        pygame.draw.rect(screen, (24, 30, 62), bar, border_radius=13)
+        GLASSUI.rect(screen, (24, 30, 62), bar, border_radius=13)
         fw = int(bar.w * prog)
         if fw > 8:
             fr = pygame.Rect(bar.x, bar.y, fw, bar.h)
-            pygame.draw.rect(screen, (int(90 + 40 * prog), int(150 + 90 * prog), 255), fr, border_radius=13)
+            GLASSUI.rect(screen, (int(90 + 40 * prog), int(150 + 90 * prog), 255), fr, border_radius=13)
             sx = bar.x + int((now * 420) % (fw + 120)) - 60
             sh = pygame.Rect(max(bar.x, sx), bar.y + 3, 38, bar.h - 6).clip(fr)
             if sh.w > 0:
-                pygame.draw.rect(screen, (235, 245, 255), sh, border_radius=8)
-        pygame.draw.rect(screen, (110, 130, 210), bar, 2, border_radius=13)
+                GLASSUI.rect(screen, (235, 245, 255), sh, border_radius=8)
+        GLASSUI.rect(screen, (110, 130, 210), bar, 2, border_radius=13)
         dots = "." * (int(now * 3) % 4)
         ui.text(screen, label + dots, (cx, bar.bottom + 18), 30, (170, 190, 235), center=True, bold=False)
         ui.text(screen, _LOAD_TIPS[(tip0 + int(now / 1.8)) % len(_LOAD_TIPS)], (cx, HEIGHT - 120), 30, (255, 220, 140), center=True, bold=False)
@@ -47721,6 +47414,7 @@ def main():
         is_training = False
         training_brawler = None
         selected_map_data = None
+        solo_mode = None
         
         if _rm is not None:
             mode = "online_duel"; selecting = False
@@ -47781,11 +47475,21 @@ def main():
                     if event.key == pygame.K_0:
                         _run_leaderboard(screen, font)
                     if event.key == pygame.K_1:
-                        mode = "default"; selecting = False
+                        _pk = select_play_mode(screen, "기본 3v3", "팀원 둘과 같이 싸워요 · 랜덤 또는 원하는 모드 하나", ["random", "default", "gemgrab", "hotzone", "yujunball"])
+                        if _pk is not None:
+                            if _pk == "random":
+                                _pk = random.choice(["default", "gemgrab", "hotzone", "yujunball"])
+                            mode = _pk
+                            selected_map_data = pick_map("knockout" if _pk == "default" else _pk)[1]
+                            solo_mode = "3v3"
+                            selecting = False
                     elif event.key == pygame.K_2:
                         mode = "empty"; selecting = False
                     elif event.key == pygame.K_4:
-                        mode = "duel"; selecting = False
+                        _pk = select_play_mode(screen, "1대1 듀얼", "랜덤 브롤러 3명씩 · 랜덤 또는 원하는 모드 하나", ["random"] + _BS_ALL_MODES + ["mirror3"])
+                        if _pk is not None:
+                            solo_mode = _pk
+                            mode = "duel"; selecting = False
                     elif event.key == pygame.K_3:
                         pass
                     elif event.key == pygame.K_5:
@@ -47800,7 +47504,7 @@ def main():
                         three_p_mode = random.choice(["knockout", "gemgrab", "heist", "hotzone"])
                         mode = three_p_mode
                         # 3P 전용: 맵을 무조건 평지로 고정 + 랜덤 브롤러 강제
-                        selected_map_data = generate_empty_map()
+                        selected_map_data = pick_map(three_p_mode)[1]
                         competitive_lineups = None
                         competitive_loadouts = None
                         duel_mode = None
@@ -47854,11 +47558,12 @@ def main():
             if online_sess is None:
                 continue
             mode = "online3p" if online_sess.comp == 3 else ("competitive" if online_sess.comp == 1 else "duel")
-            NETPLAY.ONLINE_MOD[0] = 0 if online_sess.comp == 3 else online_sess.comp
-            NETPLAY.TEAM_N[0] = online_sess.n if (online_sess.n >= 3 and online_sess.comp != 3) else 0
+            NETPLAY.ONLINE_MOD[0] = 0 if online_sess.comp in (3, 4, 5) else online_sess.comp
+            NETPLAY.TEAM_N[0] = online_sess.n if (online_sess.n >= 3 and online_sess.comp not in (3, 4, 5)) else 0
         # 3P 모드이면 selected_map_data를 평지맵으로 유지, 아니면 초기화
         three_p_selected_map = selected_map_data if is_3p else None
-        selected_map_data = None
+        _solo_map = selected_map_data if solo_mode == "3v3" else None
+        selected_map_data = _solo_map
         if is_3p:
             selected_map_data = three_p_selected_map
             if selected_map_data is None:
@@ -47873,6 +47578,10 @@ def main():
             practice_pair = select_practice_pair(screen, font)
             if practice_pair is None:
                 continue
+            _pk = select_play_mode(screen, "1대1 연습장", "이 둘로 어떤 모드를 연습할까요? · 랜덤 또는 원하는 모드 하나", ["random", "free"] + _BS_ALL_MODES)
+            if _pk is None:
+                continue
+            solo_mode = random.choice(_BS_ALL_MODES) if _pk == "random" else _pk
         duel_mode = None
         duel_map_data = None
         if online_sess is not None:
@@ -47880,7 +47589,7 @@ def main():
             if mode == "online3p":
                 is_3p = True
                 mode = random.choice(["knockout", "gemgrab", "heist", "hotzone"])
-                selected_map_data = generate_empty_map()
+                selected_map_data = pick_map(mode)[1]
                 competitive_lineups = None
                 competitive_loadouts = None
                 duel_mode = None
@@ -47889,11 +47598,17 @@ def main():
         if mode == "duel":
             # 4번 모드: 랜덤 브롤러 3명 + 랜덤 게임모드 + 무조건 평지 맵
             # 랜덤 게임모드 선택 (추첨 애니메이션 없음)
-            duel_mode = random.choice(["gemgrab", "knockout", "hotzone", "heist", "boss"])
+            _need = {4: 2, 5: 3}.get(online_sess.comp) if online_sess is not None else (2 if solo_mode == "mirror3" else None)
+            duel_mode = random.choice(["gemgrab", "knockout", "hotzone", "heist", "boss", "yujunball"])
+            if online_sess is None and solo_mode in _BS_ALL_MODES:
+                duel_mode = solo_mode
+            if _need:
+                duel_mode = "knockout"
             globals()["_BOSS_NEXT"] = duel_mode == "boss"
+            _dname, duel_map_data = pick_map(duel_mode)
+            comp_map_name = _dname
             if duel_mode == "boss":
                 duel_mode = "hotzone"
-            duel_map_data = generate_empty_map()  # 무조건 평지 맵
             # 랜덤으로 브롤러 3명씩 선택 (전체 pool 공유 → 양팀 중복 캐릭터 금지)
             shared_pool = BRAWLER_TYPES.copy()
             random.shuffle(shared_pool)
@@ -47915,7 +47630,23 @@ def main():
                 1: [random_loadout_for_brawler(arch) for arch in competitive_lineups[1]]
             }
             two_players = False
+            if _need:                       # 서든데스 미러전: 매 판 같은 랜덤 캐릭터
+                competitive_lineups, competitive_loadouts = _mirror_lineups(_need)
+                _MIRROR[0] = _need
             mode = "competitive"  # 경쟁전 모드로 실행
+        elif mode == "practice" and solo_mode in _BS_ALL_MODES:      # 연습장: 고른 두 브롤러로 고른 모드
+            def _prac_new():
+                _pool = [x for x in BRAWLER_TYPES if x not in ("heist_safe", "sandbag", "random")]
+                _a, _b = practice_pair
+                _a = random.choice(_pool) if _a == "random" else _a
+                _b = random.choice([x for x in _pool if x != _a]) if _b == "random" else _b
+                return ([_a], [_b]), {0: [random_loadout_for_brawler(_a)], 1: [random_loadout_for_brawler(_b)]}
+            competitive_lineups, competitive_loadouts = _prac_new()
+            _MIRROR_RAW[0] = competitive_lineups[0] == competitive_lineups[1]
+            comp_mode = "hotzone" if solo_mode == "boss" else solo_mode
+            globals()["_BOSS_NEXT"] = solo_mode == "boss"
+            comp_map_name, comp_map_data = pick_map(solo_mode)
+            mode = "competitive"
         elif mode == "competitive" and not is_training:
             if online_sess is not None:
                 random.seed(online_sess.seed)
@@ -48032,7 +47763,14 @@ def main():
                                 # 3P 모드면 랜덤 모드 재추첨 + 평지맵 고정 + 랜덤 브롤러
                                 if is_3p:
                                     target_mode = random.choice(["knockout", "gemgrab", "heist", "hotzone"])
-                                    map_data_to_use = generate_empty_map()
+                                    map_data_to_use = pick_map(target_mode)[1]
+                                elif solo_mode == "3v3":
+                                    map_data_to_use = pick_map("knockout" if target_mode == "default" else target_mode)[1]
+                                elif practice_pair is not None and solo_mode in _BS_ALL_MODES:
+                                    competitive_lineups, competitive_loadouts = _prac_new()
+                                    _MIRROR_RAW[0] = competitive_lineups[0] == competitive_lineups[1]
+                                    globals()["_BOSS_NEXT"] = solo_mode == "boss"
+                                    map_data_to_use = pick_map(solo_mode)[1]
                                 _BS_OFF[0] = online_sess is None
                                 world = World(screen, font, mode=target_mode, two_players=two_players, 
                                               practice_pair=practice_pair, competitive_lineups=competitive_lineups, 
@@ -48071,20 +47809,9 @@ def main():
                 screen.fill((0,0,0))
                 world.draw()
                 if world.state in ('match_over', 'round_over') and not getattr(world, 'is_duel_mode', False):
-                    _sm = pygame.transform.smoothscale(screen, (WIDTH // 10, HEIGHT // 10))
-                    _sm = pygame.transform.smoothscale(_sm, (WIDTH // 5, HEIGHT // 5))
-                    screen.blit(pygame.transform.smoothscale(_sm, (WIDTH, HEIGHT)), (0, 0))
-                    _dm = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
-                    _dm.fill((16, 16, 20, 150))
-                    screen.blit(_dm, (0, 0))
-                    _mw = getattr(world, 'match_winner', None) if world.state == 'match_over' else getattr(world, 'round_winner', None)
-                    _tt = '무승부' if _mw in (None, -1) else ('승리!' if _mw == 0 else '패배')
-                    _ts = _ui_font_big(120).render(_tt, True, (255, 255, 255))
-                    screen.blit(_ts, (WIDTH // 2 - _ts.get_width() // 2, HEIGHT // 2 - 220))
-                    _ss = _ui_font_big(34).render('경기 종료' if world.state == 'match_over' else '라운드 종료', True, (176, 184, 193))
-                    screen.blit(_ss, (WIDTH // 2 - _ss.get_width() // 2, HEIGHT // 2 - 70))
-                    _rb = pygame.Rect(WIDTH // 2 - 330, HEIGHT // 2 + 40, 310, 100)
-                    _mb = pygame.Rect(WIDTH // 2 + 20, HEIGHT // 2 + 40, 310, 100)
+                    _by = 668 if world.state == 'match_over' else int(HEIGHT * 0.36) + 236
+                    _rb = pygame.Rect(WIDTH // 2 - 330, _by, 310, 100)
+                    _mb = pygame.Rect(WIDTH // 2 + 20, _by, 310, 100)
                     _ui = _ui_for_screen()
                     _ui.update_mouse()
                     _ui.button(screen, _rb, '다시 플레이' if world.state == 'match_over' else '다음 라운드', 'rp_again', (49, 130, 246), size=38)
@@ -50942,17 +50669,17 @@ def _bs_top_hud(self, teams, team_color):
     tcol = (255, 255, 255) if rem > 10 else (255, 110, 110)
     pw, ph = int(150 * k), int(46 * k)
     sc.blit(_bs_panel(pw, ph, (14, 18, 32), 215, (255, 110, 110) if rem <= 10 else (150, 160, 190)), (cx - pw // 2, 8))
-    self.blit_text_with_outline("%d:%02d" % (rem // 60, rem % 60), (cx, 8 + int(ph * 0.5) - int(15 * k)), tcol, font=self.get_font(int(30 * k), True), center=True)
+    self.blit_text_with_outline("%d:%02d" % (rem // 60, rem % 60), (cx, 8 + ph // 2 - self.get_font(int(30 * k), True).get_height() // 2), tcol, font=self.get_font(int(30 * k), True), center=True)
     # --- 라운드 스코어 ---
     y2 = 8 + ph + 4
-    if self.mode != "heist":
+    if self.mode not in ("heist", "yujunball"):
         order = (0, 2, 1) if self.is_3p else (0, 1)
         sw, sh = int((92 if not self.is_3p else 130) * k), int(28 * k)
         sc.blit(_bs_panel(sw, sh, (14, 18, 32), 190), (cx - sw // 2, y2))
         n = len(order)
         for i, tm in enumerate(order):
             xx = cx - sw // 2 + int(sw * (i + 0.5) / n)
-            self.blit_text_with_outline(str(self.rounds_won.get(tm, 0)), (xx, y2 + sh // 2 - int(11 * k)), team_color[tm], font=self.get_font(int(22 * k), True), center=True)
+            self.blit_text_with_outline(str(self.rounds_won.get(tm, 0)), (xx, y2 + sh // 2 - self.get_font(int(22 * k), True).get_height() // 2), team_color[tm], font=self.get_font(int(22 * k), True), center=True)
         y2 += sh + 4
     # --- 모드별 ---
     bw, bh = int(320 * k), int(30 * k)
@@ -51001,7 +50728,7 @@ def _bs_top_hud(self, teams, team_color):
             pygame.draw.polygon(sc, (0, 0, 0), [(gcx + (x - gcx) * 1.25, gcy + (y - gcy) * 1.25) for x, y in pts])
             pygame.draw.polygon(sc, (225, 90, 255), pts)
             pygame.draw.polygon(sc, (255, 200, 255), [(gcx, gcy - ds), (gcx + ds, gcy), (gcx, gcy)])
-            self.blit_text_with_outline("%d / 10" % min(cnt, 99), (gx + int(gw * 0.64), gy2 + gh // 2 - int(11 * k)), (255, 255, 255), font=self.get_font(int(22 * k), True), center=True)
+            self.blit_text_with_outline("%d / 10" % min(cnt, 99), (gx + int(gw * 0.64), gy2 + gh // 2 - self.get_font(int(22 * k), True).get_height() // 2), (255, 255, 255), font=self.get_font(int(22 * k), True), center=True)
             if tm == 2:
                 y2 += gh + 4
         if self.gem_countdown_active:
@@ -51064,6 +50791,8 @@ MODE_NAMES_KR = {
     "hotzone": "핫 존",
     "bounty": "바운티",
     "brawlball": "브롤 볼",
+    "yujunball": "유준볼",
+    "mirror": "미러전",
     "duel": "듀얼",
     "competitive": "경쟁전",
     "default": "일반 3v3",
@@ -51082,6 +50811,7 @@ MAP_NAMES = {
     "gemgrab": "젬 그랩 맵",
     "heist": "하이스트 맵",
     "hotzone": "핫 존 맵",
+    "yujunball": "유준볼 경기장",
     "competitive": "경쟁전 맵",
     "duel": "듀얼 맵",
     "practice": "연습장",
@@ -51247,6 +50977,8 @@ class StatsRecorder:
         map_id = comp_map_name or mode or "default"
         if getattr(world, "boss_hunt", False) and mode == "hotzone":
             mode, map_id = "boss", ("boss" if map_id == "hotzone" else map_id)
+        if getattr(world, "mirror", None):
+            mode, map_id = "mirror", "mirror"
         duration = max(0.1, getattr(world, "time", 0.0))
         has_humans = StatsRecorder.has_real_humans(world)
         rounds_won = [
@@ -52559,6 +52291,9 @@ def _ai3_plan(self, iv):
     cache = getattr(self, "_ai3_pc", None)
     if cache is not None and t < cache[0]:
         return cache[1]
+    if iv is not None:
+        iv = _w5_steer(self, iv)                         # V95: 벽이 있는 맵이면 돌아가는 방향으로 고침
+    wl_ = getattr(w.grid, "walls", False)
     p0 = self.pos
     sp = _ai3_speed(self)
     H = float(getattr(self, '_ai3_H', 0.65))
@@ -52590,6 +52325,8 @@ def _ai3_plan(self, iv):
             continue
         if rel.dot(v) < 0 and rel.length_squared() > (rr + float(getattr(b, "radius", 8)) + 40) ** 2:
             continue
+        if wl_ and _w5_blocked(self, b):
+            continue
         dm = float(getattr(b, "damage", 100.0) or 100.0)
         bl.append((b.pos, v, rr + float(getattr(b, "radius", 8) or 8), dm, tmax))
     haz = []
@@ -52602,7 +52339,7 @@ def _ai3_plan(self, iv):
             pass
     k4z = float(_ai3_k(self, '_ai4_hz') or 0.0)          # 장판: 고정 벌점 대신 '실제로 잃을 체력'으로 판단
     k4r = float(_ai3_k(self, '_ai4_rd') or 0.0)          # 탄 위험도 내 체력 대비로
-    stk = _ai4_stake(self) if _ai3_k(self, '_ai4_st') else 0.0        # 지금 목표가 얼마나 급한가 (-0.5 ~ 1)
+    stk = _ai4_stake(self) if getattr(w, 'mode', '') == 'yujunball' or _ai3_k(self, '_ai4_st') else 0.0        # 지금 목표가 얼마나 급한가 (-0.5 ~ 1)
     cmt = getattr(self, '_ai4_cm', None)
     cmt = cmt if cmt is not None and t < cmt[1] else None              # 손해를 감수하고 들어가기로 정한 상태
     if k4r:
@@ -52617,7 +52354,7 @@ def _ai3_plan(self, iv):
         haz += _ai4_zones(self)
     foe = _ai3_foe(self)
     mode = getattr(w, "mode", "")
-    objm = mode in ("gemgrab", "hotzone", "heist") or getattr(w, "boss_hunt", False)
+    objm = mode in ("gemgrab", "hotzone", "heist", "yujunball") or getattr(w, "boss_hunt", False)
     hz = None
     if mode == "hotzone" and not getattr(w, "boss_hunt", False) and _ai3_k(self, '_ai3_obj'):
         try:
@@ -52652,7 +52389,7 @@ def _ai3_plan(self, iv):
         if c.x or c.y:
             q = p0 + vp * 0.22
             try:
-                if g.blocked(int(q.x // TILE), int(q.y // TILE)):
+                if g.blocked(int(q.x // TILE), int(q.y // TILE)) or (wl_ and not _walk_ok(g, p0.x, p0.y, q.x, q.y, 12.0)):
                     continue
             except Exception:
                 pass
@@ -53943,6 +53680,8 @@ def _ai3_plan(self, iv):
                     rng = float(getattr(e, "range", 300) or 300)
                     if dist < 30 or dist > rng * 1.05:
                         continue
+                    if getattr(w.grid, "walls", False) and not w.grid.los((e.pos.x, e.pos.y), (self.pos.x, self.pos.y)):
+                        continue
                     bs = float(getattr(e, "bullet_speed", 700) or 700)
                     aimp = self.pos + myv * min(0.8, dist / max(200.0, bs))
                     a = aimp - e.pos
@@ -53972,7 +53711,7 @@ def _ai3_plan(self, iv):
 # - 브롤러 누르면 아래 카드에 모드별 티어·승률을 칸으로 나눠 크게 (한 줄에 우겨넣어 글자가 줄던 것 해결)
 _TL_ROLE_TABS = [("all", "모든 역할", (170, 180, 220)), ("rng", "원거리", (49, 130, 246)),
                  ("mel", "근접", (240, 82, 82)), ("sup", "서포트", (0, 196, 113))]
-_TL_MODE_TABS = [("all", "전체"), ("knockout", "녹아웃"), ("gemgrab", "젬그랩"), ("hotzone", "핫존"), ("heist", "하이스트"), ("boss", "보스사냥")]
+_TL_MODE_TABS = [("all", "전체"), ("knockout", "녹아웃"), ("gemgrab", "젬그랩"), ("hotzone", "핫존"), ("heist", "하이스트"), ("boss", "보스사냥"), ("yujunball", "유준볼")]
 
 
 def _tl_role(a):
@@ -54100,26 +53839,26 @@ def _tier_screen(screen, font):
         # 모드 탭
         for i, r in enumerate(mrects):
             on = (i == sel_m)
-            pygame.draw.rect(screen, (40, 110, 90) if on else (24, 44, 52), r, border_radius=16)
-            pygame.draw.rect(screen, (120, 255, 200) if on else (70, 120, 120), r, 3 if on else 2, border_radius=16)
+            GLASSUI.rect(screen, (40, 110, 90) if on else (24, 44, 52), r, border_radius=16)
+            GLASSUI.rect(screen, (120, 255, 200) if on else (70, 120, 120), r, 3 if on else 2, border_radius=16)
             ui.text(screen, modes[i][1], (r.centerx, r.y + 11), 30, (235, 255, 245) if on else (160, 200, 200), center=True, shadow=False)
         # 역할 필터
         for i, r in enumerate(rrects):
             on = (i == sel_r)
             rc = _TL_ROLE_TABS[i][2]
-            pygame.draw.rect(screen, (rc[0] // 3 + 20, rc[1] // 3 + 20, rc[2] // 3 + 30) if on else (26, 30, 52), r, border_radius=14)
-            pygame.draw.rect(screen, rc if on else (70, 80, 120), r, 3 if on else 2, border_radius=14)
+            GLASSUI.rect(screen, (rc[0] // 3 + 20, rc[1] // 3 + 20, rc[2] // 3 + 30) if on else (26, 30, 52), r, border_radius=14)
+            GLASSUI.rect(screen, rc if on else (70, 80, 120), r, 3 if on else 2, border_radius=14)
             if i > 0:
                 pygame.draw.circle(screen, rc, (r.x + 24, r.centery), 8)
             ui.text(screen, _TL_ROLE_TABS[i][1], (r.centerx + (10 if i > 0 else 0), r.y + 10), 25, (240, 245, 255) if on else (165, 175, 210), center=True, shadow=False)
         # 버전 (전체 탭에서만)
         if sel_m == 0:
             for r, s, ok in ((vprev, "◀", sel_v + 1 < len(snaps)), (vnext, "▶", sel_v > 0)):
-                pygame.draw.rect(screen, (50, 62, 120) if ok else (28, 32, 56), r, border_radius=14)
-                pygame.draw.rect(screen, (150, 170, 255) if ok else (60, 66, 100), r, 2, border_radius=14)
+                GLASSUI.rect(screen, (50, 62, 120) if ok else (28, 32, 56), r, border_radius=14)
+                GLASSUI.rect(screen, (150, 170, 255) if ok else (60, 66, 100), r, 2, border_radius=14)
                 ui.text(screen, s, (r.centerx, r.y + 9), 28, (240, 240, 255) if ok else (90, 95, 130), center=True, shadow=False)
-            pygame.draw.rect(screen, (34, 40, 80), vlab, border_radius=14)
-            pygame.draw.rect(screen, (255, 220, 120), vlab, 2, border_radius=14)
+            GLASSUI.rect(screen, (34, 40, 80), vlab, border_radius=14)
+            GLASSUI.rect(screen, (255, 220, 120), vlab, 2, border_radius=14)
             lab = ("v%d · 현재" % snaps[0][0]) if sel_v == 0 else ("v%d (%d단계 전)" % (snaps[sel_v][0], sel_v))
             ui.text(screen, lab, (vlab.centerx, vlab.y + 10), 26, (255, 240, 200), center=True, shadow=False)
         else:
@@ -54169,7 +53908,7 @@ def _tier_screen(screen, font):
             if y + rh > panel.y and y < panel.bottom and fade > 0:
                 col = _TL_COL[tier]
                 lab = pygame.Rect(panel.x + 14, y, lab_w, rh - 10)
-                pygame.draw.rect(screen, col, lab, border_radius=18)
+                GLASSUI.rect(screen, col, lab, border_radius=18)
                 ts = f_tier.render(tier, True, (20, 20, 30))
                 ds = f_desc.render("%s · %d명" % (_TL_DESC[tier], len(members)), True, (40, 40, 55))
                 th = ts.get_height() - 8 + ds.get_height()
@@ -54187,9 +53926,9 @@ def _tier_screen(screen, font):
                         if op is not None and op != tier:
                             mv = 1 if order_idx[tier] < order_idx[op] else -1
                         sel = a == sel_b
-                        pygame.draw.rect(screen, (84, 96, 176) if sel else (40, 48, 92), r, border_radius=12)
+                        GLASSUI.rect(screen, (84, 96, 176) if sel else (40, 48, 92), r, border_radius=12)
                         edge = (255, 255, 255) if sel else ((90, 230, 140) if mv > 0 else ((255, 110, 110) if mv < 0 else (66, 78, 140)))
-                        pygame.draw.rect(screen, edge, r, 3 if sel else 2, border_radius=12)
+                        GLASSUI.rect(screen, edge, r, 3 if sel else 2, border_radius=12)
                         rc = dict((k, c) for k, _l, c in _TL_ROLE_TABS).get(_tl_role(a), (170, 180, 220))
                         pygame.draw.circle(screen, rc, (r.x + 13, r.centery), 6)
                         txt = f_chip.render(_tl_name(a), True, (242, 246, 255))
@@ -54199,12 +53938,12 @@ def _tier_screen(screen, font):
                             wc = (120, 240, 160) if wr >= 60 else ((255, 225, 120) if wr >= 45 else (255, 140, 140))
                             ws = f_wr.render("%d%%" % wr, True, wc)
                             wb = pygame.Rect(xr, r.centery - 15, ws.get_width() + 12, 30)
-                            pygame.draw.rect(screen, (24, 28, 58), wb, border_radius=9)
+                            GLASSUI.rect(screen, (24, 28, 58), wb, border_radius=9)
                             screen.blit(ws, (wb.x + 6, wb.centery - ws.get_height() // 2))
                             xr = wb.right + 6
                         if isnew:
                             nr = pygame.Rect(r.right - 54, r.y + 9, 46, r.h - 18)
-                            pygame.draw.rect(screen, (255, 196, 0), nr, border_radius=8)
+                            GLASSUI.rect(screen, (255, 196, 0), nr, border_radius=8)
                             ns = f_cnt.render("NEW", True, (40, 20, 0))
                             screen.blit(ns, (nr.centerx - ns.get_width() // 2, nr.centery - ns.get_height() // 2))
                         elif mv:
@@ -54223,11 +53962,11 @@ def _tier_screen(screen, font):
             view_h = panel.h - 20
             bh = max(50, int(view_h * view_h / max(1, total_h)))
             by2 = panel.y + 10 + int((view_h - bh) * (cur / maxs))
-            pygame.draw.rect(screen, (60, 72, 130), (panel.right - 12, panel.y + 10, 6, view_h), border_radius=3)
-            pygame.draw.rect(screen, (150, 175, 255), (panel.right - 12, by2, 6, bh), border_radius=3)
+            GLASSUI.rect(screen, (60, 72, 130), (panel.right - 12, panel.y + 10, 6, view_h), border_radius=3)
+            GLASSUI.rect(screen, (150, 175, 255), (panel.right - 12, by2, 6, bh), border_radius=3)
         # ---- 선택한 브롤러 카드 ----
-        pygame.draw.rect(screen, (24, 30, 62), info, border_radius=18)
-        pygame.draw.rect(screen, (110, 130, 210), info, 2, border_radius=18)
+        GLASSUI.rect(screen, (24, 30, 62), info, border_radius=18)
+        GLASSUI.rect(screen, (110, 130, 210), info, 2, border_radius=18)
         if sel_b is None:
             s = f_box.render("브롤러를 누르면 모드별 티어 · 예상 승률 · 티어 변동 기록이 여기 나와요", True, (150, 170, 220))
             screen.blit(s, (info.centerx - s.get_width() // 2, info.centery - s.get_height() // 2))
@@ -54239,7 +53978,7 @@ def _tier_screen(screen, font):
             ot = snaps[0][2].get(sel_b, "B")
             owr = _tl_wr(sel_b, 0)
             badge = pygame.Rect(info.x + 24, info.y + 70, 120, 46)
-            pygame.draw.rect(screen, _TL_COL.get(ot, (200, 200, 200)), badge, border_radius=12)
+            GLASSUI.rect(screen, _TL_COL.get(ot, (200, 200, 200)), badge, border_radius=12)
             bs = f_box.render("전체 %s" % ot, True, (20, 20, 30))
             screen.blit(bs, (badge.centerx - bs.get_width() // 2, badge.centery - bs.get_height() // 2))
             if owr is not None:
@@ -54247,12 +53986,12 @@ def _tier_screen(screen, font):
                 screen.blit(ws, (badge.right + 14, badge.centery - ws.get_height() // 2))
             # 모드별 칸
             bx0 = info.x + 600
-            bw = (info.right - 24 - bx0 - 4 * 10) // 5
+            bw = (info.right - 24 - bx0 - (len(_TL_MODE_TABS) - 2) * 10) // (len(_TL_MODE_TABS) - 1)
             for k, (mk, mn) in enumerate(_TL_MODE_TABS[1:]):
                 r = pygame.Rect(bx0 + k * (bw + 10), info.y + 12, bw, 74)
                 mt = mode_snaps.get(mk, {}).get(sel_b)
-                pygame.draw.rect(screen, (34, 40, 80), r, border_radius=12)
-                pygame.draw.rect(screen, _TL_COL.get(mt, (90, 100, 150)), r, 2, border_radius=12)
+                GLASSUI.rect(screen, (34, 40, 80), r, border_radius=12)
+                GLASSUI.rect(screen, _TL_COL.get(mt, (90, 100, 150)), r, 2, border_radius=12)
                 ms = f_cnt.render(mn, True, (170, 185, 230))
                 screen.blit(ms, (r.centerx - ms.get_width() // 2, r.y + 4))
                 tt = f_boxt.render(mt or "-", True, _TL_COL.get(mt, (150, 150, 170)))
@@ -54406,7 +54145,7 @@ def _v85_carry(mode):
 # 순환 모델: 결투 D번 동안 진 쪽이 다음 선수로 바뀜, 이긴 쪽은 다친 채 계속(c) → 결투 승수로 라운드 승률.
 # 모드별 형태·수치는 V83/V84 경쟁전 7,978경기 로그 가능도로 맞춤 (릴레이 대비 로그손실 핫존 0.648→0.604, 젬그랩 0.650→0.625)
 _V85_ST = {"knockout": ("chain", 10, 0.5, 1.1), "gemgrab": ("chain", 8, 0.55, 1.1), "hotzone": ("chain", 8, 0.55, 1.05),
-           "boss": ("rot", 8, 0.5, 1.0), "heist": ("relay", 0, 0.2, 1.0)}
+           "boss": ("rot", 8, 0.5, 1.0), "heist": ("relay", 0, 0.2, 1.0), "yujunball": ("chain", 6, 0.5, 1.0)}
 
 
 def _v85_relayP(P, c):
@@ -54640,6 +54379,9 @@ def _v84_game_order(ai_picks, human_picks, mode):
 _DR_MODE_KO["boss"] = "보스 사냥"
 _DR_MODE_BAN_TIP["boss"] = "보스 막타 +34점! 순간 화력 센 브롤러를 넘겨주면 위험해!"
 MAP_NAMES["boss"] = "보스 사냥 맵"
+MAP_NAMES["mirror"] = "미러전"
+_DR_MODE_KO["yujunball"] = "유준볼"
+_DR_MODE_BAN_TIP["yujunball"] = "공 들고 뚫는 돌진형·밀쳐내기가 제일 무서워! 빠른 애부터 막자!"
 
 
 def _draft_mode(mode):
@@ -54666,7 +54408,7 @@ import math as _v86_m
 
 _V86_PERM = ((0, 1, 2), (0, 2, 1), (1, 0, 2), (1, 2, 0), (2, 0, 1), (2, 1, 0))
 _V86_W = {"knockout": (0.7, 0.2, 0.0, 0.9, 0.7, 1.6), "gemgrab": (1.8, 0.6, 0.5, 1.1, 0.4, 0.1), "hotzone": (1.5, 0.8, 0.6, 0.7, 0.5, 0.7),
-          "heist": (2.8, 0.1, 0.0, 0.1, 0.2, 0.0), "boss": (1.8, 0.5, 0.4, 0.2, 0.2, 0.2)}      # 무게 11, 12, 13, 22, 23, 33 (좌우 대칭). 표에 "w" 가 있으면 그걸 씀
+          "heist": (2.8, 0.1, 0.0, 0.1, 0.2, 0.0), "boss": (1.8, 0.5, 0.4, 0.2, 0.2, 0.2), "yujunball": (1.8, 0.6, 0.4, 0.9, 0.4, 0.2)}      # 무게 11, 12, 13, 22, 23, 33 (좌우 대칭). 표에 "w" 가 있으면 그걸 씀
 _V86_K = {"eta": 3.5, "ban": 20, "beam": (0, 0, 30, 16, 12, 10, 20), "bbeam": (0, 0, 10, 6, 5, 4, 8), "rbeam": (0, 0, 16, 10, 8, 6, 12)}      # 이보다 더 넓게 봐도 이득이 없음 (최선 상대 기준 +0.1%p 이하)
 
 
@@ -55972,6 +55714,8 @@ def _ai4_stake(self):
                     v += 0.4
         elif getattr(w, 'boss_hunt', False):
             v = 0.0
+        elif mode == 'yujunball' and getattr(w, 'yb', None) is not None:
+            v = _yb_stake(self)
         elif mode == 'hotzone':
             my = w.hotzone_progress.get(self.team, 0.0)
             en = max([x for k, x in w.hotzone_progress.items() if k != self.team] or [0.0])
@@ -56220,6 +55964,1074 @@ def _ai3_skill_policy(self):
     return _ai4_sp_prev(self)
 
 
+# ======================= V95: 맵 (평지 + 모드마다 2개) =======================
+# 왼쪽 위 1/4 만 적으면 좌우·상하로 대칭이 되게 만든다.  '#' 벽  'b' 부쉬(숨을 수 있음)  '.' 바닥
+
+
+def _mk_map(blocks=(), bushes=(), goal=False):
+    W, H = MAP_W, MAP_H
+    g = [list(r) for r in generate_empty_map()]
+
+    def put(x, y, w, h, ch):
+        for yy in range(y, y + h):
+            for xx in range(x, x + w):
+                for a, b in ((xx, yy), (W - 1 - xx, yy), (xx, H - 1 - yy), (W - 1 - xx, H - 1 - yy)):
+                    if 0 < a < W - 1 and 0 < b < H - 1:
+                        g[b][a] = ch
+    for q in bushes:
+        put(*q, "b")
+    for q in blocks:
+        put(*q, "#")
+    if goal:                                  # 유준볼: 양 끝 두 줄은 골대(가운데 6칸)만 뚫림
+        for y in range(1, H - 1):
+            if not (_YB_ROW0 <= y <= _YB_ROW1):
+                for x in (1, 2):
+                    g[y][x] = g[y][W - 1 - x] = "#"
+    return ["".join(r) for r in g]
+
+
+_YB_ROW0, _YB_ROW1 = 9, 14
+MAP_DATA_DICT = {
+    "knockout": [("평지", generate_empty_map()),
+                 ("기둥 광장", _mk_map([(13, 5, 2, 2), (21, 11, 1, 1)], [(7, 3, 2, 2)])),
+                 ("두 갈래 길", _mk_map([(16, 7, 5, 1)], [(20, 3, 2, 2), (10, 11, 1, 1)]))],
+    "gemgrab": [("평지", generate_empty_map()),
+                ("보석 골짜기", _mk_map([(15, 5, 2, 4)], [(9, 10, 2, 2)])),
+                ("네 모서리", _mk_map([(16, 6, 3, 1), (16, 7, 1, 2)], [(20, 3, 2, 1)]))],
+    "hotzone": [("평지", generate_empty_map()),
+                ("방패 언덕", _mk_map([(14, 10, 1, 2), (19, 4, 1, 2)], [(8, 6, 2, 2)])),
+                ("네 기둥", _mk_map([(16, 6, 2, 1)], [(20, 3, 2, 1), (11, 11, 1, 1)]))],
+    "heist": [("평지", generate_empty_map()),
+              ("금고 담장", _mk_map([(8, 7, 1, 4)], [(14, 4, 2, 2)])),
+              ("쌍둥이 벽", _mk_map([(13, 4, 1, 4), (21, 7, 1, 2)], [(6, 3, 2, 1)]))],
+    "boss": [("평지", generate_empty_map()),
+             ("투기장", _mk_map([(12, 5, 2, 2)], [(20, 3, 2, 1)])),
+             ("폐허", _mk_map([(15, 6, 1, 2), (9, 9, 2, 1)], [(5, 4, 2, 2)]))],
+    "yujunball": [("평지", _mk_map(goal=True)),
+                  ("유준 스타디움", _mk_map([(14, 5, 2, 3)], [(9, 3, 3, 2), (20, 4, 2, 1)], goal=True)),
+                  ("골문 수비", _mk_map([(9, 8, 1, 2), (18, 4, 1, 4)], [(13, 11, 2, 1)], goal=True))],
+}
+_BS_ALL_MODES = ["knockout", "gemgrab", "hotzone", "heist", "boss", "yujunball"]
+_BS_MODE_KO = {"knockout": "녹아웃", "gemgrab": "젬 그랩", "hotzone": "핫 존", "heist": "하이스트", "boss": "보스 사냥", "yujunball": "유준볼",
+               "mirror3": "미러전 3판", "mirror5": "미러전 5판", "free": "자유 대결", "default": "섬멸전", "random": "랜덤"}
+
+
+def pick_map(mode, rng=None):
+    """(맵 이름, 맵 데이터): 평지 포함 그 모드 맵 중 하나. 온라인은 같은 시드라 양쪽이 같은 맵"""
+    L = MAP_DATA_DICT.get(mode)
+    if not L:
+        return "평지", generate_empty_map()
+    return (rng or random).choice(L)
+
+
+_mp_build_prev = GridMap.build
+
+
+def _mp_build(self):
+    _mp_build_prev(self)
+    if self.map_data is not None:
+        for y, row in enumerate(self.map_data):
+            for x, ch in enumerate(row):
+                if ch == "b":
+                    gx, gy = x + self.map_offset_x, y + self.map_offset_y
+                    if 0 <= gx < MAP_W and 0 <= gy < MAP_H:
+                        self.grid[gy][gx] = 0
+                        self.bushes.add((gx, gy))
+    self.walls = any(self.grid[y][x] == 1 for y in range(2, MAP_H - 2) for x in range(3, MAP_W - 3))      # 안쪽에 벽이 있는 맵인가
+
+
+GridMap.build = _mp_build
+
+
+# ======================= V95: 유준볼 (브롤볼 방식) =======================
+# world.yb 하나에 모든 상태를 담아 다른 모드와 섞이지 않게 한다. 규칙:
+#   공은 닿으면 자동으로 잡고, 공을 들고 스킬 버튼(Q/E)을 누르면 조이스틱 방향으로 슛·패스. 2골 선승, 2분 30초 + 연장 1분(골든골, 벽 제거).
+YB_TIME, YB_OT, YB_NEED = 150.0, 60.0, 2
+YB_LINE = 3 * TILE                                  # 골라인 x (오른쪽은 WIDTH - YB_LINE)
+YB_Y0, YB_Y1 = _YB_ROW0 * TILE, (_YB_ROW1 + 1) * TILE
+YB_R, YB_V0, YB_FR = 15.0, 900.0, 950.0            # 공 반지름, 슛 속도, 마찰(초당 감속)
+YB_REPICK, YB_CELEB, YB_CARRY = 0.32, 2.4, 0.80       # 재획득 딜레이, 세리머니 시간, 공 든 사람 이동속도 배율
+_YB_NO = ("heist_safe", "sandbag", "bruiser_turret", "zeropang_summon", "infinity_drone")
+
+
+def _yb_on(w):
+    return getattr(w, "mode", "") == "yujunball"
+
+
+def _yb_can(p):
+    return p.archetype not in _YB_NO and not getattr(p, "is_minion", False) and not getattr(p, "is_boss", False)
+
+
+def _yb_atk(team):
+    return 1.0 if team == 0 else -1.0
+
+
+def _yb_goal(team):
+    """team 이 지키는 골대 입구 가운데"""
+    return vec2(YB_LINE if team == 0 else WIDTH - YB_LINE, (YB_Y0 + YB_Y1) / 2.0)
+
+
+def _yb_new():
+    return {"pos": vec2(WIDTH / 2.0, HEIGHT / 2.0), "vel": vec2(0, 0), "own": None, "last": None, "lastp": None, "lockp": None, "lockt": -9.0,
+            "score": {0: 0, 1: 0}, "clock": YB_TIME, "ot": False, "phase": "play", "pt": 0.0, "gteam": None, "spin": 0.0, "msg": None, "pick": -9.0}
+
+
+def _yb_solid(w, x, y):
+    return w.grid.blocked(int(x // TILE), int(y // TILE))
+
+
+def _yb_cc(p, t):
+    return (t < getattr(p, "frozen_until", 0.0) or t < getattr(p, "knockback_until", 0.0) or t < getattr(p, "spiderman_pull_until", 0.0)
+            or t < getattr(p, "mp_root_until", 0.0))
+
+
+def _yb_free_spot(w, q):
+    """벽 속이면 가장 가까운 빈 칸 가운데로"""
+    q = vec2(max(TILE * 1.5, min(WIDTH - TILE * 1.5, q.x)), max(TILE * 1.5, min(HEIGHT - TILE * 1.5, q.y)))
+    if not _yb_solid(w, q.x, q.y):
+        return q
+    gx, gy = int(q.x // TILE), int(q.y // TILE)
+    best, bd = None, 1e18
+    for r in range(1, 6):
+        for dx in range(-r, r + 1):
+            for dy in range(-r, r + 1):
+                if max(abs(dx), abs(dy)) == r and not w.grid.blocked(gx + dx, gy + dy):
+                    c = w.grid.grid_to_world_center(gx + dx, gy + dy)
+                    d = (c - q).length_squared()
+                    if d < bd:
+                        bd, best = d, c
+        if best is not None:
+            return vec2(best.x, best.y)
+    return vec2(WIDTH / 2.0, HEIGHT / 2.0)
+
+
+def _yb_drop(w, vel=None):
+    yb = w.yb
+    o = yb["own"]
+    yb["own"] = None
+    yb["pos"] = _yb_free_spot(w, yb["pos"])
+    yb["vel"] = vec2(vel) if vel is not None else vec2(0, 0)
+    if o is not None:
+        yb["lockp"], yb["lockt"] = o, w.time + YB_REPICK
+
+
+def _yb_assist(w, p, d):
+    """8방향 입력을 살짝만 보정: 골문이나 앞쪽 아군이 13도 안이면 그쪽으로"""
+    p0 = p.pos
+    g = _yb_goal(1 - p.team)
+    best, bc = None, math.cos(math.radians(13))
+    for y in (g.y, g.y - 70, g.y + 70, g.y - 110, g.y + 110):
+        v = vec2(g.x, y) - p0
+        L = v.length()
+        if 1 < L < 760 and d.dot(v / L) > bc:
+            bc, best = d.dot(v / L), v / L
+    if best is None:
+        for q in w.players:
+            if q is not p and q.alive and q.team == p.team and _yb_can(q):
+                v = q.pos + q.vel * 0.3 - p0
+                L = v.length()
+                if 90 < L < 620 and d.dot(v / L) > bc:
+                    bc, best = d.dot(v / L), v / L
+    return best if best is not None else d
+
+
+def _yb_shoot(w, p, d, power=1.0):
+    yb = w.yb
+    t = w.time
+    d = d.normalize() if d.length_squared() > 1e-6 else vec2(_yb_atk(p.team), 0)
+    q = p.pos + d * (p.radius + YB_R + 3)
+    yb["own"] = None
+    yb["pos"] = q if not _yb_solid(w, q.x + d.x * YB_R, q.y + d.y * YB_R) else _yb_free_spot(w, vec2(p.pos))
+    yb["vel"] = d * (YB_V0 * power)
+    yb["last"], yb["lastp"], yb["lockp"], yb["lockt"] = p.team, p, p, t + YB_REPICK
+    p._yb_hold, p._yb_sk = True, t + YB_REPICK
+    p.last_move_dir = vec2(d)
+    w.skill_fx.append([vec2(yb["pos"]), 0.0, 70.0, (255, 255, 255), 0.3])
+    w.skill_fx.append([vec2(yb["pos"]), 0.0, 44.0, (100, 180, 255) if p.team == 0 else (255, 120, 110), 0.35])
+    w.trigger_shake(7, 0.12)
+
+
+# ---- 스킬 버튼 → 슛 (공을 들었을 때만) ----
+def _yb_cast(prev):
+    def f(self, t, aim_dir, *a, **k):
+        w = self.world
+        yb = getattr(w, "yb", None)
+        if yb is None or not _yb_on(w):
+            return prev(self, t, aim_dir, *a, **k)
+        last = getattr(self, "_yb_call", -9.0)
+        self._yb_call = t
+        human = self.is_human and not getattr(self, "net_ai", False)
+        if yb["own"] is self:
+            if not human:
+                return False                               # AI 슛은 아래 _yb_ai_act 가 따로 판단
+            if getattr(self, "_yb_rel", False):            # 공을 잡기 전부터 누르고 있던 버튼은 무시 (떼었다 다시 눌러야 슛)
+                if t - last < 0.06:
+                    return False
+                self._yb_rel = False
+            if yb["phase"] == "play":
+                d = getattr(self, "last_move_dir", None)
+                d = vec2(d) if d is not None and d.length_squared() > 1e-6 else vec2(_yb_atk(self.team), 0)
+                _yb_shoot(w, self, _yb_assist(w, self, d.normalize()))
+            return True
+        if human and getattr(self, "_yb_hold", False):
+            if t - last < 0.06:
+                return False                               # 슛한 버튼을 아직 누르고 있음 → 스킬이 따라 나가지 않게
+            self._yb_hold = False
+        if t < getattr(self, "_yb_sk", -9.0):
+            return False
+        return prev(self, t, aim_dir, *a, **k)
+    return f
+
+
+Player.cast_skill_q = _yb_cast(Player.cast_skill_q)
+Player.cast_skill_e = _yb_cast(Player.cast_skill_e)
+
+
+# ---- 스폰·부활 ----
+_yb_spawn_prev = World.spawn_for_team
+
+
+def _yb_spawn(self, team):
+    if not _yb_on(self):
+        return _yb_spawn_prev(self, team)
+    return self.grid.grid_to_world_center(6 if team == 0 else MAP_W - 7, MAP_H // 2 - (self.round + team) % 2)
+
+
+World.spawn_for_team = _yb_spawn
+
+
+def _yb_place(w):
+    """전원 본진 복귀 (팀마다 위아래로 벌려 세움)"""
+    for tm in (0, 1):
+        L = [p for p in w.players if p.team == tm and _yb_can(p)]
+        for i, p in enumerate(L):
+            q = w.spawn_for_team(tm)
+            if len(L) > 1:
+                q = vec2(q.x, q.y + (0, -170, 170, -90, 90)[i % 5])
+            p.pos = _yb_free_spot(w, q)
+            p.vel = vec2(0, 0)
+            if hasattr(p, "path"):
+                p.path = []
+            if hasattr(p, "last_pos_for_stuck"):
+                p.last_pos_for_stuck = p.pos.copy()
+
+
+def _yb_kickoff(w):
+    """골 다음: 공 가운데, 전원 복귀·회복. 점수와 시간은 그대로"""
+    yb = w.yb
+    keep, tir, rem = yb, w.time_in_round, w.remaining
+    w.reset_round_state()
+    w.yb, w.time_in_round, w.remaining = keep, tir, rem
+    t = w.time
+    for p in w.players:
+        if not _yb_can(p):
+            continue
+        if not p.alive and not w.is_competitive:
+            p.alive = True
+        if p.alive:
+            p.hp = p.max_hp
+            p.frozen_until = p.knockback_until = p.slow_until = 0.0
+            p.shield_until = max(getattr(p, "shield_until", 0.0), t + 1.2)
+        elif w.is_competitive:
+            p.kof_respawn_at = t
+    _yb_place(w)
+    n = _yb_new()
+    for k in ("pos", "vel", "own", "last", "lastp", "lockp", "lockt", "phase", "pt", "gteam", "msg"):
+        yb[k] = n[k]
+
+
+def _yb_score(w, team):
+    yb = w.yb
+    yb["score"][team] += 1
+    w.rounds_won[team] = yb["score"][team]
+    yb["phase"], yb["pt"], yb["gteam"], yb["own"], yb["vel"] = "goal", YB_CELEB, team, None, vec2(0, 0)
+    yb["msg"] = ("GOAL!", (110, 190, 255) if team == 0 else (255, 120, 110), w.time)
+    g = _yb_goal(1 - team)
+    for i in range(4):
+        w.skill_fx.append([vec2(g), 0.0, 90.0 + 60 * i, (255, 230, 120) if i % 2 else yb["msg"][1], 0.7 + 0.15 * i])
+    w.trigger_shake(16, 0.4)
+    if yb["ot"] or yb["score"][team] >= YB_NEED:
+        yb["phase"] = "final"
+    for p in w.players:                              # 세리머니 동안은 서로 못 죽임
+        if p.alive:
+            p.shield_until = max(getattr(p, "shield_until", 0.0), w.time + YB_CELEB + 0.3)
+
+
+def _yb_finish(w, team):
+    yb = w.yb
+    yb["phase"] = "over"
+    w.round_winner = team
+    w.match_winner = team
+    w.state = "match_over"
+    w.round_end_time = w.time
+
+
+def _yb_clear_walls(w):
+    """연장전: 테두리와 골대 틀만 남기고 안쪽 벽·엄폐물을 전부 없앰"""
+    g = w.grid
+    n = 0
+    for y in range(1, MAP_H - 1):
+        for x in range(3, MAP_W - 3):
+            if g.grid[y][x] == 1:
+                g.grid[y][x] = 0
+                n += 1
+                if n <= 26:
+                    w.skill_fx.append([g.grid_to_world_center(x, y), 0.0, 40.0, (210, 220, 240), 0.5])
+    g.covers = set()
+    g._yb_clr = True
+    g.walls = False
+    if n:
+        g._bake()
+    for p in w.players:
+        if hasattr(p, "path"):
+            p.path = []
+
+
+def _yb_step(w, dt):
+    yb = w.yb
+    t = w.time
+    if w.state != "playing":
+        return
+    if yb["ot"] and not getattr(w.grid, "_yb_clr", False):
+        _yb_clear_walls(w)
+    if not w.is_competitive:                          # 3대3: 죽으면 5초 뒤 자기 골대 근처에서 부활
+        for p in w.players:
+            if not p.alive and _yb_can(p) and t >= getattr(p, "respawn_at", 0.0):
+                p.alive, p.hp = True, p.max_hp
+                p.pos = _yb_free_spot(w, w.spawn_for_team(p.team))
+                p.frozen_until = p.knockback_until = 0.0
+                p.shield_until = t + 2.0
+                w.skill_fx.append([p.pos.copy(), 0.0, 60.0, (255, 255, 255), 0.5])
+    if yb["phase"] in ("goal", "final"):
+        yb["pt"] -= dt
+        if yb["pt"] <= 0:
+            if yb["phase"] == "final":
+                _yb_finish(w, yb["gteam"])
+            else:
+                _yb_kickoff(w)
+        return
+    if yb["phase"] != "play":
+        return
+    # ---- 시계 ----
+    yb["clock"] -= dt
+    if yb["clock"] <= 0:
+        s = yb["score"]
+        if s[0] != s[1]:
+            return _yb_finish(w, 0 if s[0] > s[1] else 1)
+        if not yb["ot"]:
+            yb["ot"], yb["clock"] = True, YB_OT
+            yb["msg"] = ("연장전! 먼저 넣으면 승리", (255, 215, 90), t)
+            _yb_clear_walls(w)
+        else:
+            return _yb_finish(w, -1)
+    # ---- 소유 중 ----
+    o = yb["own"]
+    for p in w.players:
+        p._yb_sp = YB_CARRY if p is o else 1.0
+    if o is not None and (not o.alive or o not in w.players or _yb_cc(o, t)):
+        _yb_drop(w)
+        o = None
+    if o is not None:
+        d = getattr(o, "last_move_dir", None)
+        d = d.normalize() if d is not None and d.length_squared() > 1e-6 else vec2(_yb_atk(o.team), 0)
+        q = o.pos + d * (o.radius + YB_R * 0.5)
+        if _yb_solid(w, q.x, q.y):
+            q = vec2(o.pos)
+        yb["spin"] += (q - yb["pos"]).length() * 0.02
+        yb["pos"], yb["vel"], yb["last"], yb["lastp"] = q, vec2(0, 0), o.team, o
+        _yb_line(w, carried=True)
+    else:
+        _yb_fly(w, dt)
+        if yb["phase"] == "play":
+            _yb_pickup(w)
+    for p in w.players:
+        if p.alive and _yb_can(p) and (not p.is_human or getattr(p, "net_ai", False)):
+            _yb_ai_act(w, p)
+
+
+def _yb_line(w, carried=False):
+    """골라인 판정. 자기 팀이 마지막에 만진 공은 자기 골대에 안 들어가고 튕겨 나옴"""
+    yb = w.yb
+    x, y = yb["pos"].x, yb["pos"].y
+    if YB_LINE < x < WIDTH - YB_LINE:
+        return False
+    side = 0 if x <= YB_LINE else 1                    # 이 골대를 지키는 팀
+    if yb["last"] == side:                             # 자책골 방지
+        s = 1.0 if side == 0 else -1.0
+        yb["pos"] = vec2(YB_LINE + YB_R + 1 if side == 0 else WIDTH - YB_LINE - YB_R - 1, y)
+        if not carried:
+            yb["vel"] = vec2(abs(yb["vel"].x) * 0.62 * s, yb["vel"].y * 0.8)
+        return False
+    if YB_Y0 - 2 <= y <= YB_Y1 + 2:
+        _yb_score(w, 1 - side)
+        return True
+    return False
+
+
+def _yb_fly(w, dt):
+    """굴러가는 공: 마찰로 감속, 벽에 입사각=반사각으로 튕김(속도 20% 감소), 벽에 끼면 밖으로 밀어냄"""
+    yb = w.yb
+    v = yb["vel"]
+    s = v.length()
+    if s < 1.0:
+        yb["vel"] = vec2(0, 0)
+        if _yb_solid(w, yb["pos"].x, yb["pos"].y):
+            yb["pos"] = _yb_free_spot(w, yb["pos"])
+        return
+    s2 = max(0.0, s - YB_FR * dt)
+    v = v * (s2 / s)
+    x, y, vx, vy = yb["pos"].x, yb["pos"].y, v.x, v.y
+    n = max(1, int(math.ceil(s2 * dt / 9.0)))
+    h = dt / n
+    r, k = YB_R, YB_R * 0.7
+    yb["spin"] += s2 * dt * 0.02
+    for _ in range(n):
+        nx = x + vx * h
+        if vx:
+            sg = 1.0 if vx > 0 else -1.0
+            fx = nx + sg * r
+            if _yb_solid(w, fx, y) or _yb_solid(w, fx, y - k) or _yb_solid(w, fx, y + k):
+                e = int(fx // TILE)
+                nx = (e * TILE - r - 0.5) if sg > 0 else ((e + 1) * TILE + r + 0.5)
+                vx, vy = -vx * 0.8, vy * 0.94
+        x = nx
+        ny = y + vy * h
+        if vy:
+            sg = 1.0 if vy > 0 else -1.0
+            fy = ny + sg * r
+            if _yb_solid(w, x, fy) or _yb_solid(w, x - k, fy) or _yb_solid(w, x + k, fy):
+                e = int(fy // TILE)
+                ny = (e * TILE - r - 0.5) if sg > 0 else ((e + 1) * TILE + r + 0.5)
+                vx, vy = vx * 0.94, -vy * 0.8
+        y = ny
+        yb["pos"], yb["vel"] = vec2(x, y), vec2(vx, vy)
+        if _yb_solid(w, x, y):
+            yb["pos"] = _yb_free_spot(w, yb["pos"])
+            x, y = yb["pos"].x, yb["pos"].y
+        if _yb_line(w):
+            return
+        x, y, vx, vy = yb["pos"].x, yb["pos"].y, yb["vel"].x, yb["vel"].y
+
+
+def _yb_pickup(w):
+    """닿은 사람 중 공에 제일 가까운 사람이 가져감"""
+    yb = w.yb
+    t = w.time
+    best, bd = None, 1e18
+    for p in w.players:
+        if not p.alive or not _yb_can(p) or _yb_cc(p, t) or (p is yb["lockp"] and t < yb["lockt"]):
+            continue
+        d = (p.pos - yb["pos"]).length()
+        if d <= p.radius + YB_R + 5 and d < bd:
+            bd, best = d, p
+    if best is not None:
+        yb["own"], yb["vel"], yb["last"], yb["lastp"], yb["pick"] = best, vec2(0, 0), best.team, best, t
+        best._yb_rel = t - getattr(best, "_yb_call", -9.0) < 0.1
+        best._yb_hold = False
+        w.skill_fx.append([vec2(yb["pos"]), 0.0, 40.0, (110, 190, 255) if best.team == 0 else (255, 130, 120), 0.25])
+
+
+_yb_up_prev = World.update
+
+
+def _yb_update(self, dt):
+    if not _yb_on(self):
+        return _yb_up_prev(self, dt)
+    if getattr(self, "yb", None) is None:
+        self.yb = _yb_new()
+        self.gas_start = self.gas_radius = 99999.0
+        _yb_place(self)
+    t0 = self.time
+    r = _yb_up_prev(self, dt)
+    _yb_step(self, max(0.0, self.time - t0))
+    if self.state == "playing":
+        self.remaining = max(0.0, self.yb["clock"])
+    return r
+
+
+World.update = _yb_update
+_yb_reset_prev = World.reset_round_state
+
+
+def _yb_reset(self):
+    _yb_reset_prev(self)
+    self.yb = None
+
+
+World.reset_round_state = _yb_reset
+_yb_cre_prev = World.check_round_end
+
+
+def _yb_check_round_end(self):
+    if _yb_on(self):
+        return                                      # 승패는 _yb_step 이 전담 (전멸해도 경기는 계속)
+    return _yb_cre_prev(self)
+
+
+World.check_round_end = _yb_check_round_end
+
+
+# ---- AI ----
+def _yb_clear(w, a, b, r=YB_R):
+    """a→b 로 공이 벽에 안 걸리고 가는가"""
+    d = b - a
+    L = d.length()
+    if L < 1:
+        return True
+    n = max(1, int(L / 15.0))
+    ox, oy = -d.y / L * r, d.x / L * r
+    for i in range(1, n + 1):
+        x, y = a.x + d.x * i / n, a.y + d.y * i / n
+        if _yb_solid(w, x + ox, y + oy) or _yb_solid(w, x - ox, y - oy):
+            return False
+    return True
+
+
+def _yb_blocked_by(w, p, tgt, foes):
+    """상대가 공 길을 막을 수 있는 정도 (0 = 완전히 열림)"""
+    a = p.pos
+    d = tgt - a
+    L = d.length() or 1.0
+    n = d / L
+    worst = 0.0
+    for f in foes:
+        v = f.pos - a
+        al = v.dot(n)
+        if al < 8 or al > L + 10:
+            continue
+        side = abs(v.x * -n.y + v.y * n.x)
+        reach = f.radius + YB_R + float(getattr(f, "speed", 220)) * (al / (YB_V0 * 0.8)) * 0.55
+        if side < reach:
+            worst = max(worst, 1.0 - side / reach * 0.8)
+    return worst
+
+
+def _yb_dist_stop(v):
+    return v * v / (2.0 * YB_FR)
+
+
+def _yb_ball_at(yb, s):
+    v = yb["vel"]
+    sp = v.length()
+    if sp < 1:
+        return yb["pos"]
+    s = min(s, sp / YB_FR)
+    return yb["pos"] + v * (s - YB_FR * s * s / (2.0 * sp))
+
+
+def _yb_ai_act(w, p):
+    """AI 가 공을 들었을 때: 골이 열려 있으면 바로 슛, 위험하면 아군에게 패스, 혼자면 앞으로 걷어내기. 자기 골대 쪽으로는 절대 안 참"""
+    yb = w.yb
+    t = w.time
+    if yb["own"] is not p or t < getattr(p, "_yb_ai_t", 0.0) or t - yb["pick"] < 0.16:
+        return
+    p._yb_ai_t = t + 0.07
+    atk = _yb_atk(p.team)
+    eg = _yb_goal(1 - p.team)
+    foes = [e for e in w.players if e.alive and e.team != p.team and _yb_can(e) and not _yb_cc(e, t)]
+    held = t - yb["pick"]
+    reach = _yb_dist_stop(YB_V0) * 0.93
+    best, bv = None, 0.0
+    for oy in (0, -62, 62, -112, 112):
+        g = vec2(eg.x + atk * 26, eg.y + oy)
+        L = (g - p.pos).length()
+        if L > reach or not _yb_clear(w, p.pos, g, YB_R * 0.9):
+            continue
+        bl = _yb_blocked_by(w, p, g, foes)
+        v = 1.15 - L / 900.0 - bl * 1.1 - abs(oy) * 0.0006 + min(0.35, held * 0.06)
+        if v > bv:
+            bv, best = v, g
+    if best is not None and (bv > 0.42 or (best - p.pos).length() < 210):
+        return _yb_shoot(w, p, best - p.pos)
+    near = min(((e.pos - p.pos).length() for e in foes), default=9999.0)
+    danger = near < 135 or p.hp < p.max_hp * 0.3 and near < 300
+    if danger and held > 0.3:
+        mates = [q for q in w.players if q is not p and q.alive and q.team == p.team and _yb_can(q) and not _yb_cc(q, t)]
+        bq, bs = None, 0.25
+        for q in mates:
+            tq = q.pos + q.vel * 0.35
+            d = tq - p.pos
+            L = d.length()
+            if not 110 < L < reach or d.x * atk < -90 or not _yb_clear(w, p.pos, tq):
+                continue
+            op = min(((e.pos - q.pos).length() for e in foes), default=600.0)
+            v = min(1.0, op / 320.0) * 0.6 + max(-0.2, min(0.5, d.x * atk / 500.0)) - _yb_blocked_by(w, p, tq, foes) * 0.8
+            if v > bs:
+                bs, bq = v, tq
+        if bq is not None:
+            L = (bq - p.pos).length()
+            return _yb_shoot(w, p, bq - p.pos, min(1.0, (math.sqrt(2.0 * YB_FR * L) + 190.0) / YB_V0))
+        if not mates and p.hp < p.max_hp * 0.22 and near < 170:             # 혼자 죽기 직전: 빈 앞쪽으로 걷어냄
+            bd, bs = None, -9.0
+            for a in (0.0, 0.5, -0.5, 0.95, -0.95):
+                d = vec2(math.cos(a) * atk, math.sin(a))
+                g = p.pos + d * 420
+                if not _yb_clear(w, p.pos, p.pos + d * 200):
+                    continue
+                v = min(((e.pos - g).length() for e in foes), default=500.0) / 500.0 + d.x * atk * 0.3
+                if v > bs:
+                    bs, bd = v, d
+            if bd is not None:
+                return _yb_shoot(w, p, bd, 0.9)
+
+
+def _yb_stake(p):
+    """유준볼에서 지금 얼마나 급한가: 상대가 우리 골대 가까이 공을 들고 있을수록 맞더라도 막으러 감"""
+    yb = p.world.yb
+    o = yb["own"]
+    if o is None:
+        d = (yb["pos"] - p.pos).length()
+        return 0.75 if d < 420 else 0.5
+    if o is p:
+        return 0.55 if p.hp > p.max_hp * 0.3 else 0.35
+    if o.team != p.team:
+        return 1.0 if (o.pos - _yb_goal(p.team)).length() < 700 else 0.7
+    return 0.2
+
+
+def _yb_ai_goal(p):
+    """(가야 할 곳, 그쪽으로 가는 비중) — 우선순위: 드리블 > 아군 지원 > 압박·수비 > 공 줍기"""
+    w = p.world
+    yb = w.yb
+    t = w.time
+    atk = _yb_atk(p.team)
+    eg, mg = _yb_goal(1 - p.team), _yb_goal(p.team)
+    own = yb["own"]
+    mates = [q for q in w.players if q.team == p.team and q.alive and _yb_can(q)]
+    foes = [q for q in w.players if q.team != p.team and q.alive and _yb_can(q)]
+    b = yb["pos"]
+    if yb["phase"] != "play":
+        return w.spawn_for_team(p.team), 0.5
+    if own is p:                                                   # 1) 드리블: 상대 골대 쪽에서 적이 적은 길
+        best, bs = eg, -1e9
+        for a in (0.0, 0.45, -0.45, 0.9, -0.9, 1.3, -1.3):
+            base = math.atan2(eg.y - p.pos.y, eg.x - p.pos.x)
+            d = vec2(math.cos(base + a), math.sin(base + a))
+            q = p.pos + d * 210
+            if not _yb_clear(w, p.pos, p.pos + d * 130, 18):
+                continue
+            op = min(((e.pos - q).length() for e in foes), default=600.0)
+            v = -abs(a) * 0.55 + min(1.0, op / 300.0) * 0.8 - (eg - q).length() / 1400.0
+            if v > bs:
+                bs, best = v, q
+        return best, 0.93
+    if own is not None and own.team == p.team:                     # 2) 아군이 공을 듦: 앞쪽 옆으로 벌려 패스 길 만들기
+        L = sorted((q for q in mates if q is not own), key=lambda q: q.pos.y)
+        i = L.index(p) if p in L else 0
+        side = -1 if (i == 0 and len(L) > 1) or (len(L) == 1 and own.pos.y > HEIGHT / 2) else 1
+        q = vec2(own.pos.x + atk * 200, own.pos.y + side * 210)
+        return _yb_free_spot(w, vec2(max(YB_LINE + 60, min(WIDTH - YB_LINE - 60, q.x)), max(90, min(HEIGHT - 90, q.y)))), 0.62
+    order = sorted(mates, key=lambda q: (q.pos - b).length_squared())
+    rank = order.index(p) if p in order else 0
+    if own is not None:                                            # 3) 상대가 공을 듦
+        if rank == 0:
+            v = mg - own.pos
+            D = v.length() or 1.0
+            if len(mates) == 1 or D < 640:                          # 슛 길목에 서면서 압박 (뒤처졌으면 앞질러서 막음)
+                ahead = (p.pos - own.pos).dot(v / D)
+                k = 105.0 if ahead > 25 else 230.0
+                return own.pos + own.vel * 0.25 + v / D * min(k, D * 0.55), 0.95
+            return own.pos + own.vel * 0.25, 0.86
+        v = b - mg
+        D = v.length() or 1.0
+        if rank == len(order) - 1:                                  # 최소 1명은 골대와 공 사이: 공에 다가가 슛 각을 좁힘
+            return b - v / D * max(115.0, min(D - 50.0, D * 0.45)), 0.9
+        return b + (mg - b) / max(1.0, (mg - b).length()) * 220 + vec2(0, 120 if p.pos.y > b.y else -120), 0.6
+    t0, q = _yb_eta(p, yb)                                          # 4) 바닥의 공: 굴러가는 길에서 제일 먼저 만나는 사람이 감
+    etas = {id(m): (_yb_eta(m, yb)[0] if m is not p else t0) for m in mates}
+    rank = sum(1 for m in mates if etas[id(m)] < t0 - 1e-6)
+    if (yb["vel"].x * atk < -200) and yb["last"] != p.team:         # 우리 골대로 날아오는 슛: 막을 수 있으면 누구든 막음
+        ty = (YB_LINE - b.x if p.team == 0 else WIDTH - YB_LINE - b.x) / (yb["vel"].x or 1.0)
+        if 0 < ty < 1.2 and t0 < ty * 1.35 + 0.05:
+            return q, 0.98
+    if rank == 0:
+        return q, 0.95
+    en = min(((e.pos - b).length() for e in foes), default=9999.0)
+    if en < min(((m.pos - b).length() for m in mates), default=9999.0) and rank == len(mates) - 1:
+        v = b - mg
+        return mg + v * 0.45, 0.8
+    return _yb_free_spot(w, vec2(b.x + atk * 150, b.y + (170 if p.pos.y > b.y else -170))), 0.6
+
+
+def _yb_eta(p, yb):
+    """굴러가는 공을 제일 빨리 만나는 (시간, 지점)"""
+    sp = max(120.0, float(getattr(p, "speed", 220)))
+    r = p.radius + YB_R + 3
+    q = yb["pos"]
+    for s in (0.0, 0.08, 0.16, 0.25, 0.35, 0.5, 0.7, 0.95, 1.3):
+        q = _yb_ball_at(yb, s)
+        d = (q - p.pos).length()
+        if d <= sp * s + r:
+            return s, q
+    return 1.3 + max(0.0, (q - p.pos).length() - r - sp * 1.3) / sp, q
+
+
+_yb_move_prev = Player.move
+
+
+def _yb_move(self, dt, grid, input_vec):
+    w = self.world
+    if _yb_on(w) and getattr(w, "yb", None) is not None and self.alive and (not self.is_human or getattr(self, "net_ai", False)) and _yb_can(self) \
+            and w.time >= getattr(self, "frozen_until", 0.0):
+        try:
+            c = getattr(self, "_yb_gc", None)
+            if c is None or w.time >= c[0]:
+                g, k = _yb_ai_goal(self)
+                g = _bs_obj_waypoint(self, g) if getattr(w.grid, "walls", False) else g
+                c = self._yb_gc = (w.time + 0.07, g, k)
+            v = c[1] - self.pos
+            L = v.length()
+            mv = vec2(input_vec[0], input_vec[1]) if input_vec is not None else vec2(0, 0)
+            m = mv.normalize() * (1.0 - c[2]) if mv.length_squared() > 1e-6 else vec2(0, 0)
+            input_vec = m if L < 12 else m + v / L * c[2]
+        except Exception:
+            pass
+    return _yb_move_prev(self, dt, grid, input_vec)
+
+
+Player.move = _yb_move
+
+
+# ---- 화면 ----
+_YB_SPR = {}
+
+
+def _yb_ball_sprite(k):
+    s = _YB_SPR.get(k)
+    if s is None:
+        R = 17
+        S = 3
+        b = pygame.Surface((R * 2 * S + 6, R * 2 * S + 6), pygame.SRCALPHA)
+        c = R * S + 3
+        pygame.draw.circle(b, (28, 30, 44), (c, c), R * S + 2)
+        pygame.draw.circle(b, (236, 240, 250), (c, c), R * S - 2)
+        a0 = k / 12.0 * math.tau
+        for i in range(6):
+            a = a0 + i * math.tau / 5
+            rr = 0 if i == 5 else R * S * 0.72
+            px, py = c + math.cos(a) * rr, c + math.sin(a) * rr
+            q = R * S * (0.30 if i == 5 else 0.24)
+            pygame.draw.polygon(b, (38, 42, 60), [(px + math.cos(a + j * math.tau / 5) * q, py + math.sin(a + j * math.tau / 5) * q) for j in range(5)])
+        sh = pygame.Surface(b.get_size(), pygame.SRCALPHA)
+        pygame.draw.circle(sh, (0, 0, 0, 70), (c + 10, c + 16), R * S)
+        pygame.draw.circle(sh, (0, 0, 0, 0), (c - 8, c - 12), R * S)
+        b.blit(sh, (0, 0))
+        pygame.draw.ellipse(b, (255, 255, 255, 230), (c - R * S * 0.55, c - R * S * 0.72, R * S * 0.6, R * S * 0.36))
+        s = _YB_SPR[k] = pygame.transform.smoothscale(b, (R * 2 + 2, R * 2 + 2))
+    return s
+
+
+def _yb_draw_field(w):
+    yb = w.yb
+    sc, t = w.screen, w.time
+    f = _YB_SPR.get("field")
+    if f is None:
+        f = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
+        pygame.draw.line(f, (255, 255, 255, 46), (WIDTH // 2, TILE), (WIDTH // 2, HEIGHT - TILE), 5)
+        pygame.draw.circle(f, (255, 255, 255, 46), (WIDTH // 2, HEIGHT // 2), 150, 5)
+        pygame.draw.circle(f, (255, 255, 255, 60), (WIDTH // 2, HEIGHT // 2), 10)
+        for tm, col in ((0, (90, 170, 255)), (1, (255, 105, 95))):
+            x0 = TILE if tm == 0 else WIDTH - YB_LINE
+            w_ = YB_LINE - TILE
+            pygame.draw.rect(f, col + (44,), (x0, YB_Y0, w_, YB_Y1 - YB_Y0))
+            for i in range(0, w_ + 1, 15):
+                pygame.draw.line(f, (255, 255, 255, 60), (x0 + i, YB_Y0), (x0 + i, YB_Y1), 1)
+            for j in range(0, YB_Y1 - YB_Y0 + 1, 15):
+                pygame.draw.line(f, (255, 255, 255, 60), (x0, YB_Y0 + j), (x0 + w_, YB_Y0 + j), 1)
+            lx = YB_LINE if tm == 0 else WIDTH - YB_LINE
+            pygame.draw.line(f, col + (255,), (lx, YB_Y0), (lx, YB_Y1), 7)
+            for yy in (YB_Y0, YB_Y1):
+                pygame.draw.circle(f, (20, 24, 40, 255), (lx, yy + 4), 13)
+                pygame.draw.circle(f, (245, 248, 255, 255), (lx, yy), 12)
+                pygame.draw.circle(f, col + (255,), (lx, yy), 7)
+            bx = pygame.Rect(YB_LINE if tm == 0 else WIDTH - YB_LINE - 215, HEIGHT // 2 - 250, 215, 500)
+            pygame.draw.rect(f, (255, 255, 255, 34), bx, 4)
+        _YB_SPR["field"] = f
+    sc.blit(f, (0, 0))
+    p = yb["pos"]
+    x, y = int(p.x), int(p.y)
+    o = yb["own"]
+    v = yb["vel"].length()
+    if v > 220:
+        n = yb["vel"] / v
+        for i in range(5, 0, -1):
+            q = p - n * (i * 13)
+            pygame.draw.circle(sc, (255, 255, 255) if yb["last"] is None else (150, 205, 255) if yb["last"] == 0 else (255, 170, 160), (int(q.x), int(q.y)), max(2, 13 - i * 2))
+    col = (255, 236, 130) if o is None else (90, 175, 255) if o.team == 0 else (255, 110, 100)
+    k = 0.5 + 0.5 * math.sin(t * 6)
+    pygame.draw.circle(sc, (0, 0, 0), (x, y + 6), 19)
+    pygame.draw.circle(sc, col, (x, y), int(24 + 5 * k), 4)
+    if o is not None:
+        pygame.draw.circle(sc, col, (int(o.pos.x), int(o.pos.y)), int(o.radius + 13 + 3 * k), 3)
+    s = _yb_ball_sprite(int(yb["spin"] * 2) % 12)
+    sc.blit(s, (x - s.get_width() // 2, y - s.get_height() // 2))
+    me = w._find_me()
+    if o is not None and o is me and yb["phase"] == "play":          # 슛 방향 안내선
+        d = _yb_assist(w, me, me.last_move_dir.normalize()) if me.last_move_dir.length_squared() > 0 else vec2(_yb_atk(me.team), 0)
+        a = p
+        for i in range(1, 12):
+            q = a + d * (i * 34)
+            if _yb_solid(w, q.x, q.y):
+                break
+            pygame.draw.circle(sc, (255, 255, 255), (int(q.x), int(q.y)), max(2, 6 - i // 3))
+
+
+_yb_fx_prev = World.draw_skill_fx
+
+
+def _yb_draw_fx(self):
+    if _yb_on(self) and getattr(self, "yb", None) is not None:
+        try:
+            _yb_draw_field(self)
+        except Exception:
+            pass
+    return _yb_fx_prev(self)
+
+
+World.draw_skill_fx = _yb_draw_fx
+_yb_mark_prev = World._draw_markers
+
+
+def _yb_markers(self):
+    _yb_mark_prev(self)
+    if not _yb_on(self) or getattr(self, "yb", None) is None:
+        return
+    r, Z = self._cam_rect, self.CAM_ZOOM                              # 공이 화면 밖이면 가장자리에 방향 표시
+    p = self.yb["pos"]
+    sx, sy = (p.x - r.x) * Z, (p.y - r.y) * Z
+    if 0 <= sx <= WIDTH and 0 <= sy <= HEIGHT:
+        return
+    cx, cy = WIDTH / 2.0, HEIGHT / 2.0
+    dx, dy = sx - cx, sy - cy
+    k = min((WIDTH / 2.0 - 90) / max(1e-3, abs(dx)), (HEIGHT / 2.0 - 150) / max(1e-3, abs(dy)))
+    ex, ey = int(cx + dx * k), int(cy + dy * k)
+    o = self.yb["own"]
+    pygame.draw.circle(self.screen, (12, 16, 32), (ex, ey), 34)
+    pygame.draw.circle(self.screen, (255, 236, 130) if o is None else (90, 175, 255) if o.team == 0 else (255, 110, 100), (ex, ey), 34, 5)
+    s = _yb_ball_sprite(0)
+    self.screen.blit(s, (ex - s.get_width() // 2, ey - s.get_height() // 2))
+    a = math.atan2(dy, dx)
+    pygame.draw.polygon(self.screen, (255, 255, 255), [(ex + math.cos(a) * 56, ey + math.sin(a) * 56), (ex + math.cos(a + 0.35) * 40, ey + math.sin(a + 0.35) * 40), (ex + math.cos(a - 0.35) * 40, ey + math.sin(a - 0.35) * 40)])
+
+
+World._draw_markers = _yb_markers
+_yb_sync_prev = World._touch_sync
+
+
+def _yb_touch_sync(self):
+    _yb_sync_prev(self)
+    if not _yb_on(self) or getattr(self, "yb", None) is None:
+        return
+    me = self._find_me()
+    if me is not None and self.yb["own"] is me and TOUCHUI.CD is not None:      # 공을 들면 Q/E 버튼이 둘 다 '슛' (쿨타임과 상관없음)
+        TOUCHUI.CD["q"] = TOUCHUI.CD["e"] = (0.0, 1.0, True)
+        TOUCHUI.ICON["q"] = TOUCHUI.ICON["e"] = "kick"
+        TOUCHUI.HINT = {}
+
+
+World._touch_sync = _yb_touch_sync
+_yb_hud_prev = _bs_top_hud
+
+
+def _bs_top_hud(self, teams, team_color):
+    r = _yb_hud_prev(self, teams, team_color)
+    yb = getattr(self, "yb", None)
+    if not _yb_on(self) or yb is None:
+        return r
+    k = 1.45 if TOUCHUI.ANDROID else 1.0
+    cx = WIDTH // 2
+    gap = int(75 * k) + 14
+    bw, bh = int(118 * k), int(46 * k)
+    for tm in (0, 1):                                                 # 0 : 1 큰 점수판
+        x = cx - gap - bw if tm == 0 else cx + gap
+        self.screen.blit(_bs_panel(bw, bh, (14, 18, 32), 220, team_color[tm]), (x, 8))
+        for i in range(YB_NEED):
+            c = (x + int(bw * (0.62 + 0.2 * i)) if tm == 0 else x + int(bw * (0.38 - 0.2 * i)), 8 + bh // 2)
+            pygame.draw.circle(self.screen, (60, 66, 90), c, int(8 * k), 2)
+            if yb["score"][tm] > i:
+                pygame.draw.circle(self.screen, team_color[tm], c, int(8 * k))
+        self.blit_text_with_outline(str(yb["score"][tm]), (x + int(bw * (0.26 if tm == 0 else 0.74)), 8 + bh // 2 - self.get_font(int(32 * k), True).get_height() // 2), (255, 255, 255), font=self.get_font(int(32 * k), True), center=True)
+    if yb["ot"]:
+        self.blit_text_with_outline("연장전 · 골든골", (cx, 8 + int(80 * k)), (255, 215, 90), font=self.get_font(int(20 * k), True), center=True)
+    m = yb["msg"]
+    if m is not None:
+        a = self.time - m[2]
+        if a < 2.2:
+            z = 1.0 + 0.5 * max(0.0, 1.0 - a / 0.18)
+            f = _ui_font_big(int((130 if m[0] == "GOAL!" else 64) * z))
+            y = int(HEIGHT * 0.30)
+            o = f.render(m[0], True, (8, 10, 22))
+            s = f.render(m[0], True, m[1])
+            for ox, oy in ((-5, 0), (5, 0), (0, -5), (0, 8)):
+                self.screen.blit(o, (cx - o.get_width() // 2 + ox, y + oy))
+            self.screen.blit(s, (cx - s.get_width() // 2, y))
+    return r
+
+
+# ======================= V95: 서든데스 미러전 (매 판 같은 랜덤 캐릭터) =======================
+_MIRROR = [None]                                    # 다음에 만드는 월드에 적용: 필요한 승수 (2 = 3판 2선승, 3 = 5판 3선승)
+_MIRROR_RAW = [False]
+
+
+def _mirror_lineups(need):
+    pool = [a for a in BRAWLER_TYPES if a not in ("heist_safe", "sandbag", "random")]
+    L = random.sample(pool, need * 2 + 3)           # 무승부 판이 나와도 남게 넉넉히
+    lo = [random_loadout_for_brawler(a) for a in L]
+    return (list(L), list(L)), {0: [dict(x) for x in lo], 1: [dict(x) for x in lo]}
+
+
+_mr_norm_prev = _normalize_unique_lineup
+
+
+def _normalize_unique_lineup(lineups, loadouts=None):
+    if _MIRROR_RAW[0]:
+        return lineups, loadouts
+    return _mr_norm_prev(lineups, loadouts)
+
+
+_mr_init_prev = World.__init__
+
+
+def _mr_init(self, *a, **k):
+    self.yb = None
+    self.mirror = _MIRROR[0]
+    _MIRROR[0] = None
+    _MIRROR_RAW[0] = self.mirror is not None
+    try:
+        _mr_init_prev(self, *a, **k)
+    finally:
+        _MIRROR_RAW[0] = False
+
+
+World.__init__ = _mr_init
+_mr_ucs_prev = World.update_competitive_state
+
+
+def _mr_ucs(self):
+    if getattr(self, "mirror", None) is None:
+        return _mr_ucs_prev(self)
+    if self.state == "playing" and self.round_winner is None:
+        al = {t: next((p for p in self.players if p.team == t and p.alive and p.archetype not in _YB_NO), None) for t in (0, 1)}
+        live = [t for t in (0, 1) if al[t] is not None]
+        win = None
+        if len(live) == 1:
+            win = live[0]
+        elif not live:
+            win = -1
+        elif self.remaining <= 0:
+            h = [al[t].hp / max(1.0, al[t].max_hp) for t in (0, 1)]
+            win = 0 if h[0] > h[1] + 1e-6 else 1 if h[1] > h[0] + 1e-6 else -1
+        if win is not None:
+            self.round_winner = win
+            if win in (0, 1):
+                self.rounds_won[win] += 1
+            self.state, self.round_end_time = "round_over", self.time
+    if self.state == "round_over":
+        for t in (0, 1):
+            if self.rounds_won.get(t, 0) >= self.mirror:
+                self.match_winner, self.state = t, "match_over"
+        if self.state != "match_over" and self.round >= self.mirror * 2 + 3:      # 무승부가 계속되면 앞선 쪽 승
+            a, b = self.rounds_won.get(0, 0), self.rounds_won.get(1, 0)
+            self.match_winner, self.state = (0 if a > b else 1 if b > a else -1), "match_over"
+
+
+World.update_competitive_state = _mr_ucs
+_mr_snr_prev = World.start_new_round
+
+
+def _mr_start_new_round(self):
+    if getattr(self, "mirror", None) is None:
+        return _mr_snr_prev(self)
+    self.round += 1
+    self.reset_round_state()
+    d = self.competitive_data
+    new = []
+    for t in (0, 1):
+        L = d["lineups"][t]
+        i = (self.round - 1) % len(L)
+        p = self.create_player(BRAWLER_KO_NAME.get(L[i], L[i]), t, self.spawn_for_team(t), L[i], is_human=True, loadout=d["loadouts"][t][i])
+        d["all_players"].append(p)
+        d["next_index"][t] = i + 1
+        p.lane, p.control = 0, "wasd" if t == 0 else "arrows"
+        new.append(p)
+    self.players, self.humans = list(new), list(new)
+    self.human = new[0]
+
+
+World.start_new_round = _mr_start_new_round
+
+
+# ======================= V95: 부쉬에 숨은 적 (온라인 손님 화면에서도 내 기준으로) =======================
+_mp_dp_prev = World.draw_players
+
+
+def _mp_draw_players(self):
+    me = self._find_me() if getattr(self, "_online", False) else None
+    if me is None or not self.grid.bushes:
+        return _mp_dp_prev(self)
+    old, self.human = self.human, me
+    try:
+        return _mp_dp_prev(self)
+    finally:
+        self.human = old
+
+
+World.draw_players = _mp_draw_players
+
+
+# ======================= V95: 혼자 할 때 모드 고르기 =======================
+_MODE_CARD = {
+    "random": ("랜덤", "매번 다른 모드", (92, 110, 235)), "free": ("자유 대결", "규칙 없이 계속 1대1", (84, 130, 160)), "default": ("섬멸전", "상대 팀 전멸이 목표", (70, 130, 200)),
+    "knockout": ("녹아웃", "한 명도 안 남기면 승리", (240, 140, 60)), "gemgrab": ("젬 그랩", "보석 10개를 모아 버티기", (160, 100, 255)),
+    "hotzone": ("핫 존", "구역을 오래 차지하기", (0, 184, 110)), "heist": ("하이스트", "상대 금고 먼저 부수기", (236, 84, 84)),
+    "boss": ("보스 사냥", "보스 막타를 노리기", (190, 60, 70)), "yujunball": ("유준볼", "공을 차서 2골 먼저", (60, 170, 230)),
+    "mirror3": ("미러전", "매 판 같은 랜덤 캐릭 · 3판 2선승", (214, 90, 190)),
+}
+
+
+def select_play_mode(screen, title, sub, keys):
+    """모드 카드 고르기. 반환: 고른 키 (뒤로 가면 None)"""
+    ui = _ui_for_screen()
+    ui.enter()
+    clock = pygame.time.Clock()
+    n = len(keys)
+    cols = 4 if n > 6 else 3
+    cw, ch, gap = 410, 220, 26
+    rows = (n + cols - 1) // cols
+    x0 = (WIDTH - (cw * cols + gap * (cols - 1))) // 2
+    y0 = 270 + max(0, (3 - rows)) * 60
+    R = [pygame.Rect(x0 + (i % cols) * (cw + gap), y0 + (i // cols) * (ch + gap), cw, ch) for i in range(n)]
+    back = pygame.Rect(60, 60, 190, 84)
+    while True:
+        clock.tick(60)
+        for ev in pygame.event.get():
+            if ev.type == pygame.QUIT:
+                pygame.quit()
+                raise SystemExit
+            if ev.type == pygame.KEYDOWN:
+                if ev.key in (pygame.K_ESCAPE, pygame.K_BACKSPACE):
+                    return None
+                if pygame.K_1 <= ev.key <= pygame.K_9 and ev.key - pygame.K_1 < n:
+                    return keys[ev.key - pygame.K_1]
+            if ev.type == pygame.MOUSEBUTTONDOWN and getattr(ev, "button", 1) == 1:
+                if back.collidepoint(ev.pos):
+                    return None
+                for k, r in zip(keys, R):
+                    if r.collidepoint(ev.pos):
+                        ui.press("pm_" + k)
+                        return k
+        ui.update_mouse()
+        ui.background(screen)
+        ui.text(screen, title, (WIDTH // 2, 96), 66, (255, 255, 255), center=True, shadow=False)
+        ui.text(screen, sub, (WIDTH // 2, 186), 28, (150, 162, 190), center=True, bold=False, shadow=False)
+        ui.button(screen, back, "뒤로", "pm_back", (52, 58, 88), size=34)
+        for i, (k, r) in enumerate(zip(keys, R)):
+            nm, ds, col = _MODE_CARD[k]
+            ui.card(screen, r, nm, "pm_" + k, col, sub=ds, idx=i)
+        ui.draw_toasts(screen)
+        pygame.display.flip()
+
+
 _SU = __import__("json").loads(r'''{"ranger":{"i":["shot","move"],"r":[["c",400],["c",680]]},"tank":{"i":["cc","shield"],"r":[["l",380],["c",220]]},"assassin":{"i":["attack","invis"],"r":[["l",380],["m",421]]},"toji":{"i":["buff","blink"],"r":[null,null]},"medic":{"i":["heal","heal"],"r":[null,["c",200]]},"grenadier":{"i":["aoe","trap"],"r":[["l",380],["l",300]]},"guardian":{"i":["shield","aoe"],"r":[null,["c",680]]},"artillery":{"i":["aoe","shot"],"r":[["c",1100],["l",740]]},"vanguard":{"i":["buff","aoe"],"r":[["c",800],["l",460]]},"trapper":{"i":["trap","trap"],"r":[["l",440],["l",300]]},"storm":{"i":["stun","aoe"],"r":[["c",340],["c",535]]},"scout":{"i":["buff","attack"],"r":[null,null]},"bruiser":{"i":["aoe","buff"],"r":[["c",620],["c",180]]},"toxic":{"i":["aoe","trap"],"r":[["l",1100],["l",440]]},"frost":{"i":["cc","cc"],"r":[["c",240],["l",770]]},"warden":{"i":["attack","shield"],"r":[null,null]},"ember":{"i":["shot","aoe"],"r":[["c",800],["l",620]]},"zeropang":{"i":["aoe","trap"],"r":[["l",400],["c",1100]]},"voltrix":{"i":["stun","buff"],"r":[["c",837],["c",1100]]},"spiderman":{"i":["pull","move"],"r":[["c",875],["l",987]]},"mocobomb":{"i":["aoe","aoe"],"r":[["l",1100],["l",510]]},"crashno":{"i":["attack","aoe"],"r":[["l",875],["m",600]]},"nebulloid":{"i":["shot","pull"],"r":[["c",1100],["c",485]]},"gojo":{"i":["shot","attack"],"r":[["l",1025],["l",320]]},"sukuna":{"i":["attack","ult"],"r":[["l",770],["c",837]]},"reaper":{"i":["heal","attack"],"r":[["l",875],["c",340]]},"leesin":{"i":["shot","shield"],"r":[["l",912],null]},"psyker":{"i":["stun","aoe"],"r":[["l",420],["c",240]]},"higuruma":{"i":["cc","attack"],"r":[["t",460],["c",150]]},"hakari":{"i":["ult","buff"],"r":[["l",912],null]},"grabber":{"i":["pull","aoe"],"r":[["l",950],null]},"rewinder":{"i":["blink","buff"],"r":[null,null]},"bunnyhop":{"i":["aoe","aoe"],"r":[["l",912],["l",510]]},"sacrifice":{"i":["buff","shot"],"r":[null,["l",160]]},"shockworld":{"i":["stun","aoe"],"r":[["l",1100],["c",680]]},"reze":{"i":["aoe","skull"],"r":[["c",220],["c",300]]},"nytrom":{"i":["buff","aoe"],"r":[["m",190],["c",220]]},"magma":{"i":["shot","aoe"],"r":[["l",912],["l",680]]},"despair":{"i":["shot","aoe"],"r":[["l",650],["c",320]]},"chunram":{"i":["attack","aoe"],"r":[["c",710],["l",485]]},"mahoraga":{"i":["buff","attack"],"r":[["l",220],null]},"jogo":{"i":["shot","aoe"],"r":[["l",620],["c",560]]},"makima":{"i":["cc","shot"],"r":[null,null]},"naoya":{"i":["move","buff"],"r":[["c",160],["c",485]]},"yuta":{"i":["buff","summon"],"r":[["l",590],null]},"erceus":{"i":["aoe","ult"],"r":[["l",1100],null]},"denji":{"i":["buff","buff"],"r":[["l",300],null]},"reinhard":{"i":["shield","attack"],"r":[["l",1100],["c",200]]},"shadow":{"i":["attack","aoe"],"r":[["l",380],["c",1100]]},"aizen":{"i":["blink","trap"],"r":[["c",1100],["c",340]]},"gundevil":{"i":["shot","aoe"],"r":[["c",560],null]},"yokai":{"i":["summon","blink"],"r":[["c",875],["l",460]]},"reguard":{"i":["shield","trap"],"r":[["c",140],["l",1100]]},"okinawa":{"i":["aoe","attack"],"r":[["l",950],["l",460]]},"perfect_face":{"i":["buff","blink"],"r":[null,["l",300]]},"subaru":{"i":["buff","aoe"],"r":[null,null]},"infinity_detector":{"i":["buff","cc"],"r":[["l",650],["c",380]]},"mogger":{"i":["attack","move"],"r":[["c",380],["l",460]]},"oblivion":{"i":["aoe","blink"],"r":[["l",510],["l",380]]},"red_dragon_apocalypse":{"i":["aoe","ult"],"r":[["l",400],["c",300]]},"trickster":{"i":["blink","trap"],"r":[["c",875],null]},"cheater":{"i":["buff","trap"],"r":[null,null]},"aizo":{"i":["cc","blink"],"r":[["l",510],["l",360]]},"nebula":{"i":["shot","move"],"r":[["c",340],["l",340]]},"soul_master":{"i":["summon","aoe"],"r":[["c",460],null]},"warigari":{"i":["blink","summon"],"r":[["m",192],["c",987]]},"alea":{"i":["buff","buff"],"r":[null,["l",160]]},"aoni":{"i":["move","attack"],"r":[["c",440],["c",160]]},"akani":{"i":["buff","shield"],"r":[["c",220],null]},"midorini":{"i":["trap","cc"],"r":[["l",535],["c",535]]},"shironi":{"i":["shield","cc"],"r":[null,["c",510]]},"marionettist":{"i":["buff","cc"],"r":[["l",340],["c",650]]},"sheep_eat_human":{"i":["pull","summon"],"r":[["l",240],["m",180]]},"baldwin_iv":{"i":["move","shield"],"r":[["l",320],["c",220]]},"corrupted_toxic":{"i":["trap","trap"],"r":[["l",590],["c",240]]},"leesin_corrupted":{"i":["shot","shield"],"r":[["l",1100],["c",320]]},"gojo_shibuya":{"i":["shot","heal"],"r":[["c",680],null]},"saitama":{"i":["attack","move"],"r":[["l",420],["l",600]]},"coco":{"i":["cc","shield"],"r":[["l",460],["c",140]]},"inferno":{"i":["aoe","aoe"],"r":[["l",510],["c",360]]},"charger":{"i":["attack","shield"],"r":[["l",987],["c",160]]},"yoin":{"i":["invis","shot"],"r":[["c",987],["t",480]]},"sans":{"i":["shot","cc"],"r":[["l",950],["c",440]]},"full_rage":{"i":["aoe","buff"],"r":[["c",240],null]},"tokyo_madness":{"i":["stun","cc"],"r":[["l",560],["c",140]]},"yoru":{"i":["summon","buff"],"r":[["c",912],["l",740]]},"yoon_suk_yeol":{"i":["heal","summon"],"r":[null,["c",1100]]},"villain":{"i":["shot","blink"],"r":[["l",800],["c",70]]},"alphamale":{"i":["buff","stun"],"r":[null,["c",180]]},"shield_counter":{"i":["attack","shield"],"r":[["l",837],["c",280]]},"death_creator":{"i":["summon","aoe"],"r":[["c",510],["l",560]]},"hitman":{"i":["shot","invis"],"r":[["l",1100],null]},"avantgarde":{"i":["trap","ult"],"r":[["c",105],["l",420]]},"indominus":{"i":["stun","attack"],"r":[["c",320],["l",510]]},"saber":{"i":["shield","attack"],"r":[null,["l",340]]},"claude":{"i":["buff","cc"],"r":[null,["l",680]]},"eclipse":{"i":["ult","move"],"r":[null,["c",460]]},"slasher":{"i":["pull","invis"],"r":[["l",560],null]},"ragdoller":{"i":["shot","trap"],"r":[["l",1100],["l",220]]},"nonbreath":{"i":["buff","aoe"],"r":[["c",300],["l",740]]},"bibimmyeon":{"i":["aoe","heal"],"r":[["l",460],["l",535]]},"rainbowking":{"i":["move","cc"],"r":[["l",1100],["c",380]]},"memory_patcher":{"i":["cc","heal"],"r":[["l",650],null]},"saptipus":{"i":["trap","trap"],"r":[["l",400],["l",402]]},"marcus":{"i":["shield","move"],"r":[null,["l",400]]},"excusemesir":{"i":["stun","shield"],"r":[["t",300],null]},"void_worm":{"i":["move","pull"],"r":[["c",140],["l",422]]},"lane_devil":{"i":["buff","attack"],"r":[null,["l",220]]},"greek_gifter":{"i":["summon","summon"],"r":[["l",380],null]},"obsidian":{"i":["cc","trap"],"r":[["c",140],["l",710]]},"bad_idol":{"i":["buff","aoe"],"r":[null,["c",620]]},"chaos_rand":{"i":["ult","blink"],"r":[["c",1100],["m",206]]},"death_deal":{"i":["shot","skull"],"r":[["l",620],null]},"dragunov":{"i":["buff","trap"],"r":[null,["l",560]]},"kimoi":{"i":["cc","summon"],"r":[["t",300],null]},"hunter":{"i":["cc","shield"],"r":[["l",380],["c",190]]},"worms":{"i":["summon","move"],"r":[["t",480],["t",620]]},"owl":{"i":["attack","move"],"r":[["c",470],["t",650]]}}''')
 # ======================= 스킬 아이콘 · 범위 · 사용 불가 표시 =======================
 for _a, _d in _SU.items():
@@ -56384,6 +57196,592 @@ def _su_touch_sync(self):
 
 
 World._touch_sync = _su_touch_sync
+
+
+# ======================= V95: AI 벽 감지 =======================
+# 1) 가려는 방향이 벽이면 몸통 폭을 감안해 돌아가는 길을 찾음 (오목한 벽에 끼지 않게)
+# 2) 벽에 막혀 나한테 못 오는 탄은 피하지 않음
+# 3) 벽 뒤 상대에게 직선 스킬을 낭비하지 않음
+# 4) 체력이 적으면 가까운 벽 뒤로 숨어 시야를 끊음
+_AI3_DEF['_ai5_nav'] = 1
+_AI3_DEF['_ai5_blk'] = 1
+_AI3_DEF['_ai5_sk'] = 1
+_AI3_DEF['_ai5_cov'] = 0.0
+
+
+def _walk_ok(g, ax, ay, bx, by, r=14.0):
+    """몸통 폭을 감안해 a→b 로 벽에 안 걸리고 걸어갈 수 있나"""
+    dx, dy = bx - ax, by - ay
+    L = math.hypot(dx, dy)
+    if L < 1.0:
+        return True
+    ox, oy = -dy / L * r, dx / L * r
+    n = int(L / 15.0) + 1
+    G = g.grid
+    sx, sy = dx / n, dy / n
+    x, y = ax, ay
+    for _ in range(n):
+        x += sx
+        y += sy
+        for px, py in ((x + ox, y + oy), (x - ox, y - oy)):
+            gx, gy = int(px // TILE), int(py // TILE)
+            if gx < 0 or gy < 0 or gx >= MAP_W or gy >= MAP_H or G[gy][gx] == 1:
+                return False
+    return True
+
+
+def _nav_to(self, goal):
+    """goal 까지 벽을 돌아가는 다음 지점"""
+    w = self.world
+    g = w.grid
+    p = self.pos
+    if _walk_ok(g, p.x, p.y, goal.x, goal.y):
+        self._nv_p = None
+        return goal
+    t = w.time
+    gc = g.world_to_grid(goal)
+    c = getattr(self, "_nv_p", None)
+    if c is None or c[0] != gc or t >= c[1]:
+        P = g.find_path(g.world_to_grid(p), gc) or []
+        c = self._nv_p = [gc, t + 0.45, P, 0]
+    P = c[2]
+    if not P:
+        return goal
+    i = min(c[3], len(P) - 1)
+    while i < len(P) - 1 and (g.grid_to_world_center(*P[i]) - p).length() < TILE * 0.55:
+        i += 1
+    j = i
+    for k in range(i + 1, min(len(P), i + 9)):
+        q = g.grid_to_world_center(*P[k])
+        if _walk_ok(g, p.x, p.y, q.x, q.y):
+            j = k
+        elif k > j + 3:
+            break
+    c[3] = i
+    return g.grid_to_world_center(*P[j])
+
+
+_bs_obj_waypoint_prev = _bs_obj_waypoint
+
+
+def _bs_obj_waypoint(self, goal):
+    if getattr(self.world.grid, "walls", False) and _ai3_k(self, '_ai5_nav'):
+        try:
+            return _nav_to(self, goal)
+        except Exception:
+            return goal
+    return _bs_obj_waypoint_prev(self, goal)
+
+
+def _nav_dir(self, iv):
+    """가려는 방향 앞이 벽이면: 벽 너머로 이어지는 길이 있으면 그 길로, 없으면(막다른 곳·테두리) 벽을 타고 옆으로"""
+    w = self.world
+    g = w.grid
+    L = iv.length()
+    if L < 1e-3:
+        return iv
+    p = self.pos
+    d = iv / L
+    look = 58.0
+    if _walk_ok(g, p.x, p.y, p.x + d.x * look, p.y + d.y * look):
+        return iv
+    t = w.time
+    c = getattr(self, "_nv_d", None)
+    if c is not None and t < c[0] and d.dot(c[1]) > 0.80 and (c[2] - p).length_squared() > 300 and _walk_ok(g, p.x, p.y, c[2].x, c[2].y, 11.0):
+        v = c[2] - p
+        return v / max(1.0, v.length()) * L
+    hit = False
+    goal = None
+    for k in range(1, 20):
+        x, y = p.x + d.x * k * TILE * 0.5, p.y + d.y * k * TILE * 0.5
+        gx, gy = int(x // TILE), int(y // TILE)
+        if gx < 1 or gy < 1 or gx >= MAP_W - 1 or gy >= MAP_H - 1:
+            break
+        if g.grid[gy][gx] == 1:
+            hit = True
+        elif hit:
+            goal = g.grid_to_world_center(gx, gy)
+            break
+    if goal is not None:
+        P = g.find_path(g.world_to_grid(p), g.world_to_grid(goal), 500)
+        if P and (len(P) - 1) * TILE < (goal - p).length() * 2.6 + 3 * TILE:
+            best = None
+            for k in range(1, min(len(P), 10)):
+                q = g.grid_to_world_center(*P[k])
+                if _walk_ok(g, p.x, p.y, q.x, q.y, 12.0):
+                    best = q
+                elif best is not None:
+                    break
+            if best is None and len(P) > 1:
+                best = g.grid_to_world_center(*P[1])
+            if best is not None and (best - p).length_squared() > 100:
+                self._nv_d = (t + 0.35, d, best)
+                v = best - p
+                return v / max(1.0, v.length()) * L
+    s0 = getattr(self, "_nv_s", 1.0)
+    for a in (0.6, 1.05, 1.57, 2.1):
+        for s in (s0, -s0):
+            ca, sa = math.cos(a * s), math.sin(a * s)
+            q = vec2(d.x * ca - d.y * sa, d.x * sa + d.y * ca)
+            if _walk_ok(g, p.x, p.y, p.x + q.x * look, p.y + q.y * look):
+                self._nv_s = s
+                return q * L
+    return iv
+
+
+def _w5_blocked(self, b):
+    """적 탄이 벽에 막혀 나한테 못 오나 (0.1초씩 기억)"""
+    w = self.world
+    if not getattr(w.grid, "walls", False) or not _ai3_k(self, '_ai5_blk') or getattr(b, "bypass_terrain", False) or getattr(b, "annihilate_terrain", False):
+        return False
+    c = self.__dict__.setdefault("_w5_cache", {})
+    t = w.time
+    e = c.get(id(b))
+    if e is not None and t < e[0]:
+        return e[1]
+    r = False
+    v = b.vel
+    vs = v.length_squared()
+    if vs > 400.0:
+        k = max(0.0, min(1.2, (self.pos - b.pos).dot(v) / vs))
+        L = math.sqrt(vs) * k
+        n = int(L / 20.0) + 1
+        G = w.grid.grid
+        for i in range(1, n + 1):
+            x, y = b.pos.x + v.x * k * i / n, b.pos.y + v.y * k * i / n
+            gx, gy = int(x // TILE), int(y // TILE)
+            if gx < 0 or gy < 0 or gx >= MAP_W or gy >= MAP_H or G[gy][gx] == 1:
+                r = True
+                break
+    if len(c) > 160:
+        c.clear()
+    c[id(b)] = (t + 0.1, r)
+    return r
+
+
+def _w5_cover(self, foe):
+    """체력이 적을 때: 상대 시야가 끊기는 가장 가까운 자리 (없으면 None)"""
+    w = self.world
+    g = w.grid
+    t = w.time
+    c = getattr(self, "_w5_cv", None)
+    if c is not None and t < c[0]:
+        return c[1]
+    p, e = self.pos, foe.pos
+    best, bs = None, 1e9
+    for r in (75.0, 140.0, 215.0, 300.0):
+        for i in range(12):
+            a = i * math.tau / 12
+            x, y = p.x + math.cos(a) * r, p.y + math.sin(a) * r
+            gx, gy = int(x // TILE), int(y // TILE)
+            if gx < 1 or gy < 1 or gx >= MAP_W - 1 or gy >= MAP_H - 1 or g.grid[gy][gx] == 1:
+                continue
+            if (e.x - x) ** 2 + (e.y - y) ** 2 < 140 ** 2 or g.los((x, y), (e.x, e.y)) or not _walk_ok(g, p.x, p.y, x, y):
+                continue
+            if t >= w.gas_start and math.hypot(x - WIDTH / 2, y - HEIGHT / 2) > w.gas_radius * 0.85:
+                continue
+            s = r - 0.25 * math.hypot(e.x - x, e.y - y)
+            if s < bs:
+                bs, best = s, vec2(x, y)
+        if best is not None:
+            break
+    self._w5_cv = (t + 0.3, best)
+    return best
+
+
+def _w5_steer(self, iv):
+    """계획을 짜기 전에 '가려는 방향'을 벽 상황에 맞게 고침"""
+    w = self.world
+    if not getattr(w.grid, "walls", False):
+        return iv
+    try:
+        k = float(_ai3_k(self, '_ai5_cov') or 0.0)
+        if k and self.hp < self.max_hp * 0.38 and getattr(w, "mode", "") != "yujunball":
+            foe = _ai3_foe(self)
+            if foe is not None and foe.hp > float(getattr(self, "damage", 100)) * 1.6 and w.grid.los((self.pos.x, self.pos.y), (foe.pos.x, foe.pos.y)):
+                q = _w5_cover(self, foe)
+                if q is not None:
+                    v = q - self.pos
+                    if v.length_squared() > 1:
+                        n = iv.normalize() if iv.length_squared() > 1e-6 else vec2(0, 0)
+                        iv = n * (1.0 - k) + v.normalize() * k
+        if _ai3_k(self, '_ai5_nav'):
+            iv = _nav_dir(self, iv)
+    except Exception:
+        pass
+    return iv
+
+
+_W5_PASS = ("charger", "gojo", "gojo_shibuya", "villain", "saitama")                              # 벽을 통과하거나 넘어가는 직선 스킬
+
+
+def _w5_cast(prev, i):
+    def f(self, t, aim_dir, *a, **k):
+        w = self.world
+        try:
+            if getattr(w.grid, "walls", False) and _ai3_is_ai(self) and _ai3_k(self, '_ai5_sk') and self.archetype not in _W5_PASS:
+                d = _SU.get(self.archetype) or {}
+                r = (d.get('r') or [None, None])[i]
+                kd = (d.get('i') or [None, None])[i]
+                if r and r[0] == 'l' and kd in ('attack', 'shot', 'aoe', 'stun', 'cc', 'pull'):
+                    tg = getattr(self, "target", None)
+                    if tg is not None and tg.alive and not w.grid.los((self.pos.x, self.pos.y), (tg.pos.x, tg.pos.y)):
+                        return False
+        except Exception:
+            pass
+        return prev(self, t, aim_dir, *a, **k)
+    return f
+
+
+Player.cast_skill_q = _w5_cast(Player.cast_skill_q, 0)
+Player.cast_skill_e = _w5_cast(Player.cast_skill_e, 1)
+
+
+# ======================= V95: 2.5D 맵 그리기 =======================
+_MAP_THEME = {                     # 모드별 색: 바닥 둘, 벽 윗면, 벽 앞면, 모서리 빛
+    None: ((12, 17, 31), (16, 22, 40), (60, 76, 116), (29, 37, 62), (128, 156, 220)),
+    "knockout": ((20, 17, 29), (25, 21, 36), (104, 80, 92), (54, 40, 50), (214, 168, 160)),
+    "gemgrab": ((18, 14, 36), (23, 18, 45), (88, 70, 138), (45, 35, 78), (184, 154, 248)),
+    "hotzone": ((10, 22, 29), (13, 28, 36), (52, 98, 106), (26, 52, 59), (128, 214, 214)),
+    "heist": ((18, 19, 27), (23, 25, 35), (110, 95, 64), (58, 49, 32), (226, 198, 126)),
+    "yujunball": ((14, 45, 32), (17, 53, 37), (66, 82, 128), (32, 40, 68), (150, 180, 240)),
+}
+_WALL_D = 13                       # 벽 앞면 높이(픽셀). 벽 자리(칸)는 그대로라 판정과 그림이 어긋나지 않음
+
+
+def _mp_paint(self, x0=0, y0=0, x1=None, y1=None):
+    """칸 범위를 다시 그림 (바닥 → 그림자 → 부쉬 → 엄폐물 → 벽 순서)"""
+    s = self._cache
+    x1 = MAP_W - 1 if x1 is None else min(MAP_W - 1, x1)
+    y1 = MAP_H - 1 if y1 is None else min(MAP_H - 1, y1)
+    x0, y0 = max(0, x0), max(0, y0)
+    fa, fb, top, front, edge = _MAP_THEME.get(self.mode) or _MAP_THEME[None]
+    g, T = self.grid, TILE
+    old = s.get_clip()
+    s.set_clip(pygame.Rect(x0 * T, y0 * T, (x1 - x0 + 1) * T, (y1 - y0 + 1) * T))
+    X = range(max(0, x0 - 1), min(MAP_W - 1, x1 + 1) + 1)
+    Y = range(max(0, y0 - 1), min(MAP_H - 1, y1 + 1) + 1)
+    pitch = self.mode == "yujunball"
+    for y in Y:
+        for x in X:
+            if g[y][x] == 1:
+                continue
+            r = (x * T, y * T, T, T)
+            pygame.draw.rect(s, (fa if (x // 2) % 2 else fb) if pitch else (fb if (x + y) % 2 == 0 else fa), r)
+            if not pitch:                                                    # 타일 모서리 살짝 밝게/어둡게 → 판처럼 보임
+                c = fb if (x + y) % 2 == 0 else fa
+                pygame.draw.line(s, tuple(v + 6 for v in c), (r[0], r[1]), (r[0] + T - 1, r[1]))
+                pygame.draw.line(s, tuple(int(v * 0.72) for v in c), (r[0], r[1] + T - 1), (r[0] + T - 1, r[1] + T - 1))
+    sh = _MAP_SH.get("s")
+    if sh is None:                                                           # 벽 아래쪽 바닥에 지는 부드러운 그림자
+        sh = _MAP_SH["s"] = pygame.Surface((T, 22), pygame.SRCALPHA)
+        for i in range(22):
+            pygame.draw.line(sh, (0, 0, 0, int(120 * (1 - i / 22.0) ** 1.4)), (0, i), (T, i))
+        _MAP_SH["l"] = pygame.transform.smoothscale(pygame.transform.rotate(sh, 90), (12, T))
+    for y in Y:
+        for x in X:
+            if g[y][x] == 1:
+                continue
+            if y > 0 and g[y - 1][x] == 1:
+                s.blit(sh, (x * T, y * T))
+            if x > 0 and g[y][x - 1] == 1:
+                s.blit(_MAP_SH["l"], (x * T, y * T))
+    for y in Y:                                                              # 부쉬: 아래 어두운 덩어리 + 위 밝은 잎
+        for x in X:
+            if (x, y) not in self.bushes or g[y][x] == 1:
+                continue
+            rng = random.Random(x * 131 + y * 977)
+            bx, by = x * T, y * T
+            pygame.draw.rect(s, (9, 42, 26), (bx - 1, by + 4, T + 2, T), border_radius=12)
+            for i in range(5):
+                pygame.draw.circle(s, (17, 78, 42), (bx + rng.randint(6, T - 6), by + rng.randint(12, T - 6)), rng.randint(11, 14))
+            for i in range(5):
+                cx, cy, cr = bx + rng.randint(7, T - 7), by + rng.randint(6, T - 14), rng.randint(8, 11)
+                pygame.draw.circle(s, (28, 112, 58), (cx, cy), cr)
+                pygame.draw.circle(s, (48, 146, 78), (cx - 2, cy - 3), max(3, cr - 5))
+            for i in range(3):
+                pygame.draw.circle(s, (104, 196, 118), (bx + rng.randint(9, T - 9), by + rng.randint(5, T - 18)), 2)
+    for (x, y) in self.covers:
+        if x in X and y in Y:
+            r = pygame.Rect(x * T + 4, y * T + 4, T - 8, T - 8)
+            pygame.draw.rect(s, (64, 48, 28), r.move(0, 4), border_radius=5)
+            pygame.draw.rect(s, (120, 94, 58), r, border_radius=5)
+            pygame.draw.rect(s, (176, 142, 92), r, 2, border_radius=5)
+    lo = tuple(int(c * 0.80) for c in top)
+    hi = tuple(min(255, int(c * 1.18) + 6) for c in top)
+    for y in Y:                                                              # 벽: 윗면 + 아래가 뚫려 있으면 앞면
+        for x in X:
+            if g[y][x] != 1:
+                continue
+            bx, by = x * T, y * T
+            up, dn = y == 0 or g[y - 1][x] == 1, y == MAP_H - 1 or g[y + 1][x] == 1
+            lf, rt = x == 0 or g[y][x - 1] == 1, x == MAP_W - 1 or g[y][x + 1] == 1
+            pygame.draw.rect(s, top, (bx, by, T, T))
+            pygame.draw.rect(s, lo, (bx, by, T, T), 1)
+            pygame.draw.rect(s, hi, (bx + 7, by + 6, T - 14, (T if dn else T - _WALL_D) - 13), 1, border_radius=4)
+            if not dn:
+                fy = by + T - _WALL_D
+                pygame.draw.rect(s, front, (bx, fy, T, _WALL_D))
+                pygame.draw.rect(s, tuple(int(c * 0.62) for c in front), (bx, by + T - 3, T, 3))
+                pygame.draw.line(s, edge, (bx, fy), (bx + T - 1, fy), 1)
+                if x % 2:
+                    pygame.draw.line(s, tuple(int(c * 0.7) for c in front), (bx, fy + 1), (bx, by + T - 1), 2)
+            if not up:
+                pygame.draw.line(s, edge, (bx, by), (bx + T - 1, by), 2)
+            if not lf:
+                pygame.draw.line(s, tuple(int(c * 0.86) for c in edge), (bx, by), (bx, by + T - 1), 2)
+            if not rt:
+                pygame.draw.line(s, tuple(int(c * 0.42) for c in edge), (bx + T - 1, by), (bx + T - 1, by + T - 1), 2)
+    s.set_clip(old)
+
+
+_MAP_SH = {}
+
+
+def _mp_bake(self):
+    s = pygame.Surface((MAP_W * TILE, MAP_H * TILE))
+    self._cache = s
+    s.fill((8, 11, 22))
+    _mp_paint(self)
+    try:
+        self._cache = s.convert()
+    except Exception:
+        pass
+
+
+def _mp_repaint(self, gx, gy):
+    """벽 하나가 생기거나 없어졌을 때 그 둘레만 다시 그림"""
+    if self._cache is not None:
+        _mp_paint(self, gx - 1, gy - 1, gx + 1, gy + 1)
+
+
+GridMap._bake = _mp_bake
+GridMap.repaint = _mp_repaint
+
+
+# ======================= V95: 경기 화면 HUD 를 2.5D 글래스로 =======================
+def _bs_panel(w, h, col=(14, 18, 32), alpha=205, border=None, r=None):
+    """HUD 유리판. border 를 주면 그 색으로 테두리가 빛남"""
+    tint = (24, 32, 66) if max(col) < 60 else tuple(col)
+    return GLASSUI.slab(w, h, tint, min(214, alpha), h // 2 if r is None else r, 4 if h > 30 else 3, (255, 255, 255), tuple(border) if border and border != (255, 255, 255) else None)
+
+
+def _bs_bar(self, x, y, w, h, ratio, col, label, rtl=False):
+    GLASSUI.bar(self.screen, (x, y, w, h), ratio, tuple(col), (16, 21, 44), None, rtl)
+    f = self.get_font(int(h * 0.62), True)
+    self.blit_text_with_outline(label, (x + w // 2, y + h // 2 - f.get_height() // 2), (255, 255, 255), font=f, center=True)
+
+
+def _hud_ko(s):
+    """스킬 이름에서 괄호 앞 한글만"""
+    s = s.split("(")[0].strip() or s
+    return s
+
+
+_HUD_TILE = {}
+
+
+def _hud_tile(bs, kind):
+    """스킬 칸 바탕: ready / wait"""
+    k = (bs, kind)
+    s = _HUD_TILE.get(k)
+    if s is None:
+        s = _HUD_TILE[k] = GLASSUI.slab(bs, bs, (46, 76, 150) if kind == "ready" else (26, 30, 52), 232, max(8, bs // 5), 5, (255, 255, 255), (120, 255, 150) if kind == "ready" else None)
+    return s
+
+
+def _ui95_player_huds(self, plist):
+    sc, t = self.screen, self.time
+    k = 1.5 if TOUCHUI.ANDROID else 1.0
+    bs, gp = int(46 * k), int(9 * k)
+    hr = int(23 * k)
+    pad = int(11 * k)
+    row = bs * 3 + gp * 3 + hr * 2
+    pw = row + pad * 2
+    ph = int(114 * k)
+    cx = WIDTH // 2
+    y0 = HEIGHT - ph - int(6 * k)
+    for p in plist:
+        if len(plist) == 1:
+            x0 = cx - pw // 2
+        elif self.is_3p:
+            x0 = cx - pw // 2 + (0, 1, 0)[p.team] * (pw + int(12 * k)) - (pw + int(12 * k) if p.team == 0 else 0)
+        else:
+            x0 = cx - pw - int(7 * k) if p.team == 0 else cx + int(7 * k)
+        mir = p.team == 1
+        tc = (100, 180, 255) if p.team == 0 else ((255, 110, 110) if p.team == 1 else (120, 230, 120))
+        sc.blit(GLASSUI.slab(pw, ph, (22, 30, 62), 196, int(18 * k), int(5 * k), (255, 255, 255)), (x0, y0))
+        pygame.draw.rect(sc, tc, (x0 + int(16 * k), y0 + 1, pw - int(32 * k), max(2, int(2 * k))), border_radius=2)
+        # 이름 · 체력 숫자
+        nf, hf = self.get_font(int(15 * k), True), self.get_font(int(13 * k), True)
+        hs = self.get_cached_text("%d / %d" % (max(0, int(p.hp)), int(p.max_hp)), (214, 226, 255), hf)
+        nm = self.get_cached_text(fit_text_to_width(nf, BRAWLER_KO_NAME.get(p.archetype, p.archetype), pw - pad * 2 - hs.get_width() - 8), (255, 255, 255), nf)
+        ny = y0 + int(5 * k)
+        if mir:
+            sc.blit(nm, (x0 + pw - pad - nm.get_width(), ny))
+            sc.blit(hs, (x0 + pad, ny + (nm.get_height() - hs.get_height()) // 2 + 1))
+        else:
+            sc.blit(nm, (x0 + pad, ny))
+            sc.blit(hs, (x0 + pw - pad - hs.get_width(), ny + (nm.get_height() - hs.get_height()) // 2 + 1))
+        ratio = max(0.0, min(1.0, getattr(p, "display_hp", p.hp) / max(1.0, p.max_hp)))
+        hc = (92, 226, 120) if p.hp > p.max_hp * 0.5 else (255, 200, 80) if p.hp > p.max_hp * 0.25 else (255, 92, 92)
+        by = y0 + int(27 * k)
+        GLASSUI.bar(sc, (x0 + pad, by, row, int(12 * k)), ratio, hc, (14, 18, 38), None, mir, (170, 190, 240))
+        if p.archetype == "gojo":                                             # 주력 게이지
+            r2 = max(0.0, min(1.0, getattr(p, "cursed_energy", 0.0) / max(1.0, getattr(p, "cursed_energy_max", 100.0))))
+            c2 = (200, 120, 255) if getattr(p, "gojo_awakened", False) else (140, 220, 255) if getattr(p, "infinity_active", False) else (90, 140, 200)
+            fw = int(row * r2)
+            pygame.draw.rect(sc, (12, 16, 34), (x0 + pad, by + int(14 * k), row, max(3, int(4 * k))), border_radius=2)
+            if fw > 1:
+                pygame.draw.rect(sc, c2, (x0 + pad if not mir else x0 + pad + row - fw, by + int(14 * k), fw, max(3, int(4 * k))), border_radius=2)
+        elif p.archetype == "grenadier":                                      # 보호막 남은 시간
+            rm = max(0.0, getattr(p, "grenadier_p_buff_until", 0.0) - t)
+            on = getattr(p, "grenadier_p_buff_active", False) and rm > 0
+            v = min(1.0, rm / 5.0) if on else min(1.0, (t - getattr(p, "grenadier_p_last_damaged_at", 0.0)) / 5.0)
+            pygame.draw.rect(sc, (12, 16, 34), (x0 + pad, by + int(14 * k), row, max(3, int(4 * k))), border_radius=2)
+            pygame.draw.rect(sc, (120, 255, 200) if on else (90, 130, 120), (x0 + pad, by + int(14 * k), max(1, int(row * v)), max(3, int(4 * k))), border_radius=2)
+        # 스킬 칸
+        ty = y0 + int(47 * k)
+        S = [("Q", getattr(p, "skill_q", None)), ("E", getattr(p, "skill_e", None)), ("DASH", None)]
+        if mir:
+            S.reverse()
+        x = x0 + pad + (hr * 2 + gp if mir else 0)
+        kinds = {}
+        try:
+            kinds = _bs_icons_for(p.archetype)
+        except Exception:
+            pass
+        names = BRAWLER_SKILL_NAMES.get(p.archetype) or {}
+        ball = _yb_on(self) and getattr(self, "yb", None) is not None and self.yb["own"] is p
+        for lab, sk in S:
+            ra = p.blink_ready_at if lab == "DASH" else getattr(sk, "ready_at", 0.0)
+            cd = max(0.0, ra - t)
+            if ball and lab != "DASH":
+                cd = 0.0
+            sc.blit(_hud_tile(bs, "ready" if cd <= 0 else "wait"), (x, ty))
+            kind = "kick" if ball and lab != "DASH" else kinds.get("q" if lab == "Q" else "e" if lab == "E" else "f", "move" if lab == "DASH" else "attack")
+            if cd <= 0:
+                try:
+                    TOUCHUI.draw_icon(sc, kind, x + bs // 2, ty + int(bs * 0.50), int(bs * 0.27))
+                except Exception:
+                    pass
+            if cd > 0:
+                tot = max(1.0, (getattr(sk, "cooldown", 0) or getattr(sk, "cd", 0) or 10.0) if sk is not None else 14.0)
+                fr = max(0.0, min(1.0, cd / max(tot, cd)))
+                hh = int((bs - 4) * fr)
+                if hh > 2:                                                    # 남은 만큼 위에서 덮음
+                    cv = self.get_cached_surface(bs - 4, hh)
+                    cv.fill((6, 8, 20, 170))
+                    sc.blit(cv, (x + 2, ty + 2))
+                ct = "%.1f" % cd if cd < 10 else "%d" % int(cd)
+                f = self.get_font(int(18 * k), True)
+                self.blit_text_with_outline(ct, (x + bs // 2, ty + bs // 2 - f.get_height() // 2), (255, 232, 140), font=f, center=True)
+            tag = self.get_cached_text("점멸" if lab == "DASH" else lab, (255, 244, 170) if cd <= 0 else (150, 160, 196), self.get_font(int(10 * k), True))
+            sc.blit(tag, (x + int(4 * k), ty + 1))
+            nmx = "슛" if ball and lab != "DASH" else _hud_ko(names.get(lab, ""))
+            if nmx:
+                f2 = self.get_font(int(9.5 * k), True)
+                ns = self.get_cached_text(fit_text_to_width(f2, nmx, bs + gp - 1), (190, 202, 236), f2)
+                sc.blit(ns, (x + bs // 2 - ns.get_width() // 2, ty + bs + int(5 * k)))
+            x += bs + gp
+        # 하이퍼차지 게이지
+        hx = x0 + pad + hr if mir else x0 + pw - pad - hr
+        hy = ty + bs // 2
+        hv = min(1.0, p.hyper_charge / max(1.0, p.hyper_charge_max))
+        act = p.hyper_charge_active and t < p.hyper_charge_until
+        pygame.draw.circle(sc, (10, 6, 24), (hx, hy + int(3 * k)), hr)
+        pygame.draw.circle(sc, (30, 18, 56), (hx, hy), hr)
+        if act or hv >= 1.0:
+            fl = 0.5 + 0.5 * _msin(t * 10)
+            pygame.draw.circle(sc, (int(120 + 60 * fl), int(50 + 40 * fl), 230), (hx, hy), hr - int(4 * k))
+        elif hv > 0:
+            n = max(2, int(26 * hv))
+            pts = [(hx + math.cos(-math.pi / 2 + math.tau * hv * i / n) * (hr - 3 * k), hy + math.sin(-math.pi / 2 + math.tau * hv * i / n) * (hr - 3 * k)) for i in range(n + 1)]
+            pygame.draw.lines(sc, (196, 120, 255), False, pts, max(3, int(4 * k)))
+        pygame.draw.circle(sc, (170, 110, 250), (hx, hy), hr, max(1, int(1.5 * k)))
+        f = self.get_font(int((11 if act else 13) * k), True)
+        self.blit_text_with_outline("하이퍼" if act else "%d%%" % int(hv * 100), (hx, hy - f.get_height() // 2), (255, 255, 255) if act else (214, 170, 255), font=f, center=True)
+
+
+# ---- 라운드·경기 끝 화면 ----
+def _ui95_my_team(self):
+    """이 화면을 보는 사람의 팀 (한 기기에서 여럿이 하면 None → P1/P2 로 표시)"""
+    if getattr(self, "_online", False):
+        return {"wasd": 0, "arrows": 1, "gvbn": 2}.get(getattr(self, "cam_control", None) or "wasd", 0)
+    tm = {p.team for p in getattr(self, "humans", []) or []}
+    return next(iter(tm)) if len(tm) == 1 else None
+
+
+def _ui95_round_over(self):
+    w = self.round_winner
+    mt = _ui95_my_team(self)
+    msg = "무승부!" if w not in (0, 1, 2) else ("라운드 승리!" if w == mt else "라운드 패배") if mt is not None else "P%d 라운드 승리!" % (w + 1)
+    col = {0: (110, 190, 255), 1: (255, 120, 115), 2: (130, 236, 130)}.get(w, (230, 230, 240))
+    sc = self.screen
+    a = max(0.0, self.time - self.round_end_time)
+    e = 1 - (1 - min(1.0, a / 0.25)) ** 3 if a < 5 else 1.0
+    pw, ph = 860, 196
+    x, y = WIDTH // 2 - pw // 2, int(HEIGHT * 0.36) - int((1 - e) * 60)
+    GLASSUI.panel(sc, (x, y, pw, ph), (24, 32, 68), 214, 34, 10, glow=col)
+    f = _ui_font_big(74)
+    s = f.render(msg, True, col)
+    d = f.render(msg, True, tuple(int(c * 0.28) for c in col))
+    for i in (6, 4, 2):
+        sc.blit(d, (WIDTH // 2 - s.get_width() // 2, y + 22 + i))
+    sc.blit(s, (WIDTH // 2 - s.get_width() // 2, y + 22))
+    h = _ui_font_big(26).render("잠시 후 다음 라운드가 시작돼요" if self.is_competitive else "다음 라운드를 준비해요", True, (176, 190, 230))
+    sc.blit(h, (WIDTH // 2 - h.get_width() // 2, y + ph - 52))
+
+
+def _ui95_match_over(self):
+    sc = self.screen
+    c = self.__dict__.get("_mo_surf")
+    if c is None:                                                             # 경기 장면을 한 번만 흐리게 떠서 뒤에 깔아 둠
+        c = self._mo_surf = GLASSUI.blurred(sc, None, 16, 0.42)
+    sc.blit(c, (0, 0))
+    w = self.match_winner
+    mt = _ui95_my_team(self)
+    msg = "무승부!" if w not in (0, 1, 2) else ("승리!" if w == mt else "패배") if mt is not None else "P%d 최종 승리!" % (w + 1)
+    TC = {0: (110, 190, 255), 1: (255, 120, 115), 2: (130, 236, 130)}
+    col = TC.get(w, (230, 230, 240))
+    f = _ui_font_big(92)
+    lose = mt is not None and w in (0, 1, 2) and w != mt
+    s, d = f.render(msg, True, (255, 150, 145) if lose else (255, 232, 130)), f.render(msg, True, (90, 22, 30) if lose else (96, 60, 10))
+    for i in (8, 6, 4, 2):
+        sc.blit(d, (WIDTH // 2 - s.get_width() // 2, 70 + i))
+    sc.blit(s, (WIDTH // 2 - s.get_width() // 2, 70))
+    lines = [x for x in self.generate_competitive_stats()]
+    blocks, cur = [], None
+    for ln in lines:
+        m = next((i for i in range(3) if ("P%d" % (i + 1)) in ln), None)
+        if m is not None:
+            cur = [m, []]
+            blocks.append(cur)
+        elif cur is not None and ln.strip() and "---" not in ln:
+            cur[1].append(ln.strip())
+    n = max(1, len(blocks))
+    pw, ph, gp = 560, 360, 40
+    x = WIDTH // 2 - (pw * n + gp * (n - 1)) // 2
+    y = 250
+    for tm, rows in blocks:
+        GLASSUI.panel(sc, (x, y, pw, ph), (24, 32, 68), 206, 30, 10, glow=TC[tm] if tm == w else None)
+        t1 = _ui_font_big(44).render("P%d" % (tm + 1) + (" 나" if tm == mt else ""), True, TC[tm])
+        sc.blit(t1, (x + 34, y + 22))
+        t2 = _ui_font_big(30).render("%d승" % self.rounds_won.get(tm, 0) if self.mode != "yujunball" else "%d골" % self.rounds_won.get(tm, 0), True, (255, 232, 150))
+        sc.blit(t2, (x + pw - 34 - t2.get_width(), y + 32))
+        yy = y + 96
+        for r in rows[:5]:
+            a, _, b = r.partition(":")
+            ta = _ui_font_big(26).render(a.strip(), True, (170, 184, 224))
+            tb = _ui_font_big(30).render(b.strip(), True, (255, 255, 255))
+            GLASSUI.rect(sc, (34, 44, 88), (x + 24, yy, pw - 48, 48), border_radius=14, lip=3)
+            sc.blit(ta, (x + 42, yy + 24 - ta.get_height() // 2))
+            sc.blit(tb, (x + pw - 42 - tb.get_width(), yy + 24 - tb.get_height() // 2))
+            yy += 58
+        x += pw + gp
+    if not TOUCHUI.ANDROID:
+        h = _ui_font_big(26).render("[R] 다시 하기   ·   [BACKSPACE] 메뉴로", True, (190, 202, 236))
+        sc.blit(h, (WIDTH // 2 - h.get_width() // 2, HEIGHT - 90))
 
 
 if __name__ == "__main__":

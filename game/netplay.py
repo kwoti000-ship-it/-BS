@@ -18,6 +18,7 @@ import queue
 import zlib
 
 import pygame
+import glassui
 
 # 공개 무료 MQTT 브로커 (방코드 첫 자리로 어느 브로커인지 정해짐: 0-3, 4-6, 7-9)
 BROKERS = [
@@ -2787,11 +2788,14 @@ _PIN_IN_NET = [False]
 
 # 방 모드 (2번부터는 온라인 전용)
 ROOM_MODES = [
-    ("1대1 랜덤", "랜덤 브롤러 3명 · 랜덤 모드 · 평지 맵"),
+    ("1대1 랜덤", "랜덤 브롤러 3명 · 랜덤 모드 · 맵도 랜덤"),
     ("경쟁전", "경쟁전: 룰렛 → 밴 3 → 픽 3:3 → 로드아웃"),
     ("원샷", "온라인 전용 · 모든 공격 대미지 4배! 한두 방이면 끝"),
-    ("3팀 난전", "온라인 전용 · 3명이 각자 한 팀 · 랜덤 모드 · 평지 맵 (방장 포함 3명 필요)"),
+    ("3팀 난전", "온라인 전용 · 3명이 각자 한 팀 · 랜덤 모드 (방장 포함 3명 필요)"),
+    ("미러전 3판", "서든데스 · 매 판 똑같은 랜덤 캐릭터로 1대1 · 한 번 죽으면 끝 · 3판 2선승"),
+    ("미러전 5판", "서든데스 · 매 판 똑같은 랜덤 캐릭터로 1대1 · 한 번 죽으면 끝 · 5판 3선승"),
 ]
+DUO_ONLY = (4, 5)     # 2명만 되는 모드 (미러전)
 ONLINE_MOD = [0]
 TEAM_N = [0]          # 3명 이상 온라인 팀전이면 인원수 (0 = 아님)
 
@@ -3676,11 +3680,10 @@ def draw_pin_ui(sess, screen):
     _PIN_UI["t"] += (tgt - _PIN_UI["t"]) * 0.32
     k = _PIN_UI["t"]
     pulse = 1.0 + (0.06 * math.sin(now * 3.0) if cd <= 0 and not _PIN_UI["open"] else 0.0)
-    R_ = int(52 * pulse)
-    s = pygame.Surface(b.size, pygame.SRCALPHA)
-    pygame.draw.circle(s, (20, 26, 60, 215), (52, 52), R_)
-    ring = (255, 220, 120, 255) if _PIN_UI["open"] else ((120, 130, 160, 255) if cd > 0 else (150, 190, 255, 255))
-    pygame.draw.circle(s, ring, (52, 52), R_, 4)
+    R_ = int(50 * pulse)
+    s = pygame.Surface((b.w, b.h + 10), pygame.SRCALPHA)
+    ring = (255, 220, 120) if _PIN_UI["open"] else ((120, 130, 160) if cd > 0 else (150, 190, 255))
+    s.blit(glassui.slab(100, 100, (30, 42, 92), 206, 50, 7, (255, 255, 255), ring), (2, 2))
     if cd > 0:       # 쿨타임: 시계방향으로 차오르는 호 + 남은 초
         frac = 1.0 - cd / sess.PIN_CD
         rect = pygame.Rect(52 - R_ + 2, 52 - R_ + 2, 2 * R_ - 4, 2 * R_ - 4)
@@ -3705,18 +3708,17 @@ def draw_pin_ui(sess, screen):
             sz = int(r.w * (0.6 + 0.4 * kk))
             rr = pygame.Rect(0, 0, sz, sz)
             rr.center = (r.centerx + int((1 - kk) * r.w * 2), r.centery)
-            s = pygame.Surface(rr.size, pygame.SRCALPHA)
             ok = cd <= 0
-            pygame.draw.rect(s, (20, 26, 60, int(230 * kk)) if ok else (30, 32, 50, int(200 * kk)), s.get_rect(), border_radius=22)
-            pygame.draw.rect(s, (150, 190, 255, int(255 * kk)) if ok else (90, 95, 120, int(255 * kk)), s.get_rect(), 3, border_radius=22)
+            s = glassui.slab(sz // 4 * 4, sz // 4 * 4, (34, 46, 100) if ok else (36, 40, 62), 216, 22, 6)
+            s.set_alpha(int(255 * kk))
             screen.blit(s, rr)
+            s.set_alpha(255)
             draw_pin_icon(screen, i, rr.centerx, rr.centery, int(68 * (0.6 + 0.4 * kk)) if ok else 52)
         pv, nx = _pin_nav(W)
         npg = _pin_pages(_owned_pins())
         if npg > 1:
             for rc, ch in ((pv, "◀"), (nx, "▶")):
-                pygame.draw.rect(screen, (20, 26, 60), rc, border_radius=14)
-                pygame.draw.rect(screen, (150, 190, 255), rc, 3, border_radius=14)
+                glassui.rect(screen, (40, 56, 120), rc, border_radius=14, lip=5)
                 try:
                     f = pygame.font.SysFont("malgungothic", 28, bold=True)
                     tx = f.render(ch, True, (220, 230, 255))
@@ -3740,10 +3742,7 @@ def _ping_color(ms):
 
 
 def _pill(screen, rect, col_bg, col_bd, alpha=190):
-    s = pygame.Surface(rect.size, pygame.SRCALPHA)
-    pygame.draw.rect(s, (*col_bg, alpha), s.get_rect(), border_radius=rect.h // 2)
-    pygame.draw.rect(s, (*col_bd, 255), s.get_rect(), 2, border_radius=rect.h // 2)
-    screen.blit(s, rect.topleft)
+    screen.blit(glassui.slab(rect.w, rect.h, tuple(min(255, int(c * 1.3) + 14) for c in col_bg), min(214, alpha + 10), rect.h // 2, 4, (255, 255, 255), tuple(col_bd)), rect.topleft)
 
 
 def _txt_out(screen, f, text, col, pos, center=False):
@@ -3855,8 +3854,9 @@ def notice(screen, font, text, secs=2.2):
         for ev in pygame.event.get():
             if ev.type in (pygame.MOUSEBUTTONDOWN, pygame.KEYDOWN):
                 return
-        screen.fill((10, 14, 28))
+        screen.blit(glassui.backdrop(W, H), (0, 0))
         m = mid.render(text, True, (255, 230, 160))
+        glassui.panel(screen, (W // 2 - m.get_width() // 2 - 60, H // 2 - 70, m.get_width() + 120, 140), (30, 40, 80), 200, 30, 9)
         screen.blit(m, (W // 2 - m.get_width() // 2, H // 2 - m.get_height() // 2))
         pygame.display.flip()
         clk.tick(30)
@@ -3868,8 +3868,7 @@ class _Btn:
 
 
 def _draw_btn(screen, f, b, col=(40, 52, 96), border=(130, 160, 255)):
-    pygame.draw.rect(screen, col, b.rect, border_radius=18)
-    pygame.draw.rect(screen, border, b.rect, 3, border_radius=18)
+    glassui.button(screen, b.rect, col, 0.0, True, 18, 7)
     t = f.render(b.label, True, (255, 255, 255))
     screen.blit(t, (b.rect.centerx - t.get_width() // 2, b.rect.centery - t.get_height() // 2))
 
@@ -4231,10 +4230,10 @@ def lobby(screen, font, sess_in=None):
         elif state == "room" and sess is not None:
             if sess.host:
                 for _mi in range(len(ROOM_MODES)):
-                    L["mode%d" % (_mi + 1)] = pygame.Rect(150 + (_mi % 4) * 200, 480 + (_mi // 4) * 92, 190, 82)
-                L["nminus"] = pygame.Rect(150, 580, 90, 72)
-                L["nplus"] = pygame.Rect(450, 580, 90, 72)
-                L["title"] = pygame.Rect(700, 250, 230, 80)
+                    L["mode%d" % (_mi + 1)] = pygame.Rect(150 + (_mi % 3) * 262, 412 + (_mi // 3) * 82, 250, 72)
+                L["nminus"] = pygame.Rect(150, 618, 90, 66)
+                L["nplus"] = pygame.Rect(450, 618, 90, 66)
+                L["title"] = pygame.Rect(700, 274, 230, 72)
                 if sess.guests:
                     L["kick"] = pygame.Rect(1610, 303, 200, 70)
                 L["destroy"] = pygame.Rect(150, 880, 360, 100)
@@ -4373,9 +4372,13 @@ def lobby(screen, font, sess_in=None):
                 nm = int(mkey[4:]) - 1
                 if nm == 3 and len(sess.guests) > 2:
                     ui.toast("3팀 난전은 3명만 가능해요 — 참가자를 줄여 주세요", (255, 150, 70))
+                elif nm in DUO_ONLY and len(sess.guests) > 1:
+                    ui.toast("미러전은 둘이서만 가능해요 — 참가자를 줄여 주세요", (255, 150, 70))
                 elif nm != sess.comp:
                     if nm == 3:
                         sess.n = 3
+                    elif nm in DUO_ONLY:
+                        sess.n = 2
                     elif sess.comp == 3:
                         sess.n = max(2, len(sess.guests) + 1)
                     sess.comp = nm
@@ -4384,8 +4387,8 @@ def lobby(screen, font, sess_in=None):
                     sess.guest_ready.clear()
                     sess.m_dirty = True
                     ui.toast("모드: %s — %s" % ROOM_MODES[nm], (70, 150, 255))
-            elif sess.host and mkey in ("nminus", "nplus") and sess.comp == 3:
-                ui.toast("3팀 난전은 3명 고정이에요", (255, 200, 120))
+            elif sess.host and mkey in ("nminus", "nplus") and sess.comp in (3,) + DUO_ONLY:
+                ui.toast("3팀 난전은 3명 고정이에요" if sess.comp == 3 else "미러전은 2명 고정이에요", (255, 200, 120))
             elif sess.host and mkey in ("nminus", "nplus"):
                 nn = max(2, min(6, sess.n + (1 if mkey == "nplus" else -1)))
                 nn = max(nn, len(sess.guests) + 1)
@@ -4506,20 +4509,20 @@ def lobby(screen, font, sess_in=None):
             t_now = time.time()
             ui.panel(st, (110, 160, 860, 540))
             ui.panel(st, (1010, 160, 860, 540))
-            ui.text(st, _clip(_dy.font(64), sess.title, 580), (150, 200), 64)
+            ui.text(st, _clip(_dy.font(60), sess.title, 780), (150, 182), 60)
             if host:
                 ui.button(st, L["title"], "제목 변경", "title", (70, 70, 150), size=30)
-            ui.text(st, "방 코드  %s" % sess.code, (150, 300), 40, (170, 195, 245))
+            ui.text(st, "방 코드  %s" % sess.code, (150, 272), 40, (170, 195, 245))
             if sess.rounds:
-                ui.text(st, "%d판 끝! 같은 방으로 돌아왔어요" % sess.rounds, (150, 360), 30, (120, 230, 160), bold=False)
-            ui.text(st, "게임 모드" if host else "게임 모드 (방장이 정해요)", (150, 440), 30, (150, 175, 225), bold=False)
+                ui.text(st, "%d판 끝! 같은 방으로 돌아왔어요" % sess.rounds, (150, 326), 28, (120, 230, 160), bold=False)
+            ui.text(st, "게임 모드" if host else "게임 모드 (방장이 정해요)", (150, 368), 28, (150, 175, 225), bold=False)
             for i, (lab, _ds) in enumerate(ROOM_MODES):
-                r = pygame.Rect(150 + (i % 4) * 200, 480 + (i // 4) * 92, 190, 82)
+                r = pygame.Rect(150 + (i % 3) * 262, 412 + (i // 3) * 82, 250, 72)
                 active = sess.comp == i
                 col = ((60, 150, 90) if i < 2 else (150, 80, 190)) if active else ((38, 44, 84) if host else (30, 34, 58))
                 ui.button(st, r, lab, "mode%d" % (i + 1) if host else "m%d" % i, col, enabled=host, size=28)
             _cm = ROOM_MODES[sess.comp] if 0 <= sess.comp < len(ROOM_MODES) else ROOM_MODES[0]
-            ui.text(st, _cm[1], (150, 666), 24, (200, 170, 255) if sess.comp >= 2 else (140, 160, 205), bold=False)
+            ui.text(st, _clip(_dy.font(23, False), _cm[1], 790), (150, 576), 23, (200, 170, 255) if sess.comp >= 2 else (140, 160, 205), bold=False)
             _tm = team_members(sess.n)
             _tl = "%d명 · %d대%d" % (sess.n, len(_tm[0]), len(_tm[1]))
             if None in _tm[0] + _tm[1]:
@@ -4527,11 +4530,11 @@ def lobby(screen, font, sess_in=None):
             if sess.comp == 3:
                 _tl = "3명 · 1대1대1"
             if host:
-                ui.button(st, L["nminus"], "◀", "nminus", (46, 60, 130), size=34, enabled=sess.comp != 3 and sess.n > max(2, len(sess.guests) + 1))
-                ui.button(st, L["nplus"], "▶", "nplus", (46, 60, 130), size=34, enabled=sess.comp != 3 and sess.n < 6)
-                ui.text(st, _tl, (345, 600), 30, (255, 230, 150), center=True)
+                ui.button(st, L["nminus"], "◀", "nminus", (46, 60, 130), size=34, enabled=sess.comp not in (3,) + DUO_ONLY and sess.n > max(2, len(sess.guests) + 1))
+                ui.button(st, L["nplus"], "▶", "nplus", (46, 60, 130), size=34, enabled=sess.comp not in (3,) + DUO_ONLY and sess.n < 6)
+                ui.text(st, _tl, (345, 630), 30, (255, 230, 150), center=True)
             else:
-                ui.text(st, "인원 " + _tl, (150, 600), 30, (255, 230, 150))
+                ui.text(st, "인원 " + _tl, (150, 630), 30, (255, 230, 150))
             # 플레이어 칸
             g_ready = (host and sess.guests and all(sess.guest_ready.get(g) for g in sess.guests)) if host else sess.my_ready
             _ng = len(sess.guests) if host else getattr(sess, "n_guests", 1)
@@ -4554,8 +4557,7 @@ def lobby(screen, font, sess_in=None):
             _cw = (800 - (_cols - 1) * 10) // _cols
             for i, (nm, here, rd, ccol, _t, _j) in enumerate(rows):
                 r = pygame.Rect(1040 + _j * (_cw + 10), (160 + _t * 78) if sess.comp == 3 else (180 + _t * 110), _cw, 72 if sess.comp == 3 else 96)
-                pygame.draw.rect(st, (14, 18, 40, 220), r, border_radius=18)
-                pygame.draw.rect(st, ccol if here else (70, 76, 110), r, 3, border_radius=18)
+                glassui.rect(st, tuple(int(c * 0.34 + b * 0.5) for c, b in zip(ccol, (30, 38, 74))) if here else (34, 40, 66), r, border_radius=18, glow=ccol if rd else None)
                 pulse = 0.5 + 0.5 * math.sin(t_now * 3 + i)
                 pygame.draw.circle(st, ccol if here else (60, 64, 92), (r.x + 60, r.centery), 34 + (int(4 * pulse) if rd else 0))
                 ui.text(st, nm[:2], (r.x + 60, r.centery - 20), 30, (20, 20, 30), center=True, shadow=False)
@@ -4566,9 +4568,9 @@ def lobby(screen, font, sess_in=None):
                 elif nm != "AI":
                     ui.badge(st, (r.x + 170, r.y + (54 if sess.comp == 3 else 72)), "준비" if rd else "대기", (50, 170, 90) if rd else (110, 100, 60))
             # ---- 채팅 ----
-            ui.text(st, "채팅", (1040, 398), 26, (150, 175, 225), bold=False)
+            ui.text(st, "채팅", (1040, 390), 25, (150, 175, 225), bold=False)
             logr = pygame.Rect(1030, 426, 810, 122)
-            pygame.draw.rect(st, (10, 14, 34, 200), logr, border_radius=12)
+            glassui.rect(st, (22, 28, 58), logr, border_radius=14, lip=4)
             lines = []
             for (cp, ct, cts) in sess.chat[-4:]:
                 lines.append((cp, ct))

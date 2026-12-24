@@ -29,11 +29,11 @@ MODS = [
     ("SafeBlink", "dodge", "세이프 점멸", "걸어서 못 피하는 큰 피해만 점멸·슬라이딩으로 회피"),
     ("ZoneGuard", "dodge", "장판 가드", "위험 장판은 돌아가고, 지나갈 이득이 크면 그냥 통과"),
     ("AutoSkill", "attack", "스마트 스킬", "스킬 종류마다 제일 잘 맞는 순간에만 사용"),
-    ("KillCalc", "attack", "킬각 계산기", "지금 잡을 수 있으면 표시하고 마무리까지 연결"),
+    ("KillCalc", "attack", "킬각 계산기", "지금 잡을 수 있으면 표시·마무리. 유준볼은 골각도 표시"),
     ("LagCancel", "attack", "지연 상쇄", "쿨이 끝나는 바로 그 틱에 스킬이 나가게 미리 입력"),
     ("RangeKeep", "move", "사거리 유지", "나는 닿고 상대는 안 닿는 거리로 살짝 보정"),
     ("SmartPath", "move", "벽 타기", "벽에 막히면 막힌 쪽을 알아서 돌아감"),
-    ("AutoPick", "move", "자동 줍기", "가까운 젬·오브를 지나가는 길에 줍게 보정"),
+    ("AutoPick", "move", "자동 줍기", "가까운 젬·오브·유준볼 공 쪽으로 살짝 보정"),
     ("CoolScan", "info", "쿨타임 스캐너", "상대 Q·E·점멸이 몇 초 남았는지 머리 위에 표시"),
     ("Opening", "info", "빈틈 포착", "상대 스킬이 전부 빠진 순간 초록 링"),
     ("BulletPath", "info", "탄 궤적", "나한테 맞을 탄만 빨간 선으로 표시"),
@@ -333,6 +333,8 @@ def process(bits, w, me, lead=0, flight=(), raw=None):
 
     out = ud
     mode = getattr(w, "mode", "")
+    yb = getattr(w, "yb", None) if mode == "yujunball" else None
+    ball = yb is not None and yb["own"] is me                    # 공을 든 동안 Q/E 는 슛 → 자동 스킬이 끼어들지 않음
     want_free = ud == 0
     if not frozen:
         # ---------------- 이동 후보 채점 ----------------
@@ -378,6 +380,11 @@ def process(bits, w, me, lead=0, flight=(), raw=None):
                 d = math.hypot(it[0].x - px, it[0].y - py)
                 if d < 160 and 1.0 * (1 - d / 220) > bv:
                     bv, best = 1.0 * (1 - d / 220), it[0]
+            if yb is not None and yb["own"] is None and yb["phase"] == "play":
+                bq = yb["pos"] + yb["vel"] * 0.18
+                d = math.hypot(bq.x - px, bq.y - py)
+                if d < 300 and 2.0 * (1 - d / 420) > bv:
+                    bv, best = 2.0 * (1 - d / 420), bq
             if best is not None:
                 gx, gy = best.x - px, best.y - py
                 gl = math.hypot(gx, gy) or 1.0
@@ -465,11 +472,11 @@ def process(bits, w, me, lead=0, flight=(), raw=None):
     # ---------------- 스킬 ----------------
     sil = max(getattr(me, "skill_silence_until", 0.0), getattr(me, "frozen_until", 0.0)) > now + lt
     _learn(c, w, me, now)
-    if not sil:
+    if not sil and not ball:
         nb = _skills(nb, bits, raw, w, me, c, foes, px, py, now, lt, du, hp, mhp, mode)
     if "LagCancel" in ON:
         for k, b, sk in (("q", B_Q, getattr(me, "skill_q", None)), ("e", B_E, getattr(me, "skill_e", None))):
-            if sk is not None and not sil and now - c.press.get(k, -9.0) < 0.4 and -0.05 <= sk.ready_at - now <= lt + DT:
+            if sk is not None and not sil and not ball and now - c.press.get(k, -9.0) < 0.4 and -0.05 <= sk.ready_at - now <= lt + DT:
                 nb |= b
         if now - c.press.get("f", -9.0) < 0.3 and 0 < getattr(me, "blink_ready_at", 0.0) - now <= lt + DT:
             nb |= B_BLINK
@@ -713,6 +720,20 @@ def overlay(w, me):
         return
     c = ctx(w)
     sc, now = w.screen, w.time
+    yb = getattr(w, "yb", None)
+    if "KillCalc" in ON and yb is not None and yb["own"] is me:     # 골각: 지금 차면 들어가는 방향이 초록, 막히면 빨강
+        try:
+            mod = sys.modules.get(type(w).__module__)
+            g = mod._yb_goal(1 - me.team)
+            fs = [e for e in w.players if e.alive and e.team != me.team and mod._yb_can(e)]
+            for oy in (0, -62, 62, -112, 112):
+                q = pygame.math.Vector2(g.x, g.y + oy)
+                if (q - me.pos).length() > mod._yb_dist_stop(mod.YB_V0) * 0.95:
+                    continue
+                ok = mod._yb_clear(w, me.pos, q, 13) and mod._yb_blocked_by(w, me, q, fs) < 0.25
+                pygame.draw.line(sc, (80, 255, 140) if ok else (255, 90, 80), (int(me.pos.x), int(me.pos.y)), (int(q.x), int(q.y)), 4 if ok else 1)
+        except Exception:
+            pass
     if "BulletPath" in ON:
         for b, bx, by, vx, vy, ts in c.hits[:10]:
             p0 = (int(b.pos.x), int(b.pos.y)) if b is not None else (int(bx), int(by))

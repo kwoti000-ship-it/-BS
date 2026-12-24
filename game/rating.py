@@ -188,6 +188,12 @@ def set_slot(idx, val):
     save(d)
 
 
+def _gr(surf, col, rc, width=0, border_radius=0, **k):
+    """둥근 판은 2.5D 유리로 (작은 조각·외곽선은 그대로)"""
+    import glassui as G
+    return G.rect(surf, col, rc, width, border_radius=border_radius, **k)
+
+
 def pin_slot_screen(screen):
     """핀 슬롯 지정: 위 7칸 슬롯을 누르고 아래 가진 핀을 누르면 들어간다."""
     import netplay as _np
@@ -225,26 +231,26 @@ def pin_slot_screen(screen):
                         set_slot(sel, pid)
                         sel = (sel + 1) % 7
         t = time.time()
-        screen.blit(bg, (0, 0))
-        ov = pygame.Surface((W, H), pygame.SRCALPHA); ov.fill((6, 8, 22, 235)); screen.blit(ov, (0, 0))
+        import glassui as _G
+        screen.blit(_G.backdrop(W, H), (0, 0))
         _txt(screen, "핀 슬롯", 64, (255, 226, 130), (W // 2, 50))
         _txt(screen, "슬롯을 고르고 아래 핀을 누르세요 · 티어 핀은 현재 티어만", 26, (180, 190, 225), (W // 2, 126), bold=False)
         for i, rc in enumerate(slot_r):
             on = i == sel
-            pygame.draw.rect(screen, (30, 38, 84), rc, border_radius=26)
-            pygame.draw.rect(screen, (255, 220, 120) if on else (120, 140, 200), rc, 5 if on else 3, border_radius=26)
+            _gr(screen, (30, 38, 84), rc, border_radius=26)
+            _gr(screen, (255, 220, 120) if on else (120, 140, 200), rc, 5 if on else 3, border_radius=26)
             _np.draw_pin_icon(screen, shown[i], rc.centerx, rc.centery, 96, t=t)
             _txt(screen, str(i + 1), 22, (200, 210, 240), (rc.x + 18, rc.y + 6), shadow=False)
         _txt(screen, "가진 핀 %d개" % len(owned), 28, (200, 210, 240), (W // 2, 372))
         for pid, rc in grid:
             used = pid in raw or (pid == TIER_SLOT and any(v == TIER_SLOT or v >= 23 for v in raw))
-            pygame.draw.rect(screen, (22, 28, 64), rc, border_radius=20)
-            pygame.draw.rect(screen, (110, 230, 160) if used else (80, 95, 150), rc, 3, border_radius=20)
+            _gr(screen, (22, 28, 64), rc, border_radius=20)
+            _gr(screen, (110, 230, 160) if used else (80, 95, 150), rc, 3, border_radius=20)
             _np.draw_pin_icon(screen, 23 + cur_ti if pid == TIER_SLOT else pid, rc.centerx, rc.centery - 6, 76, t=t)
             nm = "현재 티어" if pid == TIER_SLOT else _np.PINS[pid]
             _txt(screen, nm, 17, (200, 210, 240), (rc.centerx, rc.bottom - 24), bold=False, shadow=False)
-        pygame.draw.rect(screen, (60, 140, 170), done, border_radius=24)
-        pygame.draw.rect(screen, (170, 225, 245), done, 3, border_radius=24)
+        _gr(screen, (60, 140, 170), done, border_radius=24)
+        _gr(screen, (170, 225, 245), done, 3, border_radius=24)
         _txt(screen, "완료", 38, (255, 255, 255), (done.centerx, done.y + 14), shadow=False)
         pygame.display.flip()
         clk.tick(60)
@@ -431,10 +437,8 @@ def draw_result(screen, res, bg=None):
     if bw > 20:
         r = pygame.Rect(0, 0, bw, bh)
         r.center = (cx, 150)
-        s = pygame.Surface(r.size, pygame.SRCALPHA)
-        pygame.draw.rect(s, (*[int(c * 0.28) for c in main_col], 235), s.get_rect(), border_radius=40)
-        pygame.draw.rect(s, (*main_col, 255), s.get_rect(), 5, border_radius=40)
-        screen.blit(s, r)
+        import glassui as _G
+        screen.blit(_G.slab(bw // 8 * 8, bh // 4 * 4, tuple(int(c * 0.36) for c in main_col), 236, 40, 10, (255, 255, 255), main_col), r)
         _txt(screen, head, int(100 * min(1, bs)), main_col, (cx, 150 - int(72 * min(1, bs))))
     if not res["rated"]:
         _txt(screen, "연습전 · 레이팅 미반영", 30, (180, 190, 220), (cx, 245), alpha=255 * _e((t - 0.4) / 0.4))
@@ -454,11 +458,11 @@ def draw_result(screen, res, bg=None):
     panel = pygame.Rect(0, 0, 900, 560)
     panel.center = (cx, 640)
     py = int((1 - _e((t - 0.35) / 0.5)) * 80)
-    s = pygame.Surface(panel.size, pygame.SRCALPHA)
-    pygame.draw.rect(s, (18, 22, 48, 235), s.get_rect(), border_radius=36)
-    pygame.draw.rect(s, (90, 110, 190, 255), s.get_rect(), 3, border_radius=36)
+    import glassui as _G
+    s = _G.slab(panel.w, panel.h, (26, 34, 72), 222, 36, 11, (255, 255, 255), tuple(int(c * 0.8) for c in main_col))
     s.set_alpha(int(255 * _e((t - 0.35) / 0.4)))
     screen.blit(s, panel.move(0, py))
+    s.set_alpha(255)
     oy = panel.y + py
     if t > 0.5:
         _txt(screen, "레이팅", 30, (170, 185, 230), (cx, oy + 22), bold=False, alpha=255 * a_num)
@@ -474,8 +478,8 @@ def draw_result(screen, res, bg=None):
             cw = int(190 * min(1.1, dk))
             rr = pygame.Rect(0, 0, cw, int(64 * min(1.1, dk)))
             rr.center = (cx + 270, oy + 130)
-            pygame.draw.rect(screen, tuple(int(v * 0.25) for v in c), rr, border_radius=30)
-            pygame.draw.rect(screen, c, rr, 4, border_radius=30)
+            _gr(screen, tuple(int(v * 0.25) for v in c), rr, border_radius=30)
+            _gr(screen, c, rr, 4, border_radius=30)
             if dk > 0.6:
                 _txt(screen, txt, 44, c, (rr.centerx, rr.centery - 26))
         # 티어 + 진행바
@@ -484,7 +488,7 @@ def draw_result(screen, res, bg=None):
         _txt(screen, label, 44, tcol, (cx + 36, oy + 212))
         draw_emblem(screen, cx - 14 - _f(44).size(label)[0] // 2 - 6, oy + 236, 34, ti, time.time())
         bx, by, bw2, bh2 = cx - 340, oy + 286, 680, 26
-        pygame.draw.rect(screen, (40, 46, 84), (bx, by, bw2, bh2), border_radius=13)
+        _gr(screen, (40, 46, 84), (bx, by, bw2, bh2), border_radius=13)
         _ti_, _dv_, _dlo, _dhi = div_of(cur)
         if _dhi:
             frac = (cur - _dlo) / max(1, _dhi - _dlo)
@@ -492,10 +496,10 @@ def draw_result(screen, res, bg=None):
             frac = 1.0
         frac = max(0.0, min(1.0, frac))
         fw = max(8, int(bw2 * frac))
-        pygame.draw.rect(screen, tcol, (bx, by, fw, bh2), border_radius=13)
+        _gr(screen, tcol, (bx, by, fw, bh2), border_radius=13)
         shine = 0.5 + 0.5 * math.sin(time.time() * 3)
-        pygame.draw.rect(screen, tuple(min(255, int(v + 50 * shine)) for v in tcol), (bx, by, fw, bh2 // 2), border_radius=13)
-        pygame.draw.rect(screen, (140, 155, 220), (bx, by, bw2, bh2), 2, border_radius=13)
+        _gr(screen, tuple(min(255, int(v + 50 * shine)) for v in tcol), (bx, by, fw, bh2 // 2), border_radius=13)
+        _gr(screen, (140, 155, 220), (bx, by, bw2, bh2), 2, border_radius=13)
         _nl = next_label(cur)
         if _nl:
             _txt(screen, "%s까지 %d" % (_nl[0], max(0, _nl[1] - int(round(cur)))), 26, (175, 190, 235), (cx, by + 34), bold=False)
@@ -544,19 +548,20 @@ def draw_result(screen, res, bg=None):
         _conf[:] = [c for c in _conf if c[1] < H + 30]
         for c in _conf:
             w = max(2, int(abs(math.cos(c[6])) * c[4]))
-            pygame.draw.rect(screen, c[5], (int(c[0]), int(c[1]), w, int(c[4] * 0.7)))
+            _gr(screen, c[5], (int(c[0]), int(c[1]), w, int(c[4] * 0.7)))
     if res.get("new_pin") is not None and t > 1.2:
         try:
             import netplay as _np
             a = _e((t - 1.2) / 0.5)
             cyp = H - 120
-            box = pygame.Surface((520, 120), pygame.SRCALPHA)
-            pygame.draw.rect(box, (20, 26, 60, int(230 * a)), box.get_rect(), border_radius=26)
-            pygame.draw.rect(box, (255, 220, 120, int(255 * a)), box.get_rect(), 4, border_radius=26)
+            import glassui as _G
+            box = _G.slab(520, 116, (34, 44, 96), 232, 26, 8, (255, 255, 255), (255, 220, 120))
+            box.set_alpha(int(255 * a))
             screen.blit(box, (cx - 260, cyp - 60))
+            box.set_alpha(255)
             _np.draw_pin_icon(screen, res["new_pin"], cx - 190, cyp, int(92 * (0.6 + 0.4 * a)))
-            _txt(screen, "새 핀 획득!", 38, (255, 226, 130), (cx + 40, cyp - 16), alpha=int(255 * a))
-            _txt(screen, _np.PINS[res["new_pin"]], 28, (210, 220, 245), (cx + 40, cyp + 24), alpha=int(255 * a))
+            _txt(screen, "새 핀 획득!", 36, (255, 226, 130), (cx + 40, cyp - 56), alpha=int(255 * a))
+            _txt(screen, _np.PINS[res["new_pin"]], 26, (210, 220, 245), (cx + 40, cyp + 2), alpha=int(255 * a))
         except Exception:
             pass
 
@@ -716,7 +721,7 @@ def stats_screen(screen):
     confirm = [False]
     yes_r = pygame.Rect(W // 2 - 270, H // 2 + 20, 250, 80)
     no_r = pygame.Rect(W // 2 + 20, H // 2 + 20, 250, 80)
-    row_h = 86
+    row_h = 96
     lad_rect = pygame.Rect(W - 760, 150, 720, H - 290)
     max_s = max(0, len(TIERS) * row_h - lad_rect.h + 20)
     my_t = tier_of(d["rating"])
@@ -777,9 +782,8 @@ def stats_screen(screen):
         tgt = max(0.0, min(float(max_s), tgt))
         scroll += (tgt - scroll) * min(1.0, dt * 14)
         now = time.time() - t0
-        screen.fill((10, 13, 28))
-        for yy in range(0, H, 6):
-            pygame.draw.rect(screen, (10 + yy * 14 // H, 13 + yy * 12 // H, 28 + yy * 22 // H), (0, yy, W, 6))
+        import glassui as _G
+        screen.blit(_G.backdrop(W, H), (0, 0))
         _txt(screen, "내 전적", 76, (255, 225, 120), (W // 2, 26))
         r = d["rating"]
         ti = tier_of(r)
@@ -793,21 +797,21 @@ def stats_screen(screen):
             c = j / card.h
             pygame.draw.line(cs, (int(tcol[0] * 0.30 * (1 - c) + 14), int(tcol[1] * 0.30 * (1 - c) + 16), int(tcol[2] * 0.30 * (1 - c) + 36), 245), (0, j), (card.w, j))
         m = pygame.Surface(card.size, pygame.SRCALPHA)
-        pygame.draw.rect(m, (255, 255, 255, 255), m.get_rect(), border_radius=34)
+        _gr(m, (255, 255, 255, 255), m.get_rect(), border_radius=34)
         cs.blit(m, (0, 0), special_flags=pygame.BLEND_RGBA_MIN)
         cs.set_alpha(int(255 * k))
         screen.blit(cs, card)
-        pygame.draw.rect(screen, tcol, card, 4, border_radius=34)
+        _gr(screen, tcol, card, 4, border_radius=34)
         draw_emblem(screen, card.x + 190, card.y + 200, 96, ti, time.time())
         _txt(screen, "플레이어 " + pid_text(), 40, (235, 240, 255), (card.x + 420, card.y + 26), center=False)
         _txt(screen, tier_label(r), 66, tcol, (card.x + 420, card.y + 76), center=False)
         _txt(screen, "%d 점" % r, 54, (255, 255, 255), (card.x + 420, card.y + 156), center=False)
         _ti_, _dv_, dlo, dhi = div_of(r)
         bx, by, bw, bh = card.x + 420, card.y + 238, 600, 24
-        pygame.draw.rect(screen, (30, 36, 70), (bx, by, bw, bh), border_radius=12)
+        _gr(screen, (30, 36, 70), (bx, by, bw, bh), border_radius=12)
         fr = 1.0 if not dhi else max(0.0, min(1.0, (r - dlo) / max(1, dhi - dlo)))
-        pygame.draw.rect(screen, tcol, (bx, by, max(8, int(bw * fr * _e((now - 0.2) / 0.8))), bh), border_radius=12)
-        pygame.draw.rect(screen, (140, 155, 220), (bx, by, bw, bh), 2, border_radius=12)
+        _gr(screen, tcol, (bx, by, max(8, int(bw * fr * _e((now - 0.2) / 0.8))), bh), border_radius=12)
+        _gr(screen, (140, 155, 220), (bx, by, bw, bh), 2, border_radius=12)
         nl = next_label(r)
         _txt(screen, ("%s까지 %d점" % (nl[0], max(0, nl[1] - r))) if nl else "최고 티어!", 26, (175, 190, 235), (bx, by + 32), center=False, bold=False)
         games = d["games"]
@@ -816,14 +820,12 @@ def stats_screen(screen):
                  ("최고 점수", str(d["peak"])), ("최고 연승", str(max(0, d.get("best_streak", 0))))]
         for i, (a, b) in enumerate(stats):
             sx = card.x + 40 + i * 255
-            pygame.draw.rect(screen, (16, 20, 44), (sx, card.y + 330, 235, 76), border_radius=16)
-            pygame.draw.rect(screen, (70, 85, 150), (sx, card.y + 330, 235, 76), 2, border_radius=16)
-            _txt(screen, a, 22, (150, 165, 215), (sx + 117, card.y + 336), bold=False, shadow=False)
-            _txt(screen, b, 28, (255, 255, 255), (sx + 117, card.y + 366), shadow=False)
+            _gr(screen, (28, 36, 74), (sx, card.y + 318, 235, 84), border_radius=16)
+            _txt(screen, a, 21, (170, 184, 226), (sx + 117, card.y + 322), bold=False, shadow=False)
+            _txt(screen, b, 27, (255, 255, 255), (sx + 117, card.y + 352), shadow=False)
         # ---------- 레이팅 그래프 ----------
         gp = pygame.Rect(40, 600, 1080, 190)
-        pygame.draw.rect(screen, (16, 20, 44), gp, border_radius=22)
-        pygame.draw.rect(screen, (70, 85, 150), gp, 2, border_radius=22)
+        _gr(screen, (26, 34, 70), gp, border_radius=22, sh=True)
         _txt(screen, "최근 레이팅 변화", 24, (170, 185, 230), (gp.x + 22, gp.y + 10), center=False, bold=False, shadow=False)
         h = d["hist"][-30:]
         if len(h) >= 2:
@@ -839,15 +841,14 @@ def stats_screen(screen):
             _txt(screen, "아직 경기 기록이 없어요", 28, (130, 145, 190), (gp.centerx, gp.centery - 12), bold=False)
         # ---------- 최근 경기 ----------
         rp = pygame.Rect(40, 806, 1080, H - 806 - 120)
-        pygame.draw.rect(screen, (16, 20, 44), rp, border_radius=22)
-        pygame.draw.rect(screen, (70, 85, 150), rp, 2, border_radius=22)
+        _gr(screen, (26, 34, 70), rp, border_radius=22, sh=True)
         log = list(reversed(d.get("log", [])))[:max(1, (rp.h - 20) // 38)]
         if not log:
             _txt(screen, "최근 경기가 여기에 표시돼요", 26, (130, 145, 190), (rp.centerx, rp.centery - 14), bold=False)
         for i, e in enumerate(log):
             yy = rp.y + 12 + i * 38
             rc = (110, 235, 140) if e["r"] == 1 else ((255, 110, 110) if e["r"] == 0 else (230, 230, 150))
-            pygame.draw.rect(screen, tuple(int(c * 0.3) for c in rc), (rp.x + 20, yy, 78, 30), border_radius=15)
+            _gr(screen, tuple(int(c * 0.3) for c in rc), (rp.x + 20, yy, 78, 30), border_radius=15)
             _txt(screen, "승" if e["r"] == 1 else ("패" if e["r"] == 0 else "무"), 22, rc, (rp.x + 59, yy + 1), shadow=False)
             _txt(screen, "%+d" % e["d"], 24, rc, (rp.x + 120, yy), center=False, shadow=False)
             _txt(screen, "상대 %d" % e["opp"], 22, (190, 200, 235), (rp.x + 230, yy + 2), center=False, bold=False, shadow=False)
@@ -864,40 +865,40 @@ def stats_screen(screen):
             hi = tier_hi(i)
             me = (i == my_t)
             rr = pygame.Rect(lad_rect.x + 6, yy, lad_rect.w - 12, row_h - 10)
-            pygame.draw.rect(screen, tuple(int(c * 0.35) for c in col) if me else (18, 22, 48), rr, border_radius=18)
-            pygame.draw.rect(screen, col if me else (60, 72, 130), rr, 4 if me else 2, border_radius=18)
+            _gr(screen, tuple(int(c * 0.35) for c in col) if me else (18, 22, 48), rr, border_radius=18)
+            _gr(screen, col if me else (60, 72, 130), rr, 4 if me else 2, border_radius=18)
             draw_emblem(screen, rr.x + 52, rr.centery + 2, 24, i, time.time())
             _txt(screen, name, 36, col, (rr.x + 120, rr.y + 8), center=False)
             rng = ("%d ~ %d" % (lo, hi - 1)) if hi else ("%d ~" % lo)
             _txt(screen, rng, 28, (205, 215, 245), (rr.right - 22 - _f(28).size(rng)[0], rr.y + 14), center=False, bold=False, shadow=False)
             if hi:
                 w3 = (hi - lo) / 3.0
-                _txt(screen, "III %d · II %d · I %d" % (lo, int(lo + w3), int(lo + 2 * w3)), 20, (140, 155, 205), (rr.x + 122, rr.y + 48), center=False, bold=False, shadow=False)
+                _txt(screen, "III %d · II %d · I %d" % (lo, int(lo + w3), int(lo + 2 * w3)), 19, (160, 175, 222), (rr.x + 122, rr.y + 50), center=False, bold=False, shadow=False)
             if me:
                 _txt(screen, "현재", 24, (255, 225, 120), (rr.right - 68, rr.y + 46), shadow=False)
             else:
                 _txt(screen, "눌러서 체험 ▶", 20, (150, 165, 215), (rr.right - 90, rr.y + 48), bold=False, shadow=False)
         screen.set_clip(None)
-        pygame.draw.rect(screen, (60, 72, 130), (lad_rect.right + 6, lad_rect.y, 5, lad_rect.h), border_radius=3) if False else None
+        _gr(screen, (60, 72, 130), (lad_rect.right + 6, lad_rect.y, 5, lad_rect.h), border_radius=3) if False else None
         pr = pygame.Rect(0, 0, 280, 66); pr.center = back.center
-        pygame.draw.rect(screen, (60, 140, 170), pr, border_radius=22)
-        pygame.draw.rect(screen, (170, 225, 245), pr, 3, border_radius=22)
+        _gr(screen, (60, 140, 170), pr, border_radius=22)
+        _gr(screen, (170, 225, 245), pr, 3, border_radius=22)
         _txt(screen, "돌아가기", 36, (255, 255, 255), (pr.centerx, pr.y + 8), shadow=False)
-        pygame.draw.rect(screen, (150, 50, 60), rst, border_radius=22)
-        pygame.draw.rect(screen, (255, 160, 170), rst, 3, border_radius=22)
+        _gr(screen, (150, 50, 60), rst, border_radius=22)
+        _gr(screen, (255, 160, 170), rst, 3, border_radius=22)
         _txt(screen, "데이터 초기화", 32, (255, 255, 255), (rst.centerx, rst.y + 9), shadow=False)
-        pygame.draw.rect(screen, (70, 60, 150), pslot, border_radius=22)
-        pygame.draw.rect(screen, (190, 175, 255), pslot, 3, border_radius=22)
+        _gr(screen, (70, 60, 150), pslot, border_radius=22)
+        _gr(screen, (190, 175, 255), pslot, 3, border_radius=22)
         _txt(screen, "핀 슬롯", 34, (255, 255, 255), (pslot.centerx, pslot.y + 9), shadow=False)
         if confirm[0]:
             ov = pygame.Surface((W, H), pygame.SRCALPHA); ov.fill((0, 0, 0, 190)); screen.blit(ov, (0, 0))
             bx_ = pygame.Rect(W // 2 - 360, H // 2 - 200, 720, 380)
-            pygame.draw.rect(screen, (24, 28, 56), bx_, border_radius=30)
-            pygame.draw.rect(screen, (255, 120, 130), bx_, 4, border_radius=30)
+            _gr(screen, (24, 28, 56), bx_, border_radius=30)
+            _gr(screen, (255, 120, 130), bx_, 4, border_radius=30)
             _txt(screen, "모든 데이터를 지울까요?", 48, (255, 225, 120), (W // 2, bx_.y + 36))
             _txt(screen, "티어·전적·핀·리더보드 기록이 전부 사라지고 되돌릴 수 없어요", 26, (210, 220, 250), (W // 2, bx_.y + 120), bold=False)
-            pygame.draw.rect(screen, (170, 55, 65), yes_r, border_radius=22); pygame.draw.rect(screen, (255, 160, 170), yes_r, 3, border_radius=22)
+            _gr(screen, (170, 55, 65), yes_r, border_radius=22); _gr(screen, (255, 160, 170), yes_r, 3, border_radius=22)
             _txt(screen, "전부 삭제", 38, (255, 255, 255), (yes_r.centerx, yes_r.y + 18), shadow=False)
-            pygame.draw.rect(screen, (50, 90, 150), no_r, border_radius=22); pygame.draw.rect(screen, (160, 200, 255), no_r, 3, border_radius=22)
+            _gr(screen, (50, 90, 150), no_r, border_radius=22); _gr(screen, (160, 200, 255), no_r, 3, border_radius=22)
             _txt(screen, "취소", 38, (255, 255, 255), (no_r.centerx, no_r.y + 18), shadow=False)
         pygame.display.flip()
