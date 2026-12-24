@@ -59,7 +59,7 @@ def checks():
 
 
 def build(version):
-    for f in ("brawl.py", "netplay.py", "touchui.py", "dynui.py", "rating.py"):
+    for f in ("brawl.py", "netplay.py", "touchui.py", "dynui.py", "rating.py", "cheatclient.py", "glassui.py"):
         shutil.copy(os.path.join(GAME, f), PROBE)
     shutil.copy(os.path.join(GAME, "main_android.py"), os.path.join(PROBE, "main.py"))
     if os.path.exists(APK_OUT):
@@ -82,7 +82,7 @@ def publish(version, notes, title, items, public=True):
     shutil.copy(APK_OUT, apk)
     shutil.copy(PC_OUT, os.path.join(V, "yujun_stars_BS_v%d.py" % version))
     for f in os.listdir(GAME):
-        if f.endswith(".py") or f == "ai_tables.json":
+        if f.endswith(".py") or f in ("ai_tables.json", "skill_spec.json"):
             shutil.copy(os.path.join(GAME, f), os.path.join(V, "game", f))
             shutil.copy(os.path.join(GAME, f), os.path.join(REPO, "game", f))
     md5 = hashlib.md5(open(apk, "rb").read()).hexdigest()[:12]
@@ -117,7 +117,7 @@ def cloud_tier(version):
     sha = sh("git rev-parse HEAD", REPO)[1].strip()
     t0 = time.time()
     done = False
-    while time.time() - t0 < 50 * 60:
+    while time.time() - t0 < 100 * 60:
         time.sleep(30)
         try:
             d = json.load(urllib.request.urlopen("https://api.github.com/repos/kwoti000-ship-it/-BS/actions/runs?head_sha=%s&per_page=5" % sha, timeout=30))
@@ -135,26 +135,9 @@ def cloud_tier(version):
     T = json.load(open(os.path.join(REPO, "evo", "data", "tables.json"), encoding="utf-8"))
     rc, o = sh("python3 evo/tier.py --version %d --label %s" % (version, json.dumps("V%d 1대1 AI 시뮬 %s판 실측 (보스사냥 포함 5개 모드)" % (version, format(T.get("games", 0), ",")), ensure_ascii=False)), REPO)
     step("티어표 갱신", rc == 0, o[-300:])
-    # 밴픽표: 표에 없는 브롤러(신규)만 새 실측값으로 추가 (기존 값은 검증된 표 유지)
-    import math, statistics
-    cp = os.path.join(GAME, "ai_tables.json")
-    cur = json.load(open(cp, encoding="utf-8"))
-    nxt = json.load(open(os.path.join(REPO, "evo", "data", "ai_tables_next.json"), encoding="utf-8"))
-    added = []
-    for m, md in cur["modes"].items():
-        gn = nxt["modes"].get(m, {}).get("g", {})
-        com = [x for x in md["g"] if x in gn]
-        sft = statistics.median(math.log(md["g"][x]) - math.log(gn[x]) for x in com) if com else 0.0
-        for x in gn:
-            if x not in md["g"]:
-                md["g"][x] = round(gn[x] * math.exp(sft), 5)
-                for k, v in nxt["modes"][m]["pair"].items():
-                    if x in k.split("|"):
-                        md["pair"][k] = v
-                if x not in added:
-                    added.append(x)
-    json.dump(cur, open(cp, "w", encoding="utf-8"), ensure_ascii=False)
-    step("밴픽표 신규 추가 %s" % (",".join(added) or "없음"), True)
+    # 밴픽표: 상성표를 잰 뒤로 바뀐 브롤러·신규 브롤러를 최신 실측값으로 (나머지는 검증된 표 유지)
+    rc, o = sh("BS_GAME=%s python3 evo/pick_refresh.py %s" % (GAME, os.path.join(GAME, "ai_tables.json")), REPO)
+    step("밴픽표 새로고침", rc == 0, o[-300:])
 
 
 def main():

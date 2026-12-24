@@ -1,7 +1,7 @@
 {
  "ai_tag": "v86",
  "ai_tag_mode": {},
- "target_per_mode": 240,
+ "target_per_mode": 120,
  "prior_games": 2.0,
  "pair_k": 3.0,
  "tier_thresholds": [

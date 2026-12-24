@@ -140,21 +140,21 @@ def main():
     done = err = 0
     from multiprocessing import Pool
 
-    def gen():
-        for t in tasks:
-            if time.time() > deadline:
-                return
-            yield t
-    with Pool(a.workers, initializer=_init, initargs=(fp, c["ai_tag"])) as pool:
-        for r in pool.imap_unordered(_run, gen(), chunksize=1):
+    with Pool(a.workers, initializer=_init, initargs=(fp, c["ai_tag"])) as pool:      # 시간이 되면 남은 작업은 버리고 결과는 남김 (예전엔 작업이 한꺼번에 큐에 들어가 시간 제한이 안 먹었음)
+        for r in pool.imap_unordered(_run, tasks, chunksize=1):
             if "err" in r:
                 err += 1
-                continue
-            out.write(json.dumps(r) + "\n")
-            out.flush()
-            done += 1
-            if done % 200 == 0:
-                print("done", done, "err", err, flush=True)
+            else:
+                out.write(json.dumps(r) + "\n")
+                out.flush()
+                done += 1
+                if done % 200 == 0:
+                    print("done", done, "err", err, flush=True)
+            if time.time() > deadline:
+                print("deadline", done, "of", len(tasks), flush=True)
+                out.close()
+                pool.terminate()
+                break
     print("finished", done, "err", err, flush=True)
 
 
