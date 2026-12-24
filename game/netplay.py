@@ -26,7 +26,7 @@ BROKERS = [
     ("test.mosquitto.org", 1883),
 ]
 TOPIC_ROOT = "yjbs1"
-BUILD = 93                  # 새 빌드마다 올림: 빌드 번호가 다르면 같은 방에 못 들어간다 (구버전 차단)
+BUILD = 94                  # 새 빌드마다 올림: 빌드 번호가 다르면 같은 방에 못 들어간다 (구버전 차단)
 HOST_ID = "h00000000"       # 모든 id 는 9글자 고정 (UDP 패킷 헤더/ S 메시지 목록에서 사용)
 TICK_HZ = 60
 KEEP_TICKS = 900           # 입력 기록 보관(15초): 지연이 커도 재전송이 항상 진짜 입력을 담도록
@@ -4691,11 +4691,13 @@ def local_pin_frame(world, screen):
     draw_pin_ui(lp, screen)
 
 
-# ======================= 치트 · 새 방 알람 (게임 전체에서 동작) =======================
+# ======================= 치트 클라이언트 · 새 방 알람 (게임 전체에서 동작) =======================
+import cheatclient as client
+
 MY_CODES = set()
-CHEAT = set()                       # 켜 둔 치트 이름
-CHEAT_ITEMS = [("AutoDodge", "자동 회피·점멸"), ("AutoSkill", "자동 스킬"), ("Edge", "쿨타임 8% 단축"), ("GodMode", "무적"), ("FullHyperCharge", "풀 하이퍼"), ("ESP", "ESP"), ("Hitbox", "히트박스")]
-_G = {"panel": False, "slash": -9.0, "dir": None, "seen": set(), "banner": None, "next": 0.0, "world": None}
+CHEAT = client.ON                    # 켜 둔 기능 이름 (cheatclient 와 같은 객체)
+CHEAT_ITEMS = [(m[0], m[2]) for m in client.MODS]
+_G = {"slash": -9.0, "dir": None, "seen": set(), "banner": None, "next": 0.0, "world": None, "sess": None}
 
 
 def _cheat_flags():
@@ -4711,9 +4713,9 @@ def _edge(p):
 
 
 def _cheat_step(sess, world):
-    """온라인: 무적/하이퍼는 양쪽이 같은 틱에 적용해야 화면이 안 어긋난다."""
+    """온라인: 능력치를 바꾸는 것(특수 탭)은 양쪽이 같은 틱에 적용해야 화면이 안 어긋난다."""
     world._online = True
-    _G["world"] = world
+    _G["world"], _G["sess"] = world, sess
     try:
         fl = _cheat_flags()
         if sess.pid is not None and fl != getattr(sess, "cheat_sent", 0):
@@ -4739,58 +4741,48 @@ def _cheat_step(sess, world):
         pass
 
 
-def _cheat_bits(bits, world=None):
-    """자동 회피·점멸·슬라이딩·스킬: 내 입력만 바꾸므로 온라인 동기화에 안전."""
-    w = world or _G.get("world")
-    if w is None or not (CHEAT & {"AutoDodge", "AutoSkill"}):
-        return bits
+def _raw_bits(bits):
+    """쿨타임 때문에 걸러지기 전, 실제로 누르고 있는 버튼까지 포함"""
     try:
         import touchui as tu
-        me = w._find_me() if getattr(w, "_online", False) else w.human
-        if not me.alive or w.state != "playing":
-            return bits
-        danger = None
-        for b in w.bullets:
-            if not b.alive or b.owner is None or b.owner.team == me.team:
-                continue
-            rel = me.pos - b.pos
-            v = b.vel
-            if rel.length_squared() > 90000 or v.length_squared() == 0:
-                continue
-            t = rel.dot(v) / v.length_squared()
-            if 0 < t < 0.6 and (rel - v * t).length() < me.radius + b.radius + 14 and (danger is None or t < danger[0]):
-                danger = (t, rel, v)
-        if danger and "AutoDodge" in CHEAT:
-            t, rel, v = danger
-            side = 1 if v.x * rel.y - v.y * rel.x >= 0 else -1
-            dx, dy = -v.y * side, v.x * side
-            bits &= ~(tu.B_UP | tu.B_DOWN | tu.B_LEFT | tu.B_RIGHT)
-            if abs(dx) > abs(dy) * 0.4:
-                bits |= tu.B_RIGHT if dx > 0 else tu.B_LEFT
-            if abs(dy) > abs(dx) * 0.4:
-                bits |= tu.B_DOWN if dy > 0 else tu.B_UP
-            if t < 0.16:                                  # 맞기 직전에만 점멸·슬라이딩
-                bits |= tu.B_BLINK | tu.B_SLIDE
-        if "AutoSkill" in CHEAT:
-            foes = [e for e in w.players if e.alive and e.team != me.team and e.archetype != "heist_safe"]
-            if foes:
-                dist = min((e.pos - me.pos).length() for e in foes)
-                spec = getattr(sys.modules.get(type(w).__module__), "_SU", {}).get(me.archetype, {})
-                kinds = spec.get("i", ["attack", "attack"])
-                rng = spec.get("r", [None, None])
-                for i, (bit, sk) in enumerate(((tu.B_Q, me.skill_q), (tu.B_E, me.skill_e))):
-                    if sk is None or w.time < sk.ready_at:
-                        continue
-                    if kinds[i] in ("heal", "shield"):
-                        use = bool(danger) or me.hp < me.max_hp * 0.55
-                    else:
-                        reach = rng[i][1] if rng[i] else getattr(me, "range", 400)
-                        use = dist <= reach * 0.9
-                    if use:
-                        bits |= bit
+        if tu.OVERLAY:
+            for n in set(tu._btn_fingers.values()):
+                bits |= tu.BUTTONS[n][3]
     except Exception:
         pass
     return bits
+
+
+def _cheat_bits(bits, world=None):
+    """내 입력만 다듬는다 → 온라인 동기화에 안전. 온라인은 D틱 뒤에 먹는 입력이라 그 시점 기준으로 계산."""
+    if not CHEAT:
+        return bits
+    w = world or _G.get("world")
+    if w is None:
+        return bits
+    try:
+        if getattr(w, "_online", False):
+            me, sess = w._find_me(), _G.get("sess")
+            lead, fl = 0, ()
+            if sess is not None and sess.started:
+                lead = max(0, int(sess.D))
+                loc = sess.local
+                last = bits
+                fl = []
+                for k in range(sess.tick, sess.tick + lead):
+                    last = loc.get(k, last)
+                    fl.append(last)
+            return client.process(bits, w, me, lead, fl, _raw_bits(bits)) & 255
+        return client.process(bits, w, w.human, 0, (), _raw_bits(bits)) & 255
+    except Exception:
+        return bits
+
+
+def cheat_overlay(world):
+    try:
+        client.overlay(world, world._find_me() if getattr(world, "_online", False) else world.human)
+    except Exception:
+        pass
 
 
 def cheat_offline(world):
@@ -4802,12 +4794,11 @@ def cheat_offline(world):
         if "Edge" in CHEAT and world.human and world.human.alive:
             _edge(world.human)
         prev = getattr(world, "_cheat_prev", set())
-        if prev == CHEAT and "FullHyperCharge" not in CHEAT:
-            return
-        for n, _k in CHEAT_ITEMS:
-            if n in world.cheat.flags and n not in ("AutoDodge", "AutoSkill") and (n in CHEAT or n in prev):
-                world.cheat.flags[n] = n in CHEAT
-        world._cheat_prev = set(CHEAT)
+        if prev != CHEAT:
+            for n in ("ESP", "Hitbox", "GodMode"):
+                if n in world.cheat.flags and (n in CHEAT or n in prev):
+                    world.cheat.flags[n] = n in CHEAT
+            world._cheat_prev = set(CHEAT)
         if "FullHyperCharge" in CHEAT and world.human:
             p = world.human
             p.hyper_charge = p.hyper_charge_max
@@ -4817,24 +4808,10 @@ def cheat_offline(world):
         pass
 
 
-def _panel_rects():
-    r = [(n, k, pygame.Rect(640, 90 + i * 98, 700, 86)) for i, (n, k) in enumerate(CHEAT_ITEMS)]
-    r.append(("close", "닫기", pygame.Rect(640, 90 + len(CHEAT_ITEMS) * 98, 700, 86)))
-    return r
-
-
 def _tap(x, y):
+    if client.tap(x, y):
+        return True
     b = _G["banner"]
-    if _G["panel"]:
-        for n, _k, rc in _panel_rects():
-            if rc.collidepoint(x, y):
-                if n == "close":
-                    _G["panel"] = False
-                elif n in CHEAT:
-                    CHEAT.discard(n)
-                else:
-                    CHEAT.add(n)
-                return True
     if b and pygame.Rect(560, 0, 860, 110).collidepoint(x, y):
         _G["banner"] = None
         return True
@@ -4867,25 +4844,20 @@ def _draw_global(surf):
         if now > b[1]:
             _G["banner"] = None
         else:
-            rc = pygame.Rect(560, 8, 860, 92)
-            pygame.draw.rect(surf, (20, 30, 60), rc, border_radius=20)
-            pygame.draw.rect(surf, (255, 210, 60), rc, 5, border_radius=20)
+            import glassui
+            rc = pygame.Rect(560, 8, 860, 84)
+            glassui.panel(surf, rc, (34, 56, 120), 220, 24, 8, glow=(255, 210, 60))
             t = _font(34).render(b[0], True, (255, 255, 255))
             surf.blit(t, (rc.centerx - t.get_width() // 2, rc.centery - t.get_height() // 2))
-    if _G["panel"]:
-        for n, k, rc in _panel_rects():
-            on = n in CHEAT
-            pygame.draw.rect(surf, (30, 140, 70) if on else (40, 40, 52), rc, border_radius=16)
-            pygame.draw.rect(surf, (230, 230, 240), rc, 3, border_radius=16)
-            t = _font(38).render(k if n == "close" else "%s : %s" % (k, "켜짐" if on else "꺼짐"), True, (255, 255, 255))
-            surf.blit(t, (rc.centerx - t.get_width() // 2, rc.centery - t.get_height() // 2))
+    client.draw(surf)
 
 
 def install_global(rooms=True):
-    """검색(/) → 맵(M) 으로 치트 창, 다른 사람이 방을 만들면 어느 화면에서든 알람."""
+    """검색(/) → 맵(M) 으로 클라이언트 창, 다른 사람이 방을 만들면 어느 화면에서든 알람."""
     if _G.get("installed"):
         return
     _G["installed"] = True
+    client.load()
     _oget, _oflip = pygame.event.get, pygame.display.flip
     try:
         import touchui as tu
@@ -4900,7 +4872,10 @@ def install_global(rooms=True):
                 _G["slash"] = time.time()
             elif e.type == pygame.KEYDOWN and e.key == pygame.K_m and time.time() - _G["slash"] < 2.0:
                 _G["slash"] = -9.0
-                _G["panel"] = not _G["panel"]
+                client.set_open(not client.is_open())
+                continue
+            elif e.type == pygame.KEYDOWN and e.key == pygame.K_ESCAPE and client.is_open():
+                client.set_open(False)
                 continue
             elif e.type == pygame.MOUSEBUTTONDOWN and not (tu and tu.OVERLAY) and getattr(e, "button", 0) == 1 and _tap(*e.pos):
                 continue

@@ -45,6 +45,14 @@ def _ai3_want_dist(self, foe):
     return mr * 0.78
 
 
+def _ai4_stake(self):
+    return 0.0
+
+
+def _ai4_zones(self):
+    return []
+
+
 def _ai3_plan(self, iv):
     w = self.world
     t = w.time
@@ -89,9 +97,24 @@ def _ai3_plan(self, iv):
         try:
             hpos, hrad, hval, hteam, hrem, hcol, hkind = h[:7]
             if hteam != self.team and hkind in (0, 2):
-                haz.append((hpos, float(hrad)))
+                haz.append((hpos, float(hrad), float(hval)))
         except Exception:
             pass
+    k4z = float(_ai3_k(self, '_ai4_hz') or 0.0)          # 장판: 고정 벌점 대신 '실제로 잃을 체력'으로 판단
+    k4r = float(_ai3_k(self, '_ai4_rd') or 0.0)          # 탄 위험도 내 체력 대비로
+    stk = _ai4_stake(self) if _ai3_k(self, '_ai4_st') else 0.0        # 지금 목표가 얼마나 급한가 (-0.5 ~ 1)
+    cmt = getattr(self, '_ai4_cm', None)
+    cmt = cmt if cmt is not None and t < cmt[1] else None              # 손해를 감수하고 들어가기로 정한 상태
+    if k4r:
+        WD *= (1200.0 / max(200.0, 0.5 * self.hp + 0.3 * self.max_hp)) ** k4r
+    if stk > 0:
+        WD *= 1.0 - 0.55 * stk
+    elif stk < 0:
+        WD *= 1.0 - 0.6 * stk
+    if cmt is not None:
+        WD *= 0.6
+    if _ai3_k(self, '_ai4_zn'):
+        haz += _ai4_zones(self)
     foe = _ai3_foe(self)
     mode = getattr(w, "mode", "")
     objm = mode in ("gemgrab", "hotzone", "heist") or getattr(w, "boss_hunt", False)
@@ -147,13 +170,22 @@ def _ai3_plan(self, iv):
             elif dmin < rad + MG:
                 dang += dm * 0.35 * (1.0 - (dmin - rad) / MG)
         pe = p0 + vp * 0.3
-        for hp_, hr in haz:
-            dd = (pe - hp_).length()
-            if dd < hr + rr:
-                dang += 60.0 * (1.0 - dd / (hr + rr + 1.0)) + 30.0
-        s = -dang / 100.0 * WD
+        hzc = 0.0
+        if k4z:
+            for hp_, hr, hd in haz:
+                for ts in (0.12, 0.3, 0.5):
+                    dd = (p0 + vp * ts - hp_).length()
+                    if dd < hr:
+                        hzc += hd * 0.17 * (1.0 + 0.35 * (1.0 - dd / (hr + 1.0)))
+            hzc = hzc / max(1.0, self.hp) * k4z * (0.12 if cmt is not None else 1.0 - 0.6 * max(0.0, stk))
+        else:
+            for hp_, hr, hd in haz:
+                dd = (pe - hp_).length()
+                if dd < hr + rr:
+                    dang += 60.0 * (1.0 - dd / (hr + rr + 1.0)) + 30.0
+        s = -dang / 100.0 * WD - hzc
         if il > 1e-6:
-            s += (c.dot(inn) if (c.x or c.y) else 0.0) * (1.2 if objm else 0.8)
+            s += (c.dot(inn) if (c.x or c.y) else 0.0) * ((1.2 if objm else 0.8) * (1.0 + 0.8 * max(0.0, stk)) + (0.8 if cmt is not None else 0.0))
         if use_sp:
             d1 = (pe - foe.pos).length()
             s -= min(1.5, abs(d1 - want) / 220.0) * (0.45 if objm else 0.9)

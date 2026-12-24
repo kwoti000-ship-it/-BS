@@ -190,7 +190,8 @@ class _V86Eng:
 def _v86_p(tbl, mt, a, b):
     """1대1 승률: 전 브롤러 상성표(mat)가 있으면 그 값, 없으면 예전 방식(실력+쌍 기록)"""
     raw = mt.get("mat")
-    if raw is not None:
+    old = tbl.get("stale") or ()                 # 상성표를 잰 뒤로 스킬·스탯이 바뀐 브롤러 → 최신 실력값으로
+    if raw is not None and a not in old and b not in old:
         dec = mt.get("_dec")
         if dec is None:
             import base64
