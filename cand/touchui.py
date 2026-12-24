@@ -172,7 +172,7 @@ def _on_joy_side(x):
 _btn_fingers = {}      # finger_id -> button name
 _sprites = {}
 KIND_KR = {"attack": "근접", "shot": "사격", "aoe": "폭발", "heal": "회복", "shield": "방어", "move": "돌진", "blink": "순간이동",
-           "buff": "강화", "trap": "설치", "summon": "소환", "cc": "제어", "stun": "기절", "pull": "끌기", "invis": "은신", "ult": "궁극"}
+           "buff": "강화", "trap": "설치", "summon": "소환", "cc": "제어", "stun": "기절", "pull": "끌기", "invis": "은신", "ult": "궁극", "kick": "슛"}
 ICON = {}             # {'q': 'attack', 'e': 'heal', ...} 브롤이 채운다 → 버튼에 알아보기 쉬운 아이콘
 _orig_get_pressed = None
 CD = None             # {'q': (남은초, 전체초, 사용가능), 'e': ..., 'f': ...} 브롤이 매 프레임 채운다 (None=정보없음)
@@ -542,6 +542,16 @@ def draw_icon(surf, kind, cx, cy, s, col=(255, 255, 255), dim=False):
         pygame.draw.circle(surf, c, (int(cx), int(cy - s * 0.5)), int(s * 0.42), max(2, w - 1))
         pygame.draw.arc(surf, ol, (cx - s * 0.85, cy - s * 0.05, s * 1.7, s * 1.5), 0, math.pi, w + 3)
         pygame.draw.arc(surf, c, (cx - s * 0.85, cy - s * 0.05, s * 1.7, s * 1.5), 0, math.pi, max(2, w - 1))
+    elif kind == "kick":                                   # 유준볼 슛: 축구공 + 속도선
+        for i, oy in enumerate((-0.45, 0.05, 0.55)):
+            L((cx - s * 1.15, cy + s * oy), (cx - s * (0.72 if i != 1 else 0.55), cy + s * oy), w - 1)
+        bx, rr = cx + s * 0.28, s * 0.82
+        pygame.draw.circle(surf, ol, (int(bx), int(cy)), int(rr) + 3)
+        pygame.draw.circle(surf, (245, 248, 255), (int(bx), int(cy)), int(rr))
+        for i in range(6):
+            ang = -math.pi / 2 + i * math.tau / 5
+            qx, qy, qr = (bx, cy, rr * 0.36) if i == 5 else (bx + math.cos(ang) * rr * 0.80, cy + math.sin(ang) * rr * 0.80, rr * 0.22)
+            pygame.draw.polygon(surf, (34, 40, 62), [(qx + math.cos(-math.pi / 2 + k * math.tau / 5) * qr, qy + math.sin(-math.pi / 2 + k * math.tau / 5) * qr) for k in range(5)])
     elif kind == "cc":                                     # 제어(눈꽃)
         c = (170, 235, 255)
         for i in range(3):
@@ -563,52 +573,62 @@ def _sprite(kind, r=0, label="", color=(255, 255, 255), size=0, icon=""):
     if s is not None:
         return s
     f = _sysfont(None, (44 if len(label) <= 2 else 28) if kind != "top" else 30)
-    if kind == "btn":
-        s = pygame.Surface((r * 2 + 4, r * 2 + 4), pygame.SRCALPHA)
-        pygame.draw.circle(s, color + (95,), (r + 2, r + 2), r)
-        pygame.draw.circle(s, (255, 255, 255, 170), (r + 2, r + 2), r, 4)
+    import glassui as G
+    if kind in ("btn", "btn_dn"):                          # 2.5D 유리 버튼 (btn_dn = 눌려서 내려간 모양)
+        dn = kind == "btn_dn"
+        s = pygame.Surface((r * 2 + 4, r * 2 + 14), pygame.SRCALPHA)
+        oy = 6 if dn else 0
+        s.blit(G.slab(r * 2, r * 2, color, 150 if not dn else 205, r, 3 if dn else 9, (255, 255, 255), (255, 255, 255) if dn else None), (2, 2 + oy))
         if icon:
-            draw_icon(s, icon, r + 2, r + 2 - int(r * 0.16), r * 0.42, (255, 255, 255))
+            draw_icon(s, icon, r + 2, r + 2 + oy - int(r * 0.16), r * 0.42, (255, 255, 255))
             f2 = _sysfont(None, 28, True)
             kr = KIND_KR.get(icon, "")
-            t = f2.render(kr, True, (255, 255, 255))
-            s.blit(t, (r + 2 - t.get_width() // 2, r + 2 + int(r * 0.5)))
+            t, d = f2.render(kr, True, (255, 255, 255)), f2.render(kr, True, (10, 14, 34))
+            s.blit(d, (r + 2 - t.get_width() // 2, r + 4 + oy + int(r * 0.42)))
+            s.blit(t, (r + 2 - t.get_width() // 2, r + 2 + oy + int(r * 0.42)))
             f3 = _sysfont(None, 26, True)
             t3 = f3.render(label, True, (255, 255, 255))
-            pygame.draw.circle(s, (0, 0, 0, 150), (int(r * 0.38), int(r * 0.38)), 17)
-            s.blit(t3, (int(r * 0.38) - t3.get_width() // 2, int(r * 0.38) - t3.get_height() // 2))
+            s.blit(G.slab(36, 36, (24, 30, 62), 235, 18, 3), (int(r * 0.38) - 18, int(r * 0.38) - 18 + oy))
+            s.blit(t3, (int(r * 0.38) - t3.get_width() // 2, int(r * 0.38) + oy - t3.get_height() // 2))
         else:
             t = f.render(label, True, (255, 255, 255))
-            s.blit(t, (r + 2 - t.get_width() // 2, r + 2 - t.get_height() // 2))
+            s.blit(t, (r + 2 - t.get_width() // 2, r + 2 + oy - t.get_height() // 2))
     elif kind == "btn_off":
-        s = pygame.Surface((r * 2 + 4, r * 2 + 4), pygame.SRCALPHA)
-        pygame.draw.circle(s, (20, 22, 34, 175), (r + 2, r + 2), r)
-        pygame.draw.circle(s, (150, 150, 165, 150), (r + 2, r + 2), r, 4)
+        s = pygame.Surface((r * 2 + 4, r * 2 + 14), pygame.SRCALPHA)
+        s.blit(G.slab(r * 2, r * 2, (22, 26, 46), 188, r, 5, (150, 160, 200)), (2, 2 + 4))
         if icon and color != (90, 90, 100):
-            draw_icon(s, icon, r + 2, r + 2 - int(r * 0.5), r * 0.26, (190, 190, 205), True)
+            draw_icon(s, icon, r + 2, r + 6 - int(r * 0.5), r * 0.26, (190, 196, 220), True)
             f2 = _sysfont(None, 26, True)
-            t = f2.render(KIND_KR.get(icon, "") or label, True, (150, 150, 165))
-            s.blit(t, (r + 2 - t.get_width() // 2, r + 2 + int(r * 0.45)))
+            t = f2.render(KIND_KR.get(icon, "") or label, True, (160, 168, 196))
+            s.blit(t, (r + 2 - t.get_width() // 2, r + 4 + int(r * 0.42)))
         elif label:
-            t = f.render(label, True, (150, 150, 165))
-            s.blit(t, (r + 2 - t.get_width() // 2, r + 2 - t.get_height() // 2 - (0 if color == (90, 90, 100) else r // 2 + 14)))
+            t = f.render(label, True, (150, 156, 180))
+            s.blit(t, (r + 2 - t.get_width() // 2, r + 4 - t.get_height() // 2 - (0 if color == (90, 90, 100) else r // 2 + 14)))
     elif kind == "joy_base":
         s = pygame.Surface((JOY_R * 2 + 4, JOY_R * 2 + 4), pygame.SRCALPHA)
-        pygame.draw.circle(s, (255, 255, 255, 40), (JOY_R + 2, JOY_R + 2), JOY_R)
-        pygame.draw.circle(s, (255, 255, 255, 140), (JOY_R + 2, JOY_R + 2), JOY_R, 4)
+        c0 = (JOY_R + 2, JOY_R + 2)
+        pygame.draw.circle(s, (10, 14, 34, 96), c0, JOY_R)
+        for i in range(10):                                # 안쪽으로 파인 그릇처럼
+            pygame.draw.circle(s, (120, 160, 255, 8 + i * 5), c0, JOY_R - i * 3, 3)
+        pygame.draw.circle(s, (210, 224, 255, 170), c0, JOY_R, 3)
+        for k in range(4):
+            a_ = k * math.pi / 2
+            x_, y_ = c0[0] + math.cos(a_) * JOY_R * 0.78, c0[1] + math.sin(a_) * JOY_R * 0.78
+            n_ = (math.cos(a_) * 10, math.sin(a_) * 10)
+            pygame.draw.polygon(s, (225, 234, 255, 150), [(x_ + n_[0], y_ + n_[1]), (x_ - n_[0] * 0.4 - n_[1], y_ - n_[1] * 0.4 + n_[0]), (x_ - n_[0] * 0.4 + n_[1], y_ - n_[1] * 0.4 - n_[0])])
     elif kind == "joy_knob":
-        s = pygame.Surface((100, 100), pygame.SRCALPHA)
-        pygame.draw.circle(s, (255, 255, 255, 170), (50, 50), 48)
-        pygame.draw.circle(s, (120, 150, 255, 220), (50, 50), 48, 5)
+        s = pygame.Surface((100, 110), pygame.SRCALPHA)
+        s.blit(G.slab(98, 98, (96, 132, 236), 232, 49, 9), (1, 1))
+        pygame.draw.circle(s, (255, 255, 255, 60), (50, 50), 26, 3)
     elif kind == "top":
-        s = pygame.Surface((84, 66), pygame.SRCALPHA)
-        pygame.draw.rect(s, (0, 0, 0, 120), s.get_rect(), border_radius=14)
-        pygame.draw.rect(s, (255, 255, 255, 170), s.get_rect(), 3, border_radius=14)
-        t = f.render(label, True, (255, 255, 255))
+        s = pygame.Surface((84, 72), pygame.SRCALPHA)
+        s.blit(G.slab(84, 64, (36, 46, 92), 178, 16, 6), (0, 0))
+        t, d = f.render(label, True, (255, 255, 255)), f.render(label, True, (10, 14, 34))
+        s.blit(d, (42 - t.get_width() // 2, 33 - t.get_height() // 2 + 2))
         s.blit(t, (42 - t.get_width() // 2, 33 - t.get_height() // 2))
     try:
         _al = float(LAYOUT.get("alpha", 1.0))
-        if _al < 0.999 and kind in ("btn", "btn_off", "joy_base", "joy_knob"):
+        if _al < 0.999 and kind in ("btn", "btn_dn", "btn_off", "joy_base", "joy_knob"):
             s.set_alpha(max(30, int(255 * _al)))
     except Exception:
         pass
@@ -667,7 +687,7 @@ def draw_overlay(surf, dx=0):
         info = CD.get(name, 0) if CD is not None else 0
         if name == "s" and not info:
             continue
-        rr = r - 6 if (name in active and (info == 0 or (info and info[2]))) else r
+        dn_ = name in active and (info == 0 or (info and info[2]))
         if info is None:                                   # 이 브롤러에겐 없는 스킬
             surf.blit(_sprite("btn_off", r, label, (90, 90, 100)), (cx - r - 2 + dx, cy - r - 2))
             continue
@@ -684,7 +704,7 @@ def draw_overlay(surf, dx=0):
             if rem > 0.05:
                 surf.blit(ts, (cx - ts.get_width() // 2 + dx, cy - ts.get_height() // 2))
             continue
-        surf.blit(_sprite("btn", rr, label, col, 0, ICON.get(name, "")), (cx - rr - 2 + dx, cy - rr - 2))
+        surf.blit(_sprite("btn_dn" if dn_ else "btn", r, label, col, 0, ICON.get(name, "")), (cx - r - 2 + dx, cy - r - 2))
         if info != 0 and name not in active:               # 준비됨: 테두리 반짝
             pr = r + 6 + int(4 * (0.5 + 0.5 * math.sin(now * 6)))
             pygame.draw.circle(surf, (255, 255, 255, 0) if False else (255, 255, 200), (cx + dx, cy), pr, 3)

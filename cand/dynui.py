@@ -3,6 +3,7 @@
 import math
 import time
 import pygame
+import glassui as G
 
 
 def ease_out(t):
@@ -106,6 +107,10 @@ def _ic(surf, name, r, t=0.0):
     return True
 
 
+def _dark(c):
+    return tuple(int(x * 0.34) for x in c[:3])
+
+
 class DynUI:
     def __init__(self, W, H, palette=None):
         self.W, self.H = W, H
@@ -130,11 +135,7 @@ class DynUI:
         self._pc = {}                 # 패널 캐시
         self.rip = []                 # 눌림 물결 (x, y, t0, col)
         self.tilt = [0.0, 0.0]
-        bg = pygame.Surface((W, H))
-        for y in range(H):
-            k = y / H
-            pygame.draw.line(bg, (int(23 + 4 * k), int(23 + 4 * k), int(28 + 6 * k)), (0, y), (W, y))
-        self.bg_s = bg
+        self.bg_s = G.backdrop(W, H)
         self.stage = None
         self._mouse = (-1, -1)
 
@@ -154,35 +155,26 @@ class DynUI:
     def background(self, screen):
         t = time.time() - self.t0
         screen.blit(self.bg_s, (0, 0))
-        for g, i in self.glows:
+        for g, i in self.glows:                                    # 천천히 떠다니는 빛 (유리판 뒤로 비침)
             x = self.W * (0.5 + 0.42 * math.sin(t * (0.13 + 0.05 * i) + i * 1.9))
             y = self.H * (0.5 + 0.38 * math.cos(t * (0.11 + 0.04 * i) + i * 2.7))
             screen.blit(g, (x - g.get_width() / 2, y - g.get_height() / 2))
-        # 떠다니는 빛 입자 (깊이별 속도 차이 = 패럴랙스)
-        mx, my = self._mouse
-        px = (mx / max(1, self.W) - 0.5) if mx >= 0 else 0.0
-        py = (my / max(1, self.H) - 0.5) if my >= 0 else 0.0
-        self.tilt[0] += (px - self.tilt[0]) * 0.06
-        self.tilt[1] += (py - self.tilt[1]) * 0.06
-        for p in self.parts:
-            d = p[3]
-            x = ((p[0] + t * p[2] * 0.35) % 1.0) * self.W - self.tilt[0] * d * 26
-            y = ((p[1] - t * p[2]) % 1.0) * self.H - self.tilt[1] * d * 26
-            tw = 0.55 + 0.45 * math.sin(t * 1.7 + p[4])
-            spr = self._dotspr(d, p[5])
-            spr.set_alpha(int(255 * tw))
-            screen.blit(spr, (x - spr.get_width() / 2, y - spr.get_height() / 2))
-        # 마우스(손가락) 따라다니는 스포트라이트
-        if False:
-            screen.blit(self.spot, (mx - self.spot.get_width() / 2, my - self.spot.get_height() / 2))
 
     def title(self, surf, s, center, size=84, col=(255, 220, 120)):
-        """토스 스타일: 굵은 흰 글씨가 부드럽게 떠오름."""
+        """굵은 흰 글씨 + 아래로 두꺼운 그림자(2.5D)가 부드럽게 떠오름."""
         e = ease_out((time.time() - self.state_t0) / 0.35)
-        f = font(int(size * 0.82))
-        t = f.render(s, True, (255, 255, 255))
-        t.set_alpha(int(255 * e))
-        surf.blit(t, (center[0] - t.get_width() // 2, center[1] + int((1 - e) * 18)))
+        k = ("title", s, int(size * 0.82))
+        o = self._tc.get(k)
+        if o is None:
+            f = font(k[2])
+            t, d = f.render(s, True, (255, 255, 255)), f.render(s, True, (44, 66, 150))
+            o = pygame.Surface((t.get_width() + 4, t.get_height() + 8), pygame.SRCALPHA)
+            for i in range(6, 0, -1):
+                o.blit(d, (2, i))
+            o.blit(t, (2, 0))
+            self._tc[k] = o
+        o.set_alpha(int(255 * e))
+        surf.blit(o, (center[0] - o.get_width() // 2, center[1] + int((1 - e) * 18)))
 
     # ----- 화면 전환 -----
     def enter(self):
@@ -219,117 +211,88 @@ class DynUI:
 
     # ----- 위젯 -----
     def button(self, surf, rect, label, key, col=(52, 70, 150), border=None, enabled=True, size=40, sub=None):
+        """2.5D 유리 버튼: 올리면 살짝 떠오르고, 누르면 두께만큼 눌림. (크기를 안 바꿔서 조각을 다시 안 만듦)"""
         rect = pygame.Rect(rect)
         h = self._h(key, rect, enabled)
         now = time.time()
-        f0 = self.first.setdefault(key, now + 0.0)
-        # 등장: 키 해시로 시차를 둬서 차례차례 튀어나옴
-        delay = (abs(hash(key)) % 5) * 0.05
-        ap = ease_back((now - self.state_t0 - delay) / 0.42)
-        ap = max(0.0, min(1.12, ap))
-        if self.state_t0 > f0:
-            self.first[key] = f0 = self.state_t0
-        rect = rect.copy()
-        rect.y += int((1 - min(1.0, ap)) * 30)
-        pt = time.time() - self.prs.get(key, -9)
-        pulse = 0.0
-        if pt < 0.28:
-            pulse = math.sin(pt / 0.28 * math.pi) * 0.07
-        grow = int(rect.w * (0.02 * h - pulse) / 2), int(rect.h * (0.04 * h - pulse) / 2)
-        r = rect.inflate(grow[0] * 2, grow[1] * 2)
-        if ap < 1.0:
-            r = r.inflate(int(-r.w * 0.18 * (1 - ap)), int(-r.h * 0.18 * (1 - ap)))
-        base = col if enabled else (44, 46, 56)
+        delay = (abs(hash(key)) % 5) * 0.03
+        ap = max(0.0, min(1.0, ease_out((now - self.state_t0 - delay) / 0.30)))
+        pt = now - self.prs.get(key, -9)
+        dn = math.sin(min(1.0, pt / 0.26) * math.pi) if pt < 0.26 else 0.0
+        lip = 5 if rect.h < 56 else 7 if rect.h < 100 else 9
+        r = rect.move(0, int((1 - ap) * 26) - int(round(3 * h)))
+        base = tuple(col[:3]) if enabled else (44, 48, 66)
         if enabled and sum(base) < 200:
-            base = tuple(min(255, c + 30) for c in base)
-        lit = tuple(min(255, int(c + 40 * h)) for c in base)
-        bd = border or tuple(min(255, c + 90) for c in base)
-        if not enabled:
-            bd = (70, 74, 100)
-        _rad = min(28, r.h // 2)
-        pygame.draw.rect(surf, lit, r, border_radius=_rad)
-        if False:       # 지나가는 빛줄기
-            sp = ((now * 0.45 + (abs(hash(key)) % 9) * 0.37) % 2.4) - 0.7
-            if -0.2 < sp < 1.2 or h > 0.05:
-                sx = r.x + int((sp if h < 0.05 else (now * 1.6) % 1.4 - 0.2) * r.w)
-                sh_w = max(10, r.w // 9)
-                ks = (sh_w, r.h)
-                spr = self._pc.get(ks)
-                if spr is None:
-                    spr = pygame.Surface((sh_w, r.h - 14), pygame.SRCALPHA)
-                    for k in range(sh_w):
-                        pygame.draw.line(spr, (255, 255, 255, int(46 * math.sin(k / sh_w * math.pi))), (k, 0), (k, r.h - 15))
-                    self._pc[ks] = spr
-                old = surf.get_clip()
-                surf.set_clip(pygame.Rect(r.x + 10, r.y, r.w - 20, r.h).clip(old))
-                surf.blit(spr, (sx, r.y + 7))
-                surf.set_clip(old)
+            base = tuple(min(255, int(c * 1.05) + 14) for c in base)
+        if h > 0.5 and enabled:
+            base = tuple(min(255, c + 16) for c in base)
+        r = G.button(surf, r, base, dn, enabled, min(26, r.h // 2), lip, border[:3] if border and enabled and sum(border[:3]) > 560 else None, 232)
         f = font(size)
-        t = f.render(label, True, (255, 255, 255) if enabled else (140, 144, 170))
+        tc = (255, 255, 255) if enabled else (140, 144, 170)
+        t = self._lab(label, size, tc)
         if t.get_width() > r.w - 24:
-            f = font(max(18, int(size * (r.w - 24) / t.get_width())))
-            t = f.render(label, True, (255, 255, 255) if enabled else (140, 144, 170))
-        cy = r.centery - (10 if sub else 0)
+            size = max(18, int(size * (r.w - 24) / t.get_width()))
+            t = self._lab(label, size, tc)
+        sh = self._lab(label, size, _dark(base))
+        cy = r.centery - (max(10, size // 3) if sub else 0)
+        surf.blit(sh, (r.centerx - t.get_width() // 2, cy - t.get_height() // 2 + 2))
         surf.blit(t, (r.centerx - t.get_width() // 2, cy - t.get_height() // 2))
         if sub:
-            sf = font(max(16, size // 2 - 2), False)
-            st = sf.render(sub, True, (205, 215, 245))
-            surf.blit(st, (r.centerx - st.get_width() // 2, r.centery + size // 2 - 2))
+            st = self._lab(sub, max(16, size // 2 - 2), (214, 224, 250), False)
+            if st.get_width() > r.w - 20:
+                st = pygame.transform.smoothscale(st, (r.w - 20, int(st.get_height() * (r.w - 20) / st.get_width())))
+            surf.blit(st, (r.centerx - st.get_width() // 2, min(r.bottom - st.get_height() - 4, r.centery + size // 2 - 4)))
         return r
 
+    def _lab(self, s, size, col, bold=True):
+        k = (s, size, tuple(col), bold)
+        t = self._tc.get(k)
+        if t is None:
+            if len(self._tc) > 400:
+                self._tc.clear()
+            t = self._tc[k] = font(size, bold).render(s, True, col)
+        return t
+
     def card(self, surf, rect, label, key, accent=(49, 130, 246), sub=None, idx=0, icon=None):
-        """토스 스타일 카드: 아이콘 칩 + 큰 제목 + 회색 설명, 스프링 눌림, 차례로 떠오르는 등장."""
+        """유리 카드: 입체 아이콘 칩 + 큰 제목 + 설명. 올리면 떠오르고 누르면 눌림."""
         rect = pygame.Rect(rect)
         h = self._h(key, rect)
         now = time.time()
-        e = ease_back((now - self.state_t0 - idx * 0.035) / 0.45)
-        e = max(0.0, min(1.1, e))
-        pt = now - self.prs.get(key, -9)
-        sq = 0.0
-        if pt < 0.35:
-            sq = math.sin(min(1.0, pt / 0.35) * math.pi) * 0.06 * (1 - pt / 0.35)
-        sc = (0.86 + 0.14 * min(1.0, e)) * (1 + 0.025 * h - sq)
-        r = rect.inflate(int(rect.w * (sc - 1)), int(rect.h * (sc - 1)))
-        r.y += int((1 - min(1.0, e)) * 40) - int(4 * h)
+        e = max(0.0, min(1.0, ease_out((now - self.state_t0 - idx * 0.025) / 0.34)))
         if e <= 0.01:
-            return r
-        sh = pygame.Surface((r.w + 24, r.h + 24), pygame.SRCALPHA)
-        pygame.draw.rect(sh, (0, 0, 0, int(60 + 50 * h)), sh.get_rect().inflate(-10, -6).move(0, 8), border_radius=30)
-        surf.blit(sh, (r.x - 12, r.y - 8))
-        bg = (int(38 + 12 * h), int(40 + 12 * h), int(49 + 14 * h))
-        pygame.draw.rect(surf, bg, r, border_radius=26)
-        isz = min(78, r.h - 40)
-        ic = pygame.Rect(r.x + 22, r.y + 22, isz, isz)
-        pygame.draw.rect(surf, accent, ic, border_radius=18)
+            return rect
+        pt = now - self.prs.get(key, -9)
+        dn = math.sin(min(1.0, pt / 0.28) * math.pi) if pt < 0.28 else 0.0
+        r = rect.move(0, int((1 - e) * 44) - int(round(5 * h)))
+        tint = tuple(int(b + (a - b) * (0.13 + (0.16 if h > 0.5 else 0.0))) for a, b in zip(accent[:3], (30, 38, 78)))
+        r = G.button(surf, r, tint, dn, True, 26, 9, tuple(accent[:3]) if h > 0.5 else None, 190)
+        isz = min(70, r.h - 108) if r.h >= 170 else min(56, r.h - 30)
+        ic = pygame.Rect(r.x + 20, r.y + 18, isz, isz)
+        G.chip(surf, ic, accent, 18 if isz > 50 else 13)
         bob = int(math.sin((now - self.t0) * 2.0 + idx) * 2 * (0.4 + h))
         if not (icon and _ic(surf, icon, ic.move(0, bob).inflate(-6, -6), now - self.t0)):
-            f_i = font(int(isz * 0.5))
-            it = f_i.render(label[:1], True, (255, 255, 255))
+            it = self._lab(label[:1], int(isz * 0.5), (255, 255, 255))
             surf.blit(it, (ic.centerx - it.get_width() // 2, ic.centery - it.get_height() // 2))
-        f = font(38)
-        t = f.render(label, True, (255, 255, 255))
-        if t.get_width() > r.w - 44:
-            t = pygame.transform.smoothscale(t, (r.w - 44, int(t.get_height() * (r.w - 44) / t.get_width())))
-        surf.blit(t, (r.x + 22, ic.bottom + 12))
+        side = r.h < 170                                            # 낮은 카드는 글자를 아이콘 오른쪽에
+        tx = ic.right + 18 if side else r.x + 22
+        t = self._lab(label, 36, (255, 255, 255))
+        room = r.right - 20 - tx
+        if t.get_width() > room:
+            t = pygame.transform.smoothscale(t, (room, int(t.get_height() * room / t.get_width())))
+        ty = (r.centery - t.get_height() // 2 - (15 if sub else 0)) if side else ic.bottom + 8
+        surf.blit(t, (tx, ty))
         if sub:
-            sf = font(24, False)
-            st = sf.render(sub, True, (139, 149, 161))
-            if st.get_width() > r.w - 44:
-                st = pygame.transform.smoothscale(st, (r.w - 44, int(st.get_height() * (r.w - 44) / st.get_width())))
-            surf.blit(st, (r.x + 22, ic.bottom + 12 + t.get_height() + 2))
+            st = self._lab(sub, 23, (176, 188, 222), False)
+            if st.get_width() > room:
+                st = pygame.transform.smoothscale(st, (room, int(st.get_height() * room / st.get_width())))
+            surf.blit(st, (tx, min(ty + t.get_height() - 4, r.bottom - st.get_height() - 6)))
         return r
 
     def panel(self, surf, rect, col=(32, 33, 40, 240), border=(32, 33, 40)):
         rect = pygame.Rect(rect)
-        k = (rect.size, tuple(col), tuple(border))
-        s = self._pc.get(k)
-        if s is None:
-            if len(self._pc) > 24:
-                self._pc.clear()
-            s = pygame.Surface(rect.size, pygame.SRCALPHA)
-            pygame.draw.rect(s, (32, 33, 40, 240), s.get_rect(), border_radius=28)
-            self._pc[k] = s
-        surf.blit(s, rect.topleft)
+        c = tuple(col[:3])
+        tint = (30, 38, 74) if max(c) - min(c) < 26 else tuple(int(a * 0.55 + b * 0.45) for a, b in zip(c, (30, 38, 74)))      # 무채색 패널은 남색 유리로
+        G.panel(surf, rect, tint, 188, 26, 8, sh=rect.w < 1500)
 
     def text(self, surf, s, pos, size=32, col=(255, 255, 255), center=False, bold=True, shadow=True):
         f = font(size, bold)
@@ -357,7 +320,7 @@ class DynUI:
         t = f.render(text, True, (255, 255, 255))
         r = pygame.Rect(0, 0, t.get_width() + 28, 40)
         r.center = center
-        pygame.draw.rect(surf, col, r, border_radius=20)
+        G.rect(surf, col, r, border_radius=20, lip=3)
         surf.blit(t, (r.x + 14, r.centery - t.get_height() // 2))
 
     # ----- 토스트 -----
@@ -384,8 +347,9 @@ class DynUI:
             t = f.render(text, True, (255, 255, 255))
             r = pygame.Rect(0, 0, t.get_width() + 56, 58)
             r.center = (self.W // 2, self.H - 70 - i * 70 + int((1 - a) * 30))
-            s = pygame.Surface(r.size, pygame.SRCALPHA)
-            pygame.draw.rect(s, (*col, int(220 * a)), s.get_rect(), border_radius=29)
-            t.set_alpha(int(255 * a))
-            s.blit(t, (28, 29 - t.get_height() // 2))
+            s = G.slab(r.w, r.h, tuple(int(c * 0.62) for c in col[:3]), 226, 28, 6)
+            s.set_alpha(int(255 * a))
             screen.blit(s, r.topleft)
+            s.set_alpha(255)
+            t.set_alpha(int(255 * a))
+            screen.blit(t, (r.x + 28, r.y + 29 - t.get_height() // 2))
