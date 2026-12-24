@@ -34,6 +34,8 @@ def _ai4_stake(self):
                     v += 0.4
         elif getattr(w, 'boss_hunt', False):
             v = 0.0
+        elif mode == 'yujunball' and getattr(w, 'yb', None) is not None:
+            v = _yb_stake(self)
         elif mode == 'hotzone':
             my = w.hotzone_progress.get(self.team, 0.0)
             en = max([x for k, x in w.hotzone_progress.items() if k != self.team] or [0.0])

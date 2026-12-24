@@ -1187,7 +1187,7 @@ rep("                screen.fill((0,0,0))\n                world.draw()\n       
     "                        if _rb.collidepoint(_ev.pos):\n                            pygame.event.post(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_r, mod=0, unicode='r', scancode=0))\n"
     "                        elif _mb.collidepoint(_ev.pos):\n                            pygame.event.post(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE, mod=0, unicode='', scancode=0))\n"
     "                pygame.display.flip()\n            \n            TOUCHUI.in_match = False\n")
-rep("def select_practice_pair(screen, font):\n", open("/home/claude/bsapk/game/picker_code.py", encoding="utf-8").read())
+rep("def select_practice_pair(screen, font):\n", open("picker_code.py", encoding="utf-8").read())
 rep("def select_training_brawler(screen, font):\n    clock = pygame.time.Clock()", "def _select_training_old(screen, font):\n    clock = pygame.time.Clock()")
 rep("            if online_sess is None:\n                _loading_screen(screen, [(\"전장 준비\", lambda: None), (\"브롤러 소환\", lambda: None)], 0.7)\n", "")
 rep("    _loading_screen(screen, [(\"글꼴 준비\", _warm_fonts), (\"화면 효과 준비\", _warm_ui), (\"온라인 모듈 준비\", _warm_net), (\"거의 다 됐어요\", lambda: None)], 1.6)\n",
@@ -1240,7 +1240,7 @@ rep("def _cp_name(nm, f, w, col):\n", "def _cp_name(nm, f, w, col):\n    nm = _s
 
 # 21) 공통 스크롤 · 모바일 리더보드 · 픽 추천 개선
 rep("def _run_leaderboard(screen, font):\n    \"\"\"글래스모피즘 단일 리더보드 실행\"\"\"\n", "def _run_leaderboard_old(screen, font):\n")
-rep("def _dr_recommend(rec_mode, phase, bans, picks, my_picks, enemy_picks):\n", open("/home/claude/bsapk/game/ui2_code.py", encoding="utf-8").read())
+rep("def _dr_recommend(rec_mode, phase, bans, picks, my_picks, enemy_picks):\n", open("ui2_code.py", encoding="utf-8").read())
 # 경쟁전 카드 글씨: 과하게 큰 글씨 → 적당히 굵게, 역할 표시
 for _o, _n in (('tf = pygame.font.SysFont("malgungothic", max(16, cell_h // 5))\n                    tdisp', 'tf = pygame.font.SysFont("malgungothic", 26)\n                    tdisp'),
                ('tf = pygame.font.SysFont("malgungothic", max(20, cell_h // 4), bold=True)\n                        tdisp', 'tf = pygame.font.SysFont("malgungothic", 34, bold=True)\n                        tdisp'),
@@ -1259,8 +1259,8 @@ rep("                hint_f = pygame.font.SysFont(\"malgungothic\", max(13, cell
 rep('hint_f = pygame.font.SysFont("malgungothic", max(13, cell_h // 7))', 'hint_f = pygame.font.SysFont("malgungothic", 20)', 2)
 
 # 22) v54: 추천 패널 · 모드 추첨 · 코인 · 키보드 버그 · 결과 화면 블러
-rep("def _draw_drafter_fairy(screen, rec, phase, picker, fx_pulse):\n", open("/home/claude/bsapk/game/ui3_code.py", encoding="utf-8").read())
-rep("def play_roulette_animation(screen, font):\n", open("/home/claude/bsapk/game/ui4_code.py", encoding="utf-8").read())
+rep("def _draw_drafter_fairy(screen, rec, phase, picker, fx_pulse):\n", open("ui3_code.py", encoding="utf-8").read())
+rep("def play_roulette_animation(screen, font):\n", open("ui4_code.py", encoding="utf-8").read())
 rep("    # 브롤러 검색 (슬래시 '/' 키로 토글 / 검색바 클릭)\n    try:\n        pygame.key.start_text_input()\n",
     "    # 브롤러 검색 (슬래시 '/' 키로 토글 / 검색바 클릭) — 모바일에서 키보드가 저절로 열리지 않게 처음엔 끔\n    try:\n        pygame.key.stop_text_input()\n")
 # 코인: 토스 스타일 (깔끔한 동전 + 결과 카드)

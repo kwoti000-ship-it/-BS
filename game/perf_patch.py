@@ -2149,7 +2149,7 @@ src = src.replace("        if goal is None:\n            return mv\n        v = 
 # ============ 66. V71 밴픽: evo 파이프라인의 모드별 1대1 실측(Bradley–Terry + 쌍별 보정) 표 사용 ============
 # 표는 빌드할 때 game/ai_tables.json 을 그대로 문자열로 넣음 (evo/fit.py 가 생성). 표에 없는 신규 브롤러는 평균(1.0)으로 취급.
 import os as _os66, json as _json66
-_p66 = "/home/claude/bsapk/game/ai_tables.json"
+_p66 = "ai_tables.json"
 if not _os66.path.exists(_p66):
     _p66 = "ai_tables.json"
 _t66 = open(_p66, encoding="utf-8").read() if _os66.path.exists(_p66) else "{}"
@@ -6918,7 +6918,7 @@ rep('if __name__ == "__main__":\n    main()', open("ai3b_code.py", encoding="utf
 
 # ================= 107. AI3c 스킬 가치표 (evo/svl.py 학습 → game/ai_skill.json 을 빌드 때 문자열로 넣음) — 손잡이 기본 꺼짐 =================
 import os as _os107
-_p107 = "/home/claude/bsapk/game/ai_skill.json"
+_p107 = "ai_skill.json"
 _j107 = open(_p107, encoding="utf-8").read() if _os107.path.exists(_p107) else "{}"
 assert "'''" not in _j107
 # (V82: A/B 결과 효과 없음 → 빌드에서 뺌. 실험용 코드 파일은 남겨둠)
@@ -6975,7 +6975,7 @@ rep("                    link.take_damage(shared_dmg, attacker)\n",
 
 # ================= 109. AI3d — 손해 보는 공격 멈춤(_ai3_nf) · 맞을 때 스킬(_ai3_svi) · 사람 상대 밴픽 =================
 import os as _os109, json as _json109
-_p109 = "/home/claude/bsapk/game/ai_skill.json"
+_p109 = "ai_skill.json"
 _d109 = _json109.load(open(_p109, encoding="utf-8")) if _os109.path.exists(_p109) else {}
 _j109 = _json109.dumps({"hold": _d109.get("hold") or {}, "ctx": _d109.get("ctx") or {}, "inc_th": _d109.get("inc_th") or 0.04},
                        ensure_ascii=False, separators=(",", ":"))

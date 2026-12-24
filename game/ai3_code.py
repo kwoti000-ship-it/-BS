@@ -59,6 +59,9 @@ def _ai3_plan(self, iv):
     cache = getattr(self, "_ai3_pc", None)
     if cache is not None and t < cache[0]:
         return cache[1]
+    if iv is not None:
+        iv = _w5_steer(self, iv)                         # V95: 벽이 있는 맵이면 돌아가는 방향으로 고침
+    wl_ = getattr(w.grid, "walls", False)
     p0 = self.pos
     sp = _ai3_speed(self)
     H = float(getattr(self, '_ai3_H', 0.65))
@@ -90,6 +93,8 @@ def _ai3_plan(self, iv):
             continue
         if rel.dot(v) < 0 and rel.length_squared() > (rr + float(getattr(b, "radius", 8)) + 40) ** 2:
             continue
+        if wl_ and _w5_blocked(self, b):
+            continue
         dm = float(getattr(b, "damage", 100.0) or 100.0)
         bl.append((b.pos, v, rr + float(getattr(b, "radius", 8) or 8), dm, tmax))
     haz = []
@@ -102,7 +107,7 @@ def _ai3_plan(self, iv):
             pass
     k4z = float(_ai3_k(self, '_ai4_hz') or 0.0)          # 장판: 고정 벌점 대신 '실제로 잃을 체력'으로 판단
     k4r = float(_ai3_k(self, '_ai4_rd') or 0.0)          # 탄 위험도 내 체력 대비로
-    stk = _ai4_stake(self) if _ai3_k(self, '_ai4_st') else 0.0        # 지금 목표가 얼마나 급한가 (-0.5 ~ 1)
+    stk = _ai4_stake(self) if getattr(w, 'mode', '') == 'yujunball' or _ai3_k(self, '_ai4_st') else 0.0        # 지금 목표가 얼마나 급한가 (-0.5 ~ 1)
     cmt = getattr(self, '_ai4_cm', None)
     cmt = cmt if cmt is not None and t < cmt[1] else None              # 손해를 감수하고 들어가기로 정한 상태
     if k4r:
@@ -152,7 +157,7 @@ def _ai3_plan(self, iv):
         if c.x or c.y:
             q = p0 + vp * 0.22
             try:
-                if g.blocked(int(q.x // TILE), int(q.y // TILE)):
+                if g.blocked(int(q.x // TILE), int(q.y // TILE)) or (wl_ and not _walk_ok(g, p0.x, p0.y, q.x, q.y, 12.0)):
                     continue
             except Exception:
                 pass

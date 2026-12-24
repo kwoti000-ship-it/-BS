@@ -230,6 +230,8 @@ def _ai3_plan(self, iv):
                     rng = float(getattr(e, "range", 300) or 300)
                     if dist < 30 or dist > rng * 1.05:
                         continue
+                    if getattr(w.grid, "walls", False) and not w.grid.los((e.pos.x, e.pos.y), (self.pos.x, self.pos.y)):
+                        continue
                     bs = float(getattr(e, "bullet_speed", 700) or 700)
                     aimp = self.pos + myv * min(0.8, dist / max(200.0, bs))
                     a = aimp - e.pos
