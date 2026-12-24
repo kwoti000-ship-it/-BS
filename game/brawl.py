@@ -55372,12 +55372,14 @@ def _rw_cast(mode, prev):
         if a == 'sacrifice' and mode == 'e':
             tg = _rw_near(self, 700)
             d = _rw_dir(self, tg, aim_dir)
-            dmg = 250 + (self.max_hp - self.hp) * 0.8
+            dmg = self.max_hp * (0.5 + 0.6 * max(0.0, 1.0 - self.hp / self.max_hp))
+            w.damage_texts.append([vec2(self.pos), "혈사포 %d" % dmg, (255, 60, 90), 1.2])
             for e in _rw_foes(self):
                 rel = e.pos - self.pos
                 along = rel.dot(d)
                 if 0 < along < 620 and abs(rel.x * d.y - rel.y * d.x) < 55 + e.radius:
                     e.take_damage(dmg, self)
+                    e.slow_until, e.slow_amount = max(getattr(e, 'slow_until', 0.0), t + 1.5), 0.5
                     self.hp = min(self.max_hp, self.hp + dmg * 0.25)
             _rwf(w, 'beam', self.pos, 0.6, to=self.pos + d * 620, c=(210, 20, 50), wd=110)
         elif a == 'yoin' and mode == 'e':
@@ -55912,7 +55914,7 @@ def _ow_pdraw(self, *a, **k):
 Player.draw = _ow_pdraw
 
 # ===== V93 밸패: 기존 스킬 + 추가 기능 =====
-_BL_DELAY = {('sans', 'e'): 250, ('zeropang', 'q'): 280}
+_BL_DELAY = {('sans', 'e'): 250, ('zeropang', 'q'): 280, ('trapper', 'q'): 180, ('trapper', 'e'): 180}
 
 def _bl_after(p, mode, t):
     a, w = p.archetype, p.world
@@ -55942,6 +55944,25 @@ def _bl_after(p, mode, t):
     elif a == 'trickster' and mode == 'q':
         p.frozen_until = max(getattr(p, 'frozen_until', 0.0), t + 0.5)
 
+def _bl_new(p, mode, t, aim):
+    a, w = p.archetype, p.world
+    if a == 'despair' and mode == 'e':
+        p.bl_pull = (vec2(p.pos), t + 5.0)
+    elif a == 'crashno' and mode == 'q':
+        p.bl_reset = t + 2.5
+    elif a == 'mocobomb' and mode == 'e':
+        d = aim.normalize() if aim.length_squared() > 0 else vec2(1, 0)
+        c = p.pos + d * 220
+        for e in _rw_foes(p):
+            v = e.pos - c
+            if v.length() < 310 and v.length_squared() > 0:
+                for _ in range(12):
+                    nxt = e.pos + v.normalize() * 12
+                    if w.grid.blocked(*w.grid.world_to_grid(nxt)):
+                        break
+                    e.pos = nxt
+        _rwf(w, 'ring', c, 0.6, r=330, c=(255, 200, 90))
+
 def _bl_cast(mode, prev):
     def f(self, t, aim_dir):
         key = (self.archetype, mode)
@@ -55955,6 +55976,7 @@ def _bl_cast(mode, prev):
         ok = prev(self, t, aim_dir)
         if ok:
             _bl_after(self, mode, t)
+            _bl_new(self, mode, t, aim_dir)
         return ok
     return f
 
@@ -55970,7 +55992,7 @@ def _bl_take(self, dmg, attacker):
         dmg *= g[1]
     if self.archetype == 'yuta' and getattr(self, 'yuta_rika_active', False) and t < getattr(self, 'yuta_rika_until', 0.0):
         dmg *= 0.6
-    before = self.hp
+    before, was = self.hp, self.alive
     r = _bl_take_prev(self, dmg, attacker)
     lost = before - self.hp
     if attacker is not None and lost > 0 and getattr(attacker, 'team', self.team) != self.team:
@@ -55978,6 +56000,8 @@ def _bl_take(self, dmg, attacker):
             attacker.hp = min(attacker.max_hp, attacker.hp + lost * 0.4)
         if t < getattr(attacker, 'bl_seal', 0.0):
             self.skill_silence_until = max(getattr(self, 'skill_silence_until', 0.0), t + 2.0)
+    if was and not self.alive and attacker is not None and attacker.archetype == 'crashno' and t < getattr(attacker, 'bl_reset', 0.0):
+        attacker.skill_q.ready_at = t
     return r
 
 Player.take_damage = _bl_take
@@ -56000,6 +56024,17 @@ def _bl_update(self, *a, **k):
                     _bl_after(p, pend[1], t)
         if not p.alive:
             continue
+        dt = a[0] if a and isinstance(a[0], float) else 1.0 / 60
+        if p.archetype == 'hitman' and t < getattr(p, 'hm_stealth_until', 0.0):
+            p.hp = min(p.max_hp, p.hp + p.max_hp * 0.05 * dt)
+        pull = getattr(p, 'bl_pull', None)
+        if pull and t < pull[1]:
+            for e in _rw_foes(p):
+                v = pull[0] - e.pos
+                if 30 < v.length() < 320:
+                    nxt = e.pos + v.normalize() * (90 * dt)
+                    if not self.grid.blocked(*self.grid.world_to_grid(nxt)):
+                        e.pos = nxt
         if t < getattr(p, 'bl_antiheal', 0.0):
             if p.hp > p.bl_hp:
                 p.hp = p.bl_hp + (p.hp - p.bl_hp) * 0.5

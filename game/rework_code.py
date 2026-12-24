@@ -61,12 +61,14 @@ def _rw_cast(mode, prev):
         if a == 'sacrifice' and mode == 'e':
             tg = _rw_near(self, 700)
             d = _rw_dir(self, tg, aim_dir)
-            dmg = 250 + (self.max_hp - self.hp) * 0.8
+            dmg = self.max_hp * (0.5 + 0.6 * max(0.0, 1.0 - self.hp / self.max_hp))
+            w.damage_texts.append([vec2(self.pos), "혈사포 %d" % dmg, (255, 60, 90), 1.2])
             for e in _rw_foes(self):
                 rel = e.pos - self.pos
                 along = rel.dot(d)
                 if 0 < along < 620 and abs(rel.x * d.y - rel.y * d.x) < 55 + e.radius:
                     e.take_damage(dmg, self)
+                    e.slow_until, e.slow_amount = max(getattr(e, 'slow_until', 0.0), t + 1.5), 0.5
                     self.hp = min(self.max_hp, self.hp + dmg * 0.25)
             _rwf(w, 'beam', self.pos, 0.6, to=self.pos + d * 620, c=(210, 20, 50), wd=110)
         elif a == 'yoin' and mode == 'e':
