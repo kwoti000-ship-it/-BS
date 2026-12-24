@@ -6,10 +6,10 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(ROOT)
 DATA = os.path.join(ROOT, "data")
 MODES = ["knockout", "gemgrab", "hotzone", "heist", "boss"]   # boss = 보스 사냥 (핫존 맵 + 중립 보스, 막타 +34점)
-MODE_KO = {"knockout": "녹아웃", "gemgrab": "젬그랩", "hotzone": "핫존", "heist": "하이스트", "boss": "보스사냥"}
+MODE_KO = {"knockout": "녹아웃", "gemgrab": "젬그랩", "hotzone": "핫존", "heist": "하이스트", "boss": "보스사냥", "yujunball": "유준볼"}
 EXCLUDE = ("heist_safe", "sandbag", "random")
-ROUND_CAP = {"knockout": 60, "gemgrab": 90, "hotzone": 90, "heist": 90, "boss": 120}      # 1대1 한 라운드 제한(초)
-MATCH_CAP = {"knockout": 240, "gemgrab": 480, "hotzone": 480, "heist": 480, "boss": 480}  # 경쟁전 한 경기 제한(초)
+ROUND_CAP = {"knockout": 60, "gemgrab": 90, "hotzone": 90, "heist": 90, "boss": 120, "yujunball": 235}      # 1대1 한 라운드 제한(초)
+MATCH_CAP = {"knockout": 240, "gemgrab": 480, "hotzone": 480, "heist": 480, "boss": 480, "yujunball": 235}  # 경쟁전 한 경기 제한(초)
 
 
 def game_dir():
@@ -20,6 +20,18 @@ def game_dir():
         if os.path.exists(os.path.join(c, "brawl.py")):
             return c
     raise SystemExit("brawl.py 를 찾지 못함 (BS_GAME 환경변수로 지정)")
+
+
+def _has_ball():
+    """게임에 유준볼이 들어 있으면(V95~) 측정 모드에 추가"""
+    try:
+        return 'def _yb_step(' in open(os.path.join(game_dir(), "brawl.py"), encoding="utf-8").read()
+    except BaseException:
+        return False
+
+
+if _has_ball():
+    MODES.append("yujunball")
 
 
 def cfg():
@@ -99,6 +111,7 @@ def brawlers(B):
 
 
 def new_world(B, mode, la, lb, loadouts=None):
+    mode0 = mode
     if mode == "boss":                      # 게임과 똑같이: 핫존으로 만들되 보스 사냥 플래그
         B._BOSS_NEXT = True
         mode = "hotzone"
@@ -107,7 +120,8 @@ def new_world(B, mode, la, lb, loadouts=None):
     w = B.World(B._EVO_SCREEN, B._EVO_FONT, mode=mode, two_players=True, practice_pair=None,
                 competitive_lineups=(list(la), list(lb)), competitive_loadouts=loadouts,
                 key_config=B.load_key_config(), is_3p=False, is_training=False, training_brawler=None)
-    w.grid = B.GridMap(mode=mode, map_data=B.generate_empty_map())     # 1대1·경쟁전은 평지
+    md = MAP_PIN[0](B, mode0) if MAP_PIN[0] else (B.pick_map(mode0)[1] if hasattr(B, "pick_map") else B.generate_empty_map())     # V95~: 그 모드 맵 중 하나 (시드로 정해짐)
+    w.grid = B.GridMap(mode=mode, map_data=md)
     if hasattr(B, "_bs_relocate"):
         B._bs_relocate(w)
     w.is_duel_mode = True
@@ -116,6 +130,7 @@ def new_world(B, mode, la, lb, loadouts=None):
 
 
 _CUR = [None]
+MAP_PIN = [None]          # 시험용: f(B, mode) → 맵 데이터 고정
 
 
 def world_summary():
@@ -165,6 +180,8 @@ def score(w, t, mode):
         return sum(getattr(p, "gems_count", 0) for p in w.players if p.team == t and p.archetype != "heist_safe")
     if mode in ("hotzone", "boss"):
         return w.hotzone_progress.get(t, 0.0)
+    if mode == "yujunball":
+        return float(w.rounds_won.get(t, 0))
     if mode == "heist":
         s = [p for p in w.players if p.team == t and p.archetype == "heist_safe"]
         return (s[0].hp / max(1, s[0].max_hp)) if s and s[0].alive else 0.0
