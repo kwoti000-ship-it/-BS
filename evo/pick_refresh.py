@@ -21,6 +21,9 @@ def refresh(cur, nxt, now_fp):
     old = matrix_fp()
     stale = sorted(a for a in now_fp if old.get(a) != now_fp[a])
     S = set(stale)
+    for m, n in (nxt.get("modes") or {}).items():      # 표에 아직 없는 새 모드(유준볼 등): 1대1 실측 실력(g)+쌍 기록으로 시작
+        if m not in cur["modes"] and n.get("g"):
+            cur["modes"][m] = {"g": dict(n["g"]), "pair": dict(n.get("pair") or {})}
     for m, md in cur["modes"].items():
         n = (nxt.get("modes") or {}).get(m) or {}
         gn = n.get("g") or {}
