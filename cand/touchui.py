@@ -171,8 +171,8 @@ def _on_joy_side(x):
     return (x >= W * 0.5) if LAYOUT.get("left") else (x < W * 0.5)
 _btn_fingers = {}      # finger_id -> button name
 _sprites = {}
-KIND_KR = {"attack": "베기", "shot": "사격", "aoe": "폭발", "heal": "회복", "shield": "방어", "move": "돌진", "blink": "순간이동",
-           "buff": "강화", "trap": "설치", "summon": "소환", "cc": "속박", "stun": "기절", "pull": "끌기", "invis": "은신", "ult": "궁극"}
+KIND_KR = {"attack": "근접", "shot": "사격", "aoe": "폭발", "heal": "회복", "shield": "방어", "move": "돌진", "blink": "순간이동",
+           "buff": "강화", "trap": "설치", "summon": "소환", "cc": "제어", "stun": "기절", "pull": "끌기", "invis": "은신", "ult": "궁극"}
 ICON = {}             # {'q': 'attack', 'e': 'heal', ...} 브롤이 채운다 → 버튼에 알아보기 쉬운 아이콘
 _orig_get_pressed = None
 CD = None             # {'q': (남은초, 전체초, 사용가능), 'e': ..., 'f': ...} 브롤이 매 프레임 채운다 (None=정보없음)
@@ -230,10 +230,16 @@ def _post_key(key):
 TAPS = []
 
 
+TAP_HOOK = None         # 치트 창·알람 배너 탭 (netplay 가 채움)
+
+
 def _finger(e):
     x, y = _to_logical(e)
     fid = e.finger_id
     if e.type == pygame.FINGERDOWN:
+        if TAP_HOOK is not None and TAP_HOOK(x, y):
+            _swallow[0] = time.time() + 0.3
+            return
         for name, (rect, _l, key) in TOP_BTNS.items():
             if rect.inflate(30, 30).collidepoint(x, y):
                 _swallow[0] = time.time() + 0.3
@@ -255,6 +261,14 @@ def _finger(e):
                     _swallow[0] = time.time() + 0.3
                     _post_key(key)
                     return
+            return
+        if "search" in LEFT_BTNS and LEFT_BTNS["search"][0].inflate(20, 20).collidepoint(x, y):
+            _swallow[0] = time.time() + 0.3
+            _post_key(pygame.K_SLASH)
+            return
+        if "map" in LEFT_BTNS and LEFT_BTNS["map"][0].inflate(20, 20).collidepoint(x, y):
+            _swallow[0] = time.time() + 0.3
+            _post_key(pygame.K_m)
             return
         for name, (cx, cy, r, bit, _l, _c) in BUTTONS.items():
             if name == "s" and not (CD and CD.get("s")):
@@ -602,6 +616,28 @@ def _sprite(kind, r=0, label="", color=(255, 255, 255), size=0, icon=""):
     return s
 
 
+HINT = {}              # 버튼 위에 띄우는 사용 불가 이유 {'q': '거리 밖'}
+_hint_cache = {}
+
+
+def _draw_hints(surf, dx):
+    for name, msg in HINT.items():
+        b = BUTTONS.get(name)
+        if not b:
+            continue
+        cx, cy, r = b[0] + dx, b[1], b[2]
+        pygame.draw.circle(surf, (255, 60, 60), (cx, cy), r + 4, 6)
+        t = _hint_cache.get(msg)
+        if t is None:
+            f = _sysfont(None, 30, True)
+            a_, o_ = f.render(msg, True, (255, 255, 255)), pygame.Surface((1, 1))
+            t = pygame.Surface((a_.get_width() + 18, a_.get_height() + 6), pygame.SRCALPHA)
+            pygame.draw.rect(t, (200, 30, 40, 235), t.get_rect(), border_radius=12)
+            t.blit(a_, (9, 3))
+            _hint_cache[msg] = t
+        surf.blit(t, (cx - t.get_width() // 2, cy + r - t.get_height() + 8))
+
+
 def draw_overlay(surf, dx=0):
     if surf is None:
         return
@@ -613,6 +649,10 @@ def draw_overlay(surf, dx=0):
         for name, (rect, label, _k, _h) in LEFT_BTNS.items():
             surf.blit(_sprite("top", label=label), (rect.x + dx, rect.y))
         return
+    for _n in ("search", "map"):
+        if _n in LEFT_BTNS:
+            _sr, _sl = LEFT_BTNS[_n][0], LEFT_BTNS[_n][1]
+            surf.blit(_sprite("top", label=_sl), (_sr.x + dx, _sr.y))
     bx, by = _joy["base"]
     base = _sprite("joy_base")
     surf.blit(base, (bx - JOY_R - 2 + dx, by - JOY_R - 2))
@@ -641,17 +681,23 @@ def draw_overlay(surf, dx=0):
             txt = ("%.1f" % rem) if rem < 10 else str(int(rem + 0.99))
             tf = _sysfont(None, 54 if name != "f" else 46, True)
             ts = tf.render(txt, True, (255, 255, 255))
-            surf.blit(ts, (cx - ts.get_width() // 2 + dx, cy - ts.get_height() // 2))
+            if rem > 0.05:
+                surf.blit(ts, (cx - ts.get_width() // 2 + dx, cy - ts.get_height() // 2))
             continue
         surf.blit(_sprite("btn", rr, label, col, 0, ICON.get(name, "")), (cx - rr - 2 + dx, cy - rr - 2))
         if info != 0 and name not in active:               # 준비됨: 테두리 반짝
             pr = r + 6 + int(4 * (0.5 + 0.5 * math.sin(now * 6)))
             pygame.draw.circle(surf, (255, 255, 255, 0) if False else (255, 255, 200), (cx + dx, cy), pr, 3)
 
+    if in_match:
+        _draw_hints(surf, dx)
+
 
 # ----------------------------------------------------------------------------
 # 설치
 # ----------------------------------------------------------------------------
+
+
 def install_early():
     global _orig_get_pressed
     _install_fonts()
