@@ -3,58 +3,79 @@
 "7bcbc7a8c8cc": "47460ffaf097"
 },
 "aizo": {
-"929e3edb28e7": "1ab2739936b6"
+"1ab2739936b6": "7b6fbb5a2319",
+"929e3edb28e7": "7b6fbb5a2319"
 },
 "akani": {
-"9d3a94ad4871": "562eba1016ec"
+"9d3a94ad4871": "17747a9e7437",
+"eae7d938fb22": "17747a9e7437"
 },
 "alea": {
-"c010c973ace8": "074ca9f1ae79"
+"074ca9f1ae79": "b07011288fd7",
+"c010c973ace8": "b07011288fd7"
 },
 "alphamale": {
-"1ec794e9538e": "590c96934e30"
+"1ec794e9538e": "85e8291662c7",
+"590c96934e30": "85e8291662c7"
 },
 "aoni": {
 "ccead9c8a248": "05c8c3306ba1"
 },
 "artillery": {
-"010ea4f2c512": "020a19976430"
+"010ea4f2c512": "e2613ae6b963",
+"020a19976430": "e2613ae6b963"
 },
 "assassin": {
 "1148efe1ab66": "a9d02b601639"
 },
 "avantgarde": {
-"e45d0d86b37b": "84f7090486b0"
+"2fdf7ee05268": "94edc25a9ce2",
+"e45d0d86b37b": "94edc25a9ce2"
+},
+"bad_idol": {
+"e4efeb704866": "9e856bc99825"
 },
 "baldwin_iv": {
-"604251a7bffd": "37448f95c251"
+"37448f95c251": "c795678c5a0d",
+"604251a7bffd": "c795678c5a0d"
 },
 "bibimmyeon": {
-"cc35ce9b1703": "22abbc6c7e45"
+"22abbc6c7e45": "3cc22367c85e",
+"cc35ce9b1703": "3cc22367c85e"
 },
 "bruiser": {
-"e145cbd7177b": "6df7abf86982"
+"b23adcaae4fb": "4a48684a6abc",
+"e145cbd7177b": "4a48684a6abc"
 },
 "bunnyhop": {
-"b847989fa74b": "b847989fa74b"
+"b847989fa74b": "33efe55e148e"
+},
+"chaos_rand": {
+"20f3ceb8b2ae": "7e877e73a32b"
 },
 "charger": {
-"058c226f75b8": "8f68e004d0a4"
+"058c226f75b8": "edf176dff160",
+"8f68e004d0a4": "edf176dff160"
 },
 "cheater": {
-"673bdcfaabca": "484113276b57"
+"673bdcfaabca": "44b926ffdf1a",
+"8bffc4e366fa": "44b926ffdf1a"
 },
 "chunram": {
-"d35e2ce3f154": "c3ef0904ec63"
+"5e72ecfb0834": "8e5171af306c",
+"d35e2ce3f154": "8e5171af306c"
 },
 "claude": {
-"d11f1a10c7ad": "d652110aea6e"
+"02d0aff28340": "be17fa11d828",
+"d11f1a10c7ad": "be17fa11d828"
 },
 "coco": {
-"5d1728c2b4b5": "5d81d659850a"
+"5d1728c2b4b5": "9820c69c216d",
+"5d81d659850a": "9820c69c216d"
 },
 "corrupted_toxic": {
-"ebba8abf3527": "f9c63e8047e3"
+"cb9835fabb64": "8f9559ce2905",
+"ebba8abf3527": "8f9559ce2905"
 },
 "crashno": {
 "39f615e990ee": "a021730f8d70"
@@ -62,47 +83,69 @@
 "death_creator": {
 "b4591337b8d2": "640011af901e"
 },
+"death_deal": {
+"96ed6bf44d00": "2c78801e93bc"
+},
 "denji": {
-"722888f886f6": "722888f886f6"
+"722888f886f6": "6394beec14ae"
 },
 "despair": {
 "b4a3c63c9a88": "56d9a2a1211a"
 },
+"dragunov": {
+"16192f183b21": "77a317bc9c36"
+},
 "eclipse": {
-"34f044e4c899": "d614991b357b"
+"34f044e4c899": "687ca2be0678",
+"84ba62105f92": "687ca2be0678"
 },
 "ember": {
-"1f609ecbc3a5": "5a3961cfcd82"
+"1f609ecbc3a5": "993ab2ee6e27",
+"ef5c2e64c341": "993ab2ee6e27"
 },
 "erceus": {
-"40dd8ee73de3": "334df4eee5ae"
+"334df4eee5ae": "edfb9f668ade",
+"40dd8ee73de3": "edfb9f668ade"
+},
+"excusemesir": {
+"1e150c29b40d": "112f97267ddc"
 },
 "frost": {
-"10cc948288d3": "52eb224abf32"
+"10cc948288d3": "18086f82ebb5",
+"52eb224abf32": "18086f82ebb5"
 },
 "full_rage": {
-"f1eb2283e3bc": "f1eb2283e3bc"
+"f1eb2283e3bc": "2cce12541735"
 },
 "gojo": {
-"bf562728a02b": "a8130e9d92f7"
+"a8130e9d92f7": "7372aaea61f7",
+"bf562728a02b": "7372aaea61f7"
 },
 "gojo_shibuya": {
-"93670aa76972": "4434df535768"
+"4434df535768": "9bd17d14bd40",
+"93670aa76972": "9bd17d14bd40"
 },
 "grabber": {
-"a63b90a27395": "0b47cd51e3ae"
+"0b47cd51e3ae": "ff42332a4c1f",
+"a63b90a27395": "ff42332a4c1f"
+},
+"greek_gifter": {
+"f156d4148e8e": "d0919eb3e9cc"
 },
 "grenadier": {
-"3e8e7f574873": "1f9d798d0630"
+"1f9d798d0630": "42affe84995c",
+"3e8e7f574873": "42affe84995c"
 },
 "guardian": {
-"d7289bad66f9": "52b7e385b211"
+"978bfc54caa6": "3414f24d071c",
+"d7289bad66f9": "3414f24d071c"
 },
 "gundevil": {
 "58c4e182fa3c": "f53058e5d065"
 },
 "hakari": {
-"a75e701854b1": "12167b27883d"
+"12167b27883d": "9c7dfecf0497",
+"a75e701854b1": "9c7dfecf0497"
 },
 "higuruma": {
 "fe7350ef3b8f": "fafb9e1f37df"
@@ -111,37 +154,59 @@
 "3056480e8c39": "bd97d1b3ed83"
 },
 "indominus": {
-"cae9407a1a8f": "55c064e14cf7"
+"55c064e14cf7": "c0ae0992231b",
+"cae9407a1a8f": "c0ae0992231b"
 },
 "inferno": {
-"8154cbd9bdb1": "4468e46cb2c9"
+"4468e46cb2c9": "f054b17eb083",
+"8154cbd9bdb1": "f054b17eb083"
 },
 "infinity_detector": {
-"2254a0b3d009": "ce0e4db28042"
+"2254a0b3d009": "be061a2189aa",
+"ce0e4db28042": "be061a2189aa"
 },
 "jogo": {
-"ac6c7cd1e99f": "60d04706960c"
+"60d04706960c": "12f95a221697",
+"ac6c7cd1e99f": "12f95a221697"
+},
+"kimoi": {
+"2a03aa210f84": "cdcd1b53be5f"
+},
+"lane_devil": {
+"f2a9722c61f6": "6b587a1cedce"
 },
 "leesin": {
-"5c7a24f80ca2": "297ca0fe304c"
+"297ca0fe304c": "a8d7d1e82af0",
+"5c7a24f80ca2": "a8d7d1e82af0"
 },
 "leesin_corrupted": {
 "4af73f7a642f": "43fe5d9fc7e9"
 },
 "magma": {
-"1793db76f82d": "a5780fe7721a"
+"1793db76f82d": "0f120ebee017",
+"c4d01390dbb7": "0f120ebee017"
 },
 "mahoraga": {
-"3448b417869b": "699abcbad3a8"
+"3448b417869b": "019ab10a3829",
+"699abcbad3a8": "019ab10a3829"
 },
 "makima": {
-"5e5727c2c986": "0cb385e1b44f"
+"5e5727c2c986": "468cb8f3407d",
+"6c25f2ea9f03": "468cb8f3407d"
+},
+"marcus": {
+"26b646878254": "1de08988418d"
 },
 "marionettist": {
-"5e3f25f2c50d": "dc0010271475"
+"5e3f25f2c50d": "65902e36c569",
+"dc0010271475": "65902e36c569"
 },
 "medic": {
-"e86876da7475": "38ac8cf1c977"
+"38ac8cf1c977": "ecdc03ee4b43",
+"e86876da7475": "ecdc03ee4b43"
+},
+"memory_patcher": {
+"01395a227278": "3a762cecb1aa"
 },
 "midorini": {
 "bf09a3d7c9c6": "494c9c9d0873"
@@ -150,118 +215,154 @@
 "2c1cd0629934": "4f0e68c62c33"
 },
 "mogger": {
-"802f594e421d": "9d550b9536b0"
+"802f594e421d": "b3ffc04684bc",
+"9d550b9536b0": "b3ffc04684bc"
 },
 "naoya": {
-"57793bcbddba": "9b4907712007"
+"57793bcbddba": "a2bee02fab2f",
+"9b4907712007": "a2bee02fab2f"
 },
 "nebula": {
-"dd9c8daf3830": "8b725fc8663c"
+"8b725fc8663c": "99a8c64ebd7e",
+"dd9c8daf3830": "99a8c64ebd7e"
 },
 "nebulloid": {
-"e90b0ac6e9c3": "f70b99da3a71"
+"8bee752f5c74": "cfb5c32b4ade",
+"e90b0ac6e9c3": "cfb5c32b4ade"
 },
 "nonbreath": {
-"5356553adb55": "04ccaf45894e"
+"04ccaf45894e": "4d35fa02becb",
+"5356553adb55": "4d35fa02becb"
 },
 "nytrom": {
-"375262a03e84": "60ff0291ee5d"
+"375262a03e84": "74b69e5376e5",
+"60ff0291ee5d": "74b69e5376e5"
 },
 "oblivion": {
-"04d08afa14d8": "2549d9d1910d"
+"04d08afa14d8": "a7fe08d6c3b3",
+"2549d9d1910d": "a7fe08d6c3b3"
+},
+"obsidian": {
+"cd903e216088": "534459187859"
 },
 "okinawa": {
 "02d45e4a27af": "4030643c27cf"
 },
 "perfect_face": {
-"6f04b9367ac3": "e7335cfc19d9"
+"6f04b9367ac3": "07f8a49187c0",
+"e7335cfc19d9": "07f8a49187c0"
 },
 "psyker": {
-"dc2674965e15": "3f23e73dbad9"
+"3f23e73dbad9": "99d6467cf4ee",
+"dc2674965e15": "99d6467cf4ee"
 },
 "ragdoller": {
-"9a69eebfa137": "251eae39c085"
+"9a69eebfa137": "1dc14230cd80",
+"ccb460c3d485": "1dc14230cd80"
 },
 "rainbowking": {
-"a92cacdecfb9": "9836cb1670f2"
+"7c09c535e5ac": "fe044c32eba7",
+"a92cacdecfb9": "fe044c32eba7"
 },
 "ranger": {
-"d3d4e3f222f1": "128bf60cca9b"
+"5c9a0c7f46a1": "c79f4e8f9136",
+"d3d4e3f222f1": "c79f4e8f9136"
 },
 "reaper": {
-"42396972e291": "3247da661c99"
+"29290a26972f": "dcd46d1d5a8b",
+"42396972e291": "dcd46d1d5a8b"
 },
 "red_dragon_apocalypse": {
-"206ab7fc0e1c": "247395690902"
+"206ab7fc0e1c": "d00579c59207",
+"247395690902": "d00579c59207"
 },
 "reguard": {
 "0db6d7a695f2": "1f128e2507ee"
 },
 "reinhard": {
-"2671c0484a0e": "4c77164f008f"
+"2671c0484a0e": "3b01bb6166f8",
+"33b1b757716f": "3b01bb6166f8"
 },
 "rewinder": {
-"c37956a26f75": "408249d59cfe"
+"c37956a26f75": "f4cae31cbfcc",
+"d23040cb58d5": "f4cae31cbfcc"
 },
 "reze": {
-"0ba149e34ffd": "d1bbc7fd9d24"
+"0ba149e34ffd": "17c87b414eaa",
+"d1bbc7fd9d24": "17c87b414eaa"
 },
 "saber": {
-"e8ec0af4f019": "901aeeaa10fc"
+"901aeeaa10fc": "db12fed2811d",
+"e8ec0af4f019": "db12fed2811d"
 },
 "sacrifice": {
 "55265227a78f": "bad224117e3d"
 },
 "saitama": {
-"980a8523ad34": "4fb281db2873"
+"883235f06f00": "349cad15859b",
+"980a8523ad34": "349cad15859b"
 },
 "sans": {
 "3463319774da": "f3b85a3229de"
 },
+"saptipus": {
+"9a566c310e32": "2ff0d4e00ce4"
+},
 "scout": {
-"a0269c6236f2": "53b23e573f55"
+"53b23e573f55": "3e816d9f99dc",
+"a0269c6236f2": "3e816d9f99dc"
 },
 "shadow": {
 "b23d81946cb5": "4403a09df187"
 },
 "sheep_eat_human": {
-"78fc7168fa0c": "78fc7168fa0c"
+"78fc7168fa0c": "c3faf72634f6"
 },
 "shield_counter": {
-"53399bcbe4db": "19fb30fa3d89"
+"19fb30fa3d89": "e18583b6673d",
+"53399bcbe4db": "e18583b6673d"
 },
 "shironi": {
 "540fbbdb891b": "7964eaff4451"
 },
 "shockworld": {
-"5429ca6b6715": "dabe355741f6"
+"5429ca6b6715": "0246ce54e13c",
+"dabe355741f6": "0246ce54e13c"
 },
 "slasher": {
-"5cc6bb65ff9c": "d5a0236476b2"
+"5cc6bb65ff9c": "f46173067270",
+"c1d08ac2364a": "f46173067270"
 },
 "soul_master": {
-"6f51f2fc4e24": "7bcc0ec36f6e"
+"6f51f2fc4e24": "c7940038b34a",
+"7bcc0ec36f6e": "c7940038b34a"
 },
 "spiderman": {
-"6444417779ca": "6a630fcef3d6"
+"6444417779ca": "580b2596ebfe",
+"6a630fcef3d6": "580b2596ebfe"
 },
 "storm": {
-"085102da9662": "e690f77f0405"
+"085102da9662": "6ad3e2be56eb",
+"e690f77f0405": "6ad3e2be56eb"
 },
 "subaru": {
-"1d4c3adc082d": "1d4c3adc082d"
+"1d4c3adc082d": "575102793219",
+"4e3ad8615181": "575102793219"
 },
 "sukuna": {
-"b298b7a10918": "b298b7a10918"
+"b298b7a10918": "795f4429ca38",
+"c6e3dab6cb12": "795f4429ca38"
 },
 "tank": {
-"1fcd6e19979b": "1fcd6e19979b"
+"1fcd6e19979b": "19997539593a",
+"4f7db6cf088a": "19997539593a"
 },
 "toji": {
-"82ba63bb0d96": "4b4100406bd1"
+"582de87fa547": "b325e969a3a9",
+"82ba63bb0d96": "b325e969a3a9"
 },
 "tokyo_madness": {
-"792af48a0b07": "792af48a0b07"
+"792af48a0b07": "26ca9c1ee7ca"
 },
 "toxic": {
 "8c40e739ff74": "f34f5c7a0496"
@@ -273,31 +374,45 @@
 "51d8904a8b5d": "6113cb2a4057"
 },
 "vanguard": {
-"ed1ee95cc956": "f4d307cd18de"
+"3621e46787d8": "6a90eaf1609e",
+"ed1ee95cc956": "6a90eaf1609e"
 },
 "villain": {
-"17f88f0e6724": "8a110c4d3646"
+"17f88f0e6724": "0cb450d39500",
+"8a110c4d3646": "0cb450d39500"
+},
+"void_worm": {
+"4bc9af93cda0": "df4aad85a365"
 },
 "voltrix": {
-"f8efa42475e2": "6575fd777412"
+"6575fd777412": "032715d37107",
+"f8efa42475e2": "032715d37107"
 },
 "warden": {
-"e0db4d24299c": "517fc599012d"
+"517fc599012d": "65f49e0eefa9",
+"e0db4d24299c": "65f49e0eefa9"
 },
 "warigari": {
-"413a589b1d6a": "1c7a7215f62e"
+"1c7a7215f62e": "fff12750f979",
+"413a589b1d6a": "fff12750f979"
+},
+"worms": {
+"4faa13f395ea": "a1a66f2c02fb"
 },
 "yoin": {
 "47a37603f2b8": "2c94e001db87"
 },
 "yokai": {
-"94c48fee09e2": "03c2a6e9d2ef"
+"03c2a6e9d2ef": "8fa9e6117d27",
+"94c48fee09e2": "8fa9e6117d27"
 },
 "yoon_suk_yeol": {
-"5bf755193e48": "f02571b0be18"
+"5bf755193e48": "28e8205d5aea",
+"f02571b0be18": "28e8205d5aea"
 },
 "yoru": {
-"e3d2c317e7a8": "973bf0540deb"
+"973bf0540deb": "9182a90b09a9",
+"e3d2c317e7a8": "9182a90b09a9"
 },
 "yuta": {
 "94336afd4711": "8b4163485b81"
