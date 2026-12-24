@@ -20,7 +20,7 @@ marcus shield move;excusemesir stun shield;void_worm move pull;lane_devil buff a
 death_deal shot skull;dragunov buff trap;kimoi cc summon;hunter cc shield;worms summon move
 """
 # 범위 표시를 손으로 고치는 것: "-" = 표시 안 함(자기 강화·회복), c=내 주변 원, l=직선, m=이동 거리, t=대상 필요 거리
-RANGE = {"worms": ["t:480", "t:620"], "kimoi": ["t:300", "-"], "hunter": ["l:380", "c:190"], "toji": ["-", "-"], "rewinder": ["-", "-"], "makima": [None, None], "medic": ["-", None], "scout": ["-", "-"],
+RANGE = {"higuruma": ["t:460", "c:150"], "worms": ["t:480", "t:620"], "kimoi": ["t:300", "-"], "hunter": ["l:380", "c:190"], "toji": ["-", "-"], "rewinder": ["-", "-"], "makima": [None, None], "medic": ["-", None], "scout": ["-", "-"],
          "cheater": ["-", None], "yuta": [None, "-"], "hakari": [None, "-"], "dragunov": ["-", None], "yoon_suk_yeol": ["-", None],
          "alphamale": ["-", None], "claude": ["-", None], "hitman": [None, "-"], "denji": [None, "-"], "marcus": ["-", None], "lane_devil": ["-", None]}
 
