@@ -562,6 +562,7 @@ BRAWLER_TYPES = [
     "kimoi",
     "hunter",
     "worms",
+    "owl",
 ]
 BRAWLER_SKILL_NAMES = {
     "ranger": {"Q": "정밀 사격 / 블러드 샷", "E": "후퇴 사격 / 앵커리지 샷", "DASH": "구르기"},
@@ -675,6 +676,7 @@ BRAWLER_SKILL_NAMES = {
     "chaos_rand": {"Q": "혼돈의 룰렛", "E": "아무데나 순간이동", "DASH": "갈지자 걸음"},
     "death_deal": {"Q": "패닝", "E": "죽음의 거래", "DASH": "결투 스텝"},
     "dragunov": {"Q": "거치 사격", "E": "연막탄", "DASH": "포복 이동"},
+    "owl": {"Q": "뒤를 보지 마", "E": "집결", "DASH": "활공"},
     "worms": {"Q": "뿔뿔이", "E": "밑에서 간다", "DASH": "꿈틀 돌진"},
     "hunter": {"Q": "눈 깔아", "E": "눈빛 요격", "DASH": "먹잇감 추적"},
     "kimoi": {"Q": "얼굴에 찰싹", "E": "허물 벗기", "DASH": "꿈틀 대시"},
@@ -800,6 +802,7 @@ BRAWLER_KO_NAME = {
     "kimoi": "키모이",
     "hunter": "헌터 아이즈",
     "worms": "너를 조지러 가는 지렁이들",
+    "owl": "부엉이",
     "shield_counter": "무적쉴드 개같아서 카운터 치려고 만들어진 브롤러",
     "random": "랜덤",
 }
@@ -890,6 +893,7 @@ ARCHETYPE_ROLE = {
     "kimoi": "controller",
     "hunter": "marksman",
     "worms": "assassin",
+    "owl": "assassin",
     "shield_counter": "special",
 }
 
@@ -16894,6 +16898,13 @@ class Player:
             self.fire_rate = 0.6
             self.range = 560
             self.bullet_speed = 620
+        elif self.archetype == "owl":
+            self.max_hp = 1500
+            self.speed = 230
+            self.damage = 230
+            self.fire_rate = 0.6
+            self.range = 480
+            self.bullet_speed = 700
         elif self.archetype == "worms":
             self.max_hp = 2600
             self.speed = 245
@@ -18308,6 +18319,12 @@ class Player:
             self.skill_q = Skill(8.0)
             self.skill_q.mode = "q"
             self.skill_e = Skill(12.0)
+            self.skill_e.mode = "e"
+            self.skill = self.skill_q
+        if self.archetype == "owl":
+            self.skill_q = Skill(11.0)
+            self.skill_q.mode = "q"
+            self.skill_e = Skill(9.0)
             self.skill_e.mode = "e"
             self.skill = self.skill_q
         if self.archetype == "worms":
@@ -41973,6 +41990,7 @@ _DR_ROLE_OVERRIDE = {
     "kimoi": "controller",
     "hunter": "marksman",
     "worms": "assassin",
+    "owl": "assassin",
     "shield_counter": "melee",
 }
 
@@ -48668,6 +48686,7 @@ _BRAWLER_STATIC_STATS = {
     "kimoi": (2300, 130, 0.55, 430, 235),
     "hunter": (2200, 170, 0.8, 520, 240),
     "worms": (2600, 110, 0.65, 420, 245),
+    "owl": (1500, 230, 0.6, 480, 230),
     "shield_counter": (1050, 150, 0.45, 540, 185),
     "coco": (560, 135, 0.50, 540, 205),
     "inferno": (640, 145, 0.58, 640, 195),
@@ -55669,7 +55688,205 @@ def _rw_draw_fx(self):
 
 World.draw_skill_fx = _rw_draw_fx
 
-_SU = __import__("json").loads(r'''{"ranger":{"i":["shot","move"],"r":[["c",400],["c",680]]},"tank":{"i":["cc","shield"],"r":[["l",380],["c",220]]},"assassin":{"i":["attack","invis"],"r":[["l",380],["m",421]]},"toji":{"i":["buff","blink"],"r":[null,null]},"medic":{"i":["heal","heal"],"r":[null,["c",200]]},"grenadier":{"i":["aoe","trap"],"r":[["l",380],["l",300]]},"guardian":{"i":["shield","aoe"],"r":[null,["c",680]]},"artillery":{"i":["aoe","shot"],"r":[["c",1100],["l",740]]},"vanguard":{"i":["buff","aoe"],"r":[["c",800],["l",460]]},"trapper":{"i":["trap","trap"],"r":[["l",440],["l",300]]},"storm":{"i":["stun","aoe"],"r":[["c",340],["c",535]]},"scout":{"i":["buff","attack"],"r":[null,null]},"bruiser":{"i":["aoe","buff"],"r":[["c",620],["c",180]]},"toxic":{"i":["aoe","trap"],"r":[["l",1100],["l",440]]},"frost":{"i":["cc","cc"],"r":[["c",240],["l",770]]},"warden":{"i":["attack","shield"],"r":[null,null]},"ember":{"i":["shot","aoe"],"r":[["c",800],["l",620]]},"zeropang":{"i":["aoe","trap"],"r":[["l",400],["c",1100]]},"voltrix":{"i":["stun","buff"],"r":[["c",837],["c",1100]]},"spiderman":{"i":["pull","move"],"r":[["c",875],["l",987]]},"mocobomb":{"i":["aoe","aoe"],"r":[["l",1100],["l",510]]},"crashno":{"i":["attack","aoe"],"r":[["l",875],["m",600]]},"nebulloid":{"i":["shot","pull"],"r":[["c",1100],["c",485]]},"gojo":{"i":["shot","attack"],"r":[["l",1025],["l",320]]},"sukuna":{"i":["attack","ult"],"r":[["l",770],["c",837]]},"reaper":{"i":["heal","attack"],"r":[["l",875],["c",340]]},"leesin":{"i":["shot","shield"],"r":[["l",912],null]},"psyker":{"i":["stun","aoe"],"r":[["l",420],["c",240]]},"higuruma":{"i":["cc","attack"],"r":[["t",460],["c",150]]},"hakari":{"i":["ult","buff"],"r":[["l",912],null]},"grabber":{"i":["pull","aoe"],"r":[["l",950],null]},"rewinder":{"i":["blink","buff"],"r":[null,null]},"bunnyhop":{"i":["aoe","aoe"],"r":[["l",912],["l",510]]},"sacrifice":{"i":["buff","shot"],"r":[null,["l",160]]},"shockworld":{"i":["stun","aoe"],"r":[["l",1100],["c",680]]},"reze":{"i":["aoe","skull"],"r":[["c",220],["c",300]]},"nytrom":{"i":["buff","aoe"],"r":[["m",190],["c",220]]},"magma":{"i":["shot","aoe"],"r":[["l",912],["l",680]]},"despair":{"i":["shot","aoe"],"r":[["l",650],["c",320]]},"chunram":{"i":["attack","aoe"],"r":[["c",710],["l",485]]},"mahoraga":{"i":["buff","attack"],"r":[["l",220],null]},"jogo":{"i":["shot","aoe"],"r":[["l",620],["c",560]]},"makima":{"i":["cc","shot"],"r":[null,null]},"naoya":{"i":["move","buff"],"r":[["c",160],["c",485]]},"yuta":{"i":["buff","summon"],"r":[["l",590],null]},"erceus":{"i":["aoe","ult"],"r":[["l",1100],null]},"denji":{"i":["buff","buff"],"r":[["l",300],null]},"reinhard":{"i":["shield","attack"],"r":[["l",1100],["c",200]]},"shadow":{"i":["attack","aoe"],"r":[["l",380],["c",1100]]},"aizen":{"i":["blink","trap"],"r":[["c",1100],["c",340]]},"gundevil":{"i":["shot","aoe"],"r":[["c",560],null]},"yokai":{"i":["summon","blink"],"r":[["c",875],["l",460]]},"reguard":{"i":["shield","trap"],"r":[["c",140],["l",1100]]},"okinawa":{"i":["aoe","attack"],"r":[["l",950],["l",460]]},"perfect_face":{"i":["buff","blink"],"r":[null,["l",300]]},"subaru":{"i":["buff","aoe"],"r":[null,null]},"infinity_detector":{"i":["buff","cc"],"r":[["l",650],["c",380]]},"mogger":{"i":["attack","move"],"r":[["c",380],["l",460]]},"oblivion":{"i":["aoe","blink"],"r":[["l",510],["l",380]]},"red_dragon_apocalypse":{"i":["aoe","ult"],"r":[["l",400],["c",300]]},"trickster":{"i":["blink","trap"],"r":[["c",875],null]},"cheater":{"i":["buff","trap"],"r":[null,null]},"aizo":{"i":["cc","blink"],"r":[["l",510],["l",360]]},"nebula":{"i":["shot","move"],"r":[["c",340],["l",340]]},"soul_master":{"i":["summon","aoe"],"r":[["c",460],null]},"warigari":{"i":["blink","summon"],"r":[["m",192],["c",987]]},"alea":{"i":["buff","buff"],"r":[null,["l",160]]},"aoni":{"i":["move","attack"],"r":[["c",440],["c",160]]},"akani":{"i":["buff","shield"],"r":[["c",220],null]},"midorini":{"i":["trap","cc"],"r":[["l",535],["c",535]]},"shironi":{"i":["shield","cc"],"r":[null,["c",510]]},"marionettist":{"i":["buff","cc"],"r":[["l",340],["c",650]]},"sheep_eat_human":{"i":["pull","summon"],"r":[["l",240],["m",180]]},"baldwin_iv":{"i":["move","shield"],"r":[["l",320],["c",220]]},"corrupted_toxic":{"i":["trap","trap"],"r":[["l",590],["c",240]]},"leesin_corrupted":{"i":["shot","shield"],"r":[["l",1100],["c",320]]},"gojo_shibuya":{"i":["shot","heal"],"r":[["c",680],null]},"saitama":{"i":["attack","move"],"r":[["l",420],["l",600]]},"coco":{"i":["cc","shield"],"r":[["l",460],["c",140]]},"inferno":{"i":["aoe","aoe"],"r":[["l",510],["c",360]]},"charger":{"i":["attack","shield"],"r":[["l",987],["c",160]]},"yoin":{"i":["invis","shot"],"r":[["c",987],["t",480]]},"sans":{"i":["shot","cc"],"r":[["l",950],["c",440]]},"full_rage":{"i":["aoe","buff"],"r":[["c",240],null]},"tokyo_madness":{"i":["stun","cc"],"r":[["l",560],["c",140]]},"yoru":{"i":["summon","buff"],"r":[["c",912],["l",740]]},"yoon_suk_yeol":{"i":["heal","summon"],"r":[null,["c",1100]]},"villain":{"i":["shot","blink"],"r":[["l",800],["c",70]]},"alphamale":{"i":["buff","stun"],"r":[null,["c",180]]},"shield_counter":{"i":["attack","shield"],"r":[["l",837],["c",280]]},"death_creator":{"i":["summon","aoe"],"r":[["c",510],["l",560]]},"hitman":{"i":["shot","invis"],"r":[["l",1100],null]},"avantgarde":{"i":["trap","ult"],"r":[["c",105],["l",420]]},"indominus":{"i":["stun","attack"],"r":[["c",320],["l",510]]},"saber":{"i":["shield","attack"],"r":[null,["l",340]]},"claude":{"i":["buff","cc"],"r":[null,["l",680]]},"eclipse":{"i":["ult","move"],"r":[null,["c",460]]},"slasher":{"i":["pull","invis"],"r":[["l",560],null]},"ragdoller":{"i":["shot","trap"],"r":[["l",1100],["l",220]]},"nonbreath":{"i":["buff","aoe"],"r":[["c",300],["l",740]]},"bibimmyeon":{"i":["aoe","heal"],"r":[["l",460],["l",535]]},"rainbowking":{"i":["move","cc"],"r":[["l",1100],["c",380]]},"memory_patcher":{"i":["cc","heal"],"r":[["l",650],null]},"saptipus":{"i":["trap","trap"],"r":[["l",400],["l",402]]},"marcus":{"i":["shield","move"],"r":[null,["l",400]]},"excusemesir":{"i":["stun","shield"],"r":[["t",300],null]},"void_worm":{"i":["move","pull"],"r":[["c",140],["l",422]]},"lane_devil":{"i":["buff","attack"],"r":[null,["l",220]]},"greek_gifter":{"i":["summon","summon"],"r":[["l",380],null]},"obsidian":{"i":["cc","trap"],"r":[["c",140],["l",710]]},"bad_idol":{"i":["buff","aoe"],"r":[null,["c",620]]},"chaos_rand":{"i":["ult","blink"],"r":[["c",1100],["m",206]]},"death_deal":{"i":["shot","skull"],"r":[["l",620],null]},"dragunov":{"i":["buff","trap"],"r":[null,["l",560]]},"kimoi":{"i":["cc","summon"],"r":[["t",300],null]},"hunter":{"i":["cc","shield"],"r":[["l",380],["c",190]]},"worms":{"i":["summon","move"],"r":[["t",480],["t",620]]}}''')
+# ===== 신캐 부엉이 =====
+def _ow_facing(e, pos):
+    v, f = pos - e.pos, getattr(e, 'last_move_dir', vec2(1, 0))
+    if v.length_squared() == 0 or f.length_squared() == 0:
+        return False
+    return f.normalize().dot(v.normalize()) > 0.35
+
+def _ow_cast(mode, prev):
+    def f(self, t, aim_dir):
+        if self.archetype != 'owl':
+            return prev(self, t, aim_dir)
+        sk = self.skill_q if mode == 'q' else self.skill_e
+        if not sk.can_use(t) or _rw_blocked(self, t) or getattr(self, 'ow_dash', None):
+            return False
+        w = self.world
+        swarm = getattr(self, 'ow_swarm', None)
+        tg = _rw_near(self, 620 if (mode == 'q' or not swarm) else 9999)
+        if tg is None or (mode == 'q' and swarm):
+            return False
+        if mode == 'q':
+            self.ow_tg = tg
+            self.ow_until = t + 4.5
+            self.ow_swarm = [{'pos': vec2(self.pos), 'a': i * 6.283 / 7, 'rest': t + 0.4, 'see': False} for i in range(7)]
+            _rwf(w, 'ow_eyes', tg.pos, 1.3)
+            _rwf(w, 'banner', tg.pos, 1.3, txt='뒤를 보지 마', c=(255, 200, 40))
+        else:
+            dest = tg.pos - getattr(tg, 'last_move_dir', vec2(1, 0)) * 60
+            starts = [vec2(s['pos']) for s in swarm] if swarm else [self.pos + vec2(math.cos(i * .785), math.sin(i * .785)) * 130 for i in range(8)]
+            self.ow_dash = {'t0': t, 'from': starts, 'to': vec2(dest), 'split': bool(swarm)}
+            self.ow_swarm = None
+            _rwf(w, 'banner', dest, 1.3, txt='집 결', c=(255, 90, 40))
+        sk.ready_at = t + sk.cooldown
+        if hasattr(w, 'trigger_shake'):
+            w.trigger_shake(12, 0.3)
+        return True
+    return f
+
+Player.cast_skill_q = _ow_cast('q', Player.cast_skill_q)
+Player.cast_skill_e = _ow_cast('e', Player.cast_skill_e)
+
+_ow_take_prev = Player.take_damage
+
+def _ow_take(self, dmg, attacker):
+    if self.archetype == 'owl':
+        if getattr(self, 'ow_dash', None):
+            return 0.0
+        if getattr(self, 'ow_swarm', None):
+            dmg *= 0.35
+    if attacker is not None and attacker is not self and attacker.archetype == 'owl' and not _ow_facing(self, attacker.pos):
+        dmg *= 1.5
+    return _ow_take_prev(self, dmg, attacker)
+
+Player.take_damage = _ow_take
+
+_ow_fire_prev = Player.fire
+
+def _ow_fire(self, t, aim_dir):
+    if self.archetype == 'owl' and (getattr(self, 'ow_swarm', None) or getattr(self, 'ow_dash', None)):
+        return None
+    return _ow_fire_prev(self, t, aim_dir)
+
+Player.fire = _ow_fire
+
+_ow_up_prev = World.update
+
+def _ow_update(self, *a, **k):
+    r = _ow_up_prev(self, *a, **k)
+    if getattr(self, 'state', '') != 'playing':
+        return r
+    dt = a[0] if a and isinstance(a[0], float) else 1.0 / 60
+    t = self.time
+    for p in self.players:
+        if p.archetype != 'owl':
+            continue
+        if not p.alive:
+            p.ow_swarm = p.ow_dash = None
+            continue
+        sw, ds = getattr(p, 'ow_swarm', None), getattr(p, 'ow_dash', None)
+        if sw:
+            tg = p.ow_tg
+            if not tg.alive:
+                tg = p.ow_tg = _rw_near(p) or tg
+            cen = vec2()
+            for s in sw:
+                s['see'] = _ow_facing(tg, s['pos'])
+                if t < s['rest']:
+                    goal, sp = tg.pos + vec2(math.cos(s['a']), math.sin(s['a'])) * 250, 700
+                else:
+                    goal, sp = tg.pos, (0 if s['see'] else 360)
+                d = goal - s['pos']
+                if d.length() > 1 and sp:
+                    s['pos'] += d.normalize() * min(d.length(), sp * dt)
+                if t >= s['rest'] and tg.alive and (s['pos'] - tg.pos).length() < tg.radius + 22:
+                    s['rest'] = t + 0.9
+                    tg.take_damage(90, p)
+                    _rwf(self, 'ring', s['pos'], 0.25, r=55, c=(255, 200, 40))
+                cen += s['pos']
+            p.pos = cen / len(sw)
+            p._bs_skipmove = True
+            if t >= p.ow_until or not tg.alive:
+                p.ow_swarm = None
+                p.pos = vec2(sw[0]['pos'])
+                _rwf(self, 'ring', p.pos, 0.5, r=120, c=(255, 200, 40))
+        elif ds:
+            p._bs_skipmove = True
+            u = (t - ds['t0']) / 0.6
+            if u >= 1:
+                p.ow_dash = None
+                p.pos = vec2(ds['to'])
+                for e in _rw_foes(p):
+                    if (e.pos - p.pos).length() < 170 + e.radius:
+                        e.take_damage(520 if ds['split'] else 300, p)
+                        e.slow_until, e.slow_amount = max(getattr(e, 'slow_until', 0.0), t + 1.5), 0.5
+                _rwf(self, 'ow_wings', p.pos, 0.8)
+                _rwf(self, 'ring', p.pos, 0.6, r=220, c=(255, 120, 40))
+                if hasattr(self, 'trigger_shake'):
+                    self.trigger_shake(16, 0.35)
+        ai = (not p.is_human) or getattr(p, 'net_ai', False)
+        if ai and t >= getattr(p, 'ow_think', 0.0):
+            p.ow_think = t + 0.25
+            e = _rw_near(p, 560)
+            if e is not None:
+                if getattr(p, 'ow_swarm', None):
+                    if t >= p.ow_until - 2.0 or p.hp < p.max_hp * 0.4:
+                        p.cast_skill_e(t, e.pos - p.pos)
+                elif not p.cast_skill_q(t, e.pos - p.pos) and (e.pos - p.pos).length() > 260:
+                    p.cast_skill_e(t, e.pos - p.pos)
+    return r
+
+World.update = _ow_update
+
+def _ow_owl(sc, x, y, s, seen, now):
+    x, y = int(x), int(y)
+    flap = 0 if seen else math.sin(now * 18 + x * 0.05) * 14
+    for d in (-1, 1):
+        pygame.draw.polygon(sc, (74, 52, 36), [(x + d * s * 0.6, y - 6), (x + d * (s + 30), y - 12 - flap * d * d), (x + d * s * 0.7, y + 14)])
+    pygame.draw.ellipse(sc, (112, 82, 54), (x - s, y - s, s * 2, s * 2 + 8))
+    pygame.draw.ellipse(sc, (196, 170, 128), (x - s // 2 - 3, y, s + 6, s + 4))
+    for d in (-1, 1):
+        pygame.draw.polygon(sc, (74, 52, 36), [(x + d * s, y - s - 12), (x + d * s * 0.2, y - s + 4), (x + d * s * 0.9, y - 4)])
+        ex = x + d * int(s * 0.42)
+        pygame.draw.circle(sc, (150, 120, 60) if seen else (255, 205, 40), (ex, y - 6), int(s * 0.4))
+        pygame.draw.circle(sc, (10, 0, 0), (ex, y - 6), int(s * 0.18))
+    pygame.draw.polygon(sc, (240, 150, 40), [(x - 6, y + 1), (x + 6, y + 1), (x, y + 13)])
+
+_ow_fx_prev = World.draw_skill_fx
+
+def _ow_draw_fx(self):
+    r = _ow_fx_prev(self)
+    sc, now = self.screen, self.time
+    for p in self.players:
+        if p.archetype != 'owl' or not p.alive:
+            continue
+        for s in getattr(p, 'ow_swarm', None) or []:
+            _ow_owl(sc, s['pos'].x, s['pos'].y, 24, s['see'], now)
+        ds = getattr(p, 'ow_dash', None)
+        if ds:
+            u = min(1.0, max(0.0, (now - ds['t0']) / 0.6))
+            for a in ds['from']:
+                q = a.lerp(ds['to'], u * u)
+                pygame.draw.line(sc, (255, 170, 40), (int(a.x), int(a.y)), (int(q.x), int(q.y)), 6)
+                _ow_owl(sc, q.x, q.y, 26, False, now)
+    for f in self.__dict__.get('rw_fx', []):
+        u = (now - f['t0']) / f['d']
+        x, y = int(f['p'].x), int(f['p'].y)
+        if not 0 <= u < 1:
+            continue
+        if f['k'] == 'ow_eyes':
+            h = int(70 * min(1.0, u * 4) * (1 - max(0.0, u - 0.7) / 0.3))
+            for d in (-1, 1):
+                cx, cy = x + d * 130, y - 90
+                if h > 6:
+                    pygame.draw.ellipse(sc, (255, 196, 30), (cx - 95, cy - h, 190, h * 2))
+                    pygame.draw.ellipse(sc, (20, 6, 0), (cx - 22, cy - h + 3, 44, h * 2 - 6))
+                    pygame.draw.ellipse(sc, (110, 50, 0), (cx - 95, cy - h, 190, h * 2), 7)
+        elif f['k'] == 'ow_wings':
+            span = 320 * min(1.0, u * 3)
+            for d in (-1, 1):
+                for i in range(7):
+                    a = -0.9 + i * 0.27
+                    end = (x + d * math.cos(a) * span, y + math.sin(a) * span * 0.8)
+                    pygame.draw.line(sc, (150 - i * 8, 110 - i * 6, 70), (x, y), end, max(2, int((26 - i * 2) * (1 - u))))
+    return r
+
+World.draw_skill_fx = _ow_draw_fx
+
+_ow_pdraw_prev = Player.draw
+
+def _ow_pdraw(self, *a, **k):
+    if self.archetype == 'owl' and self.alive and (getattr(self, 'ow_swarm', None) or getattr(self, 'ow_dash', None)):
+        return None
+    r = _ow_pdraw_prev(self, *a, **k)
+    if self.archetype == 'owl' and self.alive and a and isinstance(a[0], pygame.Surface):
+        _ow_owl(a[0], self.pos.x, self.pos.y, int(self.radius), False, self.world.time)
+    return r
+
+Player.draw = _ow_pdraw
+
+_SU = __import__("json").loads(r'''{"ranger":{"i":["shot","move"],"r":[["c",400],["c",680]]},"tank":{"i":["cc","shield"],"r":[["l",380],["c",220]]},"assassin":{"i":["attack","invis"],"r":[["l",380],["m",421]]},"toji":{"i":["buff","blink"],"r":[null,null]},"medic":{"i":["heal","heal"],"r":[null,["c",200]]},"grenadier":{"i":["aoe","trap"],"r":[["l",380],["l",300]]},"guardian":{"i":["shield","aoe"],"r":[null,["c",680]]},"artillery":{"i":["aoe","shot"],"r":[["c",1100],["l",740]]},"vanguard":{"i":["buff","aoe"],"r":[["c",800],["l",460]]},"trapper":{"i":["trap","trap"],"r":[["l",440],["l",300]]},"storm":{"i":["stun","aoe"],"r":[["c",340],["c",535]]},"scout":{"i":["buff","attack"],"r":[null,null]},"bruiser":{"i":["aoe","buff"],"r":[["c",620],["c",180]]},"toxic":{"i":["aoe","trap"],"r":[["l",1100],["l",440]]},"frost":{"i":["cc","cc"],"r":[["c",240],["l",770]]},"warden":{"i":["attack","shield"],"r":[null,null]},"ember":{"i":["shot","aoe"],"r":[["c",800],["l",620]]},"zeropang":{"i":["aoe","trap"],"r":[["l",400],["c",1100]]},"voltrix":{"i":["stun","buff"],"r":[["c",837],["c",1100]]},"spiderman":{"i":["pull","move"],"r":[["c",875],["l",987]]},"mocobomb":{"i":["aoe","aoe"],"r":[["l",1100],["l",510]]},"crashno":{"i":["attack","aoe"],"r":[["l",875],["m",600]]},"nebulloid":{"i":["shot","pull"],"r":[["c",1100],["c",485]]},"gojo":{"i":["shot","attack"],"r":[["l",1025],["l",320]]},"sukuna":{"i":["attack","ult"],"r":[["l",770],["c",837]]},"reaper":{"i":["heal","attack"],"r":[["l",875],["c",340]]},"leesin":{"i":["shot","shield"],"r":[["l",912],null]},"psyker":{"i":["stun","aoe"],"r":[["l",420],["c",240]]},"higuruma":{"i":["cc","attack"],"r":[["t",460],["c",150]]},"hakari":{"i":["ult","buff"],"r":[["l",912],null]},"grabber":{"i":["pull","aoe"],"r":[["l",950],null]},"rewinder":{"i":["blink","buff"],"r":[null,null]},"bunnyhop":{"i":["aoe","aoe"],"r":[["l",912],["l",510]]},"sacrifice":{"i":["buff","shot"],"r":[null,["l",160]]},"shockworld":{"i":["stun","aoe"],"r":[["l",1100],["c",680]]},"reze":{"i":["aoe","skull"],"r":[["c",220],["c",300]]},"nytrom":{"i":["buff","aoe"],"r":[["m",190],["c",220]]},"magma":{"i":["shot","aoe"],"r":[["l",912],["l",680]]},"despair":{"i":["shot","aoe"],"r":[["l",650],["c",320]]},"chunram":{"i":["attack","aoe"],"r":[["c",710],["l",485]]},"mahoraga":{"i":["buff","attack"],"r":[["l",220],null]},"jogo":{"i":["shot","aoe"],"r":[["l",620],["c",560]]},"makima":{"i":["cc","shot"],"r":[null,null]},"naoya":{"i":["move","buff"],"r":[["c",160],["c",485]]},"yuta":{"i":["buff","summon"],"r":[["l",590],null]},"erceus":{"i":["aoe","ult"],"r":[["l",1100],null]},"denji":{"i":["buff","buff"],"r":[["l",300],null]},"reinhard":{"i":["shield","attack"],"r":[["l",1100],["c",200]]},"shadow":{"i":["attack","aoe"],"r":[["l",380],["c",1100]]},"aizen":{"i":["blink","trap"],"r":[["c",1100],["c",340]]},"gundevil":{"i":["shot","aoe"],"r":[["c",560],null]},"yokai":{"i":["summon","blink"],"r":[["c",875],["l",460]]},"reguard":{"i":["shield","trap"],"r":[["c",140],["l",1100]]},"okinawa":{"i":["aoe","attack"],"r":[["l",950],["l",460]]},"perfect_face":{"i":["buff","blink"],"r":[null,["l",300]]},"subaru":{"i":["buff","aoe"],"r":[null,null]},"infinity_detector":{"i":["buff","cc"],"r":[["l",650],["c",380]]},"mogger":{"i":["attack","move"],"r":[["c",380],["l",460]]},"oblivion":{"i":["aoe","blink"],"r":[["l",510],["l",380]]},"red_dragon_apocalypse":{"i":["aoe","ult"],"r":[["l",400],["c",300]]},"trickster":{"i":["blink","trap"],"r":[["c",875],null]},"cheater":{"i":["buff","trap"],"r":[null,null]},"aizo":{"i":["cc","blink"],"r":[["l",510],["l",360]]},"nebula":{"i":["shot","move"],"r":[["c",340],["l",340]]},"soul_master":{"i":["summon","aoe"],"r":[["c",460],null]},"warigari":{"i":["blink","summon"],"r":[["m",192],["c",987]]},"alea":{"i":["buff","buff"],"r":[null,["l",160]]},"aoni":{"i":["move","attack"],"r":[["c",440],["c",160]]},"akani":{"i":["buff","shield"],"r":[["c",220],null]},"midorini":{"i":["trap","cc"],"r":[["l",535],["c",535]]},"shironi":{"i":["shield","cc"],"r":[null,["c",510]]},"marionettist":{"i":["buff","cc"],"r":[["l",340],["c",650]]},"sheep_eat_human":{"i":["pull","summon"],"r":[["l",240],["m",180]]},"baldwin_iv":{"i":["move","shield"],"r":[["l",320],["c",220]]},"corrupted_toxic":{"i":["trap","trap"],"r":[["l",590],["c",240]]},"leesin_corrupted":{"i":["shot","shield"],"r":[["l",1100],["c",320]]},"gojo_shibuya":{"i":["shot","heal"],"r":[["c",680],null]},"saitama":{"i":["attack","move"],"r":[["l",420],["l",600]]},"coco":{"i":["cc","shield"],"r":[["l",460],["c",140]]},"inferno":{"i":["aoe","aoe"],"r":[["l",510],["c",360]]},"charger":{"i":["attack","shield"],"r":[["l",987],["c",160]]},"yoin":{"i":["invis","shot"],"r":[["c",987],["t",480]]},"sans":{"i":["shot","cc"],"r":[["l",950],["c",440]]},"full_rage":{"i":["aoe","buff"],"r":[["c",240],null]},"tokyo_madness":{"i":["stun","cc"],"r":[["l",560],["c",140]]},"yoru":{"i":["summon","buff"],"r":[["c",912],["l",740]]},"yoon_suk_yeol":{"i":["heal","summon"],"r":[null,["c",1100]]},"villain":{"i":["shot","blink"],"r":[["l",800],["c",70]]},"alphamale":{"i":["buff","stun"],"r":[null,["c",180]]},"shield_counter":{"i":["attack","shield"],"r":[["l",837],["c",280]]},"death_creator":{"i":["summon","aoe"],"r":[["c",510],["l",560]]},"hitman":{"i":["shot","invis"],"r":[["l",1100],null]},"avantgarde":{"i":["trap","ult"],"r":[["c",105],["l",420]]},"indominus":{"i":["stun","attack"],"r":[["c",320],["l",510]]},"saber":{"i":["shield","attack"],"r":[null,["l",340]]},"claude":{"i":["buff","cc"],"r":[null,["l",680]]},"eclipse":{"i":["ult","move"],"r":[null,["c",460]]},"slasher":{"i":["pull","invis"],"r":[["l",560],null]},"ragdoller":{"i":["shot","trap"],"r":[["l",1100],["l",220]]},"nonbreath":{"i":["buff","aoe"],"r":[["c",300],["l",740]]},"bibimmyeon":{"i":["aoe","heal"],"r":[["l",460],["l",535]]},"rainbowking":{"i":["move","cc"],"r":[["l",1100],["c",380]]},"memory_patcher":{"i":["cc","heal"],"r":[["l",650],null]},"saptipus":{"i":["trap","trap"],"r":[["l",400],["l",402]]},"marcus":{"i":["shield","move"],"r":[null,["l",400]]},"excusemesir":{"i":["stun","shield"],"r":[["t",300],null]},"void_worm":{"i":["move","pull"],"r":[["c",140],["l",422]]},"lane_devil":{"i":["buff","attack"],"r":[null,["l",220]]},"greek_gifter":{"i":["summon","summon"],"r":[["l",380],null]},"obsidian":{"i":["cc","trap"],"r":[["c",140],["l",710]]},"bad_idol":{"i":["buff","aoe"],"r":[null,["c",620]]},"chaos_rand":{"i":["ult","blink"],"r":[["c",1100],["m",206]]},"death_deal":{"i":["shot","skull"],"r":[["l",620],null]},"dragunov":{"i":["buff","trap"],"r":[null,["l",560]]},"kimoi":{"i":["cc","summon"],"r":[["t",300],null]},"hunter":{"i":["cc","shield"],"r":[["l",380],["c",190]]},"worms":{"i":["summon","move"],"r":[["t",480],["t",620]]},"owl":{"i":["summon","move"],"r":[["t",620],["t",620]]}}''')
 # ======================= 스킬 아이콘 · 범위 · 사용 불가 표시 =======================
 for _a, _d in _SU.items():
     if _d.get('i'):

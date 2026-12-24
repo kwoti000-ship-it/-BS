@@ -1,0 +1,8 @@
+rep('    "worms",\n]\nBRAWLER_SKILL_NAMES', '    "worms",\n    "owl",\n]\nBRAWLER_SKILL_NAMES')
+rep('    "worms": {"Q": "뿔뿔이",', '    "owl": {"Q": "뒤를 보지 마", "E": "집결", "DASH": "활공"},\n    "worms": {"Q": "뿔뿔이",')
+rep('    "worms": "너를 조지러 가는 지렁이들",\n', '    "worms": "너를 조지러 가는 지렁이들",\n    "owl": "부엉이",\n')
+rep('    "worms": "assassin",\n', '    "worms": "assassin",\n    "owl": "assassin",\n', 2)
+rep('    "worms": (2600, 110, 0.65, 420, 245),', '    "worms": (2600, 110, 0.65, 420, 245),\n    "owl": (1500, 230, 0.6, 480, 230),')
+rep('        elif self.archetype == "worms":\n            self.max_hp = 2600', '        elif self.archetype == "owl":\n            self.max_hp = 1500\n            self.speed = 230\n            self.damage = 230\n            self.fire_rate = 0.6\n            self.range = 480\n            self.bullet_speed = 700\n        elif self.archetype == "worms":\n            self.max_hp = 2600')
+rep('        if self.archetype == "worms":\n            self.skill_q = Skill(10.0)', '        if self.archetype == "owl":\n            self.skill_q = Skill(11.0)\n            self.skill_q.mode = "q"\n            self.skill_e = Skill(9.0)\n            self.skill_e.mode = "e"\n            self.skill = self.skill_q\n        if self.archetype == "worms":\n            self.skill_q = Skill(10.0)')
+rep('if __name__ == "__main__":', open("owl_code.py", encoding="utf-8").read() + '\nif __name__ == "__main__":')
