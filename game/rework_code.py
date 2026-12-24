@@ -61,7 +61,7 @@ def _rw_cast(mode, prev):
         if a == 'sacrifice' and mode == 'e':
             tg = _rw_near(self, 700)
             d = _rw_dir(self, tg, aim_dir)
-            dmg = self.max_hp * (0.5 + 0.6 * max(0.0, 1.0 - self.hp / self.max_hp))
+            dmg = min(2500.0, self.max_hp * (0.5 + 0.6 * max(0.0, 1.0 - self.hp / self.max_hp)))
             w.damage_texts.append([vec2(self.pos), "혈사포 %d" % dmg, (255, 60, 90), 1.2])
             for e in _rw_foes(self):
                 rel = e.pos - self.pos

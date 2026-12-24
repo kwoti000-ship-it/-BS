@@ -27,6 +27,7 @@ def compute(gd=None, src=None):
     idset = set(ids)
     acc = {a: hashlib.sha1() for a in ids}
     skip = 0          # 1 = 여러 줄짜리 데이터 블록(티어표 등) 안, 2 = evo 자동 생성 구간 안
+    body = []         # (들여쓰기, id들): if/elif/def 머리줄에 id 가 있으면 딸린 블록 전체를 지문에 넣는다
     for line in src.split("\n"):
         if skip == 2:
             if line.startswith("# evo:end"):
@@ -45,6 +46,15 @@ def compute(gd=None, src=None):
         if len(line) > 3000 or any(k in line for k in _SKIP):
             continue        # 티어표·밴픽 실력표 같은 데이터 줄은 게임 동작이 아니라서 제외
         toks = set(_TOK.findall(line)) & idset
+        st = line.strip()
+        if st and not st.startswith("#"):
+            ind = len(line) - len(line.lstrip())
+            while body and ind <= body[-1][0]:
+                body.pop()
+            inside = set().union(*[b[1] for b in body]) if body else set()
+            if toks and st.endswith(":") and st.startswith(("if ", "elif ")):
+                body.append((ind, toks))
+            toks = toks | inside
         if toks:
             s = line.strip().encode("utf-8")
             for t in toks:

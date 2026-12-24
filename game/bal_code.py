@@ -1,5 +1,5 @@
 # ===== V93 밸패: 기존 스킬 + 추가 기능 =====
-_BL_DELAY = {('sans', 'e'): 250, ('zeropang', 'q'): 280, ('trapper', 'q'): 180, ('trapper', 'e'): 180}
+_BL_DELAY = {('sans', 'e'): 250, ('zeropang', 'q'): 280, ('sans', 'q'): 90, ('trapper', 'q'): 180, ('trapper', 'e'): 180}
 
 def _bl_after(p, mode, t):
     a, w = p.archetype, p.world
