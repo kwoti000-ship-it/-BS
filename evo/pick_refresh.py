@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """밴픽표 새로고침: 상성표(mat)를 잰 뒤로 스킬·스탯이 바뀐 브롤러(stale)와 신규 브롤러를 최신 1대1 실측값으로 바꾼다.
 - mat 를 잰 시점의 지문 = evo/data/matrix_fp.json (matrix 를 다시 재면 갱신)
-- stale 브롤러: 상성은 mat 대신 최신 실력(g)+쌍 기록(pair), 경쟁전 세기(v)는 실력에서 회귀로 추정"""
+- stale 브롤러: 상성은 mat 대신 최신 실력(g)+쌍 기록(pair), 경쟁전 세기(v)는 실력이 많이 바뀔수록 회귀 추정값 쪽으로 옮김"""
 import os, sys, json, math, statistics, subprocess
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import DATA, REPO
@@ -26,6 +26,7 @@ def refresh(cur, nxt, now_fp):
         gn = n.get("g") or {}
         com = [x for x in md["g"] if x in gn and x not in S]
         sft = statistics.median(math.log(md["g"][x]) - math.log(gn[x]) for x in com) if com else 0.0
+        og = {x: md["g"].get(x) for x in stale}
         for x in stale:
             if x in gn:
                 md["g"][x] = round(gn[x] * math.exp(sft), 5)
@@ -47,7 +48,11 @@ def refresh(cur, nxt, now_fp):
                     ys = [float(V[q][i]) for q in xs]
                     my = sum(ys) / len(ys)
                     b = sum((a - mx) * (y - my) for a, y in zip(lx, ys)) / sxx
-                    out.append(round(max(-1.5, min(1.5, my + b * (math.log(max(1e-4, md["g"][x])) - mx))), 2))
+                    y = my + b * (math.log(max(1e-4, md["g"][x])) - mx)
+                    if x in V and og.get(x):            # 조금만 바뀐 브롤러는 실측값을 대부분 유지, 크게 바뀔수록 추정값으로
+                        k = math.exp(-abs(math.log(max(1e-4, md["g"][x])) - math.log(max(1e-4, og[x]))))
+                        y = k * float(V[x][i]) + (1 - k) * y
+                    out.append(round(max(-1.5, min(1.5, y)), 2))
                 V[x] = out
     cur["stale"] = stale
     return stale
