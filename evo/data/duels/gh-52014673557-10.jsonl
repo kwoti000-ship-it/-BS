@@ -1,0 +1,13 @@
+{"k": "yujunball|shadow|trapper|415322964", "m": "yujunball", "a": "shadow", "b": "trapper", "w": 0, "how": "rule", "t": 38.6, "fa": "b94c5fa6c930", "fb": "6b5d94864b65", "ai": "v95", "la": [0, 0], "lb": [0, 0]}
+{"k": "gemgrab|okinawa|scout|126288837", "m": "gemgrab", "a": "okinawa", "b": "scout", "w": 1, "how": "rule", "t": 64.0, "fa": "c9491f5dccf8", "fb": "07789315c828", "ai": "v95", "la": [0, 0], "lb": [0, 1]}
+{"k": "hotzone|aoni|okinawa|608478036", "m": "hotzone", "a": "aoni", "b": "okinawa", "w": 0, "how": "tiebreak", "t": 90.0, "fa": "3a0fd42b3da3", "fb": "c9491f5dccf8", "ai": "v95", "la": [1, 1], "lb": [1, 0]}
+{"k": "knockout|sukuna|nytrom|210088876", "m": "knockout", "a": "sukuna", "b": "nytrom", "w": 0, "how": "rule", "t": 13.7, "fa": "902787175252", "fb": "b37b5a9b9a39", "ai": "v95", "la": [1, 1], "lb": [1, 1]}
+{"k": "yujunball|subaru|sans|72700429", "m": "yujunball", "a": "subaru", "b": "sans", "w": 1, "how": "rule", "t": 23.5, "fa": "0f2e8c1655f8", "fb": "88f5ad872de4", "ai": "v95", "la": [1, 1], "lb": [0, 0]}
+{"k": "boss|mocobomb|sans|248491166", "m": "boss", "a": "mocobomb", "b": "sans", "w": 1, "how": "rule", "t": 56.4, "fa": "635062cf1041", "fb": "88f5ad872de4", "ai": "v95", "la": [1, 1], "lb": [1, 0]}
+{"k": "hotzone|owl|zeropang|915407384", "m": "hotzone", "a": "owl", "b": "zeropang", "w": 1, "how": "rule", "t": 50.3, "fa": "90a796e3fac8", "fb": "98ddbd254b28", "ai": "v95", "la": [0, 0], "lb": [1, 0]}
+{"k": "yujunball|hunter|magma|629763845", "m": "yujunball", "a": "hunter", "b": "magma", "w": 1, "how": "rule", "t": 36.4, "fa": "da904d092596", "fb": "1a4a11203d42", "ai": "v95", "la": [0, 1], "lb": [1, 1]}
+{"k": "knockout|rainbowking|tokyo_madness|705212881", "m": "knockout", "a": "rainbowking", "b": "tokyo_madness", "w": 1, "how": "tiebreak", "t": 60.0, "fa": "32b418f9f661", "fb": "76b5863d5946", "ai": "v95", "la": [1, 1], "lb": [0, 0]}
+{"k": "heist|voltrix|storm|292946574", "m": "heist", "a": "voltrix", "b": "storm", "w": 0, "how": "rule", "t": 24.5, "fa": "6bfea70833b8", "fb": "274ab9bd1376", "ai": "v95", "la": [0, 1], "lb": [0, 0]}
+{"k": "hotzone|voltrix|gojo_shibuya|931655401", "m": "hotzone", "a": "voltrix", "b": "gojo_shibuya", "w": 1, "how": "tiebreak", "t": 90.0, "fa": "6bfea70833b8", "fb": "f4ddf84ac0ca", "ai": "v95", "la": [1, 1], "lb": [1, 0]}
+{"k": "gemgrab|aoni|midorini|97998923", "m": "gemgrab", "a": "aoni", "b": "midorini", "w": 0, "how": "tiebreak", "t": 90.0, "fa": "3a0fd42b3da3", "fb": "7abe89527e60", "ai": "v95", "la": [0, 1], "lb": [1, 1]}
+{"k": "heist|red_dragon_apocalypse|yoin|439832349", "m": "heist", "a": "red_dragon_apocalypse", "b": "yoin", "w": 1, "how": "tiebreak", "t": 90.0, "fa": "940b20fa8621", "fb": "ab1325874d32", "ai": "v95", "la": [0, 1], "lb": [0, 0]}

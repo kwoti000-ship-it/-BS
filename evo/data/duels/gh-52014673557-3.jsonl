@@ -1,0 +1,14 @@
+{"k": "yujunball|denji|saptipus|721672939", "m": "yujunball", "a": "denji", "b": "saptipus", "w": 1, "how": "rule", "t": 26.9, "fa": "9e4cbf48c0ab", "fb": "ec02b16b572e", "ai": "v95", "la": [0, 0], "lb": [0, 1]}
+{"k": "heist|denji|ember|29362807", "m": "heist", "a": "denji", "b": "ember", "w": 0, "how": "rule", "t": 29.0, "fa": "9e4cbf48c0ab", "fb": "d9c8beca6808", "ai": "v95", "la": [1, 0], "lb": [1, 1]}
+{"k": "knockout|aizen|subaru|372331419", "m": "knockout", "a": "aizen", "b": "subaru", "w": 1, "how": "rule", "t": 24.2, "fa": "4bebc4efd687", "fb": "0f2e8c1655f8", "ai": "v95", "la": [1, 0], "lb": [1, 1]}
+{"k": "hotzone|marcus|mahoraga|940512685", "m": "hotzone", "a": "marcus", "b": "mahoraga", "w": 0, "how": "tiebreak", "t": 90.0, "fa": "a58eef37b2ab", "fb": "eaabece66b24", "ai": "v95", "la": [0, 1], "lb": [1, 0]}
+{"k": "boss|rainbowking|sukuna|1013336249", "m": "boss", "a": "rainbowking", "b": "sukuna", "w": 1, "how": "rule", "t": 82.4, "fa": "32b418f9f661", "fb": "902787175252", "ai": "v95", "la": [0, 0], "lb": [1, 0]}
+{"k": "yujunball|reze|sacrifice|437161284", "m": "yujunball", "a": "reze", "b": "sacrifice", "w": 1, "how": "rule", "t": 77.2, "fa": "1daebad33845", "fb": "390b3f9df074", "ai": "v95", "la": [0, 1], "lb": [0, 0]}
+{"k": "boss|corrupted_toxic|artillery|273141997", "m": "boss", "a": "corrupted_toxic", "b": "artillery", "w": 0, "how": "rule", "t": 63.2, "fa": "8f9559ce2905", "fb": "c9fff33b808a", "ai": "v95", "la": [1, 1], "lb": [0, 1]}
+{"k": "boss|sheep_eat_human|chaos_rand|353426743", "m": "boss", "a": "sheep_eat_human", "b": "chaos_rand", "w": 0, "how": "rule", "t": 76.7, "fa": "9960231789a2", "fb": "78ad2fd7a3e8", "ai": "v95", "la": [0, 0], "lb": [0, 1]}
+{"k": "boss|inferno|shockworld|157124581", "m": "boss", "a": "inferno", "b": "shockworld", "w": 1, "how": "rule", "t": 82.9, "fa": "074ca54859e2", "fb": "44638e328e52", "ai": "v95", "la": [1, 0], "lb": [0, 0]}
+{"k": "boss|worms|vanguard|525244638", "m": "boss", "a": "worms", "b": "vanguard", "w": 1, "how": "rule", "t": 55.5, "fa": "2478c884fb01", "fb": "c0a195f5da64", "ai": "v95", "la": [1, 1], "lb": [0, 1]}
+{"k": "heist|baldwin_iv|subaru|477940720", "m": "heist", "a": "baldwin_iv", "b": "subaru", "w": 1, "how": "rule", "t": 69.2, "fa": "1de8d90a2359", "fb": "0f2e8c1655f8", "ai": "v95", "la": [1, 0], "lb": [0, 1]}
+{"k": "boss|indominus|grenadier|145670817", "m": "boss", "a": "indominus", "b": "grenadier", "w": 1, "how": "tiebreak", "t": 120.0, "fa": "efccb80d57c6", "fb": "a791afa9fe46", "ai": "v95", "la": [1, 1], "lb": [1, 0]}
+{"k": "boss|erceus|coco|784212811", "m": "boss", "a": "erceus", "b": "coco", "w": 0, "how": "tiebreak", "t": 120.0, "fa": "d188c70d0c41", "fb": "9820c69c216d", "ai": "v95", "la": [0, 0], "lb": [0, 1]}
+{"k": "boss|nonbreath|reze|126714434", "m": "boss", "a": "nonbreath", "b": "reze", "w": 0, "how": "tiebreak", "t": 120.0, "fa": "749a21692d03", "fb": "1daebad33845", "ai": "v95", "la": [1, 1], "lb": [1, 1]}

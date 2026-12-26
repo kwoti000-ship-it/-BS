@@ -1,0 +1,13 @@
+{"k": "knockout|yoru|hitman|946684150", "m": "knockout", "a": "yoru", "b": "hitman", "w": 1, "how": "rule", "t": 11.5, "fa": "675f4b7cc6cb", "fb": "b9c5f59c1c3a", "ai": "v95", "la": [0, 1], "lb": [1, 1]}
+{"k": "knockout|subaru|mogger|516262673", "m": "knockout", "a": "subaru", "b": "mogger", "w": 1, "how": "rule", "t": 10.2, "fa": "0f2e8c1655f8", "fb": "3cbdd56e88ce", "ai": "v95", "la": [0, 1], "lb": [1, 1]}
+{"k": "hotzone|inferno|spiderman|676899133", "m": "hotzone", "a": "inferno", "b": "spiderman", "w": 1, "how": "rule", "t": 52.3, "fa": "074ca54859e2", "fb": "7fc92f7a3ff1", "ai": "v95", "la": [0, 1], "lb": [1, 0]}
+{"k": "hotzone|denji|bunnyhop|355188929", "m": "hotzone", "a": "denji", "b": "bunnyhop", "w": 1, "how": "rule", "t": 70.4, "fa": "9e4cbf48c0ab", "fb": "c32b6c5fd28b", "ai": "v95", "la": [0, 0], "lb": [1, 0]}
+{"k": "gemgrab|owl|warden|657990065", "m": "gemgrab", "a": "owl", "b": "warden", "w": 1, "how": "tiebreak", "t": 90.0, "fa": "90a796e3fac8", "fb": "79f51badfa7f", "ai": "v95", "la": [1, 1], "lb": [0, 1]}
+{"k": "boss|oblivion|worms|286914844", "m": "boss", "a": "oblivion", "b": "worms", "w": 0, "how": "rule", "t": 85.1, "fa": "4cbc239ecb83", "fb": "2478c884fb01", "ai": "v95", "la": [1, 1], "lb": [1, 1]}
+{"k": "heist|medic|yuta|63522323", "m": "heist", "a": "medic", "b": "yuta", "w": 0, "how": "tiebreak", "t": 90.0, "fa": "67c80178b0d4", "fb": "961828e2b1f5", "ai": "v95", "la": [0, 0], "lb": [1, 0]}
+{"k": "hotzone|shockworld|saitama|275236990", "m": "hotzone", "a": "shockworld", "b": "saitama", "w": 0, "how": "rule", "t": 65.0, "fa": "44638e328e52", "fb": "921ca2a1edc0", "ai": "v95", "la": [0, 1], "lb": [0, 0]}
+{"k": "gemgrab|coco|sheep_eat_human|187910881", "m": "gemgrab", "a": "coco", "b": "sheep_eat_human", "w": 0, "how": "rule", "t": 75.8, "fa": "9820c69c216d", "fb": "9960231789a2", "ai": "v95", "la": [0, 1], "lb": [1, 0]}
+{"k": "heist|yokai|nytrom|648281933", "m": "heist", "a": "yokai", "b": "nytrom", "w": 0, "how": "rule", "t": 26.6, "fa": "06777533b169", "fb": "b37b5a9b9a39", "ai": "v95", "la": [0, 1], "lb": [1, 1]}
+{"k": "heist|grabber|toji|169232826", "m": "heist", "a": "grabber", "b": "toji", "w": 0, "how": "tiebreak", "t": 90.0, "fa": "1f763fe38799", "fb": "fcb38d9b4734", "ai": "v95", "la": [1, 0], "lb": [1, 0]}
+{"k": "heist|ember|leesin|1053885979", "m": "heist", "a": "ember", "b": "leesin", "w": 1, "how": "rule", "t": 31.1, "fa": "d9c8beca6808", "fb": "720709af9b72", "ai": "v95", "la": [0, 0], "lb": [1, 1]}
+{"k": "boss|saitama|coco|89873437", "m": "boss", "a": "saitama", "b": "coco", "w": 0, "how": "tiebreak", "t": 120.0, "fa": "921ca2a1edc0", "fb": "9820c69c216d", "ai": "v95", "la": [0, 0], "lb": [1, 0]}

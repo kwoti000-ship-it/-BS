@@ -1,0 +1,13 @@
+{"k": "yujunball|saber|akani|1006428382", "m": "yujunball", "a": "saber", "b": "akani", "w": 0, "how": "rule", "t": 47.2, "fa": "30db30c6d094", "fb": "d41872007a81", "ai": "v95", "la": [0, 0], "lb": [1, 1]}
+{"k": "yujunball|bruiser|yoin|705461289", "m": "yujunball", "a": "bruiser", "b": "yoin", "w": 0, "how": "rule", "t": 23.3, "fa": "658202c1bf60", "fb": "ab1325874d32", "ai": "v95", "la": [1, 0], "lb": [1, 0]}
+{"k": "knockout|okinawa|corrupted_toxic|224803251", "m": "knockout", "a": "okinawa", "b": "corrupted_toxic", "w": 0, "how": "rule", "t": 17.6, "fa": "c9491f5dccf8", "fb": "8f9559ce2905", "ai": "v95", "la": [0, 1], "lb": [1, 0]}
+{"k": "hotzone|psyker|rainbowking|1019381128", "m": "hotzone", "a": "psyker", "b": "rainbowking", "w": 0, "how": "rule", "t": 53.2, "fa": "87bd50aed401", "fb": "32b418f9f661", "ai": "v95", "la": [0, 1], "lb": [0, 1]}
+{"k": "knockout|scout|leesin|175353714", "m": "knockout", "a": "scout", "b": "leesin", "w": 1, "how": "tiebreak", "t": 60.0, "fa": "07789315c828", "fb": "720709af9b72", "ai": "v95", "la": [1, 1], "lb": [1, 1]}
+{"k": "heist|toxic|sans|525012516", "m": "heist", "a": "toxic", "b": "sans", "w": 0, "how": "rule", "t": 7.6, "fa": "1e0d734ffcb7", "fb": "88f5ad872de4", "ai": "v95", "la": [0, 0], "lb": [1, 0]}
+{"k": "hotzone|bibimmyeon|despair|424307358", "m": "hotzone", "a": "bibimmyeon", "b": "despair", "w": 0, "how": "tiebreak", "t": 90.0, "fa": "8a5fd2dc2415", "fb": "41bd45dcaa2d", "ai": "v95", "la": [1, 0], "lb": [0, 1]}
+{"k": "hotzone|jogo|mocobomb|853953718", "m": "hotzone", "a": "jogo", "b": "mocobomb", "w": 0, "how": "tiebreak", "t": 90.0, "fa": "9e46114e27ae", "fb": "635062cf1041", "ai": "v95", "la": [1, 0], "lb": [1, 0]}
+{"k": "heist|sacrifice|saptipus|56115954", "m": "heist", "a": "sacrifice", "b": "saptipus", "w": 1, "how": "tiebreak", "t": 90.0, "fa": "390b3f9df074", "fb": "ec02b16b572e", "ai": "v95", "la": [0, 0], "lb": [1, 0]}
+{"k": "knockout|sans|reze|621719581", "m": "knockout", "a": "sans", "b": "reze", "w": 0, "how": "rule", "t": 10.6, "fa": "88f5ad872de4", "fb": "1daebad33845", "ai": "v95", "la": [0, 1], "lb": [1, 0]}
+{"k": "knockout|nonbreath|warden|502148704", "m": "knockout", "a": "nonbreath", "b": "warden", "w": 1, "how": "rule", "t": 48.4, "fa": "749a21692d03", "fb": "79f51badfa7f", "ai": "v95", "la": [0, 0], "lb": [0, 0]}
+{"k": "gemgrab|artillery|tank|470456903", "m": "gemgrab", "a": "artillery", "b": "tank", "w": 1, "how": "rule", "t": 74.4, "fa": "c9fff33b808a", "fb": "93918e00fdfd", "ai": "v95", "la": [0, 0], "lb": [1, 1]}
+{"k": "boss|marcus|full_rage|982881069", "m": "boss", "a": "marcus", "b": "full_rage", "w": 1, "how": "rule", "t": 63.0, "fa": "a58eef37b2ab", "fb": "4dee3a02a3c4", "ai": "v95", "la": [1, 0], "lb": [0, 1]}
