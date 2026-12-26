@@ -59940,6 +59940,58 @@ def _ai3_skill_policy(self):
     return _a6_sp_prev2(self)
 
 
+# ---- 브롤러마다 싸우는 거리: AI 가 믿는 사거리를 m 배로 (실제 탄 사거리는 그대로) ----
+#   _ai6_rm : 모두에게 같은 배율 (시험용). _A6_RM : 캐릭터별 배율 (클라우드 미러전으로 고른 값)
+_AI3_DEF.update({'_ai6_rm': 0.0, '_ai6_ru': 0})
+_A6_RM = {}
+_a6_ua_prev = Player.update_ai
+
+
+def _a6_rm(self):
+    m = float(_ai3_k(self, '_ai6_rm') or 0.0)
+    if not m and _ai3_k(self, '_ai6_ru'):
+        m = _A6_RM.get(self.archetype, 0.0)
+    return m
+
+
+def _a6_update_ai(self, dt):
+    m = _a6_rm(self) if (not self.is_human or getattr(self, "net_ai", False)) else 0.0
+    if not m or m == 1.0:
+        return _a6_ua_prev(self, dt)
+    r0 = self.range
+    self._a6_r = (r0, r0 * m)
+    self.range = r0 * m
+    try:
+        return _a6_ua_prev(self, dt)
+    finally:
+        if self.range == r0 * m:
+            self.range = r0
+        self._a6_r = None
+
+
+Player.update_ai = _a6_update_ai
+
+
+def _a6_real_range(prev):
+    def f(self, *a, **k):
+        r = getattr(self, "_a6_r", None)
+        if r is None or self.range != r[1]:
+            return prev(self, *a, **k)
+        self.range = r[0]
+        try:
+            return prev(self, *a, **k)
+        finally:
+            if self.range == r[0]:
+                self.range = r[1]
+    return f
+
+
+Player.fire = _a6_real_range(Player.fire)
+Player.cast_skill_q = _a6_real_range(Player.cast_skill_q)
+Player.cast_skill_e = _a6_real_range(Player.cast_skill_e)
+Player.blink = _a6_real_range(Player.blink)
+
+
 # ======================= V95: 2.5D 맵 그리기 =======================
 _MAP_THEME = {                     # 모드별 색: 바닥 둘, 벽 윗면, 벽 앞면, 모서리 빛
     None: ((12, 17, 31), (16, 22, 40), (60, 76, 116), (29, 37, 62), (128, 156, 220)),
