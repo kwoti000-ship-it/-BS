@@ -45227,6 +45227,7 @@ _MENU_CARDS = [
     (pygame.K_2, "연습 모드", "벽/부쉬 없음 3v3", (80, 130, 150)),
     (pygame.K_5, "1대1 연습장", "캐릭터 · 모드 고르기", (110, 100, 190)),
     (pygame.K_8, "3인용", "녹아웃·젬그랩·하이스트", (170, 110, 60)),
+    (pygame.K_u, "튜토리얼", "조작 배우기 1~2분", (70, 190, 120)),
     (pygame.K_9, "훈련장", "DPS 측정 샌드백", (120, 120, 130)),
     (pygame.K_0, "리더보드", "통계 · 최근 30경기", (190, 150, 50)),
     (pygame.K_6, "설정", "소리 · 표시", (90, 90, 110)),
@@ -47593,6 +47594,43 @@ def _nfx_draw(w):
                 pygame.draw.polygon(sc, (255, 60, 60), [(int(e.pos.x) - 30 + j * 15, int(e.pos.y) - 74), (int(e.pos.x) - 22 + j * 15, int(e.pos.y) - 74), (int(e.pos.x) - 26 + j * 15, int(e.pos.y) - 62)])
 
 
+_MH = {"i": None, "t": 0.0}
+
+
+def _menu_hero(screen, cx, fy, now):
+    """메뉴 무대의 캐릭터: 9초마다 교체, 숨쉬기 → 가끔 공격 동작"""
+    import random as _r
+    H = _MH
+    L = list(_HERO_FX)
+    if H["i"] is None or now - H["t"] > 9.0:
+        H["i"], H["t"] = _r.Random(int(now * 10)).randrange(len(L)), now
+    a = L[H["i"] % len(L)]
+    k = now - H["t"]
+    if 4.2 < k < 5.0:
+        pose = "_a0" if k < 4.45 else "_a1" if k < 4.7 else "_a2"
+    else:
+        pose = ("", "_i1", "_i2", "_i3")[int(k * 3.2) % 4]
+    im = _anim(a, 300, False, pose)
+    if im is None:
+        return
+    foot = _anim_load(a, 300)[1]
+    rise = max(0.0, 1.0 - k / 0.35)                    # 등장: 아래에서 톡 올라옴
+    x = cx - im.get_width() // 2
+    if pose[:2] == "_a":
+        x -= int(_ATK_LEAN[a][int(pose[2])] * 300 / 3.4)
+    if k < 0.35:
+        im = im.copy()
+        im.set_alpha(int(255 * k / 0.35))
+    screen.blit(im, (x, int(fy + 4 - foot + 40 * rise * rise)))
+    f = _ui_font_big(28)
+    t = f.render(_tl_name(a), True, (255, 255, 255))
+    r = pygame.Rect(0, 0, t.get_width() + 44, 46)
+    r.center = (cx, fy + 78)
+    pygame.draw.rect(screen, (34, 28, 84), r, border_radius=23)
+    pygame.draw.rect(screen, _HERO_FX[a], r, 2, border_radius=23)
+    screen.blit(t, (r.x + 22, r.centery - t.get_height() // 2))
+
+
 _LB_SIDE = ["티어표", "도감", "리더보드", "패치노트", "설정"]
 _LB_BIG = {"랭킹전": (0, 250), "온라인 1대1": (274, 190), "경쟁전": (488, 170)}
 
@@ -47607,7 +47645,8 @@ def _menu_rects():
         if l == "내 전적":
             out.append(pygame.Rect(36, 30, 470, 150))
         elif l in _LB_SIDE:
-            out.append(pygame.Rect(36, 204 + _LB_SIDE.index(l) * 140, 156, 136))
+            st = min(158, (HEIGHT - 196 - 222) // max(1, len(_LB_SIDE)))
+            out.append(pygame.Rect(36, 214 + _LB_SIDE.index(l) * st, 156, st - 6))
         elif l in _LB_BIG:
             y, h = _LB_BIG[l]
             out.append(pygame.Rect(WIDTH - 576, 338 + y, 530, h))
@@ -47631,7 +47670,7 @@ def _draw_main_menu(screen, two_players):
     now = _t.time()
     icons = {"온라인 1대1": "online", "랭킹전": "trophy", "경쟁전": "swords", "1대1 듀얼": "swords", "기본 3v3": "team", "연습 모드": "target",
              "1대1 연습장": "dumbbell", "3인용": "three", "훈련장": "sandbag", "리더보드": "chart", "2P 토글": "pad", "설정": "gear",
-             "패치노트": "doc", "티어표": "tier", "도감": "card"}
+             "패치노트": "doc", "티어표": "tier", "도감": "card", "튜토리얼": "pad"}
     ui.text(screen, "유준스타즈", (WIDTH // 2, 36), 76, (255, 255, 255), center=True)
     # 가운데 캐릭터
     cx, fy = (192 + WIDTH - 576) // 2, HEIGHT - 260
@@ -47644,7 +47683,11 @@ def _draw_main_menu(screen, two_players):
     screen.blit(ring, (cx - 320, fy - 75))
     try:                                              # 내 티어 문장이 무대 위에 크게 떠 있다
         ti = _rk.tier_of(_rk.my_rating()) if _rk.placed() else -1
-        _rk.draw_emblem(screen, cx, int(fy - 250 + _m.sin(now * 1.8) * 12), 128, ti, now)
+        _rk.draw_emblem(screen, cx, int(fy - 318 + _m.sin(now * 1.8) * 8), 150, ti, now)
+    except Exception:
+        pass
+    try:                                              # 문장 앞에 3D 캐릭터가 번갈아 서서 살아 움직인다
+        _menu_hero(screen, cx, fy, now)
     except Exception:
         pass
     for idx, ((k, lab, sub, col), r) in enumerate(zip(_MENU_CARDS, _menu_rects())):
@@ -48003,6 +48046,11 @@ _SHOT_KIND = {"ranger": "bullet", "tank": "wave", "assassin": "dagger", "medic":
               "ember": "flame", "zeropang": "claw", "voltrix": "bolt", "mocobomb": "bomb", "crashno": "wave",
               "reaper": "axe", "yokai": "flame", "trickster": "shard", "alea": "gear", "akani": "wave", "aoni": "glove",
               "shironi": "shard", "midorini": "flask", "soul_master": "bolt", "magma": "flame"}
+
+# ── 3D 2차분 56명 (tools/heroes2.py) ──
+_HERO_FX.update({"grabber": (255, 170, 60), "nebulloid": (200, 120, 255), "psyker": (225, 110, 255), "rewinder": (255, 90, 70), "bunnyhop": (255, 150, 190), "sacrifice": (255, 60, 90), "shockworld": (90, 220, 255), "nytrom": (255, 110, 50), "despair": (130, 110, 240), "chunram": (110, 190, 255), "reguard": (80, 230, 255), "okinawa": (80, 220, 235), "perfect_face": (235, 225, 255), "infinity_detector": (90, 255, 220), "mogger": (255, 200, 70), "oblivion": (170, 110, 255), "red_dragon_apocalypse": (255, 90, 40), "cheater": (80, 255, 130), "nebula": (255, 160, 235), "warigari": (255, 80, 180), "marionettist": (220, 60, 120), "sheep_eat_human": (245, 240, 250), "corrupted_toxic": (200, 100, 255), "coco": (190, 120, 80), "inferno": (255, 130, 30), "charger": (230, 150, 90), "yoin": (200, 205, 225), "full_rage": (255, 60, 120), "tokyo_madness": (255, 80, 170), "villain": (255, 50, 80), "alphamale": (255, 190, 140), "shield_counter": (255, 140, 60), "death_creator": (120, 255, 160), "hitman": (220, 220, 235), "avantgarde": (255, 90, 130), "eclipse": (255, 200, 80), "slasher": (230, 80, 70), "ragdoller": (240, 190, 110), "nonbreath": (255, 220, 110), "bibimmyeon": (255, 110, 60), "memory_patcher": (90, 255, 170), "saptipus": (200, 160, 100), "marcus": (235, 225, 200), "excusemesir": (100, 150, 240), "void_worm": (130, 255, 205), "lane_devil": (255, 80, 110), "greek_gifter": (240, 205, 120), "obsidian": (255, 140, 60), "bad_idol": (255, 60, 100), "chaos_rand": (255, 210, 60), "death_deal": (255, 190, 90), "dragunov": (200, 210, 150), "kimoi": (250, 235, 90), "hunter": (190, 230, 90), "worms": (255, 150, 150), "owl": (230, 190, 120)})
+_ATK_LEAN.update({'grabber': (-0.3, 0.35, 0.25), 'nebulloid': (-0.2, 0.33, 0.1), 'psyker': (-0.21, 0.36, 0.11), 'rewinder': (-0.37, 0.43, 0.31), 'bunnyhop': (-0.39, 0.46, 0.34), 'sacrifice': (-0.31, 0.46, 0.27), 'shockworld': (-0.25, 0.51, 0.26), 'nytrom': (0.11, -0.24, -0.09), 'despair': (-0.23, 0.39, 0.12), 'chunram': (-0.41, 0.62, 0.36), 'reguard': (-0.23, 0.47, 0.24), 'okinawa': (-0.33, 0.5, 0.29), 'perfect_face': (-0.21, 0.36, 0.11), 'infinity_detector': (0.12, -0.26, -0.1), 'mogger': (-0.31, 0.62, 0.32), 'oblivion': (-0.18, 0.31, 0.09), 'red_dragon_apocalypse': (-0.25, 0.51, 0.26), 'cheater': (0.11, -0.24, -0.09), 'nebula': (-0.23, 0.39, 0.12), 'warigari': (0.13, -0.28, -0.1), 'marionettist': (-0.18, 0.31, 0.09), 'sheep_eat_human': (-0.25, 0.51, 0.26), 'corrupted_toxic': (-0.35, 0.4, 0.29), 'coco': (-0.37, 0.43, 0.31), 'inferno': (-0.24, 0.41, 0.12), 'charger': (-0.23, 0.47, 0.24), 'yoin': (0.11, -0.23, -0.08), 'full_rage': (0.11, -0.24, -0.09), 'tokyo_madness': (-0.22, 0.31, 0.09), 'villain': (-0.24, 0.41, 0.12), 'alphamale': (-0.23, 0.47, 0.24), 'shield_counter': (-0.33, 0.5, 0.29), 'death_creator': (-0.21, 0.36, 0.11), 'hitman': (0.12, -0.26, -0.1), 'avantgarde': (-0.41, 0.62, 0.36), 'eclipse': (-0.31, 0.46, 0.27), 'slasher': (-0.32, 0.38, 0.27), 'ragdoller': (-0.35, 0.4, 0.29), 'nonbreath': (-0.22, 0.31, 0.09), 'bibimmyeon': (-0.41, 0.62, 0.36), 'memory_patcher': (0.1, -0.21, -0.08), 'saptipus': (-0.33, 0.5, 0.29), 'marcus': (-0.35, 0.4, 0.29), 'excusemesir': (-0.38, 0.58, 0.34), 'void_worm': (-0.24, 0.41, 0.12), 'lane_devil': (-0.31, 0.46, 0.27), 'greek_gifter': (-0.32, 0.38, 0.27), 'obsidian': (-0.27, 0.55, 0.28), 'bad_idol': (-0.22, 0.31, 0.09), 'chaos_rand': (-0.39, 0.46, 0.34), 'death_deal': (0.1, -0.21, -0.08), 'dragunov': (0.11, -0.23, -0.08), 'kimoi': (-0.21, 0.36, 0.11), 'hunter': (0.12, -0.26, -0.1), 'worms': (-0.39, 0.46, 0.34), 'owl': (-0.23, 0.47, 0.24)})
+_SHOT_KIND.update({"grabber": "gear", "nebulloid": "shard", "psyker": "shard", "rewinder": "bomb", "bunnyhop": "bomb", "sacrifice": "dagger", "shockworld": "glove", "nytrom": "bolt", "despair": "flask", "chunram": "wave", "reguard": "gear", "okinawa": "wave", "perfect_face": "shard", "infinity_detector": "bolt", "mogger": "gear", "oblivion": "flask", "red_dragon_apocalypse": "flame", "cheater": "bullet", "nebula": "shard", "warigari": "bolt", "marionettist": "dagger", "sheep_eat_human": "glove", "corrupted_toxic": "flask", "coco": "gear", "inferno": "flame", "charger": "wave", "yoin": "bullet", "full_rage": "bullet", "tokyo_madness": "wave", "villain": "bolt", "alphamale": "glove", "shield_counter": "axe", "death_creator": "dagger", "hitman": "shell", "avantgarde": "flask", "eclipse": "wave", "slasher": "axe", "ragdoller": "bomb", "nonbreath": "wave", "bibimmyeon": "flask", "memory_patcher": "bolt", "saptipus": "shell", "marcus": "dagger", "excusemesir": "shard", "void_worm": "claw", "lane_devil": "claw", "greek_gifter": "bomb", "obsidian": "shard", "bad_idol": "wave", "chaos_rand": "gear", "death_deal": "bullet", "dragunov": "shell", "kimoi": "flask", "hunter": "dagger", "worms": "claw", "owl": "claw"})
 _SHOT_IMG = {}
 
 
@@ -48193,6 +48241,7 @@ def _manual_fire(world, h, auto_aim):
     if h.archetype == "slasher" and t < getattr(h, "bs_stealth_until", 0.0):
         return
     code = req[0]
+    h._fcode = code
     if code == 1:
         aim = auto_aim
         if aim.length_squared() == 0:                      # 적이 없으면 바라보는 쪽으로
@@ -48293,6 +48342,7 @@ def main():
     except Exception:
         pass
 
+    _tut_offer(screen, font, key_config)
     while True:
         TOUCHUI.in_match = False
         _rm = _REMATCH[0]
@@ -48383,6 +48433,8 @@ def main():
                         mode = "duel"; selecting = False
                     elif event.key == pygame.K_b:
                         _dex_screen(screen, font)
+                    elif event.key == pygame.K_u:
+                        run_tutorial(screen, font, key_config)
                     elif event.key == pygame.K_3:
                         pass
                     elif event.key == pygame.K_5:
@@ -58455,6 +58507,7 @@ def _manual_cast(world, h, auto_dir):
         if not v:
             continue
         code, dist = v & 255, v >> 8
+        h._ccode = (i, v)
         d = auto_dir
         if code >= 2:
             kind, R, _w, _a = _sk_shape(h.archetype, i)
@@ -59549,6 +59602,125 @@ def _ai3_skill_policy(self):
     return _a6_sp_prev(self)
 
 
+# ---- 두 번 꺾는 회피: 한 방향으로 쭉 가서는 못 피하는 탄막을 '이쪽으로 0.18초 → 저쪽' 으로 빠져나감 ----
+_A6_D = [(math.cos(i * math.tau / 12), math.sin(i * math.tau / 12)) for i in range(12)] + [(0.0, 0.0)]
+
+
+def _a6_threats(self, H):
+    w = self.world
+    px, py = self.pos.x, self.pos.y
+    rr = float(getattr(self, "radius", 20) or 20)
+    out = []
+    for b in w.bullets:
+        o = b.owner
+        if not b.alive or o is None or o.team == self.team:
+            continue
+        vx, vy = b.vel.x, b.vel.y
+        vv = vx * vx + vy * vy
+        if vv < 400.0:
+            continue
+        rx, ry = b.pos.x - px, b.pos.y - py
+        d2 = rx * rx + ry * ry
+        if d2 > 490000.0:
+            continue
+        if rx * vx + ry * vy > 0 and d2 > (rr + b.radius + 40) ** 2:
+            continue
+        T = H
+        md = getattr(b, "max_dist", None)
+        if md:
+            T = min(T, max(0.0, float(md) - (b.pos - b.origin).length()) / math.sqrt(vv))
+        if T <= 0.0:
+            continue
+        t0 = -(rx * vx + ry * vy) / vv                                   # 대충 닿을 수 있는 탄만 (내가 움직여도)
+        cx, cy = rx + vx * min(T, max(0.0, t0)), ry + vy * min(T, max(0.0, t0))
+        rad = rr + float(b.radius)
+        if cx * cx + cy * cy > (rad + 330.0 * H) ** 2 or _w5_blocked(self, b):
+            continue
+        out.append((rx, ry, vx, vy, rad, float(getattr(b, "damage", 100.0) or 100.0), T))
+    out.sort(key=lambda q: q[0] * q[0] + q[1] * q[1])
+    return out[:14]
+
+
+def _a6_seg(rx, ry, ux, uy, t0, t1, rad):
+    """상대 위치 (rx,ry) 가 (ux,uy) 로 t0~t1 동안 움직일 때 가장 가까운 거리^2"""
+    v2 = ux * ux + uy * uy
+    s = 0.0 if v2 < 1e-6 else -(rx * ux + ry * uy) / v2
+    s = 0.0 if s < 0.0 else (t1 - t0 if s > t1 - t0 else s)
+    x, y = rx + ux * s, ry + uy * s
+    return x * x + y * y
+
+
+def _a6_dang(B, ax, ay, bx, by, t1, mg):
+    """0~t1 은 속도 (ax,ay), 그 뒤는 (bx,by) 로 움직일 때 맞을 피해 (스치면 일부)"""
+    tot = 0.0
+    for rx, ry, vx, vy, rad, dm, T in B:
+        e = t1 if T > t1 else T
+        d = _a6_seg(rx, ry, vx - ax, vy - ay, 0.0, e, rad)
+        if T > t1:
+            d = min(d, _a6_seg(rx + (vx - ax) * t1, ry + (vy - ay) * t1, vx - bx, vy - by, t1, T, rad))
+        if d < rad * rad:
+            tot += dm
+        elif d < (rad + mg) ** 2:
+            tot += dm * 0.3
+    return tot
+
+
+_a6_plan_prev2 = _ai3_plan
+
+
+def _ai3_plan(self, iv):
+    out = _a6_plan_prev2(self, iv)
+    try:
+        k = float(_ai3_k(self, '_ai6_p2') or 0.0)
+        if not k or out is None:
+            return out
+        w = self.world
+        t = w.time
+        c = getattr(self, "_a6_p2c", None)
+        if c is not None and t < c[0]:
+            return c[1] if c[1] is not None else out
+        B = _a6_threats(self, 0.6)
+        res = None
+        if B:
+            sp = _ai3_speed(self)
+            L = out.length()
+            ox, oy = (out.x / L, out.y / L) if L > 1e-6 else (0.0, 0.0)
+            d0 = _a6_dang(B, ox * sp, oy * sp, ox * sp, oy * sp, 0.18, 12.0)
+            if d0 > 0.0:
+                g = w.grid
+                px, py = self.pos.x, self.pos.y
+                wl = getattr(g, "walls", False)
+                wt = k * 3.0 / max(300.0, 0.6 * self.hp + 0.2 * self.max_hp)
+                best, bs = None, -d0 * wt + 0.12
+                for ax, ay in _A6_D:
+                    qx, qy = px + ax * sp * 0.22, py + ay * sp * 0.22
+                    if qx < 30 or qy < 30 or qx > WIDTH - 30 or qy > HEIGHT - 30 or g.blocked(int(qx // TILE), int(qy // TILE)):
+                        continue
+                    if wl and (ax or ay) and not _walk_ok(g, px, py, qx, qy, 12.0):
+                        continue
+                    al = (ax * ox + ay * oy - 1.0) * 0.10
+                    if al <= bs:
+                        continue
+                    m = 1e18
+                    for bx, by in ((ax, ay), (-ay, ax), (ay, -ax), (-ax, -ay), (0.0, 0.0)):
+                        d = _a6_dang(B, ax * sp, ay * sp, bx * sp, by * sp, 0.18, 12.0)
+                        if d < m:
+                            m = d
+                            if m <= 0.0:
+                                break
+                    s = al - m * wt
+                    if s > bs:
+                        bs, best = s, (ax, ay)
+                if best is not None:
+                    res = vec2(best[0], best[1]) * max(1.0, L)
+        self._a6_p2c = (t + 0.033, res)
+        if res is not None:
+            return res
+    except Exception:
+        pass
+    return out
+
+
 # ======================= V95: 2.5D 맵 그리기 =======================
 _MAP_THEME = {                     # 모드별 색: 바닥 둘, 벽 윗면, 벽 앞면, 모서리 빛
     None: ((12, 17, 31), (16, 22, 40), (60, 76, 116), (29, 37, 62), (128, 156, 220)),
@@ -59907,6 +60079,446 @@ def _ui95_match_over(self):
     if not TOUCHUI.ANDROID:
         h = _ui_font_big(26).render("[R] 다시 하기   ·   [BACKSPACE] 메뉴로", True, (190, 202, 236))
         sc.blit(h, (WIDTH // 2 - h.get_width() // 2, HEIGHT - 90))
+
+
+# ======================= V99: 쿨타임 동안 할 일 · 상황별 음악 · 튜토리얼 =======================
+# 1) 평타 적중: 상대 최대 체력의 10%를 깎을 때마다 내 스킬 쿨타임 0.5초 감소 (1초에 최대 0.6초)
+# 2) 아슬아슬 회피: 나를 스쳐 지나간 탄 하나마다 쿨타임 0.6초 감소 (0.7초에 한 번)
+#    사람·AI 모두 똑같이 적용. 스킬이 도는 동안에도 맞히고 피하는 것이 곧 다음 스킬이 된다.
+_JC_HIT, _JC_HIT_CAP, _JC_DODGE, _JC_DODGE_CD = 5.0, 0.6, 0.6, 0.7
+_JC_ON = [True]
+
+
+def _jc_cut(p, sec):
+    """돌고 있는 스킬 쿨타임을 sec 초 줄임. 실제로 줄어든 게 있으면 True"""
+    t = p.world.time
+    ok = False
+    for s in {id(x): x for x in (getattr(p, "skill_q", None), getattr(p, "skill_e", None)) if x is not None}.values():
+        ra = getattr(s, "ready_at", 0.0)
+        if ra > t:
+            s.ready_at = max(t, ra - sec)
+            ok = True
+    return ok
+
+
+_jc_fire_prev = Player.fire
+
+
+def _jc_fire(self, t, aim_dir, *a, **k):
+    w = self.world
+    n0 = len(w.bullets)
+    self._jc_in = True
+    try:
+        return _jc_fire_prev(self, t, aim_dir, *a, **k)
+    finally:
+        self._jc_in = False
+        for b in w.bullets[n0:]:
+            if b.owner is self:
+                b._ba = True
+
+
+Player.fire = _jc_fire
+_jc_dmg_prev = _v74_dmg
+
+
+def _v74_dmg(b, p, dmg):
+    if getattr(b, "_ba", False):
+        p._jc_b = (b.owner, p.world.time)
+    return _jc_dmg_prev(b, p, dmg)
+
+
+_jc_take_prev = Player.take_damage
+
+
+def _jc_take(self, dmg, attacker):
+    hp0 = self.hp
+    r = _jc_take_prev(self, dmg, attacker)
+    try:
+        lost = hp0 - self.hp
+        if lost > 0:
+            w = self.world
+            t = w.time
+            self._jc_ht = t
+            a = attacker
+            if _JC_ON[0] and a is not None and a is not self and getattr(a, "team", self.team) != self.team and self.archetype != "heist_safe" and a.alive:
+                lb = getattr(self, "_jc_b", None)
+                if getattr(a, "_jc_in", False) or (lb is not None and lb[0] is a and lb[1] == t):
+                    b0 = getattr(a, "_jc_bk", (t, _JC_HIT_CAP))                  # 1초에 _JC_HIT_CAP 초까지만 차오르는 통
+                    have = min(_JC_HIT_CAP, b0[1] + (t - b0[0]) * _JC_HIT_CAP)
+                    use = min(have, _JC_HIT * lost / max(1.0, self.max_hp))
+                    a._jc_bk = (t, have - use)
+                    if use > 0.01 and _jc_cut(a, use):
+                        a._jc_fl = t
+    except Exception:
+        pass
+    return r
+
+
+Player.take_damage = _jc_take
+
+
+def _jc_dodges(w):
+    """스쳐 지나간 탄 찾기 (탄 하나당 한 사람 한 번)"""
+    t = w.time
+    ps = [(p, p.pos.x, p.pos.y, p.radius) for p in w.players
+          if p.alive and p.archetype not in ("heist_safe", "sandbag", "bruiser_turret") and t >= getattr(p, "_jc_dt", 0.0) and t - getattr(p, "_jc_ht", -9.0) > 0.12]
+    if not ps:
+        return
+    for b in w.bullets:
+        if not b.alive or b.owner is None:
+            continue
+        v = b.vel
+        vv = v.x * v.x + v.y * v.y
+        if vv < 40000.0:
+            continue
+        tm = getattr(b.owner, "team", None)
+        for p, x, y, r in ps:
+            if p.team == tm:
+                continue
+            dx, dy = x - b.pos.x, y - b.pos.y
+            near = r + b.radius + 30.0
+            d2 = dx * dx + dy * dy
+            if d2 > (near + 26.0) ** 2:
+                continue
+            al = dx * v.x + dy * v.y
+            if al > 0:                                                   # 아직 다가오는 중
+                if (dx * v.y - dy * v.x) ** 2 < near * near * vv:
+                    b.__dict__.setdefault("_dg", {})[id(p)] = 1
+                continue
+            g = getattr(b, "_dg", None)
+            if not g or g.get(id(p)) != 1:
+                continue
+            g[id(p)] = 2
+            if p.vel.x * p.vel.x + p.vel.y * p.vel.y < 1600.0 or t < getattr(p, "_jc_dt", 0.0) or t - getattr(p, "_jc_ht", -9.0) < 0.12:
+                continue
+            p._jc_dt = t + _JC_DODGE_CD
+            p._jc_n = getattr(p, "_jc_n", 0) + 1
+            if (_jc_cut(p, _JC_DODGE) or getattr(w, "_tut", False)) and p is w.__dict__.get("_jc_me"):
+                w.damage_texts.append([p.pos.copy() + vec2(0, -30), "회피! 쿨타임 -0.6초", (130, 255, 220), 0.7])
+                _sfx("dodge", 0.9)
+
+
+_jc_up_prev = World.update
+
+
+def _jc_update(self, dt):
+    r = _jc_up_prev(self, dt)
+    if self.state == "playing" and _JC_ON[0]:
+        try:
+            _jc_dodges(self)
+        except Exception:
+            pass
+    return r
+
+
+World.update = _jc_update
+
+
+# ---- 상황별 음악 (전투 · 유준볼 · 막판) ----
+def _jc_track(w):
+    yb = getattr(w, "yb", None) if _yb_on(w) else None
+    if w.state == "playing" and not getattr(w, "is_training", False):
+        left = float(getattr(w, "remaining", 99.0) or 0.0)
+        cd = getattr(w, "gem_countdown_active", False)
+        hot = max([0.0] + [float(v) for v in getattr(w, "hotzone_progress", {}).values()]) if getattr(w, "mode", "") == "hotzone" else 0.0
+        if (yb is not None and (yb["ot"] or yb["clock"] < 25)) or cd or hot >= 80 or (yb is None and getattr(w, "mode", "") in ("gemgrab", "hotzone", "heist") and 0 < left < 20):
+            return "clutch"
+        w._jc_tr = "ball" if yb is not None else "battle"
+    return w.__dict__.get("_jc_tr", "ball" if yb is not None else "battle") if w.state == "playing" else None
+
+
+_jc_draw_prev = World.draw
+
+
+def _jc_draw(self, *a, **k):
+    try:
+        self._jc_me = self._find_me()
+        now = _bs_time.time()
+        if TOUCHUI.in_match and now >= self.__dict__.get("_jc_mt", 0.0):
+            self._jc_mt = now + 0.5
+            tr = _jc_track(self)
+            if tr is not None and tr != _MUSIC[0] and now >= self.__dict__.get("_jc_mh", 0.0):
+                self._jc_mh = now + 5.0                                       # 자주 바뀌어 정신없지 않게
+                _bs_music(tr)
+    except Exception:
+        pass
+    return _jc_draw_prev(self, *a, **k)
+
+
+World.draw = _jc_draw
+if NETPLAY is not None:
+    NETPLAY._G["sfx"] = _sfx
+
+# ---- 유준볼 소리 ----
+_jc_shoot_prev, _jc_score_prev, _jc_kick_prev = _yb_shoot, _yb_score, _yb_kickoff
+
+
+def _yb_shoot(w, p, d, power=1.0):
+    r = _jc_shoot_prev(w, p, d, power)
+    _sfx("kick", 1.0, p.pos, w)
+    return r
+
+
+def _yb_score(w, team):
+    r = _jc_score_prev(w, team)
+    _sfx("goal", 1.0)
+    return r
+
+
+def _yb_kickoff(w):
+    r = _jc_kick_prev(w)
+    _sfx("whistle", 0.8)
+    return r
+
+
+# ======================= 튜토리얼 =======================
+_TUT_PATH = os.path.join(os.path.dirname(_BS_SET_PATH), "tutorial.json")
+
+
+def _tut_state(v=None):
+    try:
+        if v is None:
+            with open(_TUT_PATH, encoding="utf-8") as f:
+                return _sj.load(f)
+        with open(_TUT_PATH, "w", encoding="utf-8") as f:
+            _sj.dump(v, f)
+    except Exception:
+        pass
+    return {} if v is None else v
+
+
+def _tut_steps(touch):
+    """(제목, 설명, 목표 수, 지금까지 한 수를 세는 함수)"""
+    def moved(s):
+        return min(1.0, s["dist"] / 420.0)
+    return [
+        ("움직이기", "왼쪽 조이스틱을 끌어서 움직여 보세요" if touch else "WASD 로 움직여 보세요", 1, moved, "move"),
+        ("평타: 자동 조준", "공격 버튼을 톡 누르면 가까운 적을 자동으로 노려요" if touch else "스페이스를 누르면 가까운 적을 자동으로 노려요", 3, lambda s: s["auto_hit"], "atk"),
+        ("평타: 직접 조준", "공격 버튼을 누른 채 끌어서 맞혀 보세요" if touch else "마우스로 겨누고 왼쪽 클릭으로 맞혀 보세요", 3, lambda s: s["man_hit"], "atk"),
+        ("스킬: 자동 조준", "Q 버튼을 톡 누르면 바로 나가요" if touch else "Q 를 짧게 누르면 바로 나가요", 1, lambda s: s["q_auto"], "q"),
+        ("스킬: 보고 쏘기", "E 버튼을 끌면 범위가 보여요. 놓으면 발동, 가운데로 되돌리면 취소" if touch else "E 를 꾹 누르면 범위가 보여요. 떼면 발동, 우클릭은 취소", 1, lambda s: s["e_man"], "e"),
+        ("아슬아슬 회피", "날아오는 탄을 옆으로 피하세요. 스치듯 피하면 스킬 쿨타임이 줄어요", 3, lambda s: s["dodge"], "move"),
+        ("이동기", "F 버튼으로 순간 이동해 보세요" if touch else "F 로 순간 이동해 보세요 (움직이는 방향)", 1, lambda s: s["blink"], "f"),
+        ("유준볼: 조준 슛", "공을 들면 슛 버튼만 남아요. 끌어서 길을 보고 놓아서 골을 넣으세요" if touch else "공을 들면 왼쪽 클릭이 슛이에요. 꾹 눌러 길을 보고 떼서 골을 넣으세요", 1, lambda s: s["goal"], "atk"),
+    ]
+
+
+def _tut_panel(screen, i, n, title, text, prog, need, done_k):
+    W, H = screen.get_size()
+    f1, f2, f3 = _ui_font_big(38), _ui_font_big(26), _ui_font_big(22)
+    t2 = f2.render(text, True, (226, 222, 255))
+    w = max(760, t2.get_width() + 80)
+    r = pygame.Rect(0, 0, min(W - 60, w), 148)
+    r.midtop = (W // 2, 92)
+    screen.blit(GLASSUI.slab(r.w, r.h, (46, 150, 96) if done_k else (52, 46, 128), 236, 34, 4), r.topleft)
+    head = f3.render("튜토리얼 %d/%d" % (i + 1, n), True, (190, 182, 240) if not done_k else (210, 255, 226))
+    screen.blit(head, (r.x + 34, r.y + 14))
+    screen.blit(f1.render("좋아요!" if done_k else title, True, (255, 255, 255)), (r.x + 34, r.y + 38))
+    if t2.get_width() > r.w - 68:
+        t2 = pygame.transform.smoothscale(t2, (r.w - 68, t2.get_height() * (r.w - 68) // t2.get_width()))
+    screen.blit(t2, (r.x + 34, r.y + 94))
+    x = r.right - 40
+    for k in range(int(need) - 1, -1, -1):                                  # 목표 점
+        c = (x - 12, r.y + 58)
+        pygame.draw.circle(screen, (24, 20, 60), c, 15)
+        if done_k or prog >= k + 1:
+            pygame.draw.circle(screen, (255, 222, 110), c, 12)
+        elif prog > k:
+            pygame.draw.arc(screen, (255, 222, 110), (c[0] - 12, c[1] - 12, 24, 24), math.pi / 2 - math.tau * (prog - k), math.pi / 2, 5)
+        x -= 40
+
+
+def _tut_target(w, h, pos):
+    """안 움직이는 연습 상대"""
+    e = w.create_player("tank", 1, vec2(pos), "연습 상대", is_human=False)
+    e.update_ai = lambda dt: None
+    e.max_hp = e.hp = 4000.0
+    return e
+
+
+def run_tutorial(screen, font, key_config=None):
+    """조작을 하나씩 직접 해 보는 튜토리얼. 끝까지 하면 True"""
+    touch = bool(TOUCHUI.ANDROID or TOUCHUI.OVERLAY)
+    steps = _tut_steps(touch)
+    clk = pygame.time.Clock()
+    S = dict(dist=0.0, auto_hit=0, man_hit=0, q_auto=0, e_man=0, dodge=0, blink=0, goal=0)
+
+    def make(ball):
+        globals()["_BOSS_NEXT"] = False
+        lo = {0: [random_loadout_for_brawler("ranger")], 1: [random_loadout_for_brawler("tank")]}
+        w = World(screen, font, mode="yujunball" if ball else "knockout", two_players=False, practice_pair=None, competitive_lineups=(["ranger"], ["tank"]),
+                  competitive_loadouts=lo, key_config=key_config or load_key_config(), is_3p=False, is_training=False, training_brawler=None)
+        w.grid = GridMap(mode="yujunball" if ball else "knockout", map_data=MAP_DATA_DICT["yujunball"][0][1] if ball else generate_empty_map())
+        _bs_relocate(w)
+        w._tut = True
+        w.is_duel_mode = False
+        w.gas_start = 1e9
+        h = w.human
+        h.pos = vec2(WIDTH * (0.62 if ball else 0.36), HEIGHT / 2)
+        if ball:
+            w.players[:] = [h]
+            e = None
+        else:
+            e = _tut_target(w, h, vec2(WIDTH * 0.62, HEIGHT / 2))
+            w.players[:] = [h, e]
+        w.powerups = [] if hasattr(w, "powerups") else None
+        return w, h, e
+
+    w, h, e = make(False)
+    TOUCHUI.in_match = True
+    _bs_music("battle")
+    i, ok_at, shot_at, last_pos, nf, bl = 0, None, 0.0, vec2(h.pos), h.next_fire, h.blink_ready_at
+    done = False
+    try:
+        while True:
+            dt = min(0.05, clk.tick(FPS) / 1000.0)
+            for ev in pygame.event.get():
+                if ev.type == pygame.QUIT:
+                    pygame.quit()
+                    raise SystemExit
+                if ev.type == pygame.KEYDOWN and ev.key in (pygame.K_ESCAPE, pygame.K_BACKSPACE):
+                    return False
+            hp0 = e.hp if e is not None else 0.0
+            kind = steps[i][4]
+            n = max(1, min(4, int(dt * 60.0 + 0.5)))
+            for _ in range(n):
+                h.hp = h.max_hp
+                h.alive = True
+                w.time_in_round = min(w.time_in_round, 5.0)
+                w.remaining = 99.0
+                w.next_powerup_time = 1e9
+                if e is None and w.yb is not None:
+                    w.yb["clock"] = 99.0
+                    if w.yb["phase"] == "goal" and ok_at is None:
+                        S["goal"] = 1
+                    if w.yb["phase"] == "play" and w.yb["own"] is None and w.yb["vel"].length_squared() < 4 and w.time > 1.0:      # 빗나가면 공을 다시 줌
+                        w.yb["pos"] = vec2(h.pos)
+                        w.yb["lockt"] = -9.0
+                w.update(dt / n)
+                w.state = "playing" if w.state in ("round_over", "match_over") else w.state
+            S["dist"] += (h.pos - last_pos).length()
+            last_pos = vec2(h.pos)
+            if e is not None:
+                if e.hp < hp0 - 1:
+                    if getattr(h, "_fcode", 0) == 1:
+                        S["auto_hit"] += 1
+                    elif getattr(h, "_fcode", 0) >= 2:
+                        S["man_hit"] += 1
+                e.hp, e.alive = e.max_hp, True
+                e.pos = vec2(WIDTH * 0.62, HEIGHT / 2)
+                c = getattr(h, "_ccode", None)
+                if c is not None:
+                    h._ccode = None
+                    if c[0] == 0:
+                        S["q_auto"] += 1
+                    elif c[1] & 255 >= 2:
+                        S["e_man"] += 1
+                if i == 5 and ok_at is None and w.time >= shot_at:                    # 피하기 연습용 느린 탄
+                    shot_at = w.time + 1.25
+                    d = h.pos - e.pos
+                    if d.length_squared() > 1:
+                        d = d.normalize()
+                        b = Bullet(e, e.pos + d * 40, d * 430, 60, radius=11, max_dist=1400)
+                        w.bullets.append(b)
+                S["dodge"] = getattr(h, "_jc_n", 0) if i >= 5 else 0
+                if i < 5:
+                    h._jc_n = 0
+                if h.blink_ready_at > bl + 0.5:
+                    if i == 6:
+                        S["blink"] = 1
+                    bl = h.blink_ready_at
+                if i == 6 and not S["blink"] and h.blink_ready_at > w.time + 1.0:
+                    h.blink_ready_at = bl = w.time
+                for s in (h.skill_q, h.skill_e):                                     # 연습 중엔 금방 다시 쓸 수 있게
+                    s.ready_at = min(s.ready_at, w.time + 1.2)
+            screen.fill((0, 0, 0))
+            w.draw()
+            title, text, need, cnt, _k = steps[i]
+            prog = float(cnt(S))
+            now = _bs_time.time()
+            if ok_at is None and prog >= need:
+                ok_at = now
+                _sfx("step_ok", 1.0)
+            _tut_panel(screen, i, len(steps), title, text, prog, need, ok_at is not None)
+            _tut_point(screen, kind if ok_at is None else None, now, touch)
+            pygame.display.flip()
+            if ok_at is not None and now - ok_at > (1.9 if i == len(steps) - 1 else 1.0):
+                ok_at = None
+                i += 1
+                if i >= len(steps):
+                    done = True
+                    return True
+                if i == len(steps) - 1:
+                    w, h, e = make(True)
+                    last_pos = vec2(h.pos)
+                    h._fcode = 0
+                    w.update(1 / 60.0)
+                    w.players[:] = [h]
+                    w.yb["pos"] = vec2(h.pos)
+                    _bs_music("ball")
+                h._fcode = 0
+                h._ccode = None
+                S.update(q_auto=0 if i <= 3 else 1, e_man=0 if i <= 4 else 1, auto_hit=S["auto_hit"] if i > 1 else 0, man_hit=0 if i == 2 else S["man_hit"])
+    finally:
+        TOUCHUI.ball_mode(False)
+        TOUCHUI.in_match = False
+        _tut_state({"done": bool(done), "seen": True})
+        _bs_music("menu")
+
+
+def _tut_point(screen, kind, now, touch):
+    """지금 눌러야 할 버튼을 깜빡이는 고리로 가리킴"""
+    if not touch or kind is None:
+        return
+    if kind == "move":
+        c, r = TOUCHUI.JOY_HOME, TOUCHUI.JOY_R
+    else:
+        b = TOUCHUI.BUTTONS[kind]
+        c, r = (b[0], b[1]), b[2]
+    k = (now * 1.4) % 1.0
+    pygame.draw.circle(screen, (255, 226, 120), (int(c[0]), int(c[1])), int(r + 10 + 34 * k), max(1, int(8 * (1 - k))))
+
+
+def _tut_offer(screen, font, key_config=None):
+    """처음 켰을 때 한 번만 물어봄"""
+    if os.environ.get("SDL_VIDEODRIVER") == "dummy" or _tut_state().get("seen"):
+        return
+    try:
+        import rating as _r
+        if _r.load().get("games", 0) > 0:
+            _tut_state({"seen": True})
+            return
+    except Exception:
+        pass
+    ui = _ui_for_screen()
+    clk = pygame.time.Clock()
+    p = pygame.Rect(0, 0, 820, 340)
+    p.center = (WIDTH // 2, HEIGHT // 2)
+    a, b = pygame.Rect(p.x + 50, p.bottom - 124, 345, 84), pygame.Rect(p.right - 395, p.bottom - 124, 345, 84)
+    while True:
+        clk.tick(60)
+        go = None
+        for ev in pygame.event.get():
+            if ev.type == pygame.QUIT:
+                pygame.quit()
+                raise SystemExit
+            if ev.type == pygame.KEYDOWN and ev.key in (pygame.K_RETURN, pygame.K_ESCAPE):
+                go = ev.key == pygame.K_RETURN
+            if ev.type == pygame.MOUSEBUTTONDOWN:
+                go = True if a.collidepoint(ev.pos) else False if b.collidepoint(ev.pos) else None
+        screen.blit(GLASSUI.backdrop(WIDTH, HEIGHT), (0, 0))
+        screen.blit(GLASSUI.slab(p.w, p.h, (52, 46, 128), 240, 40, 6), p.topleft)
+        ui.text(screen, "처음 오셨나요?", (p.centerx, p.y + 44), 48, (255, 255, 255), center=True)
+        ui.text(screen, "조작을 1~2분 동안 하나씩 해 볼 수 있어요. 메뉴에서 언제든 다시 할 수 있어요.", (p.centerx, p.y + 124), 25, (214, 208, 250), center=True, bold=False)
+        for r, col, lab in ((a, (70, 190, 120), "튜토리얼 시작"), (b, (92, 88, 150), "바로 시작")):
+            GLASSUI.button(screen, r, col, lip=5)
+            ui.text(screen, lab, (r.centerx, r.centery - 18), 32, (255, 255, 255), center=True)
+        pygame.display.flip()
+        if go is not None:
+            _tut_state({"seen": True})
+            if go:
+                run_tutorial(screen, font, key_config)
+            return
 
 
 if __name__ == "__main__":
