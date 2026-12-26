@@ -5,11 +5,12 @@ _HERO_FX = {"ranger": (120, 255, 170), "tank": (120, 170, 255), "assassin": (255
             "trapper": (190, 230, 90), "storm": (110, 190, 255),
             "scout": (255, 190, 80), "bruiser": (255, 80, 60), "toxic": (130, 255, 80), "frost": (150, 225, 255),
             "warden": (190, 205, 240), "ember": (255, 110, 30), "zeropang": (60, 255, 230), "voltrix": (255, 235, 70),
-            "mocobomb": (255, 150, 200), "crashno": (190, 130, 255)}
+            "mocobomb": (255, 150, 200), "crashno": (190, 130, 255),
+            "reaper": (255, 70, 90), "yokai": (255, 150, 70), "trickster": (200, 120, 255), "alea": (255, 205, 70), "akani": (255, 90, 60), "aoni": (80, 190, 255), "shironi": (205, 235, 255), "midorini": (120, 235, 90), "soul_master": (80, 240, 210), "magma": (255, 130, 30)}
 
 
 # 공격 그림에서 몸이 앞뒤로 쏠린 만큼 (렌더 단위). 그릴 때 빼서 제자리에 고정
-_ATK_LEAN = {'ranger': (0.12, -0.25, -0.09), 'tank': (-0.27, 0.49, 0.2), 'assassin': (0.02, 0.54, 0.24), 'medic': (-0.14, 0.31, 0.08), 'grenadier': (-0.37, 0.41, 0.32), 'guardian': (-0.25, 0.43, 0.25), 'artillery': (0.14, -0.55, -0.22), 'vanguard': (-0.32, 0.54, 0.34), 'trapper': (-0.22, 0.34, 0.14), 'storm': (-0.11, -0.09, 0.29), 'scout': (0.14, -0.18, -0.02), 'bruiser': (-0.27, 0.51, 0.24), 'toxic': (-0.32, 0.36, 0.27), 'frost': (-0.2, 0.38, 0.14), 'warden': (-0.22, 0.44, 0.28), 'ember': (-0.12, 0.25, 0.18), 'zeropang': (-0.04, 0.67, 0.34), 'voltrix': (-0.2, 0.31, 0.11), 'mocobomb': (-0.06, 0.14, 0.12), 'crashno': (-0.44, 0.62, 0.48)}
+_ATK_LEAN = {'ranger': (0.12, -0.25, -0.09), 'tank': (-0.27, 0.49, 0.2), 'assassin': (0.02, 0.54, 0.24), 'medic': (-0.14, 0.31, 0.08), 'grenadier': (-0.37, 0.41, 0.32), 'guardian': (-0.25, 0.43, 0.25), 'artillery': (0.14, -0.55, -0.22), 'vanguard': (-0.32, 0.54, 0.34), 'trapper': (-0.22, 0.34, 0.14), 'storm': (-0.11, -0.09, 0.29), 'scout': (0.14, -0.18, -0.02), 'bruiser': (-0.27, 0.51, 0.24), 'toxic': (-0.32, 0.36, 0.27), 'frost': (-0.2, 0.38, 0.14), 'warden': (-0.22, 0.44, 0.28), 'ember': (-0.12, 0.25, 0.18), 'zeropang': (-0.04, 0.67, 0.34), 'voltrix': (-0.2, 0.31, 0.11), 'mocobomb': (-0.06, 0.14, 0.12), 'crashno': (-0.44, 0.62, 0.48), 'reaper': (-0.43, 0.56, 0.34), 'yokai': (-0.19, 0.36, 0.11), 'trickster': (-0.28, 0.34, 0.06), 'alea': (-0.18, 0.34, 0.14), 'akani': (-0.39, 0.61, 0.43), 'aoni': (-0.26, 0.55, 0.29), 'shironi': (-0.21, 0.38, 0.11), 'midorini': (-0.27, 0.34, 0.18), 'soul_master': (-0.19, 0.34, 0.11), 'magma': (-0.26, 0.5, 0.32)}
 
 _ANIM_POSES = ("", "_i1", "_i2", "_i3", "_w0", "_w1", "_w2", "_w3", "_w4", "_w5", "_a0", "_a1", "_a2")
 _ANIM_BASE = {}          # (캐릭터, 키) → {동작: 줄인 그림}, 발끝 위치
@@ -259,7 +260,9 @@ Player.cast_skill_e = _anim_cast(Player.cast_skill_e)
 _SHOT_KIND = {"ranger": "bullet", "tank": "wave", "assassin": "dagger", "medic": "syringe", "grenadier": "bomb",
               "guardian": "wave", "artillery": "shell", "vanguard": "axe", "trapper": "gear", "storm": "bolt",
               "scout": "bullet", "bruiser": "glove", "toxic": "flask", "frost": "shard", "warden": "shell",
-              "ember": "flame", "zeropang": "claw", "voltrix": "bolt", "mocobomb": "bomb", "crashno": "wave"}
+              "ember": "flame", "zeropang": "claw", "voltrix": "bolt", "mocobomb": "bomb", "crashno": "wave",
+              "reaper": "axe", "yokai": "flame", "trickster": "shard", "alea": "gear", "akani": "wave", "aoni": "glove",
+              "shironi": "shard", "midorini": "flask", "soul_master": "bolt", "magma": "flame"}
 _SHOT_IMG = {}
 
 
