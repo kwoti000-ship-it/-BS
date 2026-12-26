@@ -473,39 +473,8 @@ def _manual_fire(world, h, auto_aim):
         h._fire_req = None
 
 
-def _draw_aim(world):
-    \"\"\"직접 조준 중일 때 조준선\"\"\"
-    if TOUCHUI is None:
-        return
-    me = world._find_me() if getattr(world, "_online", False) else world.human
-    if me is None or not me.alive:
-        return
-    code = TOUCHUI.aim_preview((me.pos.x, me.pos.y))
-    if not code:
-        return
-    dx, dy = TOUCHUI.code_dir(code)
-    n = max(90.0, min(700.0, float(getattr(me, "range", 400) or 0)))
-    a = (me.pos.x + dx * (me.radius + 8), me.pos.y + dy * (me.radius + 8))
-    b = (me.pos.x + dx * n, me.pos.y + dy * n)
-    pygame.draw.line(world.screen, (30, 30, 50), a, b, 7)
-    pygame.draw.line(world.screen, (255, 255, 255), a, b, 3)
-    pygame.draw.circle(world.screen, (255, 255, 255), (int(b[0]), int(b[1])), 9, 3)
-
-
-_aim_prev_fx = World.draw_skill_fx
-
-
-def _aim_draw_fx(self):
-    r = _aim_prev_fx(self)
-    try:
-        _draw_aim(self)
-    except Exception as e:
-        print("aim fail", e)
-    return r
-
-
-World.draw_skill_fx = _aim_draw_fx
-
-
 def main():
 """)
+
+rep("            if use_q_key:\n                h.cast_skill_q(self.time, skill_dir)\n",
+    "            if use_q_key and getattr(h, 'control', None) == 'wasd' and not getattr(self, '_online', False) and _real_key(q_key):\n                use_q_key = False          # 내 키보드는 뗄 때 발동 (_manual_cast)\n            if pressed_e and getattr(h, 'control', None) == 'wasd' and not getattr(self, '_online', False) and _real_key(e_key):\n                pressed_e = False\n            _manual_cast(self, h, skill_dir)\n            if use_q_key:\n                h.cast_skill_q(self.time, skill_dir)\n")

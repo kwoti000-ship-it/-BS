@@ -1679,8 +1679,8 @@ class Session:
 
     def send_inputs(self, k, window=24):
         n = min(window, k + 1)
-        vals = [self.local.get(k - n + 1 + i, 0) & 0xFFFF for i in range(n)]       # 아래 8비트 버튼 + 위 8비트 평타 조준
-        self._tx(b"I", bytes([self.epoch & 255]) + struct.pack("<IB%dH" % n, k, n, *vals))
+        vals = [self.local.get(k - n + 1 + i, 0) for i in range(n)]       # 버튼 8 + 평타 조준 8 + Q 16 + E 16 비트
+        self._tx(b"I", bytes([self.epoch & 255]) + struct.pack("<IB%dQ" % n, k, n, *vals))
 
     # ---- 수신 ----
     def pump(self):
@@ -1781,7 +1781,7 @@ class Session:
                 return
             body = body[1:]
             k, n = struct.unpack("<IB", body[:5])
-            arr = struct.unpack("<%dH" % (len(body[5:5 + 2 * n]) // 2), body[5:5 + (len(body[5:5 + 2 * n]) // 2) * 2])
+            arr = struct.unpack("<%dQ" % (len(body[5:5 + 8 * n]) // 8), body[5:5 + (len(body[5:5 + 8 * n]) // 8) * 8])
             rem = self.remote.setdefault(p, {})
             for i, b in enumerate(arr):
                 t = k - n + 1 + i
@@ -2428,16 +2428,20 @@ def keys_from_bits(world, bits_list):
     return _VKeys(s)
 
 
-def local_bits():
+def local_bits(sess=None):
     try:
         import touchui
-        aim = 0
+        if sess is not None and (sess.tick + sess.D) in sess.local:      # 이번 값은 안 쓰임 → 발동을 아껴 둠
+            return _cheat_bits(touchui.get_local_bits()) & 255
+        aim = cq = ce = 0
         w = _G.get("world")
         if w is not None:
             me = w._find_me() if getattr(w, "_online", False) else w.human
             if me is not None:
                 aim = touchui.fire_code((me.pos.x, me.pos.y))
-        return (_cheat_bits(touchui.get_local_bits()) & 255) | (aim << 8)
+                reach = _G.get("reach")
+                cq, ce = touchui.cast_values((me.pos.x, me.pos.y), reach(me) if reach else (400, 400))
+        return (_cheat_bits(touchui.get_local_bits()) & 255) | (aim << 8) | (cq << 16) | (ce << 32)
     except Exception:
         return 0
 
@@ -2465,6 +2469,7 @@ def step_world(sess, world):
             _b.append(bl[_o] if _o is not None and _o < len(bl) else 0)
         bl = _b
     world._fire_in = {c: (b >> 8) & 255 for c, b in zip(("wasd", "arrows", "gvbn"), bl)}
+    world._cast_in = {c: ((b >> 16) & 0xFFFF, (b >> 32) & 0xFFFF) for c, b in zip(("wasd", "arrows", "gvbn"), bl)}
     orig = pygame.key.get_pressed
     pygame.key.get_pressed = lambda: keys_from_bits(world, bl)
     _out = random.getstate()
@@ -2625,14 +2630,14 @@ def run_frame(sess, world, screen, font, clock):
         if steps:
             sess.pump()
             sess.service_resync(world)
-        ok = sess.advance(local_bits())
+        ok = sess.advance(local_bits(sess))
         if not ok and steps == 0:
             # 입력이 아직 안 왔으면 프레임 끝까지 기다리지 말고 최대 12ms 동안 바로바로 확인 (프레임 지연 제거)
             t_end = time.perf_counter() + 0.004
             while not ok and time.perf_counter() < t_end:
                 time.sleep(0.0005)
                 sess.pump()
-                ok = sess.advance(local_bits())
+                ok = sess.advance(local_bits(sess))
         if not ok:
             stalled = True
             break
@@ -4475,8 +4480,8 @@ def _cheat_bits(bits, world=None):
                 for k in range(sess.tick, sess.tick + lead):
                     last = loc.get(k, last)
                     fl.append(last & 255)
-            return (client.process(bits & 255, w, me, lead, fl, _raw_bits(bits & 255)) & 255) | (bits & 0xFF00)
-        return (client.process(bits & 255, w, w.human, 0, (), _raw_bits(bits & 255)) & 255) | (bits & 0xFF00)
+            return (client.process(bits & 255, w, me, lead, fl, _raw_bits(bits & 255)) & 255) | (bits & ~0xFF)
+        return (client.process(bits & 255, w, w.human, 0, (), _raw_bits(bits & 255)) & 255) | (bits & ~0xFF)
     except Exception:
         return bits
 

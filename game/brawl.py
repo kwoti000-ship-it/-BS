@@ -33214,6 +33214,11 @@ class World:
                 skill_dir = (target.pos - h.pos)
                 if skill_dir.length_squared() == 0: skill_dir = aim
             
+            if use_q_key and getattr(h, 'control', None) == 'wasd' and not getattr(self, '_online', False) and _real_key(q_key):
+                use_q_key = False          # 내 키보드는 뗄 때 발동 (_manual_cast)
+            if pressed_e and getattr(h, 'control', None) == 'wasd' and not getattr(self, '_online', False) and _real_key(e_key):
+                pressed_e = False
+            _manual_cast(self, h, skill_dir)
             if use_q_key:
                 h.cast_skill_q(self.time, skill_dir)
             if pressed_e:
@@ -48202,40 +48207,6 @@ def _manual_fire(world, h, auto_aim):
         h._fire_req = None
 
 
-def _draw_aim(world):
-    """직접 조준 중일 때 조준선"""
-    if TOUCHUI is None:
-        return
-    me = world._find_me() if getattr(world, "_online", False) else world.human
-    if me is None or not me.alive:
-        return
-    code = TOUCHUI.aim_preview((me.pos.x, me.pos.y))
-    if not code:
-        return
-    dx, dy = TOUCHUI.code_dir(code)
-    n = max(90.0, min(700.0, float(getattr(me, "range", 400) or 0)))
-    a = (me.pos.x + dx * (me.radius + 8), me.pos.y + dy * (me.radius + 8))
-    b = (me.pos.x + dx * n, me.pos.y + dy * n)
-    pygame.draw.line(world.screen, (30, 30, 50), a, b, 7)
-    pygame.draw.line(world.screen, (255, 255, 255), a, b, 3)
-    pygame.draw.circle(world.screen, (255, 255, 255), (int(b[0]), int(b[1])), 9, 3)
-
-
-_aim_prev_fx = World.draw_skill_fx
-
-
-def _aim_draw_fx(self):
-    r = _aim_prev_fx(self)
-    try:
-        _draw_aim(self)
-    except Exception as e:
-        print("aim fail", e)
-    return r
-
-
-World.draw_skill_fx = _aim_draw_fx
-
-
 def main():
     pygame.init()
     # 믹서 초기화 (실패해도 게임은 정상 진행되도록 예외 처리)
@@ -57986,6 +57957,123 @@ def select_play_mode(screen, title, sub, keys):
 
 
 _SU = __import__("json").loads(r'''{"ranger":{"i":["shot","move"],"r":[["c",400],["c",680]]},"tank":{"i":["cc","shield"],"r":[["l",380],["c",220]]},"assassin":{"i":["attack","invis"],"r":[["l",380],["m",421]]},"toji":{"i":["buff","blink"],"r":[null,null]},"medic":{"i":["heal","heal"],"r":[null,["c",200]]},"grenadier":{"i":["aoe","trap"],"r":[["l",380],["l",300]]},"guardian":{"i":["shield","aoe"],"r":[null,["c",680]]},"artillery":{"i":["aoe","shot"],"r":[["c",1100],["l",740]]},"vanguard":{"i":["buff","aoe"],"r":[["c",800],["l",460]]},"trapper":{"i":["trap","trap"],"r":[["l",440],["l",300]]},"storm":{"i":["stun","aoe"],"r":[["c",340],["c",535]]},"scout":{"i":["buff","attack"],"r":[null,null]},"bruiser":{"i":["aoe","buff"],"r":[["c",620],["c",180]]},"toxic":{"i":["aoe","trap"],"r":[["l",1100],["l",440]]},"frost":{"i":["cc","cc"],"r":[["c",240],["l",770]]},"warden":{"i":["attack","shield"],"r":[null,null]},"ember":{"i":["shot","aoe"],"r":[["c",800],["l",620]]},"zeropang":{"i":["aoe","trap"],"r":[["l",400],["c",1100]]},"voltrix":{"i":["stun","buff"],"r":[["c",837],["c",1100]]},"spiderman":{"i":["pull","move"],"r":[["c",875],["l",987]]},"mocobomb":{"i":["aoe","aoe"],"r":[["l",1100],["l",510]]},"crashno":{"i":["attack","aoe"],"r":[["l",875],["m",600]]},"nebulloid":{"i":["shot","pull"],"r":[["c",1100],["c",485]]},"gojo":{"i":["shot","attack"],"r":[["l",1025],["l",320]]},"sukuna":{"i":["attack","ult"],"r":[["l",770],["c",837]]},"reaper":{"i":["heal","attack"],"r":[["l",875],["c",340]]},"leesin":{"i":["shot","shield"],"r":[["l",912],null]},"psyker":{"i":["stun","aoe"],"r":[["l",420],["c",240]]},"higuruma":{"i":["cc","attack"],"r":[["t",460],["c",150]]},"hakari":{"i":["ult","buff"],"r":[["l",912],null]},"grabber":{"i":["pull","aoe"],"r":[["l",950],null]},"rewinder":{"i":["blink","buff"],"r":[null,null]},"bunnyhop":{"i":["aoe","aoe"],"r":[["l",912],["l",510]]},"sacrifice":{"i":["buff","shot"],"r":[null,["l",160]]},"shockworld":{"i":["stun","aoe"],"r":[["l",1100],["c",680]]},"reze":{"i":["aoe","skull"],"r":[["c",220],["c",300]]},"nytrom":{"i":["buff","aoe"],"r":[["m",190],["c",220]]},"magma":{"i":["shot","aoe"],"r":[["l",912],["l",680]]},"despair":{"i":["shot","aoe"],"r":[["l",650],["c",320]]},"chunram":{"i":["attack","aoe"],"r":[["c",710],["l",485]]},"mahoraga":{"i":["buff","attack"],"r":[["l",220],null]},"jogo":{"i":["shot","aoe"],"r":[["l",620],["c",560]]},"makima":{"i":["cc","shot"],"r":[null,null]},"naoya":{"i":["move","buff"],"r":[["c",160],["c",485]]},"yuta":{"i":["buff","summon"],"r":[["l",590],null]},"erceus":{"i":["aoe","ult"],"r":[["l",1100],null]},"denji":{"i":["buff","buff"],"r":[["l",300],null]},"reinhard":{"i":["shield","attack"],"r":[["l",1100],["c",200]]},"shadow":{"i":["attack","aoe"],"r":[["l",380],["c",1100]]},"aizen":{"i":["blink","trap"],"r":[["c",1100],["c",340]]},"gundevil":{"i":["shot","aoe"],"r":[["c",560],null]},"yokai":{"i":["summon","blink"],"r":[["c",875],["l",460]]},"reguard":{"i":["shield","trap"],"r":[["c",140],["l",1100]]},"okinawa":{"i":["aoe","attack"],"r":[["l",950],["l",460]]},"perfect_face":{"i":["buff","blink"],"r":[null,["l",300]]},"subaru":{"i":["buff","aoe"],"r":[null,null]},"infinity_detector":{"i":["buff","cc"],"r":[["l",650],["c",380]]},"mogger":{"i":["attack","move"],"r":[["c",380],["l",460]]},"oblivion":{"i":["aoe","blink"],"r":[["l",510],["l",380]]},"red_dragon_apocalypse":{"i":["aoe","ult"],"r":[["l",400],["c",300]]},"trickster":{"i":["blink","trap"],"r":[["c",875],null]},"cheater":{"i":["buff","trap"],"r":[null,null]},"aizo":{"i":["cc","blink"],"r":[["l",510],["l",360]]},"nebula":{"i":["shot","move"],"r":[["c",340],["l",340]]},"soul_master":{"i":["summon","aoe"],"r":[["c",460],null]},"warigari":{"i":["blink","summon"],"r":[["m",192],["c",987]]},"alea":{"i":["buff","buff"],"r":[null,["l",160]]},"aoni":{"i":["move","attack"],"r":[["c",440],["c",160]]},"akani":{"i":["buff","shield"],"r":[["c",220],null]},"midorini":{"i":["trap","cc"],"r":[["l",535],["c",535]]},"shironi":{"i":["shield","cc"],"r":[null,["c",510]]},"marionettist":{"i":["buff","cc"],"r":[["l",340],["c",650]]},"sheep_eat_human":{"i":["pull","summon"],"r":[["l",240],["m",180]]},"baldwin_iv":{"i":["move","shield"],"r":[["l",320],["c",220]]},"corrupted_toxic":{"i":["trap","trap"],"r":[["l",590],["c",240]]},"leesin_corrupted":{"i":["shot","shield"],"r":[["l",1100],["c",320]]},"gojo_shibuya":{"i":["shot","heal"],"r":[["c",680],null]},"saitama":{"i":["attack","move"],"r":[["l",420],["l",600]]},"coco":{"i":["cc","shield"],"r":[["l",460],["c",140]]},"inferno":{"i":["aoe","aoe"],"r":[["l",510],["c",360]]},"charger":{"i":["attack","shield"],"r":[["l",987],["c",160]]},"yoin":{"i":["invis","shot"],"r":[["c",987],["t",480]]},"sans":{"i":["shot","cc"],"r":[["l",950],["c",440]]},"full_rage":{"i":["aoe","buff"],"r":[["c",240],null]},"tokyo_madness":{"i":["stun","cc"],"r":[["l",560],["c",140]]},"yoru":{"i":["summon","buff"],"r":[["c",912],["l",740]]},"yoon_suk_yeol":{"i":["heal","summon"],"r":[null,["c",1100]]},"villain":{"i":["shot","blink"],"r":[["l",800],["c",70]]},"alphamale":{"i":["buff","stun"],"r":[null,["c",180]]},"shield_counter":{"i":["attack","shield"],"r":[["l",837],["c",280]]},"death_creator":{"i":["summon","aoe"],"r":[["c",510],["l",560]]},"hitman":{"i":["shot","invis"],"r":[["l",1100],null]},"avantgarde":{"i":["trap","ult"],"r":[["c",105],["l",420]]},"indominus":{"i":["stun","attack"],"r":[["c",320],["l",510]]},"saber":{"i":["shield","attack"],"r":[null,["l",340]]},"claude":{"i":["buff","cc"],"r":[null,["l",680]]},"eclipse":{"i":["ult","move"],"r":[null,["c",460]]},"slasher":{"i":["pull","invis"],"r":[["l",560],null]},"ragdoller":{"i":["shot","trap"],"r":[["l",1100],["l",220]]},"nonbreath":{"i":["buff","aoe"],"r":[["c",300],["l",740]]},"bibimmyeon":{"i":["aoe","heal"],"r":[["l",460],["l",535]]},"rainbowking":{"i":["move","cc"],"r":[["l",1100],["c",380]]},"memory_patcher":{"i":["cc","heal"],"r":[["l",650],null]},"saptipus":{"i":["trap","trap"],"r":[["l",400],["l",402]]},"marcus":{"i":["shield","move"],"r":[null,["l",400]]},"excusemesir":{"i":["stun","shield"],"r":[["t",300],null]},"void_worm":{"i":["move","pull"],"r":[["c",140],["l",422]]},"lane_devil":{"i":["buff","attack"],"r":[null,["l",220]]},"greek_gifter":{"i":["summon","summon"],"r":[["l",380],null]},"obsidian":{"i":["cc","trap"],"r":[["c",140],["l",710]]},"bad_idol":{"i":["buff","aoe"],"r":[null,["c",620]]},"chaos_rand":{"i":["ult","blink"],"r":[["c",1100],["m",206]]},"death_deal":{"i":["shot","skull"],"r":[["l",620],null]},"dragunov":{"i":["buff","trap"],"r":[null,["l",560]]},"kimoi":{"i":["cc","summon"],"r":[["t",300],null]},"hunter":{"i":["cc","shield"],"r":[["l",380],["c",190]]},"worms":{"i":["summon","move"],"r":[["t",480],["t",620]]},"owl":{"i":["attack","move"],"r":[["c",470],["t",650]]}}''')
+# tools/measure_skills.py 가 잰 값: (모양, 거리, 크기)
+_SK_RANGE = {
+    'ranger': (('shot', 900, 16, (0,)), ('shot', 900, 8, (-15, -6, 0, 6, 15))),
+    'artillery': (('self', 350, 0), ('point', 580, 80)),
+    'scout': (('buff', 0, 0), ('buff', 0, 0)),
+    'erceus': (('shot', 900, 8, (-45, -36, -27, -15, -6, 6, 18, 27, 42)), ('buff', 0, 0)),
+    'gundevil': (('dash', 599, 0), ('shot', 900, 8, (-27,))),
+    'chunram': (('self', 700, 0), ('self', 150, 0)),
+    'reguard': (('self', 150, 0), ('buff', 0, 0)),
+    'cheater': (('buff', 0, 0), ('buff', 0, 0)),
+    'tank': (('dash', 320, 0), ('self', 80, 0)),
+    'guardian': (('buff', 0, 0), ('self', 629, 0)),
+    'warden': (('buff', 0, 0), ('buff', 0, 0)),
+    'reinhard': (('shot', 900, 25, (0,)), ('self', 80, 0)),
+    'mahoraga': (('line', 250, 30), ('self', 80, 0)),
+    'akani': (('buff', 0, 0), ('self', 80, 0)),
+    'sheep_eat_human': (('line', 250, 30), ('dash', 600, 0)),
+    'baldwin_iv': (('dash', 280, 0), ('self', 80, 0)),
+    'assassin': (('shot', 572, 8, (-27, -21, -15, -9, -3, 3, 9, 15, 27)), ('dash', 336, 0)),
+    'toji': (('buff', 0, 0), ('dash', 600, 0)),
+    'leesin': (('shot', 851, 24, (0,)), ('self', 80, 0)),
+    'leesin_corrupted': (('shot', 900, 28, (0,)), ('self', 250, 0)),
+    'naoya': (('self', 150, 0), ('buff', 0, 0)),
+    'reaper': (('self', 800, 0), ('self', 250, 0)),
+    'shadow': (('dash', 250, 0), ('buff', 0, 0)),
+    'yokai': (('self', 900, 0), ('dash', 320, 0)),
+    'trickster': (('dash', 180, 0), ('buff', 0, 0)),
+    'warigari': (('dash', 184, 0), ('shot', 900, 8, (-48, -45, -30, -9, 9, 15, 39, 57, 63))),
+    'alea': (('buff', 0, 0), ('shot', 595, 9, (-57, -42, -24, -9, 9, 24, 42, 57))),
+    'aoni': (('dash', 280, 0), ('buff', 0, 0)),
+    'shironi': (('buff', 0, 0), ('buff', 0, 0)),
+    'yoin': (('dash', 130, 0), ('shot', 900, 14, (-18, 18))),
+    'sans': (('shot', 833, 32, (0,)), ('buff', 0, 0)),
+    'spiderman': (('self', 837, 0), ('shot', 900, 8, (-9, -6, 0, 6, 9))),
+    'medic': (('buff', 0, 0), ('self', 150, 0)),
+    'rewinder': (('buff', 0, 0), ('buff', 0, 0)),
+    'psyker': (('point', 350, 130), ('point', 250, 80)),
+    'yuta': (('shot', 240, 20, (0,)), ('buff', 0, 0)),
+    'hakari': (('shot', 900, 24, (0,)), ('shot', 900, 25, (-24, -12, 0, 12, 24))),
+    'nebulloid': (('dash', 600, 0), ('self', 350, 0)),
+    'yoon_suk_yeol': (('buff', 0, 0), ('self', 350, 0)),
+    'trapper': (('point', 350, 130), ('point', 250, 130)),
+    'toxic': (('self', 350, 0), ('point', 350, 130)),
+    'frost': (('buff', 0, 0), ('self', 492, 0)),
+    'grabber': (('shot', 900, 16, (0,)), ('buff', 0, 0)),
+    'higuruma': (('buff', 0, 0), ('self', 150, 0)),
+    'despair': (('shot', 600, 15, (0,)), ('self', 250, 0)),
+    'perfect_face': (('buff', 0, 0), ('dash', 220, 0)),
+    'infinity_detector': (('shot', 600, 8, (-45, -42, -39, -33, -30, -27, -21, -18, 0)), ('self', 350, 0)),
+    'oblivion': (('point', 460, 130), ('dash', 375, 0)),
+    'aizo': (('buff', 0, 0), ('dash', 280, 0)),
+    'nebula': (('self', 900, 0), ('dash', 260, 0)),
+    'soul_master': (('self', 350, 0), ('buff', 0, 0)),
+    'midorini': (('point', 460, 130), ('point', 460, 130)),
+    'bruiser': (('self', 350, 0), ('self', 150, 0)),
+    'vanguard': (('dash', 260, 0), ('shot', 430, 10, (-27, -18, -9, 0, 9, 18, 27))),
+    'bunnyhop': (('shot', 728, 9, (0,)), ('shot', 468, 8, (-30, -24, -15, -9, 0, 6, 15, 21, 30))),
+    'zeropang': (('point', 350, 130), ('self', 350, 0)),
+    'crashno': (('shot', 816, 14, (0,)), ('dash', 600, 0)),
+    'denji': (('dash', 220, 0), ('buff', 0, 0)),
+    'okinawa': (('shot', 860, 64, (0,)), ('dash', 324, 0)),
+    'subaru': (('buff', 0, 0), ('self', 80, 0)),
+    'mogger': (('self', 250, 0), ('dash', 450, 0)),
+    'red_dragon_apocalypse': (('shot', 609, 14, (-27, -18, -12, -3, 3, 12, 18, 27)), ('self', 250, 0)),
+    'charger': (('shot', 900, 46, (-18, -9, 0, 9, 18)), ('self', 150, 0)),
+    'yoru': (('shot', 640, 9, (-30, -27)), ('line', 580, 30)),
+    'storm': (('shot', 580, 8, (-108, -87, -60, -30, -3, 24, 51, 81, 108)), ('dash', 70, 0)),
+    'ember': (('self', 900, 0), ('dash', 70, 0)),
+    'voltrix': (('shot', 799, 10, (-27, -21, -15, -9, 0, 6, 12, 18, 27)), ('dash', 70, 0)),
+    'shockworld': (('shot', 900, 28, (0,)), ('dash', 70, 0)),
+    'nytrom': (('dash', 190, 0), ('dash', 70, 0)),
+    'gojo': (('shot', 900, 18, (0,)), ('dash', 250, 0)),
+    'sukuna': (('shot', 736, 22, (-21, 0, 21)), ('dash', 70, 0)),
+    'aizen': (('dash', 600, 0), ('dash', 70, 0)),
+    'inferno': (('point', 460, 130), ('dash', 70, 0)),
+    'grenadier': (('point', 460, 130), ('point', 250, 130)),
+    'mocobomb': (('point', 580, 80), ('self', 80, 0)),
+    'reze': (('dash', 280, 0), ('self', 250, 0)),
+    'magma': (('shot', 868, 22, (0,)), ('dash', 300, 0)),
+    'jogo': (('line', 580, 30), ('self', 350, 0)),
+    'sacrifice': (('buff', 0, 0), ('buff', 0, 0)),
+    'makima': (('self', 350, 0), ('buff', 0, 0)),
+    'marionettist': (('point', 350, 130), ('buff', 0, 0)),
+    'full_rage': (('self', 900, 0), ('buff', 0, 0)),
+    'tokyo_madness': (('point', 460, 130), ('self', 150, 0)),
+    'villain': (('shot', 750, 8, (-15, -12, -9, -6, 0, 3, 6, 9, 15)), ('dash', 510, 0)),
+    'alphamale': (('buff', 0, 0), ('buff', 0, 0)),
+    'death_creator': (('self', 350, 0), ('point', 580, 130)),
+    'hitman': (('shot', 900, 8, (0,)), ('dash', 163, 0)),
+    'avantgarde': (('buff', 0, 0), ('dash', 360, 0)),
+    'indominus': (('self', 250, 0), ('dash', 495, 0)),
+    'saber': (('buff', 0, 0), ('dash', 330, 0)),
+    'claude': (('buff', 0, 0), ('buff', 0, 0)),
+    'eclipse': (('buff', 0, 0), ('buff', 0, 0)),
+    'slasher': (('line', 460, 30), ('buff', 0, 0)),
+    'ragdoller': (('dash', 600, 0), ('line', 150, 30)),
+    'nonbreath': (('self', 350, 0), ('buff', 0, 0)),
+    'bibimmyeon': (('point', 460, 130), ('line', 460, 30)),
+    'rainbowking': (('dash', 600, 0), ('self', 350, 0)),
+    'memory_patcher': (('shot', 600, 12, (0,)), ('buff', 0, 0)),
+    'saptipus': (('point', 350, 80), ('dash', 402, 0)),
+    'marcus': (('buff', 0, 0), ('dash', 399, 0)),
+    'excusemesir': (('buff', 0, 0), ('buff', 0, 0)),
+    'void_worm': (('self', 80, 0), ('dash', 421, 0)),
+    'lane_devil': (('buff', 0, 0), ('buff', 0, 0)),
+    'greek_gifter': (('line', 350, 30), ('buff', 0, 0)),
+    'obsidian': (('buff', 0, 0), ('self', 80, 0)),
+    'bad_idol': (('buff', 0, 0), ('self', 350, 0)),
+    'chaos_rand': (('self', 350, 0), ('dash', 241, 0)),
+    'death_deal': (('shot', 580, 8, (-3, 0, 6, 9, 12)), ('buff', 0, 0)),
+    'dragunov': (('buff', 0, 0), ('buff', 0, 0)),
+    'kimoi': (('self', 250, 0), ('buff', 0, 0)),
+    'hunter': (('buff', 0, 0), ('buff', 0, 0)),
+    'worms': (('self', 350, 0), ('self', 350, 0)),
+    'owl': (('self', 350, 0), ('self', 350, 0)),
+    'shield_counter': (('shot', 783, 11, (0,)), ('buff', 0, 0)),
+}
 # ======================= 스킬 아이콘 · 범위 · 사용 불가 표시 =======================
 for _a, _d in _SU.items():
     if _d.get('i'):
@@ -58031,102 +58119,234 @@ def _su_state(w, me):
     return out, tg
 
 
+def _sk_shape(arch, i):
+    """(모양, 사거리, 굵기, 각도들). 손으로 적은 표(_SU)의 거리 + 실제로 재 본 투사체 모양(_SK_RANGE)"""
+    m = (_SK_RANGE.get(arch) or (None, None))[i]
+    s = ((_SU.get(arch) or {}).get('r') or [None, None])[i]
+    if s:
+        k, R = s[0], float(s[1])
+        if k == 'c':
+            if m and m[0] == 'shot' and len(m[3]) < 9:      # 실제로는 앞으로 쏘는 스킬 → 탄 길대로
+                return ('line', float(m[1]), m[2], m[3])
+            if m and m[0] == 'point':
+                return ('point', float(m[1]), m[2], (0,))
+            return ('circle', R, 0, (0,))
+        if k == 'm':
+            return ('dash', R, 0, (0,))
+        if k == 't':
+            return ('target', R, 0, (0,))
+        if m and m[0] == 'point':
+            return ('point', R, m[2], (0,))
+        if m and m[0] == 'shot':
+            return ('line', R, m[2], m[3])
+        if m and m[0] == 'dash':
+            return ('dash', R, 0, (0,))
+        return ('line', R, 22, (0,))
+    if m:
+        if m[0] == 'shot':
+            return ('line', float(m[1]), m[2], m[3])
+        if m[0] == 'point':
+            return ('point', float(m[1]), m[2], (0,))
+        if m[0] in ('dash', 'line'):
+            return (m[0], float(m[1]), m[2] or 22, (0,))
+        if m[0] == 'self':
+            return ('circle', float(m[1]), 0, (0,))
+    return ('buff', 0.0, 0, (0,))
+
+
+def _sk_reach(me):
+    return tuple(max(60.0, _sk_shape(me.archetype, i)[1]) for i in (0, 1))
+
+
+def _cast_values(world, h):
+    ci = getattr(world, "_cast_in", None)
+    if getattr(world, "_online", False) and ci is not None:
+        return ci.get(getattr(h, "control", None), (0, 0))
+    if getattr(h, "control", None) == "wasd" and TOUCHUI is not None:
+        return TOUCHUI.cast_values((h.pos.x, h.pos.y), _sk_reach(h))
+    return (0, 0)
+
+
+def _real_key(k):
+    real = getattr(TOUCHUI, "_orig_get_pressed", None) if TOUCHUI is not None else None
+    try:
+        return bool(real is not None and k is not None and real()[k])
+    except Exception:
+        return False
+
+
+def _manual_cast(world, h, auto_dir):
+    """버튼을 놓았을 때 한 번 발동. 코드 1 = 자동 조준, 그 밖에는 끌어 놓은 방향·거리"""
+    for i, v in enumerate(_cast_values(world, h)):
+        if not v:
+            continue
+        code, dist = v & 255, v >> 8
+        d = auto_dir
+        if code >= 2:
+            kind, R, _w, _a = _sk_shape(h.archetype, i)
+            x, y = TOUCHUI.code_dir(code)
+            L = max(40.0, dist / 255.0 * R) if kind == 'point' else max(100.0, R)
+            d = vec2(x, y) * L
+        if d.length_squared() > 0:
+            h._aim_d = d.normalize()
+        (h.cast_skill_q if i == 0 else h.cast_skill_e)(world.time, d)
+
+
+def _clip(world, a, d, R):
+    """a 에서 d 방향으로 벽에 닿기 전까지의 거리"""
+    step, n = 14.0, 0.0
+    while n + step <= R:
+        n += step
+        gx, gy = world.grid.world_to_grid(vec2(a.x + d.x * n, a.y + d.y * n))
+        if world.grid.blocked(gx, gy):
+            return n - step * 0.5
+    return R
+
+
 def _su_guide(w):
+    """조준하고 있을 때만: 사거리 · 투사체 길 · 범위 · 맞는 적"""
+    if TOUCHUI is None:
+        return
     me = w._find_me()
     if me is None or not me.alive or w.state != "playing":
         return
-    st, tg = _su_state(w, me)
+    cfg = (getattr(w, "key_config", None) or {}).get("p1", {})
+    TOUCHUI.SKILL_KEYS = {"q": cfg.get("skill_q", pygame.K_q), "e": cfg.get("skill_e", pygame.K_e)}
+    pos = (me.pos.x, me.pos.y)
+    pv = TOUCHUI.skill_preview(pos, _sk_reach(me))
+    atk = TOUCHUI.aim_preview(pos) if pv is None else 0
+    if pv is None and not atk:
+        return
     sc = w.screen
-    mx, my = int(me.pos.x), int(me.pos.y)
-    held = set(getattr(TOUCHUI, '_btn_fingers', {}).values()) if TOUCHUI is not None else set()
-    try:
-        keys = pygame.key.get_pressed()
-        cfg = w.key_config.get("p1", {})
-        for k in ('q', 'e'):
-            if keys[cfg.get("skill_" + k, getattr(pygame, "K_" + k))]:
-                held.add(k)
-    except Exception:
-        pass
     W2, H2 = sc.get_size()
     lay = _SU_LAY.get((W2, H2))
     if lay is None:
         lay = _SU_LAY[(W2, H2)] = pygame.Surface((W2, H2), pygame.SRCALPHA)
     dirty = []
-    d = (tg.pos - me.pos) if tg is not None else vec2(1, 0)
-    d = d.normalize() if d.length_squared() > 0 else vec2(1, 0)
-    for k, col in (('q', (80, 170, 255)), ('e', (255, 160, 70))):
-        if k not in st:
-            continue
-        kind, R, inr, why, cd = st[k]
-        if kind is None:
-            continue
-        hold = k in held
-        ready = cd <= 0 and why is None
-        if not ready and not hold:
-            continue                      # 쿨타임 중에는 눌렀을 때만 보여줌
-        c = col if (ready and inr) else (255, 60, 60) if (hold or kind == 't') else col
-        al = 230 if hold else (110 if inr else 70)
-        wd = 7 if hold else 3
-        if kind in ('c', 't'):
-            rr = int(R)
-            box = pygame.Rect(mx - rr - 8, my - rr - 8, rr * 2 + 16, rr * 2 + 16)
-            if hold:
-                dirty.append(pygame.draw.circle(lay, c + (38,), (mx, my), rr))
-            if kind == 't':               # 대상이 필요한 스킬: 점선 원
-                for j in range(28):
-                    a0 = j * 6.2832 / 28
-                    pygame.draw.arc(lay, c + (al,), (mx - rr, my - rr, rr * 2, rr * 2), a0, a0 + 0.13, wd + 1)
-                if tg is not None and inr and ready:
-                    tx, ty, tr = int(tg.pos.x), int(tg.pos.y), int(tg.radius) + 14
-                    pygame.draw.circle(lay, c + (240,), (tx, ty), tr, 5)
-                    for ex, ey in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                        pygame.draw.line(lay, c + (240,), (tx + ex * (tr - 10), ty + ey * (tr - 10)), (tx + ex * (tr + 14), ty + ey * (tr + 14)), 5)
-                    dirty.append(pygame.Rect(tx - tr - 20, ty - tr - 20, tr * 2 + 40, tr * 2 + 40))
-            else:
-                pygame.draw.circle(lay, c + (al,), (mx, my), rr, wd)
-            dirty.append(box)
-        else:                             # 직선(사거리) / 이동 거리
-            off = 16 if k == 'q' else -16
-            p = vec2(-d.y, d.x) * off
-            a = me.pos + p + d * (me.radius + 8)
-            b = me.pos + p + d * R
-            if kind == 'l' and hold:
-                q = vec2(-d.y, d.x) * 34
-                pts = [me.pos + q, me.pos - q, me.pos + d * R - q, me.pos + d * R + q]
-                dirty.append(pygame.draw.polygon(lay, c + (45,), pts))
-            n = max(1, int((b - a).length() // 36))
+    st, tg = _su_state(w, me)
+    foes = [e for e in w.players if e.alive and e.team != me.team
+            and not (w.grid.world_to_grid(e.pos) in w.grid.bushes and (e.pos - me.pos).length() > 140 and e.reveal_until <= w.time)]
+    hit = []
+    title = None
+
+    def band(d, R, half, c):
+        L = _clip(w, me.pos, d, R)
+        a, b = me.pos + d * (me.radius + 4), me.pos + d * max(me.radius + 6, L)
+        q = vec2(-d.y, d.x) * half
+        pts = [a + q, b + q, b - q, a - q]
+        dirty.append(pygame.draw.polygon(lay, c + (55,), pts))
+        dirty.append(pygame.draw.line(lay, c + (210,), a + q, b + q, 3))
+        dirty.append(pygame.draw.line(lay, c + (210,), a - q, b - q, 3))
+        dirty.append(pygame.draw.circle(lay, c + (230,), (int(b.x), int(b.y)), int(half), 3))
+        for e in foes:
+            v = e.pos - me.pos
+            along, side = v.dot(d), abs(v.x * d.y - v.y * d.x)
+            if 0 <= along <= L + e.radius and side <= half + e.radius:
+                hit.append(e)
+
+    def disc(cx, cy, rr, c, fill=45):
+        rr = max(8, int(rr))
+        dirty.append(pygame.draw.circle(lay, c + (fill,), (int(cx), int(cy)), rr))
+        dirty.append(pygame.draw.circle(lay, c + (220,), (int(cx), int(cy)), rr, 4))
+        for e in foes:
+            if (e.pos - vec2(cx, cy)).length() <= rr + e.radius:
+                hit.append(e)
+
+    if atk:
+        x, y = TOUCHUI.code_dir(atk)
+        band(vec2(x, y), float(getattr(me, "range", 400) or 0), 9.0, (255, 255, 255))
+    else:
+        slot, v = pv
+        i = 0 if slot == "q" else 1
+        kind, R, wid, angs = _sk_shape(me.archetype, i)
+        c = (80, 170, 255) if slot == "q" else (255, 165, 70)
+        cd = st.get(slot, (None, 0, True, None, 0.0))[4]
+        code, dist = v & 255, v >> 8
+        if v == 0:
+            c = (255, 80, 80)
+        if code >= 2:
+            x, y = TOUCHUI.code_dir(code)
+            d = vec2(x, y)
+        else:
+            d = (tg.pos - me.pos) if tg is not None else vec2(1, 0)
+            dist = int(min(1.0, d.length() / max(1.0, R)) * 255)
+            d = d.normalize() if d.length_squared() > 0 else vec2(1, 0)
+        if kind == 'circle':
+            disc(me.pos.x, me.pos.y, R, c)
+        elif kind == 'point':
+            dirty.append(pygame.draw.circle(lay, c + (110,), (int(me.pos.x), int(me.pos.y)), int(R), 2))
+            L = max(40.0, dist / 255.0 * R)
+            p = me.pos + d * L
+            dirty.append(pygame.draw.line(lay, c + (170,), me.pos + d * (me.radius + 4), p, 3))
+            disc(p.x, p.y, max(45, wid), c, 70)
+        elif kind == 'line':
+            base = math.atan2(d.y, d.x)
+            for off in angs:
+                a = base + math.radians(off)
+                band(vec2(math.cos(a), math.sin(a)), R, max(9.0, float(wid)), c)
+        elif kind == 'dash':
+            L = _clip(w, me.pos, d, R)
+            n = max(1, int(L // 34))
             for j in range(n):
-                s0 = a + (b - a) * (j / n)
-                s1 = a + (b - a) * ((j + 0.62) / n)
-                dirty.append(pygame.draw.line(lay, c + (al,), s0, s1, wd + 1))
-            head = [b + d * 20, b - d * 8 + vec2(-d.y, d.x) * 16, b - d * 8 - vec2(-d.y, d.x) * 16]
-            dirty.append(pygame.draw.polygon(lay, c + (al,), head))
-        if hold and (why or cd > 0 or not inr):
-            msg = why or ('쿨타임 %.1f' % cd if cd > 0 else ('대상 없음 - 더 가까이!' if kind == 't' else '거리 밖!'))
-            tx_ = _ui_font_big(38).render(msg, True, (255, 90, 90))
-            ol = _ui_font_big(38).render(msg, True, (0, 0, 0))
-            px, py = mx - tx_.get_width() // 2, my - int(me.radius) - 120 - (0 if k == 'q' else 40)
-            for dx, dy in ((-2, 0), (2, 0), (0, -2), (0, 2)):
-                sc.blit(ol, (px + dx, py + dy))
-            sc.blit(tx_, (px, py))
+                dirty.append(pygame.draw.line(lay, c + (230,), me.pos + d * (L * j / n), me.pos + d * (L * (j + 0.6) / n), 6))
+            p = me.pos + d * L
+            disc(p.x, p.y, me.radius + 4, c, 80)
+        elif kind == 'target':
+            rr = int(R)
+            for j in range(28):
+                a0 = j * 6.2832 / 28
+                pygame.draw.arc(lay, c + (220,), (pos[0] - rr, pos[1] - rr, rr * 2, rr * 2), a0, a0 + 0.13, 5)
+            dirty.append(pygame.Rect(int(pos[0]) - rr - 6, int(pos[1]) - rr - 6, rr * 2 + 12, rr * 2 + 12))
+            if tg is not None and (tg.pos - me.pos).length() <= R + tg.radius:
+                hit.append(tg)
+        else:
+            disc(me.pos.x, me.pos.y, me.radius + 18, c, 60)
+        names = BRAWLER_SKILL_NAMES.get(me.archetype, {})
+        ko = {'circle': "내 주변", 'point': "지정 위치", 'line': "투사체", 'dash': "이동", 'target': "대상 지정", 'buff': "자신 강화"}
+        sk = getattr(me, "skill_" + slot, None) or me.skill
+        bits = ["%s  %s" % (slot.upper(), names.get(slot.upper(), "")), ko.get(kind, "")]
+        if R and kind != 'buff':
+            bits.append("사거리 %d" % int(R))
+        bits.append("쿨타임 %g초" % round(float(sk.cooldown), 1))
+        if v == 0:
+            bits.append("놓으면 취소")
+        elif cd > 0:
+            bits.append("%.1f초 남음" % cd)
+        title = "  ·  ".join(b for b in bits if b)
+
+    for e in hit:                                   # 지금 놓으면 닿는 적
+        ex, ey, er = int(e.pos.x), int(e.pos.y), int(e.radius) + 12
+        dirty.append(pygame.draw.circle(lay, (255, 60, 60, 245), (ex, ey), er, 5))
     if dirty:
         area = dirty[0].unionall(dirty[1:]).inflate(30, 30).clip(lay.get_rect())
         sc.blit(lay, area.topleft, area)
         lay.fill((0, 0, 0, 0), area)
+    if title:
+        t = _ui_font_big(30).render(title, True, (255, 255, 255))
+        r = pygame.Rect(0, 0, t.get_width() + 44, t.get_height() + 16)
+        v_ = getattr(w, "_cam_view_rect", None)
+        r.midbottom = (int(me.pos.x), int(me.pos.y - me.radius - 70))
+        r.clamp_ip(sc.get_rect())
+        pygame.draw.rect(sc, (24, 20, 48), r, border_radius=18)
+        pygame.draw.rect(sc, (150, 130, 255), r, 2, border_radius=18)
+        sc.blit(t, (r.x + 22, r.y + 8))
 
 
-_su_fx_prev = World.draw_skill_fx
+_su_pl_prev = World.draw_players
 
 
-def _su_draw_skill_fx(self):
+def _su_draw_players(self):
+    r = _su_pl_prev(self)
     try:
-        _su_guide(self)
+        _su_guide(self)               # 캐릭터·효과 위에 그려야 조준이 잘 보임
     except Exception:
         pass
-    return _su_fx_prev(self)
+    return r
 
 
-World.draw_skill_fx = _su_draw_skill_fx
+World.draw_players = _su_draw_players
+if NETPLAY is not None:
+    NETPLAY._G['reach'] = _sk_reach
 
 _su_sync_prev = World._touch_sync
 
@@ -58141,8 +58361,8 @@ def _su_touch_sync(self):
             for k, (kind, R, inr, why, cd) in st.items():
                 if why:
                     hint[k] = why
-                elif cd <= 0 and not inr:
-                    hint[k] = '대상 없음' if kind == 't' else '거리 밖'
+                elif cd <= 0 and not inr and kind == 't':
+                    hint[k] = '대상 없음'
         TOUCHUI.HINT = hint
     except Exception:
         pass

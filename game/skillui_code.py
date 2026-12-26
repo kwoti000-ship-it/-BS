@@ -43,102 +43,234 @@ def _su_state(w, me):
     return out, tg
 
 
+def _sk_shape(arch, i):
+    """(모양, 사거리, 굵기, 각도들). 손으로 적은 표(_SU)의 거리 + 실제로 재 본 투사체 모양(_SK_RANGE)"""
+    m = (_SK_RANGE.get(arch) or (None, None))[i]
+    s = ((_SU.get(arch) or {}).get('r') or [None, None])[i]
+    if s:
+        k, R = s[0], float(s[1])
+        if k == 'c':
+            if m and m[0] == 'shot' and len(m[3]) < 9:      # 실제로는 앞으로 쏘는 스킬 → 탄 길대로
+                return ('line', float(m[1]), m[2], m[3])
+            if m and m[0] == 'point':
+                return ('point', float(m[1]), m[2], (0,))
+            return ('circle', R, 0, (0,))
+        if k == 'm':
+            return ('dash', R, 0, (0,))
+        if k == 't':
+            return ('target', R, 0, (0,))
+        if m and m[0] == 'point':
+            return ('point', R, m[2], (0,))
+        if m and m[0] == 'shot':
+            return ('line', R, m[2], m[3])
+        if m and m[0] == 'dash':
+            return ('dash', R, 0, (0,))
+        return ('line', R, 22, (0,))
+    if m:
+        if m[0] == 'shot':
+            return ('line', float(m[1]), m[2], m[3])
+        if m[0] == 'point':
+            return ('point', float(m[1]), m[2], (0,))
+        if m[0] in ('dash', 'line'):
+            return (m[0], float(m[1]), m[2] or 22, (0,))
+        if m[0] == 'self':
+            return ('circle', float(m[1]), 0, (0,))
+    return ('buff', 0.0, 0, (0,))
+
+
+def _sk_reach(me):
+    return tuple(max(60.0, _sk_shape(me.archetype, i)[1]) for i in (0, 1))
+
+
+def _cast_values(world, h):
+    ci = getattr(world, "_cast_in", None)
+    if getattr(world, "_online", False) and ci is not None:
+        return ci.get(getattr(h, "control", None), (0, 0))
+    if getattr(h, "control", None) == "wasd" and TOUCHUI is not None:
+        return TOUCHUI.cast_values((h.pos.x, h.pos.y), _sk_reach(h))
+    return (0, 0)
+
+
+def _real_key(k):
+    real = getattr(TOUCHUI, "_orig_get_pressed", None) if TOUCHUI is not None else None
+    try:
+        return bool(real is not None and k is not None and real()[k])
+    except Exception:
+        return False
+
+
+def _manual_cast(world, h, auto_dir):
+    """버튼을 놓았을 때 한 번 발동. 코드 1 = 자동 조준, 그 밖에는 끌어 놓은 방향·거리"""
+    for i, v in enumerate(_cast_values(world, h)):
+        if not v:
+            continue
+        code, dist = v & 255, v >> 8
+        d = auto_dir
+        if code >= 2:
+            kind, R, _w, _a = _sk_shape(h.archetype, i)
+            x, y = TOUCHUI.code_dir(code)
+            L = max(40.0, dist / 255.0 * R) if kind == 'point' else max(100.0, R)
+            d = vec2(x, y) * L
+        if d.length_squared() > 0:
+            h._aim_d = d.normalize()
+        (h.cast_skill_q if i == 0 else h.cast_skill_e)(world.time, d)
+
+
+def _clip(world, a, d, R):
+    """a 에서 d 방향으로 벽에 닿기 전까지의 거리"""
+    step, n = 14.0, 0.0
+    while n + step <= R:
+        n += step
+        gx, gy = world.grid.world_to_grid(vec2(a.x + d.x * n, a.y + d.y * n))
+        if world.grid.blocked(gx, gy):
+            return n - step * 0.5
+    return R
+
+
 def _su_guide(w):
+    """조준하고 있을 때만: 사거리 · 투사체 길 · 범위 · 맞는 적"""
+    if TOUCHUI is None:
+        return
     me = w._find_me()
     if me is None or not me.alive or w.state != "playing":
         return
-    st, tg = _su_state(w, me)
+    cfg = (getattr(w, "key_config", None) or {}).get("p1", {})
+    TOUCHUI.SKILL_KEYS = {"q": cfg.get("skill_q", pygame.K_q), "e": cfg.get("skill_e", pygame.K_e)}
+    pos = (me.pos.x, me.pos.y)
+    pv = TOUCHUI.skill_preview(pos, _sk_reach(me))
+    atk = TOUCHUI.aim_preview(pos) if pv is None else 0
+    if pv is None and not atk:
+        return
     sc = w.screen
-    mx, my = int(me.pos.x), int(me.pos.y)
-    held = set(getattr(TOUCHUI, '_btn_fingers', {}).values()) if TOUCHUI is not None else set()
-    try:
-        keys = pygame.key.get_pressed()
-        cfg = w.key_config.get("p1", {})
-        for k in ('q', 'e'):
-            if keys[cfg.get("skill_" + k, getattr(pygame, "K_" + k))]:
-                held.add(k)
-    except Exception:
-        pass
     W2, H2 = sc.get_size()
     lay = _SU_LAY.get((W2, H2))
     if lay is None:
         lay = _SU_LAY[(W2, H2)] = pygame.Surface((W2, H2), pygame.SRCALPHA)
     dirty = []
-    d = (tg.pos - me.pos) if tg is not None else vec2(1, 0)
-    d = d.normalize() if d.length_squared() > 0 else vec2(1, 0)
-    for k, col in (('q', (80, 170, 255)), ('e', (255, 160, 70))):
-        if k not in st:
-            continue
-        kind, R, inr, why, cd = st[k]
-        if kind is None:
-            continue
-        hold = k in held
-        ready = cd <= 0 and why is None
-        if not ready and not hold:
-            continue                      # 쿨타임 중에는 눌렀을 때만 보여줌
-        c = col if (ready and inr) else (255, 60, 60) if (hold or kind == 't') else col
-        al = 230 if hold else (110 if inr else 70)
-        wd = 7 if hold else 3
-        if kind in ('c', 't'):
-            rr = int(R)
-            box = pygame.Rect(mx - rr - 8, my - rr - 8, rr * 2 + 16, rr * 2 + 16)
-            if hold:
-                dirty.append(pygame.draw.circle(lay, c + (38,), (mx, my), rr))
-            if kind == 't':               # 대상이 필요한 스킬: 점선 원
-                for j in range(28):
-                    a0 = j * 6.2832 / 28
-                    pygame.draw.arc(lay, c + (al,), (mx - rr, my - rr, rr * 2, rr * 2), a0, a0 + 0.13, wd + 1)
-                if tg is not None and inr and ready:
-                    tx, ty, tr = int(tg.pos.x), int(tg.pos.y), int(tg.radius) + 14
-                    pygame.draw.circle(lay, c + (240,), (tx, ty), tr, 5)
-                    for ex, ey in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                        pygame.draw.line(lay, c + (240,), (tx + ex * (tr - 10), ty + ey * (tr - 10)), (tx + ex * (tr + 14), ty + ey * (tr + 14)), 5)
-                    dirty.append(pygame.Rect(tx - tr - 20, ty - tr - 20, tr * 2 + 40, tr * 2 + 40))
-            else:
-                pygame.draw.circle(lay, c + (al,), (mx, my), rr, wd)
-            dirty.append(box)
-        else:                             # 직선(사거리) / 이동 거리
-            off = 16 if k == 'q' else -16
-            p = vec2(-d.y, d.x) * off
-            a = me.pos + p + d * (me.radius + 8)
-            b = me.pos + p + d * R
-            if kind == 'l' and hold:
-                q = vec2(-d.y, d.x) * 34
-                pts = [me.pos + q, me.pos - q, me.pos + d * R - q, me.pos + d * R + q]
-                dirty.append(pygame.draw.polygon(lay, c + (45,), pts))
-            n = max(1, int((b - a).length() // 36))
+    st, tg = _su_state(w, me)
+    foes = [e for e in w.players if e.alive and e.team != me.team
+            and not (w.grid.world_to_grid(e.pos) in w.grid.bushes and (e.pos - me.pos).length() > 140 and e.reveal_until <= w.time)]
+    hit = []
+    title = None
+
+    def band(d, R, half, c):
+        L = _clip(w, me.pos, d, R)
+        a, b = me.pos + d * (me.radius + 4), me.pos + d * max(me.radius + 6, L)
+        q = vec2(-d.y, d.x) * half
+        pts = [a + q, b + q, b - q, a - q]
+        dirty.append(pygame.draw.polygon(lay, c + (55,), pts))
+        dirty.append(pygame.draw.line(lay, c + (210,), a + q, b + q, 3))
+        dirty.append(pygame.draw.line(lay, c + (210,), a - q, b - q, 3))
+        dirty.append(pygame.draw.circle(lay, c + (230,), (int(b.x), int(b.y)), int(half), 3))
+        for e in foes:
+            v = e.pos - me.pos
+            along, side = v.dot(d), abs(v.x * d.y - v.y * d.x)
+            if 0 <= along <= L + e.radius and side <= half + e.radius:
+                hit.append(e)
+
+    def disc(cx, cy, rr, c, fill=45):
+        rr = max(8, int(rr))
+        dirty.append(pygame.draw.circle(lay, c + (fill,), (int(cx), int(cy)), rr))
+        dirty.append(pygame.draw.circle(lay, c + (220,), (int(cx), int(cy)), rr, 4))
+        for e in foes:
+            if (e.pos - vec2(cx, cy)).length() <= rr + e.radius:
+                hit.append(e)
+
+    if atk:
+        x, y = TOUCHUI.code_dir(atk)
+        band(vec2(x, y), float(getattr(me, "range", 400) or 0), 9.0, (255, 255, 255))
+    else:
+        slot, v = pv
+        i = 0 if slot == "q" else 1
+        kind, R, wid, angs = _sk_shape(me.archetype, i)
+        c = (80, 170, 255) if slot == "q" else (255, 165, 70)
+        cd = st.get(slot, (None, 0, True, None, 0.0))[4]
+        code, dist = v & 255, v >> 8
+        if v == 0:
+            c = (255, 80, 80)
+        if code >= 2:
+            x, y = TOUCHUI.code_dir(code)
+            d = vec2(x, y)
+        else:
+            d = (tg.pos - me.pos) if tg is not None else vec2(1, 0)
+            dist = int(min(1.0, d.length() / max(1.0, R)) * 255)
+            d = d.normalize() if d.length_squared() > 0 else vec2(1, 0)
+        if kind == 'circle':
+            disc(me.pos.x, me.pos.y, R, c)
+        elif kind == 'point':
+            dirty.append(pygame.draw.circle(lay, c + (110,), (int(me.pos.x), int(me.pos.y)), int(R), 2))
+            L = max(40.0, dist / 255.0 * R)
+            p = me.pos + d * L
+            dirty.append(pygame.draw.line(lay, c + (170,), me.pos + d * (me.radius + 4), p, 3))
+            disc(p.x, p.y, max(45, wid), c, 70)
+        elif kind == 'line':
+            base = math.atan2(d.y, d.x)
+            for off in angs:
+                a = base + math.radians(off)
+                band(vec2(math.cos(a), math.sin(a)), R, max(9.0, float(wid)), c)
+        elif kind == 'dash':
+            L = _clip(w, me.pos, d, R)
+            n = max(1, int(L // 34))
             for j in range(n):
-                s0 = a + (b - a) * (j / n)
-                s1 = a + (b - a) * ((j + 0.62) / n)
-                dirty.append(pygame.draw.line(lay, c + (al,), s0, s1, wd + 1))
-            head = [b + d * 20, b - d * 8 + vec2(-d.y, d.x) * 16, b - d * 8 - vec2(-d.y, d.x) * 16]
-            dirty.append(pygame.draw.polygon(lay, c + (al,), head))
-        if hold and (why or cd > 0 or not inr):
-            msg = why or ('쿨타임 %.1f' % cd if cd > 0 else ('대상 없음 - 더 가까이!' if kind == 't' else '거리 밖!'))
-            tx_ = _ui_font_big(38).render(msg, True, (255, 90, 90))
-            ol = _ui_font_big(38).render(msg, True, (0, 0, 0))
-            px, py = mx - tx_.get_width() // 2, my - int(me.radius) - 120 - (0 if k == 'q' else 40)
-            for dx, dy in ((-2, 0), (2, 0), (0, -2), (0, 2)):
-                sc.blit(ol, (px + dx, py + dy))
-            sc.blit(tx_, (px, py))
+                dirty.append(pygame.draw.line(lay, c + (230,), me.pos + d * (L * j / n), me.pos + d * (L * (j + 0.6) / n), 6))
+            p = me.pos + d * L
+            disc(p.x, p.y, me.radius + 4, c, 80)
+        elif kind == 'target':
+            rr = int(R)
+            for j in range(28):
+                a0 = j * 6.2832 / 28
+                pygame.draw.arc(lay, c + (220,), (pos[0] - rr, pos[1] - rr, rr * 2, rr * 2), a0, a0 + 0.13, 5)
+            dirty.append(pygame.Rect(int(pos[0]) - rr - 6, int(pos[1]) - rr - 6, rr * 2 + 12, rr * 2 + 12))
+            if tg is not None and (tg.pos - me.pos).length() <= R + tg.radius:
+                hit.append(tg)
+        else:
+            disc(me.pos.x, me.pos.y, me.radius + 18, c, 60)
+        names = BRAWLER_SKILL_NAMES.get(me.archetype, {})
+        ko = {'circle': "내 주변", 'point': "지정 위치", 'line': "투사체", 'dash': "이동", 'target': "대상 지정", 'buff': "자신 강화"}
+        sk = getattr(me, "skill_" + slot, None) or me.skill
+        bits = ["%s  %s" % (slot.upper(), names.get(slot.upper(), "")), ko.get(kind, "")]
+        if R and kind != 'buff':
+            bits.append("사거리 %d" % int(R))
+        bits.append("쿨타임 %g초" % round(float(sk.cooldown), 1))
+        if v == 0:
+            bits.append("놓으면 취소")
+        elif cd > 0:
+            bits.append("%.1f초 남음" % cd)
+        title = "  ·  ".join(b for b in bits if b)
+
+    for e in hit:                                   # 지금 놓으면 닿는 적
+        ex, ey, er = int(e.pos.x), int(e.pos.y), int(e.radius) + 12
+        dirty.append(pygame.draw.circle(lay, (255, 60, 60, 245), (ex, ey), er, 5))
     if dirty:
         area = dirty[0].unionall(dirty[1:]).inflate(30, 30).clip(lay.get_rect())
         sc.blit(lay, area.topleft, area)
         lay.fill((0, 0, 0, 0), area)
+    if title:
+        t = _ui_font_big(30).render(title, True, (255, 255, 255))
+        r = pygame.Rect(0, 0, t.get_width() + 44, t.get_height() + 16)
+        v_ = getattr(w, "_cam_view_rect", None)
+        r.midbottom = (int(me.pos.x), int(me.pos.y - me.radius - 70))
+        r.clamp_ip(sc.get_rect())
+        pygame.draw.rect(sc, (24, 20, 48), r, border_radius=18)
+        pygame.draw.rect(sc, (150, 130, 255), r, 2, border_radius=18)
+        sc.blit(t, (r.x + 22, r.y + 8))
 
 
-_su_fx_prev = World.draw_skill_fx
+_su_pl_prev = World.draw_players
 
 
-def _su_draw_skill_fx(self):
+def _su_draw_players(self):
+    r = _su_pl_prev(self)
     try:
-        _su_guide(self)
+        _su_guide(self)               # 캐릭터·효과 위에 그려야 조준이 잘 보임
     except Exception:
         pass
-    return _su_fx_prev(self)
+    return r
 
 
-World.draw_skill_fx = _su_draw_skill_fx
+World.draw_players = _su_draw_players
+if NETPLAY is not None:
+    NETPLAY._G['reach'] = _sk_reach
 
 _su_sync_prev = World._touch_sync
 
@@ -153,8 +285,8 @@ def _su_touch_sync(self):
             for k, (kind, R, inr, why, cd) in st.items():
                 if why:
                     hint[k] = why
-                elif cd <= 0 and not inr:
-                    hint[k] = '대상 없음' if kind == 't' else '거리 밖'
+                elif cd <= 0 and not inr and kind == 't':
+                    hint[k] = '대상 없음'
         TOUCHUI.HINT = hint
     except Exception:
         pass
