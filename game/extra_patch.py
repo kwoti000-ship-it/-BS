@@ -654,7 +654,7 @@ def _loading_screen(screen, steps, min_time=1.5):
         # 내 티어 엠블럼 + 이중 회전 링
         try:
             import rating as _rt
-            _ti = _rt.tier_of(_rt.my_rating())
+            _ti = _rt.disp_ti()
             _col = _rt.tier_color(_ti, now)
         except Exception:
             _rt, _ti, _col = None, 0, (120, 160, 255)

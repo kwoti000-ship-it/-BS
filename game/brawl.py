@@ -21473,6 +21473,13 @@ class Player:
         self.speed_boost_until = max(getattr(self, "speed_boost_until", 0), now + 1.5)
 
     def take_damage(self, dmg, attacker):
+        _m = getattr(getattr(self, "world", None), "rank_mult", 1.0)
+        if _m != 1.0 and attacker is not None:           # 랭킹전: AI 팀은 주는 피해 ×배율, 받는 피해 ÷배율
+            _at = getattr(attacker, "team", None)
+            if _at == 1 and self.team == 0:
+                dmg *= _m
+            elif _at == 0 and self.team == 1:
+                dmg /= _m
         if self.world.time < getattr(self, 'bs_inv_until', 0.0):
             return 0.0
         if dmg > 0 and attacker is not None and attacker is not self and getattr(attacker, 'team', None) != self.team:
@@ -45189,6 +45196,7 @@ def _lobby_font(size):
 _MENU_CARDS = [
     (pygame.K_o, "온라인 1대1", "방 만들기 · 방 목록 · 코드 참가", (70, 90, 235)),
     (pygame.K_7, "경쟁전", "룰렛 · 3:3 픽/밴", (200, 80, 90)),
+    (pygame.K_r, "랭킹전", "AI 대전 · 티어 반영", (200, 80, 90)),
     (pygame.K_4, "1대1 듀얼", "모드 고르기 · AI 대전", (60, 150, 110)),
     (pygame.K_1, "기본 3v3", "모드 고르기 · AI 팀원", (60, 120, 190)),
     (pygame.K_2, "연습 모드", "벽/부쉬 없음 3v3", (80, 130, 150)),
@@ -45581,12 +45589,13 @@ def _draw_main_menu(screen, two_players):
         if k == pygame.K_3:
             sub = "현재: " + ("ON" if two_players else "OFF")
             col = (60, 150, 90) if two_players else col
-        ui.card(screen, r, lab, str(k), col, sub=sub, idx=_MENU_CARDS.index((k, lab, sub, col)) if (k, lab, sub, col) in _MENU_CARDS else 0, icon={'온라인 1대1': 'online', '경쟁전': 'trophy', '1대1 듀얼': 'swords', '기본 3v3': 'team', '연습 모드': 'target', '1대1 연습장': 'dumbbell', '3인용': 'three', '훈련장': 'sandbag', '리더보드': 'chart', '2P 토글': 'pad', '설정': 'gear', '패치노트': 'doc', '내 전적': 'card', '티어표': 'tier'}.get(lab))
+        ui.card(screen, r, lab, str(k), col, sub=sub, idx=_MENU_CARDS.index((k, lab, sub, col)) if (k, lab, sub, col) in _MENU_CARDS else 0, icon={'온라인 1대1': 'online', '랭킹전': 'trophy', '경쟁전': 'trophy', '1대1 듀얼': 'swords', '기본 3v3': 'team', '연습 모드': 'target', '1대1 연습장': 'dumbbell', '3인용': 'three', '훈련장': 'sandbag', '리더보드': 'chart', '2P 토글': 'pad', '설정': 'gear', '패치노트': 'doc', '내 전적': 'card', '티어표': 'tier'}.get(lab))
     _draw_update_popup(screen, ui)
     ui.draw_toasts(screen)
 
 
 _REMATCH = [None]
+_RANK = [False]
 
 
 UPDATE_URL = "https://raw.githubusercontent.com/kwoti000-ship-it/-BS/main/latest.json"
@@ -46346,7 +46355,7 @@ def _loading_screen(screen, steps, min_time=1.5):
         # 내 티어 엠블럼 + 이중 회전 링
         try:
             import rating as _rt
-            _ti = _rt.tier_of(_rt.my_rating())
+            _ti = _rt.disp_ti()
             _col = _rt.tier_color(_ti, now)
         except Exception:
             _rt, _ti, _col = None, 0, (120, 160, 255)
@@ -47477,6 +47486,7 @@ def main():
         selected_map_data = None
         solo_mode = None
         
+        _RANK[0] = False
         if _rm is not None:
             mode = "online_duel"; selecting = False
         while selecting:
@@ -47551,6 +47561,10 @@ def main():
                         if _pk is not None:
                             solo_mode = _pk
                             mode = "duel"; selecting = False
+                    elif event.key == pygame.K_r:
+                        _RANK[0] = True
+                        solo_mode = None
+                        mode = "duel"; selecting = False
                     elif event.key == pygame.K_3:
                         pass
                     elif event.key == pygame.K_5:
@@ -47763,6 +47777,20 @@ def main():
             running = True
             back_to_menu = False
             TOUCHUI.in_match = True
+            _rank_opp = None
+            if _RANK[0] and online_sess is None:
+                import rating as _rk
+                _rank_opp = _rk.my_rating()
+                world.rank_mult = _rk.ai_mult(_rank_opp)
+                _rk.begin_match(_rank_opp)
+                if NETPLAY is not None:
+                    try:
+                        TOUCHUI.in_match = False          # 카드 위에 조작 버튼이 겹치지 않게
+                        NETPLAY.ranked_intro(screen, world)
+                    except Exception:
+                        pass
+                    TOUCHUI.in_match = True
+                clock.tick()
             try:
                 import gc as _gc
                 _gc.collect()
@@ -47862,7 +47890,12 @@ def main():
                         _mw = getattr(world, "match_winner", None)
                         _rs = 0.5 if _mw in (None, -1) else (1.0 if _mw == 0 else 0.0)
                         screen.fill((0, 0, 0)); world.draw()
-                        _rt.show_blocking(screen, _rt.apply(_rs, None, False))
+                        if _rank_opp is not None:
+                            _res, _rank_opp = _rt.apply(_rs, _rank_opp, True, mode="랭킹전 AI"), None
+                        else:
+                            _res = _rt.apply(_rs, None, False)
+                        TOUCHUI.in_match = False
+                        _rt.show_blocking(screen, _res)
                     except Exception:
                         pass
                     back_to_menu = True
@@ -47885,6 +47918,10 @@ def main():
                 pygame.display.flip()
             
             TOUCHUI.in_match = False
+            if _rank_opp is not None and back_to_menu:          # 랭킹전 도중에 나가면 패배
+                import rating as _rk
+                _rk.show_blocking(screen, _rk.apply(0.0, _rank_opp, True, reason="중도 이탈", penalty=4, mode="랭킹전 AI"), 5.0)
+                _rank_opp = None
             try:
                 import gc as _gc
                 _gc.unfreeze()

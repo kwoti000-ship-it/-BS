@@ -3033,6 +3033,32 @@ def preview_matchup(screen, ti):
 _MU_CACHE = {}
 
 
+def ranked_intro(screen, world, total=3.2):
+    """로컬 랭킹전 시작 전 매치업 카드."""
+    import rating as _rt
+    sess = _FS()
+    sess.pid, sess.n = 0, 2
+    r = _rt.my_rating()
+    sess.opp_rating = r
+    sess.ai_unranked = not _rt.placed()
+    sess.ai_label = "AI ×%.2f" % _rt.ai_mult(r)
+    sess.opp_pid = None
+    world.draw()
+    bg = screen.copy()
+    clk = pygame.time.Clock()
+    t0 = time.time()
+    while time.time() - t0 < total:
+        for ev in pygame.event.get():
+            if ev.type == pygame.QUIT:
+                pygame.quit(); raise SystemExit
+            if ev.type in (pygame.KEYDOWN, pygame.MOUSEBUTTONDOWN) and time.time() - t0 > 1.0:
+                return
+        screen.blit(bg, (0, 0))
+        draw_matchup(sess, world, screen, time.time() - t0, total)
+        pygame.display.flip()
+        clk.tick(60)
+
+
 def draw_matchup(sess, world, screen, t, total):
     """t: 연출 시작 후 초, total: 전체 길이(초)"""
     import rating as _rt
@@ -3117,6 +3143,13 @@ def draw_matchup(sess, world, screen, t, total):
             else:
                 nm, rt_ = "상대", opp_rt
             ti = _rt.tier_of(rt_) if rt_ is not None else 0
+            eti, plab = ti, None
+            if is_me and getattr(sess, "fake_my_rating", None) is None and not _rt.placed():
+                ti, eti, plab = 0, -1, "배치고사 %d/%d" % (_rt.load()["games"], _rt.PLACEMENT)
+            if not is_me and getattr(sess, "ai_label", None):
+                nm, plab = "상대", sess.ai_label
+                if getattr(sess, "ai_unranked", False):
+                    ti, eti = 2, -1
             base = tierart.card_base(cw, ch, ti, team_col)
             layer = screen
             if a < 0.62:                                  # 들어오는 동안만 반투명
@@ -3129,13 +3162,13 @@ def draw_matchup(sess, world, screen, t, total):
             screen.blit(pim, pim.get_rect(midbottom=(card.centerx, int(card.y + ch * 0.79 + bob))))
             # 아래 띠: 나/상대 · 티어 · 점수
             col = tierart.TIER_COLS[ti]
-            lab = _rt.tier_label(rt_) if rt_ is not None else "티어 확인 중"
+            lab = plab or (_rt.tier_label(rt_) if rt_ is not None else "티어 확인 중")
             f1 = _pin_font(max(18, int(ch * 0.062)))
             f2 = _pin_font(max(14, int(ch * 0.042)))
             t1 = f1.render(lab, True, tierart.lite(col, 0.35))
             if t1.get_width() > cw * 0.86:
                 t1 = pygame.transform.smoothscale(t1, (int(cw * 0.86), int(t1.get_height() * cw * 0.86 / t1.get_width())))
-            t2 = f2.render(("%s · %d점" % (nm, rt_)) if rt_ is not None else nm, True, (255, 255, 255) if is_me else (190, 196, 228))
+            t2 = f2.render(("%s · %d점" % (nm, rt_)) if (rt_ is not None and plab is None) else nm, True, (255, 255, 255) if is_me else (190, 196, 228))
             screen.blit(t1, t1.get_rect(center=(card.centerx, int(card.y + ch * 0.858))))
             screen.blit(t2, t2.get_rect(center=(card.centerx, int(card.y + ch * 0.922))))
             if is_me:
@@ -3145,7 +3178,7 @@ def draw_matchup(sess, world, screen, t, total):
             ek = _spring((t - delay - 0.25) / 0.5)
             if ek > 0.02 and rt_ is not None and out <= 0:
                 er = int(ch * 0.064 * min(1.15, ek))
-                _rt.draw_emblem(screen, card.centerx, card.y + int(ch * 0.055), er, ti, t)
+                _rt.draw_emblem(screen, card.centerx, card.y + int(ch * 0.055), er, eti, t)
     # VS
     vk = _spring((t - 0.55) / 0.5)
     if two and vk > 0.02 and out <= 0:

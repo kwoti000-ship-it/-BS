@@ -11,6 +11,36 @@ except Exception:
 _PATH = os.path.join(_DIR, "rating.json")
 
 START = 1000
+SEASON = 2              # 올리면 모든 유저의 티어·전적이 한 번 초기화된다 (핀·슬롯·ID 는 유지)
+PLACEMENT = 10          # 배치고사 판수
+AI_MULT = [0.75, 0.87, 1.0, 1.08, 1.16, 1.24, 1.32, 1.40, 1.48, 1.56, 1.65, 1.75]   # 랭킹전 AI 배율 (골드 = 1.0)
+
+
+def placed(d=None):
+    return (d or load())["games"] >= PLACEMENT
+
+
+def disp_ti(d=None):
+    """보여 줄 티어 (배치 전이면 -1)"""
+    d = d or load()
+    return tier_of(d["rating"]) if placed(d) else -1
+
+
+def ai_mult(r):
+    return AI_MULT[tier_of(r)]
+
+
+def _new_season(d):
+    try:
+        with open(os.path.join(_DIR, "rating_s%d.json" % d.get("season", 1)), "w", encoding="utf-8") as f:
+            json.dump(d, f)          # 이전 시즌 기록은 따로 남겨 둠
+    except Exception:
+        pass
+    d.update(season=SEASON, rating=START, games=0, w=0, l=0, d=0, streak=0, hist=[START], peak=START,
+             log=[], best_streak=0, best_ti=0, protect=0)
+    d.pop("pending", None)
+    save(d)
+
 TIERS = [  # (이름, 시작 레이팅, 색) — 12단계, 위로 갈수록 간격·장식·격이 확 달라진다
     ("브론즈", 0, (176, 112, 70)),
     ("실버", 700, (196, 202, 218)),
@@ -72,6 +102,8 @@ def load():
     try:
         with open(_PATH, "r", encoding="utf-8") as f:
             d = json.load(f)
+        if d.get("season") != SEASON:
+            _new_season(d)
         d.setdefault("rating", START)
         d.setdefault("games", 0)
         d.setdefault("w", 0); d.setdefault("l", 0); d.setdefault("d", 0)
@@ -91,7 +123,7 @@ def load():
         return d
     except Exception:
         import random as _r
-        return {"rating": START, "games": 0, "w": 0, "l": 0, "d": 0, "streak": 0, "hist": [START], "peak": START,
+        return {"season": SEASON, "rating": START, "games": 0, "w": 0, "l": 0, "d": 0, "streak": 0, "hist": [START], "peak": START,
                 "log": [], "best_streak": 0, "pid": "%04X" % _r.randrange(65536)}
 
 
@@ -122,7 +154,7 @@ def reset():
                         getattr(_m, _c).clear()
     except Exception:
         pass
-    nd = {"rating": START, "games": 0, "w": 0, "l": 0, "d": 0, "streak": 0, "hist": [START], "peak": START,
+    nd = {"season": SEASON, "rating": START, "games": 0, "w": 0, "l": 0, "d": 0, "streak": 0, "hist": [START], "peak": START,
           "log": [], "best_streak": 0, "pid": "%04X" % _r.randrange(65536), "pins": [], "best_ti": 0}
     save(nd)
     return nd
@@ -164,7 +196,7 @@ def pin_slots():
     if not isinstance(sl, list) or len(sl) != 7:
         sl = [0, 1, 2, 3, 4, 5, 6]
     have = set(range(7)) | set(d.get("pins", []))
-    cur = 23 + tier_of(d["rating"])
+    cur = 23 + max(0, disp_ti(d))
     out = []
     for i, v in enumerate(sl):
         if not isinstance(v, int):
@@ -302,8 +334,9 @@ def apply(result, opp_rating=None, rated=True, reason=None, penalty=0, mode="온
     d = load()
     old = d["rating"]
     opp = opp_rating if opp_rating is not None else old
-    if d["games"] < 10:
-        K = 40                                       # 배치 판
+    placing = d["games"] < PLACEMENT
+    if placing:
+        K = 100                                      # 배치고사: 10판 전승 ≈ 1500, 전패 ≈ 500
     elif old >= 1900:
         K = 20
     elif old >= 1100:
@@ -312,13 +345,13 @@ def apply(result, opp_rating=None, rated=True, reason=None, penalty=0, mode="온
         K = 28
     base = K * (result - expected(old, opp))
     bonus = 0
-    if result == 1 and d["streak"] >= 2:
+    if result == 1 and d["streak"] >= 2 and not placing:
         bonus = min(6, d["streak"] - 1)              # 3연승부터 +2 .. 최대 +6
-    if result == 0 and old < 1100 and d["games"] >= 10:
+    if result == 0 and old < 1100 and not placing:
         base *= 0.75                                 # 낮은 티어는 패배 감점 완화
     delta = int(round(base)) + bonus - (penalty if result == 0 else 0)
     protected = False
-    if result == 0 and d.get("protect", 0) > 0 and rated:
+    if result == 0 and d.get("protect", 0) > 0 and rated and not placing:
         delta = int(delta / 2)                       # 승급 직후 2판은 강등 보호(감점 절반)
         d["protect"] -= 1
         protected = True
@@ -329,7 +362,7 @@ def apply(result, opp_rating=None, rated=True, reason=None, penalty=0, mode="온
     if rated and result == 0 and delta > -1:
         delta = -1
     new = max(100, old + delta)
-    promoted = rated and tier_of(new) > tier_of(old)
+    promoted = rated and not placing and tier_of(new) > tier_of(old)
     if rated:
         d["rating"] = new
         d["games"] += 1
@@ -346,12 +379,12 @@ def apply(result, opp_rating=None, rated=True, reason=None, penalty=0, mode="온
         d["peak"] = max(d["peak"], new)
         d["log"] = (d.get("log", []) + [{"r": result, "d": new - old, "opp": int(opp), "m": mode, "t": int(time.time()), "why": reason or ""}])[-30:]
     d.pop("pending", None)
-    d["best_ti"] = max(int(d.get("best_ti", 0)), tier_of(d["rating"]))
+    d["best_ti"] = max(int(d.get("best_ti", 0)), disp_ti(d))
     new_pin = award_pin(d)
     save(d)
     return {"new_pin": new_pin, "old": old, "new": new if rated else old, "delta": delta, "result": result, "opp": opp, "rated": rated,
             "games": d["games"], "w": d["w"], "l": d["l"], "d": d["d"], "streak": d["streak"], "hist": list(d["hist"]),
-            "peak": d["peak"], "provisional": d["games"] <= 10, "t0": time.time(), "reason": reason, "bonus": bonus,
+            "peak": d["peak"], "provisional": d["games"] <= PLACEMENT, "placing": d["games"] < PLACEMENT, "t0": time.time(), "reason": reason, "bonus": bonus,
             "protected": protected}
 
 
@@ -466,12 +499,13 @@ def draw_result(screen, res, bg=None):
     oy = panel.y + py
     if t > 0.5:
         _txt(screen, "레이팅", 30, (170, 185, 230), (cx, oy + 22), bold=False, alpha=255 * a_num)
-        shown = int(round(cur))
+        placing = res.get("placing")
+        shown = ("%d/%d" % (res["games"], PLACEMENT)) if placing else int(round(cur))
         wob = 1.0 + (0.06 * math.sin((t - 0.7) * 30) * (1 - k) if k < 1 else 0)
         _txt(screen, str(shown), int(130 * wob), tcol, (cx, oy + 56), alpha=255 * a_num)
         # 증감 칩 (카운트 끝날 즈음 팝)
         dk = _bk((t - 1.9) / 0.45)
-        if dk > 0 and res["rated"]:
+        if dk > 0 and res["rated"] and not placing:
             d = res["delta"]
             txt = ("+%d" % d) if d > 0 else (("%d" % d) if d < 0 else "±0")
             c = (110, 235, 140) if d > 0 else ((255, 110, 110) if d < 0 else (220, 220, 150))
@@ -484,9 +518,9 @@ def draw_result(screen, res, bg=None):
                 _txt(screen, txt, 44, c, (rr.centerx, rr.centery - 26))
         # 티어 + 진행바
         nxt = TIERS[ti + 1] if ti + 1 < len(TIERS) else None
-        label = tier_label(cur) + (" (배치)" if res["provisional"] and res["rated"] else "")
+        label = "배치고사 중" if placing else tier_label(cur)
         _txt(screen, label, 44, tcol, (cx + 36, oy + 212))
-        draw_emblem(screen, cx - 14 - _f(44).size(label)[0] // 2 - 24, oy + 236, 28, ti, time.time())
+        draw_emblem(screen, cx - 14 - _f(44).size(label)[0] // 2 - 24, oy + 236, 28, ti, time.time()) if not placing else draw_emblem(screen, cx - 14 - _f(44).size(label)[0] // 2 - 24, oy + 236, 28, -1, time.time())
         bx, by, bw2, bh2 = cx - 340, oy + 286, 680, 26
         _gr(screen, (40, 46, 84), (bx, by, bw2, bh2), border_radius=13)
         _ti_, _dv_, _dlo, _dhi = div_of(cur)
@@ -494,27 +528,31 @@ def draw_result(screen, res, bg=None):
             frac = (cur - _dlo) / max(1, _dhi - _dlo)
         else:
             frac = 1.0
-        frac = max(0.0, min(1.0, frac))
+        frac = max(0.0, min(1.0, res["games"] / PLACEMENT if placing else frac))
         fw = max(8, int(bw2 * frac))
         _gr(screen, tcol, (bx, by, fw, bh2), border_radius=13)
         shine = 0.5 + 0.5 * math.sin(time.time() * 3)
         _gr(screen, tuple(min(255, int(v + 50 * shine)) for v in tcol), (bx, by, fw, bh2 // 2), border_radius=13)
         _gr(screen, (140, 155, 220), (bx, by, bw2, bh2), 2, border_radius=13)
         _nl = next_label(cur)
-        if _nl:
+        if placing:
+            _txt(screen, "%d판 더 하면 티어가 정해져요" % (PLACEMENT - res["games"]), 26, (175, 190, 235), (cx, by + 34), bold=False)
+        elif _nl:
             _txt(screen, "%s까지 %d" % (_nl[0], max(0, _nl[1] - int(round(cur)))), 26, (175, 190, 235), (cx, by + 34), bold=False)
         else:
             _txt(screen, "최고 티어!", 26, (255, 215, 120), (cx, by + 34), bold=False)
         # 승급/강등 알림
         old_t, new_t = res["old"], res["new"]
-        if res["rated"] and tier_label(old_t) != tier_label(new_t) and k >= 1:
+        if res["rated"] and not placing and res["games"] == PLACEMENT:
+            _txt(screen, "배치 완료! 첫 티어는 " + tier_label(new_t), 36, (255, 225, 110), (cx, 232))
+        elif res["rated"] and not placing and tier_label(old_t) != tier_label(new_t) and k >= 1:
             up = new_t > old_t
             pk = _bk((t - 2.4) / 0.5)
             _txt(screen, ("승급! " if up else "강등 ") + tier_label(new_t), int(52 * min(1.1, pk)),
                  (255, 225, 110) if up else (255, 140, 120), (cx, oy + 168 - int(20 * math.sin(time.time() * 4))), alpha=255 * min(1, pk))
         # 미니 그래프 (선이 왼쪽에서 오른쪽으로 그려짐)
         gx, gy, gw, gh = panel.x + 60, oy + 380, 780, 110
-        h = res["hist"][-12:]
+        h = [] if placing else res["hist"][-12:]
         if len(h) >= 2:
             lo, hi = min(h) - 10, max(h) + 10
             pts = [(gx + gw * i / (len(h) - 1), gy + gh - gh * (v - lo) / max(1, hi - lo)) for i, v in enumerate(h)]
@@ -534,7 +572,7 @@ def draw_result(screen, res, bg=None):
         # 전적 / 연승
         sk = res["streak"]
         stt = ("%d연승" % sk) if sk >= 2 else (("%d연패" % -sk) if sk <= -2 else "")
-        line = "%d전  %d승 %d패 %d무   최고 %d" % (res["games"], res["w"], res["l"], res["d"], res["peak"])
+        line = "%d전  %d승 %d패 %d무" % (res["games"], res["w"], res["l"], res["d"]) + ("" if placing else "   최고 %d" % res["peak"])
         _txt(screen, line, 28, (190, 200, 235), (cx, oy + 500), bold=False, alpha=255 * _e((t - 1.6) / 0.4))
         if stt:
             fl = 0.5 + 0.5 * math.sin(time.time() * 6)
@@ -604,6 +642,8 @@ def _star_pts(cx, cy, ro, ri, rot, n=5):
 
 def tier_color(ti, t=0.0):
     """높은 티어는 색이 흐르는 무지개빛"""
+    if ti < 0:
+        return (150, 165, 205)
     col = TIERS[ti][2]
     if ti >= 17:
         import colorsys
@@ -641,7 +681,7 @@ def stats_screen(screen):
     row_h = 96
     lad_rect = pygame.Rect(W - 760, 150, 720, H - 290)
     max_s = max(0, len(TIERS) * row_h - lad_rect.h + 20)
-    my_t = tier_of(d["rating"])
+    my_t = disp_ti(d)
     tgt = scroll = max(0, min(max_s, (len(TIERS) - 1 - my_t) * row_h - lad_rect.h // 2 + row_h))   # 내 티어가 가운데 오게
     drag = None
     press0 = None
@@ -662,7 +702,7 @@ def stats_screen(screen):
             elif ev.type == pygame.MOUSEBUTTONDOWN and getattr(ev, "button", 1) == 1 and confirm[0]:
                 if yes_r.collidepoint(ev.pos):
                     d = reset()
-                    t0 = time.time(); my_t = tier_of(d["rating"]); max_s = max(0, len(TIERS) * row_h - lad_rect.h + 20)
+                    t0 = time.time(); my_t = disp_ti(d); max_s = max(0, len(TIERS) * row_h - lad_rect.h + 20)
                     tgt = scroll = max(0, min(max_s, (len(TIERS) - 1 - my_t) * row_h - lad_rect.h // 2 + row_h))
                     confirm[0] = False
                 elif no_r.collidepoint(ev.pos):
@@ -703,8 +743,8 @@ def stats_screen(screen):
         screen.blit(_G.backdrop(W, H), (0, 0))
         _txt(screen, "내 전적", 76, (255, 225, 120), (W // 2, 26))
         r = d["rating"]
-        ti = tier_of(r)
-        tcol = tier_color(ti, time.time())
+        ti = disp_ti(d)
+        tcol = tier_color(ti, time.time()) if ti >= 0 else (150, 165, 205)
         # ---------- 플레이어 카드 ----------
         k = _e(now / 0.5)
         card = pygame.Rect(40, 150, 1080, 420)
@@ -721,20 +761,22 @@ def stats_screen(screen):
         _gr(screen, tcol, card, 4, border_radius=34)
         draw_emblem(screen, card.x + 205, card.y + 168, 78, ti, time.time())
         _txt(screen, "플레이어 " + pid_text(), 40, (235, 240, 255), (card.x + 420, card.y + 26), center=False)
-        _txt(screen, tier_label(r), 66, tcol, (card.x + 420, card.y + 76), center=False)
-        _txt(screen, "%d 점" % r, 54, (255, 255, 255), (card.x + 420, card.y + 156), center=False)
+        _txt(screen, tier_label(r) if ti >= 0 else "배치고사", 66, tcol, (card.x + 420, card.y + 76), center=False)
+        _txt(screen, ("%d 점" % r) if ti >= 0 else ("%d / %d 판" % (d["games"], PLACEMENT)), 54, (255, 255, 255), (card.x + 420, card.y + 156), center=False)
         _ti_, _dv_, dlo, dhi = div_of(r)
         bx, by, bw, bh = card.x + 420, card.y + 238, 600, 24
         _gr(screen, (30, 36, 70), (bx, by, bw, bh), border_radius=12)
         fr = 1.0 if not dhi else max(0.0, min(1.0, (r - dlo) / max(1, dhi - dlo)))
+        if ti < 0:
+            fr = d["games"] / PLACEMENT
         _gr(screen, tcol, (bx, by, max(8, int(bw * fr * _e((now - 0.2) / 0.8))), bh), border_radius=12)
         _gr(screen, (140, 155, 220), (bx, by, bw, bh), 2, border_radius=12)
         nl = next_label(r)
-        _txt(screen, ("%s까지 %d점" % (nl[0], max(0, nl[1] - r))) if nl else "최고 티어!", 26, (175, 190, 235), (bx, by + 32), center=False, bold=False)
+        _txt(screen, "랭킹전 %d판을 마치면 첫 티어가 정해져요" % PLACEMENT if ti < 0 else (("%s까지 %d점" % (nl[0], max(0, nl[1] - r))) if nl else "최고 티어!"), 26, (175, 190, 235), (bx, by + 32), center=False, bold=False)
         games = d["games"]
         wr = (100.0 * d["w"] / games) if games else 0.0
         stats = [("전적", "%d전 %d승 %d패" % (games, d["w"], d["l"])), ("승률", "%.1f%%" % wr),
-                 ("최고 점수", str(d["peak"])), ("최고 연승", str(max(0, d.get("best_streak", 0))))]
+                 ("최고 점수", str(d["peak"]) if ti >= 0 else "-"), ("최고 연승", str(max(0, d.get("best_streak", 0))))]
         for i, (a, b) in enumerate(stats):
             sx = card.x + 40 + i * 255
             _gr(screen, (28, 36, 74), (sx, card.y + 318, 235, 84), border_radius=16)
@@ -744,7 +786,7 @@ def stats_screen(screen):
         gp = pygame.Rect(40, 600, 1080, 190)
         _gr(screen, (26, 34, 70), gp, border_radius=22, sh=True)
         _txt(screen, "최근 레이팅 변화", 24, (170, 185, 230), (gp.x + 22, gp.y + 10), center=False, bold=False, shadow=False)
-        h = d["hist"][-30:]
+        h = d["hist"][-30:] if ti >= 0 else []
         if len(h) >= 2:
             lo, hi = min(h) - 12, max(h) + 12
             gx, gy, gw, gh = gp.x + 30, gp.y + 50, gp.w - 60, gp.h - 70
@@ -767,7 +809,7 @@ def stats_screen(screen):
             rc = (110, 235, 140) if e["r"] == 1 else ((255, 110, 110) if e["r"] == 0 else (230, 230, 150))
             _gr(screen, tuple(int(c * 0.3) for c in rc), (rp.x + 20, yy, 78, 30), border_radius=15)
             _txt(screen, "승" if e["r"] == 1 else ("패" if e["r"] == 0 else "무"), 22, rc, (rp.x + 59, yy + 1), shadow=False)
-            _txt(screen, "%+d" % e["d"], 24, rc, (rp.x + 120, yy), center=False, shadow=False)
+            _txt(screen, ("%+d" % e["d"]) if ti >= 0 else "배치", 24, rc, (rp.x + 120, yy), center=False, shadow=False)
             _txt(screen, "상대 %d" % e["opp"], 22, (190, 200, 235), (rp.x + 230, yy + 2), center=False, bold=False, shadow=False)
             _txt(screen, (e.get("m") or "") + ((" · " + e["why"]) if e.get("why") else ""), 22, (150, 165, 215), (rp.x + 420, yy + 2), center=False, bold=False, shadow=False)
         # ---------- 티어표 ----------
