@@ -3308,40 +3308,38 @@ def _spring(a):
     return 1 - math.exp(-7.0 * a) * math.cos(16.0 * a)
 
 
+_BUBBLE = {}
+
+
+def _bubble_base(d):
+    """작은 밤하늘 유리 말풍선 (크기별 한 번만 만듦)"""
+    s = _BUBBLE.get(d)
+    if s is None:
+        S = 2
+        D, pad = d * S, 6 * S
+        b = pygame.Surface((D + pad * 2, D + pad * 2 + 14 * S), pygame.SRCALPHA)
+        cx, cy, r = pad + D // 2, pad + D // 2, D // 2
+        for col, g in (((206, 190, 255, 235), 0), ((40, 34, 96, 232), 3 * S)):
+            pygame.draw.circle(b, col, (cx, cy), r - g)
+            pygame.draw.polygon(b, col, [(cx - 12 * S + g, cy + r - 6 * S - g), (cx + 12 * S - g, cy + r - 6 * S - g), (cx, cy + r + 13 * S - g * 2)])
+        s = _BUBBLE[d] = pygame.transform.smoothscale(b, (b.get_width() // S, b.get_height() // S))
+    return s
+
+
 def _draw_bubble(screen, i, x, y, age, scale):
     pop = _spring(min(age, 0.8))
-    leave = max(0.0, (age - 2.1) / 0.45)
-    fade = 1.0 - leave
-    sz = int(150 * scale * max(0.0, pop))
-    if sz < 20 or fade <= 0:
+    leave = max(0.0, (age - 2.2) / 0.4)
+    d = int(100 * scale)
+    if pop <= 0.15 or leave >= 1:
         return
-    bw = sz
-    bob = 3.5 * math.sin(age * 5.5)
-    rise = leave * 26
-    W2, H2 = bw + 40, bw + 66
-    surf = pygame.Surface((W2, H2), pygame.SRCALPHA)
-    r = pygame.Rect(20, 14, bw, bw)
-    rad = bw // 3
-    pygame.draw.rect(surf, (0, 0, 0, 80), r.move(0, 7), border_radius=rad)                      # 그림자
-    pygame.draw.rect(surf, (28, 34, 80), r.inflate(8, 8), border_radius=rad + 3)               # 바깥 테두리
-    pygame.draw.rect(surf, (246, 249, 255), r, border_radius=rad)
-    pygame.draw.rect(surf, (200, 214, 245), pygame.Rect(r.x + 4, r.bottom - bw // 5, r.w - 8, bw // 5 - 3),
-                     border_bottom_left_radius=rad - 3, border_bottom_right_radius=rad - 3)
-    tail = [(r.centerx - 15, r.bottom - 2), (r.centerx + 15, r.bottom - 2), (r.centerx + 3, r.bottom + 28)]
-    pygame.draw.polygon(surf, (28, 34, 80), [(tail[0][0] - 3, tail[0][1] - 3), (tail[1][0] + 3, tail[1][1] - 3), (tail[2][0], tail[2][1] + 4)])
-    pygame.draw.polygon(surf, (246, 249, 255), tail)
-    draw_pin_icon(surf, i, r.centerx, r.centery, int(bw * 0.8), t=age)
-    ang = 4.5 * math.sin(age * 6.0) * (1 - min(1.0, age / 1.6)) + (-8 * leave)
-    if abs(ang) > 0.1:
-        surf = pygame.transform.rotozoom(surf, ang, 1.0)
-    if fade < 1:
-        surf.set_alpha(int(255 * fade))
-    if age < 0.4:                                                                              # 등장 충격 링
-        ra = int(40 + age * 220)
-        ring = pygame.Surface((ra * 2 + 8, ra * 2 + 8), pygame.SRCALPHA)
-        pygame.draw.circle(ring, (255, 255, 255, int(200 * (1 - age / 0.4))), (ra + 4, ra + 4), ra, 5)
-        screen.blit(ring, (int(x - ra - 4), int(y - bw // 2 - 10 - ra)))
-    screen.blit(surf, (int(x - surf.get_width() / 2), int(y - bw - 34 + bob - rise)))
+    surf = _bubble_base(d).copy()
+    pin = tierart.render_pin(i, int(d * 0.74), age)
+    surf.blit(pin, pin.get_rect(center=(d // 2 + 6, d // 2 + 6)))
+    if abs(pop - 1) > 0.02:
+        surf = pygame.transform.smoothscale(surf, (max(2, int(surf.get_width() * pop)), max(2, int(surf.get_height() * pop))))
+    if leave > 0:
+        surf.set_alpha(int(255 * (1 - leave)))
+    screen.blit(surf, (int(x - surf.get_width() / 2), int(y - surf.get_height() + 6 - leave * 18 + 2.5 * math.sin(age * 4.5))))
 
 
 def draw_pins(sess, world, screen):

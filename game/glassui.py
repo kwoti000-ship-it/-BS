@@ -270,6 +270,7 @@ def disc(d, col, alpha=200, lip=6, glow=None):
     return s
 
 
+_BGC = {}
 BG_BYTES = {}                          # PC 단일 파일 버전은 여기에 그림을 넣어 준다
 
 
@@ -286,8 +287,8 @@ def _bg_source():
 
 def backdrop(W, H, hue=0):
     """메뉴 배경: 밤하늘 풍경(3D 렌더). 글자가 읽히게 살짝 눌러 준다. 한 번만 만든다"""
-    k = ("bg", W, H, hue)
-    s = _get(k)
+    k = (W, H)
+    s = _BGC.get(k)
     if s is not None:
         return s
     img = _bg_source()
@@ -305,7 +306,8 @@ def backdrop(W, H, hue=0):
         s = s.convert()
     except Exception:
         pass
-    return _put(k, s)
+    _BGC[k] = s
+    return s
 
 
 def toggle(surf, x, y, on, t=None, w=92, h=48, col=(46, 204, 128)):

@@ -346,13 +346,16 @@ class DynUI:
 
     def draw_ripples(self, screen):
         now = time.time()
-        self.rip = [r for r in self.rip if now - r[2] < 0.55]
+        self.rip = [r for r in self.rip if now - r[2] < 0.3]
         for x, y, t0 in self.rip:
-            k = (now - t0) / 0.55
-            rad = int(20 + 150 * ease_out(k))
-            s = pygame.Surface((rad * 2 + 8, rad * 2 + 8), pygame.SRCALPHA)
-            pygame.draw.circle(s, (255, 255, 255, int(150 * (1 - k))), (rad + 4, rad + 4), rad, 4)
-            screen.blit(s, (x - rad - 4, y - rad - 4))
+            step = min(5, int((now - t0) / 0.05))
+            k = ("rip", step)
+            s = self._dot.get(k)
+            if s is None:
+                rad = 16 + step * 13
+                s = self._dot[k] = pygame.Surface((rad * 2 + 8, rad * 2 + 8), pygame.SRCALPHA)
+                pygame.draw.circle(s, (214, 204, 255, 170 - step * 30), (rad + 4, rad + 4), rad, 3)
+            screen.blit(s, (x - s.get_width() // 2, y - s.get_height() // 2))
 
     def draw_toasts(self, screen):
         self.draw_ripples(screen)

@@ -570,6 +570,20 @@ def _build_tier_pin(ti):
     return c
 
 
+PIN_BYTES = {}                        # PC 단일 파일 버전은 여기에 그림을 넣어 준다
+
+
+def _pin_3d(i):
+    """tools/render_pins.py 로 3D 렌더한 핀 (없으면 None → 예전 벡터 그림)"""
+    try:
+        d = PIN_BYTES.get(i)
+        if d is not None:
+            return pygame.image.load(io.BytesIO(d), "p.png")
+        return pygame.image.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "pin", "p%d.png" % i))
+    except Exception:
+        return None
+
+
 def pin_base(i, s):
     """스티커(흰 테두리 + 진한 외곽선) 처리까지 끝난 핀. s = 화면에 그릴 크기"""
     s = max(8, int(s))
@@ -577,6 +591,15 @@ def pin_base(i, s):
     out = _PIN_SIZED.get(k)
     if out is None:
         src = _PIN_SRC.get(i)
+        if src is None and i < 23:
+            im = _pin_3d(i)
+            if im is not None:
+                src = _PIN_SRC[i] = pygame.transform.smoothscale(im, (_PS // 2, _PS // 2))
+        if src is None and i >= 23:                          # 티어 핀: 원판 없이 문장만 크게
+            c = pygame.Surface((_PS // 2, _PS // 2), pygame.SRCALPHA)
+            em = emblem_base(min(len(TIER_COLS) - 1, i - 23), int(_PS * 0.115))
+            c.blit(em, em.get_rect(center=(_PS // 4, _PS // 4)))
+            src = _PIN_SRC[i] = c
         if src is None:
             art = _build_tier_pin(min(len(TIER_COLS) - 1, i - 23)) if i >= 23 else _build_pin(i)
             fit = pygame.Surface((_PS, _PS), pygame.SRCALPHA)
