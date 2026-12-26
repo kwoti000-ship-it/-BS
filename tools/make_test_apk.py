@@ -5,7 +5,7 @@ assert sys.version_info[:2] == (3, 14), "APK의 파이썬 버전(3.14)으로 실
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "apk", "yujun-stars-BS-latest.apk")
 OUT = os.path.join(ROOT, "test", "yujun-stars-BS-test.apk")
-MODS = ("brawl", "netplay", "rating", "tierart")
+MODS = ("brawl", "netplay", "rating", "tierart", "cheatclient")
 ZIPALIGN, APKSIGNER, KEYSTORE = sys.argv[1:4]
 
 def pyc(name):

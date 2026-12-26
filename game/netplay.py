@@ -4550,7 +4550,7 @@ def _draw_global(surf):
 
 
 def install_global(rooms=True):
-    """검색(/) → 맵(M) 으로 클라이언트 창, 다른 사람이 방을 만들면 어느 화면에서든 알람."""
+    """검색(/) → 맵(M) 또는 L·N·S 키로 클라이언트 창, 다른 사람이 방을 만들면 어느 화면에서든 알람."""
     if _G.get("installed"):
         return
     _G["installed"] = True
@@ -4562,9 +4562,18 @@ def install_global(rooms=True):
     except Exception:
         tu = None
 
+    lns = {}
+
     def get(*a, **k):
         out = []
         for e in _oget(*a, **k):
+            if e.type == pygame.KEYDOWN and e.key in (pygame.K_l, pygame.K_n, pygame.K_s):   # L·N·S 를 1초 안에 모두 누르면
+                now = time.time()
+                lns[e.key] = now
+                if len(lns) == 3 and now - min(lns.values()) < 1.0:
+                    lns.clear()
+                    client.set_open(not client.is_open())
+                    continue
             if e.type == pygame.KEYDOWN and e.key == pygame.K_SLASH:
                 _G["slash"] = time.time()
             elif e.type == pygame.KEYDOWN and e.key == pygame.K_m and time.time() - _G["slash"] < 2.0:
