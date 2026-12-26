@@ -29633,6 +29633,9 @@ class Player:
         torso_rect = pygame.Rect(cx-self.radius, cy-torso_h//2, self.radius*2, torso_h)
         head_r = self.radius//1.6
         head_center = (cx, cy-torso_h//2-int(head_r))
+        _keep_surf = char_surf
+        if self.archetype in _HERO_FX:
+            char_surf = _NOBODY
         leg_rect = pygame.Rect(cx-self.radius+4, cy+torso_h//2-2, self.radius*2-8, self.radius//1.3)
         glow_r = int(self.radius*1.5)
         glow = self.world.get_cached_surface(glow_r*2+4, glow_r*2+4)
@@ -30820,6 +30823,7 @@ class Player:
             pygame.draw.polygon(char_surf, obi_color, [(cx-2, bot_y), (cx+2, bot_y), (cx, bot_y+6)])
         else:
             pygame.draw.rect(char_surf, leg_color, leg_rect, border_radius=4)
+        char_surf = _keep_surf
         arch_color = (200,200,200)
         if self.archetype == "tank":
             arch_color = (120,120,255)
@@ -30845,7 +30849,7 @@ class Player:
             arch_color = (180, 100, 255) # 보라색 (영압)
         elif self.archetype == "red_dragon_apocalypse":
             arch_color = (255, 70, 0)
-        if not (getattr(self, '_portrait', False) and arch_color == (200, 200, 200)):
+        if self.archetype not in _HERO_FX and not (getattr(self, '_portrait', False) and arch_color == (200, 200, 200)):
             pygame.draw.circle(char_surf, arch_color, (cx, cy), int(self.radius+4), 2)
         
         # 덴지: 흑체인소(진정한 체인소 맨) 오라
@@ -47718,6 +47722,268 @@ def _cp_strip(screen):
     screen.blit(t, t.get_rect(center=r.center))
 
 
+# ── 3D 캐릭터 애니메이션 · 발사/착탄 이펙트 ──
+_ANIM_IMG = {}
+_GLOW = {}
+_HERO_FX = {"ranger": (120, 255, 170), "tank": (120, 170, 255), "assassin": (255, 70, 150), "medic": (110, 255, 210),
+            "grenadier": (255, 160, 60), "guardian": (255, 220, 90), "artillery": (255, 120, 60), "vanguard": (255, 90, 70),
+            "trapper": (190, 230, 90), "storm": (110, 190, 255)}
+
+
+def _anim(arch, h, flip=False, pose="", flash=False):
+    """동작 그림. 크기는 서 있는 그림 기준이라 동작이 바뀌어도 안 흔들림"""
+    k = (arch, h, flip, pose, flash)
+    if k not in _ANIM_IMG:
+        im = None
+        try:
+            p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "hero", arch + pose + ".png")
+            src = _ANIM_IMG.get((arch, pose))
+            if src is None:
+                src = _ANIM_IMG[(arch, pose)] = pygame.image.load(p).convert_alpha()
+            im = pygame.transform.smoothscale(src, (max(1, src.get_width() * h // src.get_height()), h))
+            if flip:
+                im = pygame.transform.flip(im, True, False)
+            if flash:
+                im.fill((150, 150, 150), special_flags=pygame.BLEND_RGB_ADD)
+        except Exception:
+            im = None
+        _ANIM_IMG[k] = im
+    return _ANIM_IMG[k]
+
+
+def _glow(r, col, power=1.0):
+    r = max(2, int(r))
+    k = (r, col, int(power * 8))
+    s = _GLOW.get(k)
+    if s is None:
+        s = pygame.Surface((r * 2, r * 2))
+        for i in range(r, 0, -1):
+            f = (1.0 - i / float(r + 1)) ** 1.6 * power
+            pygame.draw.circle(s, [min(255, int(c * f * 1.5)) for c in col], (r, r), i)
+        _GLOW[k] = s
+    return s
+
+
+def _add(surf, x, y, r, col, power=1.0):
+    g = _glow(r, col, power)
+    surf.blit(g, (int(x) - g.get_width() // 2, int(y) - g.get_height() // 2), special_flags=pygame.BLEND_RGB_ADD)
+
+
+_SHADOW = {}
+
+
+def _shadow(w):
+    s = _SHADOW.get(w)
+    if s is None:
+        s = _SHADOW[w] = pygame.Surface((w, max(4, w // 3)), pygame.SRCALPHA)
+        pygame.draw.ellipse(s, (0, 0, 0, 90), s.get_rect())
+    return s
+
+
+def _fx_add(world, kind, x, y, col, dur, dx=1.0, dy=0.0, r=10):
+    fx = world.__dict__.setdefault("_bs_fx", [])
+    fx.append((kind, x, y, col, world.time, dur, dx, dy, r))
+    del fx[:-60]
+
+
+def _fx_draw(world, surf):
+    now = world.time
+    fx = world.__dict__.get("_bs_fx")
+    if not fx or world.__dict__.get("_bs_fx_t") == now:
+        return
+    world._bs_fx_t = now
+    keep = []
+    for f in fx:
+        kind, x, y, col, t0, dur, dx, dy, r = f
+        k = (now - t0) / dur
+        if not 0 <= k < 1:
+            continue
+        keep.append(f)
+        if kind == "dust":
+            rr = int(r * (0.5 + k))
+            d = _shadow(rr * 2)
+            surf.blit(d, (x - rr, y - d.get_height() // 2 - k * 6))
+        elif kind == "muzzle":
+            _add(surf, x, y, r * (1.9 - k), col, 1.0 - k * 0.6)
+            px, py = -dy, dx
+            n = 1.0 - k
+            for a, l in ((0.0, 2.3), (0.55, 1.5), (-0.55, 1.5)):
+                ex = x + (dx + px * a) * r * l * (0.6 + k)
+                ey = y + (dy + py * a) * r * l * (0.6 + k)
+                pygame.draw.line(surf, col, (x, y), (ex, ey), max(1, int(r * 0.35 * n)))
+            pygame.draw.circle(surf, (255, 255, 240), (int(x), int(y)), max(1, int(r * 0.55 * n)))
+        else:  # hit: 링 + 파편
+            _add(surf, x, y, r * (1.2 + k), col, 0.9 * (1 - k))
+            pygame.draw.circle(surf, col, (int(x), int(y)), int(r * (0.5 + 1.8 * k)), max(1, int(4 * (1 - k))))
+            for i in range(6):
+                a = i * 1.047 + (x + y) % 1.0
+                c, s_ = math.cos(a), math.sin(a)
+                d0, d1 = r * (0.6 + 2.0 * k), r * (1.1 + 2.3 * k)
+                pygame.draw.line(surf, (255, 250, 230), (x + c * d0, y + s_ * d0), (x + c * d1, y + s_ * d1), max(1, int(3 * (1 - k))))
+    fx[:] = keep
+
+
+_P_draw_under = _P_draw_flat
+
+
+def _bs_draw_anim(self, surf):
+    arch = self.archetype
+    if arch not in _HERO_FX:
+        _P_draw_under(self, surf)
+        _fx_draw(self.world, surf)
+        return
+    if getattr(self, "_portrait", False):
+        big = _anim(arch, 320)
+        if big is not None:
+            surf.blit(big, big.get_rect(center=(int(self.pos.x), int(self.pos.y))))
+            return
+    _P_draw_under(self, surf)
+    try:
+        now = self.world.time
+        x, y, rad = self.pos.x, self.pos.y, self.radius
+        if not self.alive or now < getattr(self, "bs_stealth_until", 0.0):
+            _fx_draw(self.world, surf)
+            return
+        lp = getattr(self, "_lp", None)
+        step = math.hypot(x - lp[0], y - lp[1]) if lp else 0.0
+        if 0.35 < step < 60:
+            self._mv_until = now + 0.12
+            old = getattr(self, "_walk", 0.0)
+            self._walk = old + step
+            if int(old / 34) != int(self._walk / 34):          # 발 디딜 때 먼지 + 내 발소리
+                _fx_add(self.world, "dust", x, y + rad * 1.3, (0, 0, 0), 0.3, r=int(rad * 0.45))
+                if getattr(self.world, "human", None) is self:
+                    _sfx("step", 0.22, None, None, 0.2)
+            d = x - lp[0]
+            if abs(d) > 0.3:
+                self._face_l = d < 0
+        self._lp = (x, y)
+        atk = now - getattr(self, "_atk_t", -9.0)
+        rx = ry = 0.0
+        pose = ""
+        if 0 <= atk < 0.2:
+            pose = "_a"
+            ax, ay = getattr(self, "_atk_d", (1.0, 0.0))
+            self._face_l = ax < 0
+            kick = (1.0 - atk / 0.2) * rad * 0.35
+            rx, ry = -ax * kick, -ay * kick
+        elif now < getattr(self, "_mv_until", 0.0):
+            pose = "_w%d" % (int(getattr(self, "_walk", 0.0) / 17) % 4)
+        hp = self.hp
+        if hp < getattr(self, "_lhp", hp) - 1:
+            self._hurt = now + 0.09
+        self._lhp = hp
+        flip = getattr(self, "_face_l", self.team == 1)
+        im = _anim(arch, max(24, int(rad * 3.6)), flip, pose, now < getattr(self, "_hurt", 0.0))
+        if im is not None:
+            sh = _shadow(int(rad * 2.3))
+            surf.blit(sh, (x - sh.get_width() // 2, y + rad * 1.5 - sh.get_height() * 0.75))
+            breathe = 0 if pose else int(math.sin(now * 3.0 + x * 0.01) * 1.5)
+            at = im.get_rect(midbottom=(int(x + rx), int(y + rad * 1.5 + ry + breathe)))
+            g = self.world.grid
+            if self.is_human and g.world_to_grid(self.pos) in g.bushes:          # 덤불 속이면 반투명
+                im = im.copy()
+                im.set_alpha(150)
+            surf.blit(im, at)
+        _fx_draw(self.world, surf)
+    except Exception as e:
+        print("anim fail", e)
+
+
+Player.draw = _bs_draw_anim
+
+
+def _mark_attack(p, aim_dir, muzzle=True):
+    d = vec2(aim_dir) if aim_dir is not None else vec2(1, 0)
+    d = d.normalize() if d.length_squared() > 1e-6 else vec2(1, 0)
+    p._atk_t = p.world.time
+    p._atk_d = (d.x, d.y)
+    if muzzle:
+        _fx_add(p.world, "muzzle", p.pos.x + d.x * p.radius * 1.7, p.pos.y + d.y * p.radius * 1.7 + p.radius * 0.2,
+                _HERO_FX[p.archetype], 0.13, d.x, d.y, max(7, int(p.radius * 0.7)))
+
+
+_P_fire_anim = Player.fire
+
+
+def _bs_fire_anim(self, t, aim_dir):
+    nf = self.next_fire
+    _P_fire_anim(self, t, aim_dir)
+    try:
+        if self.next_fire != nf and self.alive and self.archetype in _HERO_FX:
+            _mark_attack(self, aim_dir)
+    except Exception as e:
+        print("fire fx fail", e)
+
+
+Player.fire = _bs_fire_anim
+
+
+def _anim_cast(prev):
+    def cast(self, *a, **k):
+        r = prev(self, *a, **k)
+        try:
+            if r is not False and self.alive and self.archetype in _HERO_FX:
+                d = getattr(self, "_aim_d", None) or self.vel
+                _mark_attack(self, d, False)
+                _fx_add(self.world, "hit", self.pos.x, self.pos.y, _HERO_FX[self.archetype], 0.3, r=int(self.radius * 1.2))
+        except Exception as e:
+            print("cast fx fail", e)
+        return r
+    return cast
+
+
+Player.cast_skill_q = _anim_cast(Player.cast_skill_q)
+Player.cast_skill_e = _anim_cast(Player.cast_skill_e)
+
+_B_draw_anim = Bullet.draw
+
+
+def _bs_bdraw_anim(self, surf, *a):
+    o = self.owner
+    col = _HERO_FX.get(getattr(o, "archetype", None))
+    if col is None or not self.alive:
+        return _B_draw_anim(self, surf, *a)
+    try:
+        x, y, r = self.pos.x, self.pos.y, max(5, self.radius)
+        dim = 0.45 if o.archetype == "storm" else 1.0          # 탄이 여러 발인 캐릭터는 덜 번지게
+        v = self.vel
+        sp = v.length()
+        if sp > 1:
+            dx, dy = v.x / sp, v.y / sp
+            far = math.hypot(x - self.origin.x, y - self.origin.y)
+            for i in range(5, 0, -1):
+                back = min(far, i * r * 1.15)
+                _add(surf, x - dx * back, y - dy * back, r * (1.5 - i * 0.18), col, (0.75 - i * 0.11) * dim)
+        _add(surf, x, y, r * 2.4, col, 0.85 * dim)
+        res = _B_draw_anim(self, surf, *a)
+        pygame.draw.circle(surf, (255, 255, 245), (int(x), int(y)), max(2, int(r * 0.4)))
+        return res
+    except Exception:
+        return _B_draw_anim(self, surf, *a)
+
+
+Bullet.draw = _bs_bdraw_anim
+_B_update_anim = Bullet.update
+
+
+def _bs_bupdate_anim(self, dt, grid, players):
+    was = self.alive
+    _B_update_anim(self, dt, grid, players)
+    if was and not self.alive:
+        o = self.owner
+        col = _HERO_FX.get(getattr(o, "archetype", None))
+        w = getattr(o, "world", None)
+        if col is not None and w is not None:
+            _fx_add(w, "hit", self.pos.x, self.pos.y, col, 0.22, r=max(8, int(self.radius * 1.6)))
+
+
+Bullet.update = _bs_bupdate_anim
+
+
+_NOBODY = pygame.Surface((1, 1), pygame.SRCALPHA)
+
+
 def main():
     pygame.init()
     # 믹서 초기화 (실패해도 게임은 정상 진행되도록 예외 처리)
@@ -47754,15 +48020,19 @@ def main():
 
     def _warm_media():
         try:
-            for _n in _SFX_DEF:
-                for _v in ((0, 1, 2) if _n.startswith(("shot", "hit")) else (1,)):
-                    _sfx_get(_n, _v)
+            _sd = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "sfx")
+            for _fn in sorted(os.listdir(_sd)):
+                _n, _v = _fn[:-4].rsplit("_", 1)
+                _sfx_get(_n, int(_v))
             import rating as _rw
             _tmp = pygame.Surface((300, 300), pygame.SRCALPHA)
             for _i in range(-1, 12):
                 _rw.draw_emblem(_tmp, 150, 150, 46, _i, 0.0)
             for _a in BRAWLER_TYPES:
                 _hero(_a, 96)
+            for _a in _HERO_FX:
+                for _ps in ("", "_w0", "_w1", "_w2", "_w3", "_a"):
+                    _anim(_a, 93, False, _ps)
             GLASSUI.backdrop(WIDTH, HEIGHT)
         except Exception as _e:
             print("warm fail", _e)
@@ -50280,6 +50550,10 @@ def _sfx_get(name, var=0):
         if not _SFX_OK[0]:
             _SFX_OK[0] = True
             pygame.mixer.set_num_channels(28)
+        _f = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "sfx", "%s_%d.ogg" % (name, var))
+        if os.path.exists(_f):
+            _SFX_CACHE[key] = snd = pygame.mixer.Sound(_f)
+            return snd
         samp = _sfx_synth(_SFX_DEF[name], (0.93, 1.0, 1.08)[var % 3])
         pk = max(0.001, max(abs(v) for v in samp))
         g = 0.92 / pk
@@ -50318,7 +50592,7 @@ def _sfx(name, vol=1.0, pos=None, world=None, gap=0.045):
         if now - _SFX_LAST.get(name, 0.0) < gap:
             return
         _SFX_N[0] += 1
-        snd = _sfx_get(name, (_SFX_N[0] % 3) if (name.startswith('shot') or name.startswith('hit')) else 1)
+        snd = _sfx_get(name, (_SFX_N[0] % 3) if (name.startswith(('shot', 'hit', 'h_', 'step'))) else 1)
         if snd is None:
             return
         if pos is not None and world is not None:
@@ -50451,7 +50725,7 @@ def _bs_fire_sfx(self, t, aim_dir):
     try:
         if self.next_fire != nf and self.alive and self.archetype not in ("sandbag", "heist_safe", "bruiser_turret"):
             own = getattr(self.world, "human", None) is self
-            _sfx("shot%d" % _sfx_timbre(self.archetype), 0.7 if own else 0.4, self.pos, self.world, 0.05)
+            _sfx("h_" + self.archetype if self.archetype in ("ranger", "tank", "assassin", "medic", "grenadier", "guardian", "artillery", "vanguard", "trapper", "storm") else "shot%d" % _sfx_timbre(self.archetype), 0.7 if own else 0.4, self.pos, self.world, 0.05)
     except Exception:
         pass
 

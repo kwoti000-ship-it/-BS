@@ -121,6 +121,10 @@ def _sfx_get(name, var=0):
         if not _SFX_OK[0]:
             _SFX_OK[0] = True
             pygame.mixer.set_num_channels(28)
+        _f = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "sfx", "%s_%d.ogg" % (name, var))
+        if os.path.exists(_f):
+            _SFX_CACHE[key] = snd = pygame.mixer.Sound(_f)
+            return snd
         samp = _sfx_synth(_SFX_DEF[name], (0.93, 1.0, 1.08)[var % 3])
         pk = max(0.001, max(abs(v) for v in samp))
         g = 0.92 / pk
@@ -159,7 +163,7 @@ def _sfx(name, vol=1.0, pos=None, world=None, gap=0.045):
         if now - _SFX_LAST.get(name, 0.0) < gap:
             return
         _SFX_N[0] += 1
-        snd = _sfx_get(name, (_SFX_N[0] % 3) if (name.startswith('shot') or name.startswith('hit')) else 1)
+        snd = _sfx_get(name, (_SFX_N[0] % 3) if (name.startswith(('shot', 'hit', 'h_', 'step'))) else 1)
         if snd is None:
             return
         if pos is not None and world is not None:
@@ -292,7 +296,7 @@ def _bs_fire_sfx(self, t, aim_dir):
     try:
         if self.next_fire != nf and self.alive and self.archetype not in ("sandbag", "heist_safe", "bruiser_turret"):
             own = getattr(self.world, "human", None) is self
-            _sfx("shot%d" % _sfx_timbre(self.archetype), 0.7 if own else 0.4, self.pos, self.world, 0.05)
+            _sfx("h_" + self.archetype if self.archetype in ("ranger", "tank", "assassin", "medic", "grenadier", "guardian", "artillery", "vanguard", "trapper", "storm") else "shot%d" % _sfx_timbre(self.archetype), 0.7 if own else 0.4, self.pos, self.world, 0.05)
     except Exception:
         pass
 

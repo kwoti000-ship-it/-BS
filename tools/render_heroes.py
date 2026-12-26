@@ -45,8 +45,8 @@ def box(c, s, col, rough=0.35):
 # 좌표: x 오른쪽, z 위, -y 가 카메라. 캐릭터는 +x 를 바라봄
 def body(coat, legs=DARK, skin=SKIN, eyes=INK):
     for s in (-1, 1):
-        cyl((s * 0.3, 0, 0.0), (s * 0.3, 0, 0.55), 0.2, legs)
-        ball(s * 0.3 + 0.1, -0.05, 0.02, 0.26, DARK, (1.25, 1, 0.7))
+        cyl((s * 0.3, 0, 0.0), (s * 0.3, 0, 0.55), 0.2, legs); bpy.context.object["leg"] = s
+        ball(s * 0.3 + 0.1, -0.05, 0.02, 0.26, DARK, (1.25, 1, 0.7)); bpy.context.object["leg"] = s
     ball(0, 0, 0.95, 0.62, coat, (1.05, 0.85, 1.05))
     ball(0.06, -0.02, 2.05, 0.82, skin, rough=0.45)
     for x, y in ((0.1, -0.84), (0.55, -0.74)):
@@ -180,10 +180,38 @@ def storm():           # 폭풍병
 HEROES = ["ranger", "tank", "assassin", "medic", "grenadier", "guardian", "artillery", "vanguard", "trapper", "storm"]
 
 
-def render(name):
+POSES = ["", "_w0", "_w1", "_w2", "_w3", "_a"]
+
+
+def pose_apply(pose):
+    """걷기 4장(다리 교차 + 몸 들썩) · 발사 1장(뒤로 젖히며 반동)"""
+    from mathutils import Matrix
+    bpy.context.view_layer.update()
+    for o in bpy.context.scene.collection.all_objects:
+        leg = o.get("leg")
+        if pose.startswith("_w"):
+            ph = int(pose[2]) * math.pi / 2
+            if leg:
+                M = Matrix.Translation((leg * math.sin(ph) * 0.34, 0, max(0.0, leg * math.cos(ph)) * 0.26))
+            else:
+                piv = Matrix.Translation((0, 0, 0.7))
+                M = Matrix.Translation((0, 0, abs(math.cos(ph)) * 0.13)) @ piv @ Matrix.Rotation(0.07 + math.sin(ph) * 0.05, 4, "Y") @ piv.inverted()
+        elif pose == "_a":
+            if leg:
+                M = Matrix.Translation((leg * 0.16, 0, 0))
+            else:
+                piv = Matrix.Translation((0, 0, 0.6))
+                M = Matrix.Translation((-0.2, 0, -0.06)) @ piv @ Matrix.Rotation(-0.17, 4, "Y") @ piv.inverted()
+        else:
+            continue
+        o.matrix_world = M @ o.matrix_world
+
+
+def render(name, pose=""):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
     globals()[name]()
+    pose_apply(pose)
     w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True
     bg = w.node_tree.nodes["Background"]; bg.inputs["Color"].default_value = lin((150, 135, 220)); bg.inputs["Strength"].default_value = 0.5
     for loc, e, col in (((-4, -5, 6), 480, (255, 244, 230)), ((5, -1, 3), 200, (130, 170, 255)), ((-2, 4, 4), 420, (255, 130, 210))):
@@ -193,15 +221,23 @@ def render(name):
     cam = bpy.data.cameras.new("c"); cam.type = "ORTHO"; cam.ortho_scale = 4.3
     co = link(bpy.data.objects.new("c", cam)); aim = Vector((0.1, 0, 1.7)); co.location = aim + Vector((0, -10, 3.2)); sc.camera = co
     co.rotation_euler = (co.location - aim).to_track_quat("Z", "Y").to_euler()
-    sc.render.engine = "CYCLES"; sc.cycles.samples = int(os.environ.get("SPP", 24)); sc.cycles.use_denoising = True; sc.cycles.max_bounces = 3
+    sc.render.engine = "CYCLES"; sc.cycles.samples = int(os.environ.get("SPP", 16)); sc.cycles.use_denoising = True; sc.cycles.max_bounces = 3
     sc.render.film_transparent = True
-    sc.render.resolution_x = sc.render.resolution_y = 384
+    sc.render.resolution_x = sc.render.resolution_y = 320
     sc.view_settings.view_transform = "Standard"
     sc.render.image_settings.color_mode = "RGBA"
-    sc.render.filepath = os.path.join(OUT, name + ".png")
+    sc.render.filepath = os.path.join(OUT, name + pose + ".png")
     bpy.ops.render.render(write_still=True)
 
 
 if __name__ == "__main__":
+    from PIL import Image
     for n in (sys.argv[1:] or HEROES):
-        render(n)
+        for p in POSES:
+            render(n, p)
+        fs = [os.path.join(OUT, n + p + ".png") for p in POSES]        # 동작끼리 같은 틀로 잘라야 흔들리지 않음
+        ims = [Image.open(f).convert("RGBA") for f in fs]
+        bs = [i.getchannel("A").point(lambda v: 255 if v > 20 else 0).getbbox() for i in ims]
+        box_ = (min(b[0] for b in bs), min(b[1] for b in bs), max(b[2] for b in bs), max(b[3] for b in bs))
+        for f, i in zip(fs, ims):
+            i.crop(box_).save(f)

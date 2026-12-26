@@ -342,15 +342,19 @@ def main():
 # 로딩 때 소리 · 그림을 미리 만들어 첫 사용 때 끊기지 않게
 rep("    def _warm_ui():\n", """    def _warm_media():
         try:
-            for _n in _SFX_DEF:
-                for _v in ((0, 1, 2) if _n.startswith(("shot", "hit")) else (1,)):
-                    _sfx_get(_n, _v)
+            _sd = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "sfx")
+            for _fn in sorted(os.listdir(_sd)):
+                _n, _v = _fn[:-4].rsplit("_", 1)
+                _sfx_get(_n, int(_v))
             import rating as _rw
             _tmp = pygame.Surface((300, 300), pygame.SRCALPHA)
             for _i in range(-1, 12):
                 _rw.draw_emblem(_tmp, 150, 150, 46, _i, 0.0)
             for _a in BRAWLER_TYPES:
                 _hero(_a, 96)
+            for _a in _HERO_FX:
+                for _ps in ("", "_w0", "_w1", "_w2", "_w3", "_a"):
+                    _anim(_a, 93, False, _ps)
             GLASSUI.backdrop(WIDTH, HEIGHT)
         except Exception as _e:
             print("warm fail", _e)
@@ -394,3 +398,15 @@ rep('                else:\n                    name_col = (255, 255, 255) if (i
     '                    _ch = _hero(arch_name, min(120, int(cell_h * 0.42)))\n'
     '                    if _ch is not None:\n'
     '                        screen.blit(_ch, _ch.get_rect(midtop=(card_rect.centerx + cell_w // 6, card_rect.y + 6)))\n')
+
+# 애니메이션 · 이펙트
+rep("\ndef main():\n", "\n" + open("anim_code.py", encoding="utf-8").read() + "def main():\n")
+
+# 3D 캐릭터는 옛 2D 몸체를 그리지 않음 (버프 고리 · 상태 효과는 그대로)
+rep("        leg_rect = pygame.Rect(cx-self.radius+4, cy+torso_h//2-2",
+    "        _keep_surf = char_surf\n        if self.archetype in _HERO_FX:\n            char_surf = _NOBODY\n        leg_rect = pygame.Rect(cx-self.radius+4, cy+torso_h//2-2")
+rep("        arch_color = (200,200,200)\n        if self.archetype == \"tank\":",
+    "        char_surf = _keep_surf\n        arch_color = (200,200,200)\n        if self.archetype == \"tank\":")
+rep("        if not (getattr(self, '_portrait', False) and arch_color == (200, 200, 200)):\n",
+    "        if self.archetype not in _HERO_FX and not (getattr(self, '_portrait', False) and arch_color == (200, 200, 200)):\n")
+rep("\ndef main():\n", "\n_NOBODY = pygame.Surface((1, 1), pygame.SRCALPHA)\n\n\ndef main():\n")
