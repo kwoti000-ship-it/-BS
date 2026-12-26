@@ -315,7 +315,7 @@ def _quit_dialog(screen):""")
 # 메뉴: 도감 버튼 + 음악
 rep('_LB_SIDE = ["티어표", "리더보드", "패치노트", "설정"]', '_LB_SIDE = ["티어표", "도감", "리더보드", "패치노트", "설정"]')
 rep('    ui.update_mouse()\n    ui.background(screen)\n    now = _t.time()\n', '    _bs_music("menu")\n    ui.update_mouse()\n    ui.background(screen)\n    now = _t.time()\n')
-rep('d = 92 if lab in _LB_SIDE else 100', 'd = 80 if lab in _LB_SIDE else 100')
+rep('d = 92 if lab in _LB_SIDE else 100', 'd = 72 if lab in _LB_SIDE else 100')
 rep('"패치노트": "doc", "티어표": "tier"}', '"패치노트": "doc", "티어표": "tier", "도감": "card"}')
 rep('    (pygame.K_r, "랭킹전",', '    (pygame.K_b, "도감", "무브셋 보기", (90, 170, 230)),\n    (pygame.K_r, "랭킹전",')
 rep("                    elif event.key == pygame.K_3:\n                        pass\n",
