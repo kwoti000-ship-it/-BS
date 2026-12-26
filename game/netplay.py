@@ -2938,11 +2938,15 @@ def _tier_deco(screen, rect, ti, tt):
         _MU_CACHE[("mk", w, h, ti)] = mk
     sw = (tt * (0.45 + ti * 0.02)) % 1.9 - 0.45
     if -0.3 < sw < 1.3:
-        band = pygame.Surface((w, h), pygame.SRCALPHA)
-        bx = w * sw
-        pygame.draw.polygon(band, (255, 255, 255, 38 + ti * 4), [(bx, 0), (bx + w * 0.12, 0), (bx - w * 0.1, h), (bx - w * 0.22, h)])
-        band.blit(mk, (0, 0), special_flags=pygame.BLEND_RGBA_MIN)
-        screen.blit(band, rect.topleft)
+        band = _MU_CACHE.get(("band", w, h, ti))
+        if band is None:
+            band = pygame.Surface((int(w * 0.34) + 2, h), pygame.SRCALPHA)
+            pygame.draw.polygon(band, (255, 255, 255, 38 + ti * 4), [(w * 0.22, 0), (w * 0.34, 0), (w * 0.12, h), (0, h)])
+            _MU_CACHE[("band", w, h, ti)] = band
+        old = screen.get_clip()
+        screen.set_clip(rect.clip(old))
+        screen.blit(band, (rect.x + int(w * sw - w * 0.22), rect.y))
+        screen.set_clip(old)
     for q in range(0 if ti < 2 else min(24, ti * 2)):          # 피어오르는 불티
         sp = 0.4 + (q * 37 % 100) / 100.0
         x = rect.x + w * 0.06 + (q * 131 + 17) % max(1, int(w * 0.88)) + math.sin(tt * 2 + q) * 6
@@ -2951,7 +2955,7 @@ def _tier_deco(screen, rect, ti, tt):
         g = tierart.glow(tierart.lite(col, 0.3), (5 + q % 4 * 2) * (0.5 + k * 0.5), 250 * k)
         screen.blit(g, g.get_rect(center=(x, rect.y + h * 0.8 - rise)))
     if ti >= 5 and 0.3 < tt < 0.65:
-        fl = mk.copy()
+        fl = mk
         fl.set_alpha(int(170 * (1.0 - (tt - 0.3) / 0.35)))
         screen.blit(fl, rect.topleft)
 
@@ -3005,6 +3009,7 @@ def preview_matchup(screen, ti):
     bg = screen.copy()
     clk = pygame.time.Clock()
     total = 3.6
+    _warm_matchup(sess, world, screen, total)
     t0 = time.time()
     while True:
         for ev in pygame.event.get():
@@ -3030,6 +3035,14 @@ def preview_matchup(screen, ti):
 _MU_CACHE = {}
 
 
+def _warm_matchup(sess, world, screen, total):
+    """연출 시작 전에 카드 · 캐릭터 · 문장을 미리 만들어 둠 (도중에 끊기지 않게)."""
+    try:
+        draw_matchup(sess, world, pygame.Surface(screen.get_size()).convert(), 1.6, total)
+    except Exception as e:
+        print("matchup warm fail", e)
+
+
 def ranked_intro(screen, world, total=3.2):
     """로컬 랭킹전 시작 전 매치업 카드."""
     import rating as _rt
@@ -3043,6 +3056,7 @@ def ranked_intro(screen, world, total=3.2):
     world.draw()
     bg = screen.copy()
     clk = pygame.time.Clock()
+    _warm_matchup(sess, world, screen, total)
     t0 = time.time()
     while time.time() - t0 < total:
         for ev in pygame.event.get():

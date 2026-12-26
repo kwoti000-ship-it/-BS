@@ -162,7 +162,10 @@ def emblem_base(ti, r):
         d = max(4, int(r * _EM_HALF * 2))
         if len(_EM_SIZED) > 90:
             _EM_SIZED.clear()
-        s = _EM_SIZED[k] = pygame.transform.smoothscale(src, (d, d))
+        s = pygame.transform.smoothscale(src, (d, d))
+        if pygame.display.get_surface() is not None:
+            s = s.convert_alpha()
+        _EM_SIZED[k] = s
     return s
 
 
@@ -171,14 +174,16 @@ _GLOW = {}
 
 def glow(col, rad, alpha):
     rad = max(4, int(rad))
-    alpha = max(0, min(255, int(alpha) // 6 * 6))
+    if rad > 12:
+        rad = rad // 4 * 4
+    alpha = max(0, min(255, int(alpha) // 16 * 16))
     k = (col, rad, alpha)
     s = _GLOW.get(k)
     if s is None:
         sm = pygame.Surface((48, 48), pygame.SRCALPHA)
         for i in range(24, 0, -1):
             pygame.draw.circle(sm, (*col, int(alpha * (1 - i / 25.0) ** 1.4)), (24, 24), i)
-        if len(_GLOW) > 80:
+        if len(_GLOW) > 500:
             _GLOW.clear()
         s = _GLOW[k] = pygame.transform.smoothscale(sm, (rad * 2, rad * 2))
     return s
@@ -677,27 +682,33 @@ def _scene(ti, W, H):
     return s
 
 
+_GRUNGE = []
+
+
 def _grunge(size):
     """쇠에 낀 때 · 긁힘 (곱하기용)"""
-    w, h = size
-    out = pygame.Surface(size)
+    if _GRUNGE:
+        return pygame.transform.smoothscale(_GRUNGE[0], size)
+    w, h = 480, 400
+    out = pygame.Surface((w, h))
     out.fill((255, 255, 255))
-    for cell, lo, seed in ((46, 150, 3), (13, 185, 5), (4, 200, 9)):
+    for cell, lo, seed in ((24, 150, 3), (8, 185, 5), (3, 200, 9)):
         sw, sh = max(2, w // cell), max(2, h // cell)
         n = pygame.Surface((sw, sh))
         for y in range(sh):
             for x in range(sw):
                 v = int(lo + (255 - lo) * min(1.0, _rnd(x * 7 + y * 131, seed) * 1.5))
                 n.set_at((x, y), (v, v, v))
-        out.blit(pygame.transform.smoothscale(n, size), (0, 0), special_flags=pygame.BLEND_RGB_MULT)
+        out.blit(pygame.transform.smoothscale(n, (w, h)), (0, 0), special_flags=pygame.BLEND_RGB_MULT)
     for i in range(90):
         x, y = _rnd(i, 11) * w, _rnd(i, 12) * h
         a, ln = _rnd(i, 13) * PI, 8 + _rnd(i, 14) * 40
-        pygame.draw.line(out, (120, 120, 120), (x, y), (x + math.cos(a) * ln, y + math.sin(a) * ln), 1)
-    return out
+        pygame.draw.line(out, (120, 120, 120), (x, y), (x + math.cos(a) * ln * 0.5, y + math.sin(a) * ln * 0.5), 1)
+    _GRUNGE.append(out)
+    return pygame.transform.smoothscale(out, size)
 
 
-def card_base(w, h, ti, team_col, ss=2):
+def card_base(w, h, ti, team_col, ss=1):
     """티어 카드 (캐시). 카드보다 사방 CARD_PAD 만큼 크게 돌려준다."""
     k = (w, h, ti, team_col)
     s = _CARD.get(k)
@@ -742,8 +753,8 @@ def card_base(w, h, ti, team_col, ss=2):
             for da in (-1.25, 1.25):
                 spike(x - math.cos(a) * u * 0.02, y - math.sin(a) * u * 0.02, a + da, u * (0.05 + ti * 0.004), u * 0.016)
         r = u * (0.028 + ti * 0.0008)
-        for k, c_ in ((1.0, (6, 3, 10)), (0.74, dark(col, 0.25)), (0.4, dark(col, 0.55))):
-            pygame.draw.polygon(big, c_, [(x, y - r * k), (x + r * k, y), (x, y + r * k), (x - r * k, y)])
+        for gk, c_ in ((1.0, (6, 3, 10)), (0.74, dark(col, 0.25)), (0.4, dark(col, 0.55))):
+            pygame.draw.polygon(big, c_, [(x, y - r * gk), (x + r * gk, y), (x, y + r * gk), (x - r * gk, y)])
         pygame.draw.polygon(big, lite(col, 0.35), [(x, y - r * 0.4), (x, y), (x - r * 0.4, y)])
     if ti >= 4:                                            # 윗변·옆변 톱날
         n = 7 + ti // 2
@@ -759,6 +770,8 @@ def card_base(w, h, ti, team_col, ss=2):
     gr.fill((255, 255, 255), (ix, iy, iw, ih))
     big.blit(gr, (0, 0), special_flags=pygame.BLEND_RGB_MULT)
     s = pygame.transform.smoothscale(big, (w + CARD_PAD * 2, h + CARD_PAD * 2))
+    if pygame.display.get_surface() is not None:
+        s = s.convert_alpha()
     if len(_CARD) > 24:
         _CARD.clear()
     _CARD[k] = s
