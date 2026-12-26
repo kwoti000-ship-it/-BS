@@ -1,0 +1,13 @@
+{"k": "yujunball|jogo|shironi|22428225", "m": "yujunball", "a": "jogo", "b": "shironi", "w": 1, "how": "rule", "t": 39.3, "fa": "9e46114e27ae", "fb": "cdc02c95c681", "ai": "v95", "la": [1, 1], "lb": [0, 1]}
+{"k": "heist|void_worm|psyker|748334058", "m": "heist", "a": "void_worm", "b": "psyker", "w": 1, "how": "rule", "t": 39.4, "fa": "65a344b41be1", "fb": "87bd50aed401", "ai": "v95", "la": [1, 0], "lb": [0, 0]}
+{"k": "hotzone|shadow|bad_idol|311667214", "m": "hotzone", "a": "shadow", "b": "bad_idol", "w": 1, "how": "tiebreak", "t": 90.0, "fa": "b94c5fa6c930", "fb": "97d25c795d02", "ai": "v95", "la": [0, 1], "lb": [1, 1]}
+{"k": "heist|perfect_face|guardian|501366331", "m": "heist", "a": "perfect_face", "b": "guardian", "w": 0, "how": "rule", "t": 14.1, "fa": "86afdb3cee2a", "fb": "121b2df551de", "ai": "v95", "la": [0, 0], "lb": [0, 1]}
+{"k": "knockout|yoon_suk_yeol|bruiser|302041380", "m": "knockout", "a": "yoon_suk_yeol", "b": "bruiser", "w": 0, "how": "rule", "t": 22.6, "fa": "80357ff75491", "fb": "658202c1bf60", "ai": "v95", "la": [1, 0], "lb": [1, 0]}
+{"k": "heist|hunter|storm|240845763", "m": "heist", "a": "hunter", "b": "storm", "w": 1, "how": "rule", "t": 62.9, "fa": "da904d092596", "fb": "274ab9bd1376", "ai": "v95", "la": [0, 0], "lb": [0, 0]}
+{"k": "hotzone|yokai|subaru|358715326", "m": "hotzone", "a": "yokai", "b": "subaru", "w": 0, "how": "rule", "t": 62.5, "fa": "06777533b169", "fb": "0f2e8c1655f8", "ai": "v95", "la": [1, 1], "lb": [1, 1]}
+{"k": "hotzone|jogo|leesin_corrupted|1068873407", "m": "hotzone", "a": "jogo", "b": "leesin_corrupted", "w": 1, "how": "tiebreak", "t": 90.0, "fa": "9e46114e27ae", "fb": "d24e2ec2428f", "ai": "v95", "la": [1, 1], "lb": [1, 0]}
+{"k": "heist|cheater|worms|874953527", "m": "heist", "a": "cheater", "b": "worms", "w": 1, "how": "tiebreak", "t": 90.0, "fa": "441166f84678", "fb": "2478c884fb01", "ai": "v95", "la": [0, 1], "lb": [0, 0]}
+{"k": "knockout|marcus|nebulloid|765028760", "m": "knockout", "a": "marcus", "b": "nebulloid", "w": 1, "how": "rule", "t": 19.1, "fa": "a58eef37b2ab", "fb": "2e2ba7acc3d8", "ai": "v95", "la": [1, 1], "lb": [1, 0]}
+{"k": "knockout|claude|saitama|945484054", "m": "knockout", "a": "claude", "b": "saitama", "w": 0, "how": "tiebreak", "t": 60.0, "fa": "3c9ff5f6fa4e", "fb": "921ca2a1edc0", "ai": "v95", "la": [1, 1], "lb": [1, 0]}
+{"k": "heist|villain|yoru|278608695", "m": "heist", "a": "villain", "b": "yoru", "w": 0, "how": "rule", "t": 25.1, "fa": "c46f9094959d", "fb": "675f4b7cc6cb", "ai": "v95", "la": [1, 1], "lb": [1, 1]}
+{"k": "knockout|coco|ember|332921326", "m": "knockout", "a": "coco", "b": "ember", "w": 0, "how": "tiebreak", "t": 60.0, "fa": "9820c69c216d", "fb": "d9c8beca6808", "ai": "v95", "la": [0, 0], "lb": [1, 1]}

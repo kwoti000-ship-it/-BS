@@ -1,0 +1,14 @@
+{"k": "yujunball|medic|aizo|148777296", "m": "yujunball", "a": "medic", "b": "aizo", "w": 1, "how": "rule", "t": 20.6, "fa": "67c80178b0d4", "fb": "51110ff277fd", "ai": "v95", "la": [0, 0], "lb": [0, 1]}
+{"k": "gemgrab|red_dragon_apocalypse|perfect_face|435698152", "m": "gemgrab", "a": "red_dragon_apocalypse", "b": "perfect_face", "w": 1, "how": "rule", "t": 75.4, "fa": "940b20fa8621", "fb": "86afdb3cee2a", "ai": "v95", "la": [0, 1], "lb": [0, 0]}
+{"k": "heist|toji|reguard|23864375", "m": "heist", "a": "toji", "b": "reguard", "w": 1, "how": "tiebreak", "t": 90.0, "fa": "fcb38d9b4734", "fb": "7d343c0752d9", "ai": "v95", "la": [0, 1], "lb": [0, 1]}
+{"k": "boss|obsidian|owl|624111161", "m": "boss", "a": "obsidian", "b": "owl", "w": 0, "how": "rule", "t": 111.0, "fa": "880bceed2f86", "fb": "90a796e3fac8", "ai": "v95", "la": [1, 0], "lb": [0, 1]}
+{"k": "boss|mahoraga|tokyo_madness|207526864", "m": "boss", "a": "mahoraga", "b": "tokyo_madness", "w": 0, "how": "rule", "t": 57.5, "fa": "eaabece66b24", "fb": "76b5863d5946", "ai": "v95", "la": [0, 0], "lb": [0, 0]}
+{"k": "gemgrab|sans|crashno|834601281", "m": "gemgrab", "a": "sans", "b": "crashno", "w": 1, "how": "rule", "t": 67.0, "fa": "88f5ad872de4", "fb": "5cbbbda48b8a", "ai": "v95", "la": [0, 0], "lb": [1, 0]}
+{"k": "knockout|aizo|sukuna|449574262", "m": "knockout", "a": "aizo", "b": "sukuna", "w": 1, "how": "rule", "t": 9.0, "fa": "51110ff277fd", "fb": "902787175252", "ai": "v95", "la": [0, 0], "lb": [0, 1]}
+{"k": "yujunball|nytrom|saber|228448220", "m": "yujunball", "a": "nytrom", "b": "saber", "w": 1, "how": "rule", "t": 22.7, "fa": "b37b5a9b9a39", "fb": "30db30c6d094", "ai": "v95", "la": [0, 0], "lb": [0, 0]}
+{"k": "gemgrab|guardian|charger|60581111", "m": "gemgrab", "a": "guardian", "b": "charger", "w": 0, "how": "rule", "t": 82.1, "fa": "121b2df551de", "fb": "db2130a79295", "ai": "v95", "la": [0, 0], "lb": [1, 1]}
+{"k": "heist|memory_patcher|zeropang|381779748", "m": "heist", "a": "memory_patcher", "b": "zeropang", "w": 1, "how": "rule", "t": 54.1, "fa": "333749fa92e8", "fb": "98ddbd254b28", "ai": "v95", "la": [1, 0], "lb": [0, 1]}
+{"k": "hotzone|death_deal|saber|493613739", "m": "hotzone", "a": "death_deal", "b": "saber", "w": 1, "how": "tiebreak", "t": 90.0, "fa": "77aaa2d844a0", "fb": "30db30c6d094", "ai": "v95", "la": [0, 1], "lb": [0, 1]}
+{"k": "hotzone|kimoi|akani|536838510", "m": "hotzone", "a": "kimoi", "b": "akani", "w": 0, "how": "tiebreak", "t": 90.0, "fa": "cfd1ff1ef564", "fb": "d41872007a81", "ai": "v95", "la": [0, 0], "lb": [1, 0]}
+{"k": "gemgrab|mocobomb|cheater|395340532", "m": "gemgrab", "a": "mocobomb", "b": "cheater", "w": 1, "how": "tiebreak", "t": 90.0, "fa": "635062cf1041", "fb": "441166f84678", "ai": "v95", "la": [1, 1], "lb": [1, 0]}
+{"k": "boss|ember|magma|38126884", "m": "boss", "a": "ember", "b": "magma", "w": 1, "how": "rule", "t": 82.8, "fa": "d9c8beca6808", "fb": "1a4a11203d42", "ai": "v95", "la": [1, 1], "lb": [0, 1]}
