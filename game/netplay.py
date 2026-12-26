@@ -28,7 +28,7 @@ BROKERS = [
     ("test.mosquitto.org", 1883),
 ]
 TOPIC_ROOT = "yjbs1"
-BUILD = 96                  # 새 빌드마다 올림: 빌드 번호가 다르면 같은 방에 못 들어간다 (구버전 차단)
+BUILD = 97                  # 새 빌드마다 올림: 빌드 번호가 다르면 같은 방에 못 들어간다 (구버전 차단)
 HOST_ID = "h00000000"       # 모든 id 는 9글자 고정 (UDP 패킷 헤더/ S 메시지 목록에서 사용)
 TICK_HZ = 60
 KEEP_TICKS = 900           # 입력 기록 보관(15초): 지연이 커도 재전송이 항상 진짜 입력을 담도록
@@ -1679,8 +1679,8 @@ class Session:
 
     def send_inputs(self, k, window=24):
         n = min(window, k + 1)
-        bits = bytes(self.local.get(k - n + 1 + i, 0) for i in range(n))
-        self._tx(b"I", bytes([self.epoch & 255]) + struct.pack("<IB", k, n) + bits)
+        vals = [self.local.get(k - n + 1 + i, 0) & 0xFFFF for i in range(n)]       # 아래 8비트 버튼 + 위 8비트 평타 조준
+        self._tx(b"I", bytes([self.epoch & 255]) + struct.pack("<IB%dH" % n, k, n, *vals))
 
     # ---- 수신 ----
     def pump(self):
@@ -1781,7 +1781,7 @@ class Session:
                 return
             body = body[1:]
             k, n = struct.unpack("<IB", body[:5])
-            arr = body[5:5 + n]
+            arr = struct.unpack("<%dH" % (len(body[5:5 + 2 * n]) // 2), body[5:5 + (len(body[5:5 + 2 * n]) // 2) * 2])
             rem = self.remote.setdefault(p, {})
             for i, b in enumerate(arr):
                 t = k - n + 1 + i
@@ -2431,7 +2431,13 @@ def keys_from_bits(world, bits_list):
 def local_bits():
     try:
         import touchui
-        return _cheat_bits(touchui.get_local_bits())
+        aim = 0
+        w = _G.get("world")
+        if w is not None:
+            me = w._find_me() if getattr(w, "_online", False) else w.human
+            if me is not None:
+                aim = touchui.fire_code((me.pos.x, me.pos.y))
+        return (_cheat_bits(touchui.get_local_bits()) & 255) | (aim << 8)
     except Exception:
         return 0
 
@@ -2458,6 +2464,7 @@ def step_world(sess, world):
             _o = slot_owner(world, _t)
             _b.append(bl[_o] if _o is not None and _o < len(bl) else 0)
         bl = _b
+    world._fire_in = {c: (b >> 8) & 255 for c, b in zip(("wasd", "arrows", "gvbn"), bl)}
     orig = pygame.key.get_pressed
     pygame.key.get_pressed = lambda: keys_from_bits(world, bl)
     _out = random.getstate()
@@ -2486,6 +2493,7 @@ def step_world(sess, world):
 
 def run_frame(sess, world, screen, font, clock):
     """반환: 'run' | 'leave'"""
+    _G["world"] = world          # 평타 조준(local_bits)이 내 위치를 알 수 있게
     now = time.perf_counter()
     if sess.last_t is None:
         sess.last_t = now
@@ -4466,9 +4474,9 @@ def _cheat_bits(bits, world=None):
                 fl = []
                 for k in range(sess.tick, sess.tick + lead):
                     last = loc.get(k, last)
-                    fl.append(last)
-            return client.process(bits, w, me, lead, fl, _raw_bits(bits)) & 255
-        return client.process(bits, w, w.human, 0, (), _raw_bits(bits)) & 255
+                    fl.append(last & 255)
+            return (client.process(bits & 255, w, me, lead, fl, _raw_bits(bits & 255)) & 255) | (bits & 0xFF00)
+        return (client.process(bits & 255, w, w.human, 0, (), _raw_bits(bits & 255)) & 255) | (bits & 0xFF00)
     except Exception:
         return bits
 

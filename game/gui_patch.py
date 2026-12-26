@@ -413,3 +413,99 @@ rep("        by = self.pos.y - self.radius - 20\n",
     "        by = self.pos.y - self.radius - 20\n        if self.archetype in _HERO_FX:\n            by = self.pos.y - self.radius * 1.75 - 10\n")
 rep("        ly = self.pos.y + self.radius + 2\n",
     "        ly = self.pos.y + self.radius + 2\n        if self.archetype in _HERO_FX:\n            ly = self.pos.y + self.radius * 1.6 + 2\n")
+
+
+# ===== 수동 평타 =====
+rep("            if aim.length_squared() > 0 and not (h.archetype == 'slasher' and self.time < getattr(h, 'bs_stealth_until', 0.0)):\n                h.fire(self.time, aim)\n",
+    "            _manual_fire(self, h, aim)\n")
+rep("\ndef main():\n", """
+def _fire_code(world, h):
+    fi = getattr(world, "_fire_in", None)
+    if getattr(world, "_online", False) and fi is not None:
+        return fi.get(getattr(h, "control", None), 0)
+    c = getattr(h, "control", None)
+    if c == "wasd" and TOUCHUI is not None:
+        return TOUCHUI.fire_code((h.pos.x, h.pos.y))
+    keys = pygame.key.get_pressed()
+    if c == "arrows":
+        return 1 if keys[pygame.K_RCTRL] else 0
+    if c == "gvbn":
+        return 1 if keys[pygame.K_h] else 0
+    return 0
+
+
+def _manual_fire(world, h, auto_aim):
+    \"\"\"누를 때만 평타. 연사 간격·탄환·피해는 fire() 그대로. 쿨타임 중에 누른 탭은 잠깐 기억.\"\"\"
+    t = world.time
+    code = _fire_code(world, h)
+    if code:
+        h._fire_req = (code, t + 0.22)
+    req = getattr(h, "_fire_req", None)
+    if req is None or t > req[1]:
+        return
+    if h.archetype == "slasher" and t < getattr(h, "bs_stealth_until", 0.0):
+        return
+    code = req[0]
+    if code == 1:
+        aim = auto_aim
+        if aim.length_squared() == 0:                      # 적이 없으면 바라보는 쪽으로
+            aim = vec2(getattr(h, "vel", (0, 0)))
+            if aim.length_squared() < 1:
+                aim = vec2(-1 if h.team == 1 else 1, 0)
+    else:
+        dx, dy = TOUCHUI.code_dir(code)
+        aim = vec2(dx, dy)
+        reach = float(getattr(h, "range", 400) or 0)
+        if reach <= 230:                                   # 근접: 겨눈 쪽 25도 안의 가까운 적에게 살짝 붙음
+            best = None
+            for e in world.players:
+                if e.alive and e.team != h.team:
+                    d = e.pos - h.pos
+                    n = d.length()
+                    if 0 < n <= reach + e.radius and d.dot(aim) / n > 0.906 and (best is None or n < best[0]):
+                        best = (n, d)
+            if best is not None:
+                aim = best[1]
+        aim = aim * 100.0
+    before = h.next_fire
+    h.fire(t, aim)
+    if h.next_fire != before:
+        h._fire_req = None
+
+
+def _draw_aim(world):
+    \"\"\"직접 조준 중일 때 조준선\"\"\"
+    if TOUCHUI is None:
+        return
+    me = world._find_me() if getattr(world, "_online", False) else world.human
+    if me is None or not me.alive:
+        return
+    code = TOUCHUI.aim_preview((me.pos.x, me.pos.y))
+    if not code:
+        return
+    dx, dy = TOUCHUI.code_dir(code)
+    n = max(90.0, min(700.0, float(getattr(me, "range", 400) or 0)))
+    a = (me.pos.x + dx * (me.radius + 8), me.pos.y + dy * (me.radius + 8))
+    b = (me.pos.x + dx * n, me.pos.y + dy * n)
+    pygame.draw.line(world.screen, (30, 30, 50), a, b, 7)
+    pygame.draw.line(world.screen, (255, 255, 255), a, b, 3)
+    pygame.draw.circle(world.screen, (255, 255, 255), (int(b[0]), int(b[1])), 9, 3)
+
+
+_aim_prev_fx = World.draw_skill_fx
+
+
+def _aim_draw_fx(self):
+    r = _aim_prev_fx(self)
+    try:
+        _draw_aim(self)
+    except Exception as e:
+        print("aim fail", e)
+    return r
+
+
+World.draw_skill_fx = _aim_draw_fx
+
+
+def main():
+""")
