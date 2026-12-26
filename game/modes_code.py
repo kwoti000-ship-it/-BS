@@ -252,7 +252,7 @@ def _yb_auto_dir(w, p):
 def _yb_human_shot(w, p, code):
     """수동 슛. 코드 1 = 자동, 2~255 = 조준한 방향 그대로 (보정 없음 → 보이는 길 그대로 날아감)"""
     yb = w.yb
-    if yb["phase"] != "play" or w.time - yb["pick"] < 0.22:          # 공을 잡기 직전에 쏘던 평타가 슛이 되지 않게
+    if yb["phase"] != "play" or w.time - yb["pick"] < 0.05:
         return
     if code == 1:
         d = _yb_auto_dir(w, p)
@@ -660,6 +660,27 @@ def _yb_ai_act(w, p):
                 d = vec2(math.cos(base + a), math.sin(base + a))
                 if _yb_trace(w, p, d, 1.0 / 30.0)[1] == "goal":
                     return _yb_shoot(w, p, d)
+    mk = float(_ai3_k(p, '_ai6_yk') or 0.0)
+    if mk and held > 0.12 and t >= getattr(p, "_yb_kk", 0.0) and (eg.x - p.pos.x) * atk > reach * 0.8:      # 차 놓고 달리기: 공이 멈출 자리에 내가 먼저 가면 드리블보다 두 배 빠름
+        p._yb_kk = t + 0.2
+        base = math.atan2(eg.y - p.pos.y, eg.x - p.pos.x)
+        allf = [e for e in w.players if e.alive and e.team != p.team and _yb_can(e)]
+        bk, bs = None, 0.0
+        for a in (0.0, 0.35, -0.35, 0.7, -0.7):
+            d = vec2(math.cos(base + a), math.sin(base + a))
+            pts, res, who = _yb_trace(w, p, d, 1.0 / 30.0)
+            if res == "foe":
+                continue
+            q = pts[-1]
+            gain = (q.x - p.pos.x) * atk
+            tm = min(((q - m.pos).length() / max(80.0, m.speed) for m in w.players if m.alive and m.team == p.team and _yb_can(m)), default=9.0)
+            tf = min(((q - e.pos).length() / max(80.0, e.speed) for e in allf), default=9.0)
+            if gain > 190 and tm + 0.35 * mk < tf:
+                v = gain / 400.0 + min(1.0, tf - tm) * 0.3 - abs(q.y - eg.y) / 1200.0
+                if v > bs:
+                    bs, bk = v, d
+        if bk is not None:
+            return _yb_shoot(w, p, bk)
     near = min(((e.pos - p.pos).length() for e in foes), default=9999.0)
     danger = near < 135 or p.hp < p.max_hp * 0.3 and near < 300
     ahead = _ai3_k(p, '_ai6_yb') and held > 0.45 and abs(eg.x - p.pos.x) > reach      # 앞에 빈 아군이 있으면 쫓기기 전에 미리 패스
@@ -899,12 +920,18 @@ def _yb_aim_guide(w):
     if aiming:
         x, y = TOUCHUI.code_dir(code)
         d = vec2(x, y)
-    else:
-        d = _yb_auto_dir(w, me)
-    pts, res, who = _yb_trace(w, me, d)
+    if aiming:
+        pts, res, who = _yb_trace(w, me, d)
+    else:                                             # 조준 전의 옅은 안내선은 0.1초마다만 다시 계산
+        c = w.__dict__.get("_yb_gc2")
+        if c is None or not c[0] <= w.time < c[0] + 0.1:
+            c = w._yb_gc2 = (w.time, _yb_trace(w, me, _yb_auto_dir(w, me), 1.0 / 30.0), vec2(me.pos))
+        pts, res, who = c[1]
+        off = me.pos - c[2]
+        pts = [q + off for q in pts]
     sc = w.screen
     col = {"goal": (120, 255, 140), "foe": (255, 95, 85), "mate": (110, 195, 255), "stop": (255, 255, 255)}[res]
-    step = 3 if aiming else 5
+    step = 3
     n = len(pts)
     for i in range(1, n, step):
         q = pts[i]
@@ -922,7 +949,7 @@ def _yb_aim_guide(w):
     if txt:
         ts = _ui_font_big(30).render(txt, True, col)
         bx = max(4, min(WIDTH - ts.get_width() - 24, int(e.x) - ts.get_width() // 2 - 10))
-        by = max(4, int(e.y) - 66)
+        by = int(e.y) - 66 if e.y > 200 else int(e.y) + 30
         pygame.draw.rect(sc, (20, 18, 44), (bx, by, ts.get_width() + 20, ts.get_height() + 6), border_radius=12)
         sc.blit(ts, (bx + 10, by + 3))
 

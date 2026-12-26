@@ -247,6 +247,8 @@ def _ui95_player_huds(self, plist):
                     cv = self.get_cached_surface(bs - 4, hh)
                     cv.fill((6, 8, 20, 170))
                     sc.blit(cv, (x + 2, ty + 2))
+                if lab != "DASH" and t - max(getattr(p, "_jc_fl", -9.0), getattr(p, "_jc_dt", -9.0) - 0.7) < 0.16:      # 맞히거나 스쳐 피해서 쿨타임이 줄어든 순간 반짝
+                    pygame.draw.rect(sc, (130, 255, 220), (x - 1, ty - 1, bs + 2, bs + 2), max(2, int(3 * k)), border_radius=int(10 * k))
                 ct = "%.1f" % cd if cd < 10 else "%d" % int(cd)
                 f = self.get_font(int(18 * k), True)
                 self.blit_text_with_outline(ct, (x + bs // 2, ty + bs // 2 - f.get_height() // 2), (255, 232, 140), font=f, center=True)

@@ -33,7 +33,12 @@ def _strip_bodies(src, names):
         if not m or m.group(1) not in names:
             continue
         taint = set()
-        for s in st.body:
+        todo = list(st.body)
+        while todo:                                  # '평소 모습' 을 그리는 else 쪽도 함께
+            s = todo.pop(0)
+            if isinstance(s, _ast.If):
+                todo += [q for q in s.orelse]
+                continue
             if isinstance(s, _ast.Assign):
                 if state(s.value, taint):
                     for tg in s.targets:

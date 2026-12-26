@@ -19,7 +19,7 @@ def build(q, ids):
         kind = ex.get("kind", "combat")
         for m in ex.get("modes", MODES):
             for s in range(ex["seeds"]):
-                R = random.Random(ex["seed0"] * 1000003 + s * 7 + MODES.index(m))
+                R = random.Random(ex["seed0"] * 1000003 + s * 7 + (MODES.index(m) if m in MODES else 77))
                 pool = R.sample(ids, min(len(ids), int(ex.get("pool_n", 60)))) if kind == "draft" else R.sample(ids, 6)      # 실제 게임처럼 전원 중에서 고르려면 pool_n=999
                 fb = [x for x in ex.get("force_b", []) if x in ids]
                 if fb and kind != "draft":          # 특정 브롤러 상대 시험: 두 번째 자리(상대)를 목록에서 뽑음
@@ -114,11 +114,11 @@ def cmd_report(a):
         e, v = by.get(c + ":explore", []), by.get(c + ":validate", [])
         se, sv, sa = summ(e), summ(v), summ(e + v)
         ok = bool(e and v and se["wr"] > 0.5 and sv["wr"] > 0.5 and sa["ci"] and sa["ci"][0] > 0.5)
-        modes = {m: summ([r for r in e + v if r["mode"] == m])["wr"] for m in MODES}
+        modes = {m: summ([r for r in e + v if r["mode"] == m])["wr"] for m in sorted({r["mode"] for r in e + v})}
         res[c] = {"explore": se, "validate": sv, "all": sa, "pass": ok, "modes": modes}
         print("%-22s %s  탐색 %5.1f%%(%d)  재검증 %5.1f%%(%d)  합 %5.1f%% CI%s  %s" % (
             c, "채택가능" if ok else "  -   ", 100 * se["wr"], se["n"], 100 * sv["wr"], sv["n"], 100 * sa["wr"], sa["ci"],
-            " ".join("%s %.0f" % (m[:2], 100 * modes[m]) for m in MODES)))
+            " ".join("%s %.0f" % (m[:2], 100 * modes[m]) for m in modes)))
     if a.json:
         json.dump(res, open(a.json, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 

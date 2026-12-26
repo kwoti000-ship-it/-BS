@@ -124,7 +124,12 @@ def _real_key(k):
 
 def _manual_cast(world, h, auto_dir):
     """버튼을 놓았을 때 한 번 발동. 코드 1 = 자동 조준, 그 밖에는 끌어 놓은 방향·거리"""
-    for i, v in enumerate(_cast_values(world, h)):
+    vals = _cast_values(world, h)
+    if vals[1] == 0xFFFF:                             # 슛 신호: 지금 공을 들고 있을 때만
+        if getattr(world, "yb", None) is not None and world.yb["own"] is h:
+            _yb_human_shot(world, h, vals[0] & 255)
+        return
+    for i, v in enumerate(vals):
         if not v:
             continue
         code, dist = v & 255, v >> 8

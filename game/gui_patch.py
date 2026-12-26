@@ -68,8 +68,10 @@ def _menu_hero(screen, cx, fy, now):
     screen.blit(im, (x, int(fy + 4 - foot + 40 * rise * rise)))
     f = _ui_font_big(28)
     t = f.render(_tl_name(a), True, (255, 255, 255))
-    r = pygame.Rect(0, 0, t.get_width() + 44, 46)
-    r.center = (cx, fy + 78)
+    if t.get_width() > 420:
+        t = pygame.transform.smoothscale(t, (420, t.get_height() * 420 // t.get_width()))
+    r = pygame.Rect(0, 0, t.get_width() + 44, 42)
+    r.center = (cx, fy + 34)
     pygame.draw.rect(screen, (34, 28, 84), r, border_radius=23)
     pygame.draw.rect(screen, _HERO_FX[a], r, 2, border_radius=23)
     screen.blit(t, (r.x + 22, r.centery - t.get_height() // 2))
@@ -481,9 +483,11 @@ def _manual_fire(world, h, auto_aim):
     code = _fire_code(world, h)
     if getattr(world, "yb", None) is not None and world.yb["own"] is h and _yb_on(world):
         h._fire_req = None
-        if code:
+        if code and getattr(h, "control", None) != "wasd" and not getattr(h, "_yb_kp", 1):      # 같은 자리 2P·3P 키보드: 새로 눌렀을 때만 슛
             _yb_human_shot(world, h, code)
+        h._yb_kp = code
         return
+    h._yb_kp = code
     if code:
         h._fire_req = (code, t + 0.22)
     req = getattr(h, "_fire_req", None)

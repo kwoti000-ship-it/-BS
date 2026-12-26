@@ -11427,7 +11427,7 @@ class Skill:
                                 reduced = enemy.apply_iron_will(freeze_duration)
                                 enemy.frozen_until = max(getattr(enemy, "frozen_until", 0.0), world.time + reduced)
                                 fid = id(enemy)
-                                user.aizo_frozen_victims[fid] = {
+                                user.__dict__.setdefault('aizo_frozen_victims', {})[fid] = {
                                     "until": frozen_info_until,
                                     "damage_boost": False,
                                 }
@@ -11484,7 +11484,7 @@ class Skill:
                         enemy.knockback_speed = 320.0
                         enemy.knockback_until = world.time + 0.22
                         if getattr(enemy, "hp", 0.0) > 0.0:
-                            user.aizo_frozen_victims[fid] = {
+                            user.__dict__.setdefault('aizo_frozen_victims', {})[fid] = {
                                 "until": frozen_info_until,
                                 "damage_boost": True,
                             }
@@ -25488,9 +25488,9 @@ class Player:
                             if hasattr(p, "apply_iron_will"):
                                 try:
                                     dummy_stun = now_t + 0.1
-                                    resist_stun = p.apply_iron_will(dummy_stun, 0, 0)
-                                    if resist_stun < dummy_stun:
-                                        red_pct = max(0.0, (dummy_stun - resist_stun) / 0.1)
+                                    resist_stun = p.apply_iron_will(0.1)
+                                    if resist_stun < 0.1:
+                                        red_pct = max(0.0, (0.1 - resist_stun) / 0.1)
                                         reduced = slow_amt * (1.0 - 0.40 * red_pct)
                                 except Exception:
                                     pass
@@ -28167,21 +28167,21 @@ class Player:
                 pygame.draw.rect(surf, (30, 30, 30), (x - 30, y - 34 + _bob, 60, 6))
                 pygame.draw.rect(surf, (255, 210, 90), (x - 30, y - 34 + _bob, int(60 * _rem / 3.0), 6))
             else:
-                pygame.draw.circle(surf, (120, 80, 30), (x, y), r + 4)
-                pygame.draw.circle(surf, (230, 200, 170), (x, y), r)
-                pygame.draw.ellipse(surf, (200, 150, 60), (x - r - 2, y - r - 6, 2 * r + 4, r + 4))
-                pygame.draw.rect(surf, (200, 150, 60), (x - r - 2, y - r * 0.4, 8, r))
-                pygame.draw.rect(surf, (200, 150, 60), (x + r - 6, y - r * 0.4, 8, r))
-                for _k in range(9):
-                    pygame.draw.circle(surf, (210, 30, 30), (x - 16 + _k * 4, y - r - 10 - int(math.sin(_k * 0.39) * 10)), 5)
-                pygame.draw.circle(surf, (40, 30, 20), (x - 6, y + 2), 3)
-                pygame.draw.circle(surf, (40, 30, 20), (x + 6, y + 2), 3)
-                pygame.draw.arc(surf, (120, 50, 30), (x - 8, y + 4, 16, 10), 3.5, 6.0, 2)
+                pass
+                pass
+                pass
+                pass
+                pass
+                pass
+
+                pass
+                pass
+                pass
                 _ad = getattr(self, "_aim_d", None) or vec2(1, 0)
                 _gx, _gy = x + int(_ad.x * (r + 14)), y + int(_ad.y * (r + 14))
-                pygame.draw.rect(surf, (60, 170, 255), (_gx - 11, _gy - 11, 22, 22), border_radius=3)
-                pygame.draw.rect(surf, (255, 215, 80), (_gx - 3, _gy - 11, 6, 22))
-                pygame.draw.rect(surf, (255, 215, 80), (_gx - 11, _gy - 3, 22, 6))
+                pass
+                pass
+                pass
         if self.alive and self.archetype == "lane_devil":
             x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)
             _bu = getattr(self, "ld_burst", False)
@@ -28227,15 +28227,15 @@ class Player:
                 _ad = getattr(self, "_aim_d", None) or vec2(1, 0)
                 _pv = vec2(-_ad.y, _ad.x)
                 _op = abs(math.sin(_now * 8)) * 0.5 + 0.3
-                for _sx in (-1, 1):
-                    _m0 = (x + int(_ad.x * r * 0.7 + _pv.x * _sx * r * 0.5), y + int(_ad.y * r * 0.7 + _pv.y * _sx * r * 0.5))
-                    _m1 = (x + int(_ad.x * (r + 14) + _pv.x * _sx * r * _op), y + int(_ad.y * (r + 14) + _pv.y * _sx * r * _op))
-                    pygame.draw.line(surf, (230, 220, 240), _m0, _m1, 4)
-                pygame.draw.circle(surf, (40, 0, 80), (x, y), r + 4)
-                pygame.draw.circle(surf, (120, 40, 200), (x, y), r)
-                pygame.draw.circle(surf, (10, 0, 20), (x + int(_ad.x * 5), y + int(_ad.y * 5)), int(r * 0.55))
-                for _sx in (-1, 1):
-                    pygame.draw.circle(surf, (255, 60, 200), (x + int(_pv.x * _sx * r * 0.45 - _ad.x * 4), y + int(_pv.y * _sx * r * 0.45 - _ad.y * 4)), 3)
+                pass
+
+
+
+                pass
+                pass
+                pass
+                pass
+
         if self.alive and self.archetype == "excusemesir":
             x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)
             _now = self.world.time
@@ -28258,8 +28258,8 @@ class Player:
                 pygame.draw.arc(surf, (150, 30, 40), (_c[0] - 46, _c[1] - 46, 92, 92), -_ang - 1.3, -_ang + 1.3, 3)
             else:
                 _h1 = (x + int(_ad.x * (r + 26)), y + int(_ad.y * (r + 26)))
-                pygame.draw.line(surf, (20, 20, 30), (x + int(_ad.x * r), y + int(_ad.y * r)), _h1, 4)
-                pygame.draw.circle(surf, (120, 80, 40), _h1, 4)
+                pass
+                pass
             if getattr(self, "em_ready", False):
                 pygame.draw.circle(surf, (255, 215, 120), (x, y), r + 9, 2)
             if getattr(self, "em_still", 0.0) > 0.8:
@@ -28448,7 +28448,7 @@ class Player:
             elif _suf:
                 pygame.draw.line(surf, (80, 60, 120), (x - 8, y + int(r * 0.45)), (x + 8, y + int(r * 0.45)), 3)
             else:
-                pygame.draw.circle(surf, (210, 90, 130), (x, y + int(r * 0.45)), 4)
+                pass
         if self.alive and self.archetype == "ragdoller":
             x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)
             _now = self.world.time
@@ -41782,7 +41782,7 @@ def _bs_pro_on(self):
     if getattr(w, "is_training", False) or getattr(w, "boss_hunt", False):
         return False
     for p in w.players:
-        if p.alive and p.team != self.team and p.is_human and not getattr(p, "net_ai", False):
+        if p.is_human and not getattr(p, "net_ai", False):
             return True
     return False
 
@@ -45903,6 +45903,18 @@ def _draw_update_popup(screen, ui):
 
 
 PATCH_NOTES = [      # 최신이 맨 위. 새 빌드마다 맨 앞에 한 덩어리 추가
+    {"ver": 99, "date": "2026-12-27", "title": "유준볼 조준 슛 · 3D 캐릭터 85명 · 튜토리얼", "items": [
+        ("신규", "유준볼: 공을 들면 슛 버튼 하나. 끌면 튕기는 길까지 보이고 놓으면 그대로 슛"),
+        ("신규", "유준볼: 톡 누르면 빈 골문이나 아군에게 자동으로 참"),
+        ("신규", "3D 캐릭터 55명 추가 (모두 85명) · 새 평타 소리와 탄 모양"),
+        ("신규", "튜토리얼: 이동·조준·스킬·회피·슛을 직접 해 보며 배우기"),
+        ("신규", "쿨타임 동안 할 일: 평타를 맞히거나 탄을 아슬아슬 피하면 스킬이 빨리 돌아옴"),
+        ("신규", "티어카드마다 다른 등장 소리와 충격파 · 핀 23개 소리 · 골·킥·호루라기 소리"),
+        ("신규", "유준볼 응원곡과 막판 음악"),
+        ("AI", "@AI@"),
+        ("버그", "리 신이 몸을 겹쳐야만 평타가 닿던 것 · 저항 장비가 둔화에 안 먹던 것"),
+        ("변경", "메뉴에 3D 캐릭터 · 모드 그림 · 도감과 패치노트 글자 넘침 정리"),
+    ]},
     {"ver": 98, "date": "2026-12-27", "title": "수동 조준과 3D 캐릭터", "items": [
         ("신규", "평타는 이제 직접 쏨. 톡 누르면 자동 조준, 끌면 원하는 방향으로 (PC는 마우스, 스페이스는 자동 조준)"),
         ("신규", "스킬도 끌어서 범위를 보고 놓으면 발동. 톡 누르면 자동 조준"),
@@ -47635,8 +47647,10 @@ def _menu_hero(screen, cx, fy, now):
     screen.blit(im, (x, int(fy + 4 - foot + 40 * rise * rise)))
     f = _ui_font_big(28)
     t = f.render(_tl_name(a), True, (255, 255, 255))
-    r = pygame.Rect(0, 0, t.get_width() + 44, 46)
-    r.center = (cx, fy + 78)
+    if t.get_width() > 420:
+        t = pygame.transform.smoothscale(t, (420, t.get_height() * 420 // t.get_width()))
+    r = pygame.Rect(0, 0, t.get_width() + 44, 42)
+    r.center = (cx, fy + 34)
     pygame.draw.rect(screen, (34, 28, 84), r, border_radius=23)
     pygame.draw.rect(screen, _HERO_FX[a], r, 2, border_radius=23)
     screen.blit(t, (r.x + 22, r.centery - t.get_height() // 2))
@@ -48243,9 +48257,11 @@ def _manual_fire(world, h, auto_aim):
     code = _fire_code(world, h)
     if getattr(world, "yb", None) is not None and world.yb["own"] is h and _yb_on(world):
         h._fire_req = None
-        if code:
+        if code and getattr(h, "control", None) != "wasd" and not getattr(h, "_yb_kp", 1):      # 같은 자리 2P·3P 키보드: 새로 눌렀을 때만 슛
             _yb_human_shot(world, h, code)
+        h._yb_kp = code
         return
+    h._yb_kp = code
     if code:
         h._fire_req = (code, t + 0.22)
     req = getattr(h, "_fire_req", None)
@@ -57210,7 +57226,7 @@ def _yb_auto_dir(w, p):
 def _yb_human_shot(w, p, code):
     """수동 슛. 코드 1 = 자동, 2~255 = 조준한 방향 그대로 (보정 없음 → 보이는 길 그대로 날아감)"""
     yb = w.yb
-    if yb["phase"] != "play" or w.time - yb["pick"] < 0.22:          # 공을 잡기 직전에 쏘던 평타가 슛이 되지 않게
+    if yb["phase"] != "play" or w.time - yb["pick"] < 0.05:
         return
     if code == 1:
         d = _yb_auto_dir(w, p)
@@ -57618,6 +57634,27 @@ def _yb_ai_act(w, p):
                 d = vec2(math.cos(base + a), math.sin(base + a))
                 if _yb_trace(w, p, d, 1.0 / 30.0)[1] == "goal":
                     return _yb_shoot(w, p, d)
+    mk = float(_ai3_k(p, '_ai6_yk') or 0.0)
+    if mk and held > 0.12 and t >= getattr(p, "_yb_kk", 0.0) and (eg.x - p.pos.x) * atk > reach * 0.8:      # 차 놓고 달리기: 공이 멈출 자리에 내가 먼저 가면 드리블보다 두 배 빠름
+        p._yb_kk = t + 0.2
+        base = math.atan2(eg.y - p.pos.y, eg.x - p.pos.x)
+        allf = [e for e in w.players if e.alive and e.team != p.team and _yb_can(e)]
+        bk, bs = None, 0.0
+        for a in (0.0, 0.35, -0.35, 0.7, -0.7):
+            d = vec2(math.cos(base + a), math.sin(base + a))
+            pts, res, who = _yb_trace(w, p, d, 1.0 / 30.0)
+            if res == "foe":
+                continue
+            q = pts[-1]
+            gain = (q.x - p.pos.x) * atk
+            tm = min(((q - m.pos).length() / max(80.0, m.speed) for m in w.players if m.alive and m.team == p.team and _yb_can(m)), default=9.0)
+            tf = min(((q - e.pos).length() / max(80.0, e.speed) for e in allf), default=9.0)
+            if gain > 190 and tm + 0.35 * mk < tf:
+                v = gain / 400.0 + min(1.0, tf - tm) * 0.3 - abs(q.y - eg.y) / 1200.0
+                if v > bs:
+                    bs, bk = v, d
+        if bk is not None:
+            return _yb_shoot(w, p, bk)
     near = min(((e.pos - p.pos).length() for e in foes), default=9999.0)
     danger = near < 135 or p.hp < p.max_hp * 0.3 and near < 300
     ahead = _ai3_k(p, '_ai6_yb') and held > 0.45 and abs(eg.x - p.pos.x) > reach      # 앞에 빈 아군이 있으면 쫓기기 전에 미리 패스
@@ -57857,12 +57894,18 @@ def _yb_aim_guide(w):
     if aiming:
         x, y = TOUCHUI.code_dir(code)
         d = vec2(x, y)
-    else:
-        d = _yb_auto_dir(w, me)
-    pts, res, who = _yb_trace(w, me, d)
+    if aiming:
+        pts, res, who = _yb_trace(w, me, d)
+    else:                                             # 조준 전의 옅은 안내선은 0.1초마다만 다시 계산
+        c = w.__dict__.get("_yb_gc2")
+        if c is None or not c[0] <= w.time < c[0] + 0.1:
+            c = w._yb_gc2 = (w.time, _yb_trace(w, me, _yb_auto_dir(w, me), 1.0 / 30.0), vec2(me.pos))
+        pts, res, who = c[1]
+        off = me.pos - c[2]
+        pts = [q + off for q in pts]
     sc = w.screen
     col = {"goal": (120, 255, 140), "foe": (255, 95, 85), "mate": (110, 195, 255), "stop": (255, 255, 255)}[res]
-    step = 3 if aiming else 5
+    step = 3
     n = len(pts)
     for i in range(1, n, step):
         q = pts[i]
@@ -57880,7 +57923,7 @@ def _yb_aim_guide(w):
     if txt:
         ts = _ui_font_big(30).render(txt, True, col)
         bx = max(4, min(WIDTH - ts.get_width() - 24, int(e.x) - ts.get_width() // 2 - 10))
-        by = max(4, int(e.y) - 66)
+        by = int(e.y) - 66 if e.y > 200 else int(e.y) + 30
         pygame.draw.rect(sc, (20, 18, 44), (bx, by, ts.get_width() + 20, ts.get_height() + 6), border_radius=12)
         sc.blit(ts, (bx + 10, by + 3))
 
@@ -58516,7 +58559,12 @@ def _real_key(k):
 
 def _manual_cast(world, h, auto_dir):
     """버튼을 놓았을 때 한 번 발동. 코드 1 = 자동 조준, 그 밖에는 끌어 놓은 방향·거리"""
-    for i, v in enumerate(_cast_values(world, h)):
+    vals = _cast_values(world, h)
+    if vals[1] == 0xFFFF:                             # 슛 신호: 지금 공을 들고 있을 때만
+        if getattr(world, "yb", None) is not None and world.yb["own"] is h:
+            _yb_human_shot(world, h, vals[0] & 255)
+        return
+    for i, v in enumerate(vals):
         if not v:
             continue
         code, dist = v & 255, v >> 8
@@ -59319,7 +59367,7 @@ _SKD = {
 #   _ai6_fr : 사거리 값이 틀린 브롤러도 실제로 닿으면 평타를 쏨
 #   _ai6_sk : 실제로 잰 스킬 모양·사거리로 맞을 때만 쓰고, 마무리되면 아끼지 않음
 #   _ai6_p2 : 두 번 꺾는 회피까지 내다봄
-_AI3_DEF.update({'_ai6_ds': 0.0, '_ai6_od': 0.0, '_ai6_fr': 0, '_ai6_sk': 0, '_ai6_p2': 0, '_ai6_yb': 0, '_ai6_T': 3.0, '_ai6_la': 1.0})
+_AI3_DEF.update({'_ai6_ds': 0.0, '_ai6_od': 0.0, '_ai6_fr': 0, '_ai6_sk': 0, '_ai6_p2': 0, '_ai6_yb': 0, '_ai6_yk': 0.0, '_ai6_T': 3.0, '_ai6_la': 1.0})
 _A6_STEP, _A6_N = 25.0, 44
 _A6_C = {}
 
@@ -59734,6 +59782,234 @@ def _ai3_plan(self, iv):
     return out
 
 
+# ---- 팀 싸움 판단 (3대3): 같이 때리기 · 여럿에게 노출되는 자리 피하기 · 같이 움직이기 ----
+_AI3_DEF.update({'_ai6_foc': 0, '_ai6_tm': 0.0, '_ai6_ta': 4.0, '_ai6_tb': 4.0, '_ai6_tc': 0.12, '_ai6_td': 0.35})
+
+
+def _a6_side(w, team, me=None):
+    return [p for p in w.players if p.alive and p.team == team and p is not me and p.archetype not in ("heist_safe", "sandbag", "bruiser_turret") and not getattr(p, "is_boss", False)]
+
+
+def _a6_at(c, d):
+    return c[min(_A6_N - 1, int(d / _A6_STEP + 0.5))]
+
+
+def _a6_focus(self, target, enemies):
+    """빨리 잡을 수 있는 적 + 아군이 이미 때리는 적 + 젬·공을 든 적을 먼저"""
+    A = _a6_tab(self.archetype)
+    if A is None or target is None or getattr(target, "is_boss", False):
+        return target
+    w = self.world
+    mates = _a6_side(w, self.team, self)
+    m = max(A)
+    yb = getattr(w, "yb", None)
+    best, bs = None, 1e18
+    for e in enemies:
+        if e.archetype in ("heist_safe", "sandbag") or getattr(e, "is_boss", False):
+            continue
+        d = (e.pos - self.pos).length()
+        if d > 900:
+            continue
+        rt = _a6_at(A, d)
+        s = max(60.0, e.hp) / max(rt, 0.15 * m, 1.0)
+        if rt < 0.3 * m:
+            s += d / 260.0
+        if not w.grid.los((self.pos.x, self.pos.y), (e.pos.x, e.pos.y)):
+            s = s * 1.5 + 1.5
+        if w.time < getattr(e, "invulnerable_until", 0.0) - 0.2:
+            s += 3.0
+        for q in mates:
+            if getattr(q, "_a6_tg", None) is e:
+                s *= 0.78
+        gc = getattr(e, "gems_count", 0)
+        if gc >= 3:
+            s *= max(0.45, 1.0 - 0.07 * gc)
+        if yb is not None and yb["own"] is e:
+            s *= 0.4
+        if e is getattr(self, "_a6_tg", None):
+            s *= 0.85
+        if s < bs:
+            bs, best = s, e
+    if best is None:
+        return target
+    self._a6_tg = best
+    return best
+
+
+_a6_tgt_prev = _bs_pro_target
+
+
+def _bs_pro_target(self, target, enemies):
+    try:
+        if _ai3_k(self, '_ai6_foc') and target is not None and target.archetype != "heist_safe" and len(_a6_side(self.world, self.team)) + len(enemies) > 2:
+            return _a6_focus(self, target, enemies)
+    except Exception:
+        pass
+    return _a6_tgt_prev(self, target, enemies)
+
+
+def _a6_field(self, iv, k):
+    """아홉 자리(제자리+8방향)를 '때릴 수 있는 양 - 맞을 양 + 아군과의 거리 + 가려던 방향' 으로 비교해 이동을 섞음"""
+    w = self.world
+    t = w.time
+    c = getattr(self, "_a6_fc", None)
+    if c is None or t >= c[0]:
+        foes = _a6_side(w, 1 - self.team if self.team in (0, 1) else -1)
+        mates = _a6_side(w, self.team, self)
+        if not foes or (not mates and len(foes) < 2):
+            c = self._a6_fc = (t + 0.3, None)
+        else:
+            A = _a6_tab(self.archetype)
+            a_, b_, c_, d_ = (float(_ai3_k(self, n)) for n in ('_ai6_ta', '_ai6_tb', '_ai6_tc', '_ai6_td'))
+            tg = getattr(self, "target", None)
+            F = []
+            for e in foes:
+                B = _a6_tab(e.archetype)
+                if B is None or A is None:
+                    continue
+                de = (e.pos - self.pos).length()
+                if de > 1100:
+                    continue
+                near = sum(1 for q in mates if (q.pos - e.pos).length() < de - 15)          # 나보다 가까운 아군이 있으면 덜 노려짐
+                fz = t < getattr(e, "frozen_until", 0.0)
+                F.append((e.pos.x + e.vel.x * 0.25, e.pos.y + e.vel.y * 0.25, B, 0.0 if fz else (1.0, 0.45, 0.25)[min(2, near)], max(80.0, e.hp), 1.3 if e is tg else 1.0))
+            dr = None
+            if F and A is not None:
+                hp = max(80.0, self.hp)
+                sp = _ai3_speed(self)
+                L = iv.length() if iv is not None else 0.0
+                ix, iy = (iv.x / L, iv.y / L) if L > 1e-6 else (0.0, 0.0)
+                px, py = self.pos.x, self.pos.y
+                g = w.grid
+                best, bs = None, -1e18
+                for i in range(9):
+                    ux, uy = (0.0, 0.0) if i == 8 else (math.cos(i * 0.7854), math.sin(i * 0.7854))
+                    qx, qy = px + ux * sp * 0.55, py + uy * sp * 0.55
+                    if i < 8 and (qx < 40 or qy < 40 or qx > WIDTH - 40 or qy > HEIGHT - 40 or g.blocked(int(qx // TILE), int(qy // TILE))):
+                        continue
+                    off = inc = 0.0
+                    for ex, ey, B, pr, eh, fw in F:
+                        dd = math.hypot(ex - qx, ey - qy)
+                        off = max(off, _a6_at(A, dd) / eh * fw)
+                        inc += _a6_at(B, dd) * pr / hp
+                    s = a_ * min(off, 0.6) - b_ * min(inc, 1.2) + d_ * (ux * ix + uy * iy)
+                    if mates:
+                        dn = min(math.hypot(q.pos.x - qx, q.pos.y - qy) for q in mates)
+                        s -= c_ * (max(0.0, dn - 330.0) / 200.0 + max(0.0, 90.0 - dn) / 60.0)
+                    if s > bs:
+                        bs, best = s, (ux, uy)
+                dr = best
+            c = self._a6_fc = (t + 0.12, dr)
+    if c[1] is None:
+        return iv
+    v = vec2(c[1][0], c[1][1])
+    if iv is None or iv.length_squared() < 1e-9:
+        return v * k
+    L = iv.length()
+    return iv * (1.0 - k) + v * (k * L)
+
+
+_a6_plan_prev3 = _ai3_plan
+
+
+def _ai3_plan(self, iv):
+    try:
+        k = float(_ai3_k(self, '_ai6_tm') or 0.0)
+        if k:
+            yb = getattr(self.world, "yb", None)
+            if yb is None or not _yb_on(self.world) or (yb["own"] is not self and _ai4_stake(self) < 0.9):
+                iv = _a6_field(self, iv, k)
+    except Exception:
+        pass
+    return _a6_plan_prev3(self, iv)
+
+
+# ---- 스킬 회전: 준비되면 바로 돌림 (스킬에 딸린 가젯·강화·쿨타임 회전까지 치면 아끼는 것보다 이득) ----
+#   _ai6_sp : 이 거리(px) 안에 적이 있으면 준비되는 즉시. _ai6_sm : 이동기는 싸움에 도움이 되는 방향일 때만
+_AI3_DEF.update({'_ai6_sp': 0.0, '_ai6_sm': 0})
+_a6_sp_prev2 = _ai3_skill_policy
+
+
+def _ai3_skill_policy(self):
+    try:
+        S = float(_ai3_k(self, '_ai6_sp') or 0.0)
+        if S:
+            w = self.world
+            t = w.time
+            if t >= getattr(self, "frozen_until", 0.0) and t >= getattr(self, "skill_silence_until", 0.0):
+                foe = _ai3_foe(self)
+                if foe is not None:
+                    d = foe.pos - self.pos
+                    L = d.length()
+                    if 1 < L < S:
+                        for i, nm, cast in ((0, "skill_q", self.cast_skill_q), (1, "skill_e", self.cast_skill_e)):
+                            s = getattr(self, nm, None)
+                            if s is None or (i and s is getattr(self, "skill_q", None)) or not s.can_use(t):
+                                continue
+                            r = _a6_sk(self.archetype, i)
+                            if r is not None and r[2] >= self.max_hp * 0.1 and r[2] > r[1] and self.hp > self.max_hp * 0.93:
+                                continue                                   # 회복 전용은 다쳤을 때
+                            if _ai3_k(self, '_ai6_sm') and r is not None and r[3] > 150 and L > r[3] + float(self.range) * 0.9:
+                                continue
+                            if cast(t, d):
+                                return
+    except Exception:
+        pass
+    return _a6_sp_prev2(self)
+
+
+# ---- 브롤러마다 싸우는 거리: AI 가 믿는 사거리를 m 배로 (실제 탄 사거리는 그대로) ----
+#   _ai6_rm : 모두에게 같은 배율 (시험용). _A6_RM : 캐릭터별 배율 (클라우드 미러전으로 고른 값)
+_AI3_DEF.update({'_ai6_rm': 0.0, '_ai6_ru': 0})
+_A6_RM = {}
+_a6_ua_prev = Player.update_ai
+
+
+def _a6_rm(self):
+    m = float(_ai3_k(self, '_ai6_rm') or 0.0)
+    if not m and _ai3_k(self, '_ai6_ru'):
+        m = _A6_RM.get(self.archetype, 0.0)
+    return m
+
+
+def _a6_update_ai(self, dt):
+    m = _a6_rm(self) if (not self.is_human or getattr(self, "net_ai", False)) else 0.0
+    if not m or m == 1.0:
+        return _a6_ua_prev(self, dt)
+    r0 = self.range
+    self._a6_r = (r0, r0 * m)
+    self.range = r0 * m
+    try:
+        return _a6_ua_prev(self, dt)
+    finally:
+        if self.range == r0 * m:
+            self.range = r0
+        self._a6_r = None
+
+
+Player.update_ai = _a6_update_ai
+
+
+def _a6_real_range(prev):
+    def f(self, *a, **k):
+        r = getattr(self, "_a6_r", None)
+        if r is None or self.range != r[1]:
+            return prev(self, *a, **k)
+        self.range = r[0]
+        try:
+            return prev(self, *a, **k)
+        finally:
+            if self.range == r[0]:
+                self.range = r[1]
+    return f
+
+
+Player.fire = _a6_real_range(Player.fire)
+Player.cast_skill_q = _a6_real_range(Player.cast_skill_q)
+Player.cast_skill_e = _a6_real_range(Player.cast_skill_e)
+Player.blink = _a6_real_range(Player.blink)
+
+
 # ======================= V95: 2.5D 맵 그리기 =======================
 _MAP_THEME = {                     # 모드별 색: 바닥 둘, 벽 윗면, 벽 앞면, 모서리 빛
     None: ((12, 17, 31), (16, 22, 40), (60, 76, 116), (29, 37, 62), (128, 156, 220)),
@@ -59983,6 +60259,8 @@ def _ui95_player_huds(self, plist):
                     cv = self.get_cached_surface(bs - 4, hh)
                     cv.fill((6, 8, 20, 170))
                     sc.blit(cv, (x + 2, ty + 2))
+                if lab != "DASH" and t - max(getattr(p, "_jc_fl", -9.0), getattr(p, "_jc_dt", -9.0) - 0.7) < 0.16:      # 맞히거나 스쳐 피해서 쿨타임이 줄어든 순간 반짝
+                    pygame.draw.rect(sc, (130, 255, 220), (x - 1, ty - 1, bs + 2, bs + 2), max(2, int(3 * k)), border_radius=int(10 * k))
                 ct = "%.1f" % cd if cd < 10 else "%d" % int(cd)
                 f = self.get_font(int(18 * k), True)
                 self.blit_text_with_outline(ct, (x + bs // 2, ty + bs // 2 - f.get_height() // 2), (255, 232, 140), font=f, center=True)
@@ -60108,7 +60386,7 @@ def _jc_cut(p, sec):
     ok = False
     for s in {id(x): x for x in (getattr(p, "skill_q", None), getattr(p, "skill_e", None)) if x is not None}.values():
         ra = getattr(s, "ready_at", 0.0)
-        if ra > t:
+        if t < ra <= t + float(getattr(s, "cooldown", 8.0) or 8.0) + 0.5:      # 상대가 건 봉인(쿨타임보다 긴 잠금)은 못 줄임
             s.ready_at = max(t, ra - sec)
             ok = True
     return ok
@@ -60135,7 +60413,8 @@ _jc_dmg_prev = _v74_dmg
 
 
 def _v74_dmg(b, p, dmg):
-    if getattr(b, "_ba", False):
+    o = b.owner
+    if getattr(b, "_ba", False) or (o is not None and (o.archetype == "sans" or (o.archetype == "hitman" and not getattr(b, "hm_headshot", False)))):      # 이 둘은 평타 탄이 나중에 나옴
         p._jc_b = (b.owner, p.world.time)
     return _jc_dmg_prev(b, p, dmg)
 
@@ -60145,20 +60424,21 @@ _jc_take_prev = Player.take_damage
 
 def _jc_take(self, dmg, attacker):
     hp0 = self.hp
+    if dmg and dmg > 0:
+        self._jc_ht = self.world.time                 # 보호막으로 막은 것도 맞은 것 (회피 아님)
     r = _jc_take_prev(self, dmg, attacker)
     try:
         lost = hp0 - self.hp
         if lost > 0:
             w = self.world
             t = w.time
-            self._jc_ht = t
             a = attacker
-            if _JC_ON[0] and a is not None and a is not self and getattr(a, "team", self.team) != self.team and self.archetype != "heist_safe" and a.alive:
+            if _JC_ON[0] and a is not None and a is not self and getattr(a, "team", self.team) != self.team and self.archetype not in ("heist_safe", "sandbag", "bruiser_turret") and not getattr(self, "is_minion", False) and a.alive:
                 lb = getattr(self, "_jc_b", None)
                 if getattr(a, "_jc_in", False) or (lb is not None and lb[0] is a and lb[1] == t):
                     b0 = getattr(a, "_jc_bk", (t, _JC_HIT_CAP))                  # 1초에 _JC_HIT_CAP 초까지만 차오르는 통
                     have = min(_JC_HIT_CAP, b0[1] + (t - b0[0]) * _JC_HIT_CAP)
-                    use = min(have, _JC_HIT * lost / max(1.0, self.max_hp))
+                    use = min(have, _JC_HIT * lost / max(1000.0, self.max_hp))
                     a._jc_bk = (t, have - use)
                     if use > 0.01 and _jc_cut(a, use):
                         a._jc_fl = t
@@ -60343,7 +60623,7 @@ def _tut_panel(screen, i, n, title, text, prog, need, done_k):
 
 def _tut_target(w, h, pos):
     """안 움직이는 연습 상대"""
-    e = w.create_player("tank", 1, vec2(pos), "연습 상대", is_human=False)
+    e = w.create_player("연습 상대", 1, vec2(pos), "tank", is_human=False)
     e.update_ai = lambda dt: None
     e.max_hp = e.hp = 4000.0
     return e
@@ -60522,7 +60802,8 @@ def _tut_offer(screen, font, key_config=None):
         screen.blit(GLASSUI.backdrop(WIDTH, HEIGHT), (0, 0))
         screen.blit(GLASSUI.slab(p.w, p.h, (52, 46, 128), 240, 40, 6), p.topleft)
         ui.text(screen, "처음 오셨나요?", (p.centerx, p.y + 44), 48, (255, 255, 255), center=True)
-        ui.text(screen, "조작을 1~2분 동안 하나씩 해 볼 수 있어요. 메뉴에서 언제든 다시 할 수 있어요.", (p.centerx, p.y + 124), 25, (214, 208, 250), center=True, bold=False)
+        ui.text(screen, "조작을 1~2분 동안 하나씩 해 볼 수 있어요.", (p.centerx, p.y + 112), 26, (214, 208, 250), center=True, bold=False)
+        ui.text(screen, "메뉴에서 언제든 다시 할 수 있어요.", (p.centerx, p.y + 148), 26, (214, 208, 250), center=True, bold=False)
         for r, col, lab in ((a, (70, 190, 120), "튜토리얼 시작"), (b, (92, 88, 150), "바로 시작")):
             GLASSUI.button(screen, r, col, lip=5)
             ui.text(screen, lab, (r.centerx, r.centery - 18), 32, (255, 255, 255), center=True)

@@ -12,7 +12,7 @@ def _jc_cut(p, sec):
     ok = False
     for s in {id(x): x for x in (getattr(p, "skill_q", None), getattr(p, "skill_e", None)) if x is not None}.values():
         ra = getattr(s, "ready_at", 0.0)
-        if ra > t:
+        if t < ra <= t + float(getattr(s, "cooldown", 8.0) or 8.0) + 0.5:      # 상대가 건 봉인(쿨타임보다 긴 잠금)은 못 줄임
             s.ready_at = max(t, ra - sec)
             ok = True
     return ok
@@ -39,7 +39,8 @@ _jc_dmg_prev = _v74_dmg
 
 
 def _v74_dmg(b, p, dmg):
-    if getattr(b, "_ba", False):
+    o = b.owner
+    if getattr(b, "_ba", False) or (o is not None and (o.archetype == "sans" or (o.archetype == "hitman" and not getattr(b, "hm_headshot", False)))):      # 이 둘은 평타 탄이 나중에 나옴
         p._jc_b = (b.owner, p.world.time)
     return _jc_dmg_prev(b, p, dmg)
 
@@ -49,20 +50,21 @@ _jc_take_prev = Player.take_damage
 
 def _jc_take(self, dmg, attacker):
     hp0 = self.hp
+    if dmg and dmg > 0:
+        self._jc_ht = self.world.time                 # 보호막으로 막은 것도 맞은 것 (회피 아님)
     r = _jc_take_prev(self, dmg, attacker)
     try:
         lost = hp0 - self.hp
         if lost > 0:
             w = self.world
             t = w.time
-            self._jc_ht = t
             a = attacker
-            if _JC_ON[0] and a is not None and a is not self and getattr(a, "team", self.team) != self.team and self.archetype != "heist_safe" and a.alive:
+            if _JC_ON[0] and a is not None and a is not self and getattr(a, "team", self.team) != self.team and self.archetype not in ("heist_safe", "sandbag", "bruiser_turret") and not getattr(self, "is_minion", False) and a.alive:
                 lb = getattr(self, "_jc_b", None)
                 if getattr(a, "_jc_in", False) or (lb is not None and lb[0] is a and lb[1] == t):
                     b0 = getattr(a, "_jc_bk", (t, _JC_HIT_CAP))                  # 1초에 _JC_HIT_CAP 초까지만 차오르는 통
                     have = min(_JC_HIT_CAP, b0[1] + (t - b0[0]) * _JC_HIT_CAP)
-                    use = min(have, _JC_HIT * lost / max(1.0, self.max_hp))
+                    use = min(have, _JC_HIT * lost / max(1000.0, self.max_hp))
                     a._jc_bk = (t, have - use)
                     if use > 0.01 and _jc_cut(a, use):
                         a._jc_fl = t
@@ -247,7 +249,7 @@ def _tut_panel(screen, i, n, title, text, prog, need, done_k):
 
 def _tut_target(w, h, pos):
     """안 움직이는 연습 상대"""
-    e = w.create_player("tank", 1, vec2(pos), "연습 상대", is_human=False)
+    e = w.create_player("연습 상대", 1, vec2(pos), "tank", is_human=False)
     e.update_ai = lambda dt: None
     e.max_hp = e.hp = 4000.0
     return e
@@ -426,7 +428,8 @@ def _tut_offer(screen, font, key_config=None):
         screen.blit(GLASSUI.backdrop(WIDTH, HEIGHT), (0, 0))
         screen.blit(GLASSUI.slab(p.w, p.h, (52, 46, 128), 240, 40, 6), p.topleft)
         ui.text(screen, "처음 오셨나요?", (p.centerx, p.y + 44), 48, (255, 255, 255), center=True)
-        ui.text(screen, "조작을 1~2분 동안 하나씩 해 볼 수 있어요. 메뉴에서 언제든 다시 할 수 있어요.", (p.centerx, p.y + 124), 25, (214, 208, 250), center=True, bold=False)
+        ui.text(screen, "조작을 1~2분 동안 하나씩 해 볼 수 있어요.", (p.centerx, p.y + 112), 26, (214, 208, 250), center=True, bold=False)
+        ui.text(screen, "메뉴에서 언제든 다시 할 수 있어요.", (p.centerx, p.y + 148), 26, (214, 208, 250), center=True, bold=False)
         for r, col, lab in ((a, (70, 190, 120), "튜토리얼 시작"), (b, (92, 88, 150), "바로 시작")):
             GLASSUI.button(screen, r, col, lip=5)
             ui.text(screen, lab, (r.centerx, r.centery - 18), 32, (255, 255, 255), center=True)
