@@ -1,6 +1,6 @@
 import base64, zlib, sys
 G = "/home/claude/bsapk/game/"
-mods = {n: open(G + n + ".py", "rb").read() for n in ("touchui", "dynui", "rating", "netplay", "brawl")}
+mods = {n: open(G + n + ".py", "rb").read() for n in ("touchui", "dynui", "tierart", "rating", "netplay", "brawl")}
 seed = open("/home/claude/bsapk/pc/assets/game_stats.seed.db", "rb").read()
 def enc(b): return base64.b85encode(zlib.compress(b, 9)).decode()
 out = ['# -*- coding: utf-8 -*-',
@@ -34,6 +34,7 @@ if not os.path.exists(db):
 touchui = _load("touchui")
 touchui.install_early()
 _load("dynui")
+_load("tierart")
 _load("rating")
 _load("netplay")
 brawl = _load("brawl")

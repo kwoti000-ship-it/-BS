@@ -486,7 +486,7 @@ def draw_result(screen, res, bg=None):
         nxt = TIERS[ti + 1] if ti + 1 < len(TIERS) else None
         label = tier_label(cur) + (" (배치)" if res["provisional"] and res["rated"] else "")
         _txt(screen, label, 44, tcol, (cx + 36, oy + 212))
-        draw_emblem(screen, cx - 14 - _f(44).size(label)[0] // 2 - 6, oy + 236, 34, ti, time.time())
+        draw_emblem(screen, cx - 14 - _f(44).size(label)[0] // 2 - 24, oy + 236, 28, ti, time.time())
         bx, by, bw2, bh2 = cx - 340, oy + 286, 680, 26
         _gr(screen, (40, 46, 84), (bx, by, bw2, bh2), border_radius=13)
         _ti_, _dv_, _dlo, _dhi = div_of(cur)
@@ -615,92 +615,9 @@ def tier_color(ti, t=0.0):
 
 
 def draw_emblem(screen, cx, cy, r, ti, t=0.0):
-    """티어마다 색·문양이 다르고, 높을수록 장식(날개·왕관·보석·광선·후광)이 늘어나는 엠블럼."""
-    col = tier_color(ti, t)
-    _mo = ti
-    ti = int(round(ti * 26.0 / max(1, len(TIERS) - 1)))      # 12단계를 장식 단계(0~26)에 넓게 펼쳐서 티어마다 격차가 확실히
-    n = 27
-    dark = tuple(int(c * 0.30) for c in col)
-    lite = tuple(min(255, int(c + (255 - c) * 0.6)) for c in col)
-    glow = 0.5 + 0.5 * math.sin(t * 3 + ti)
-    sides = min(12, 5 + ti // 3)
-    rot = -math.pi / 2 + (math.pi / sides if sides % 2 == 0 else 0)
-    # 후광
-    if ti >= 2:
-        gr = int(r * (1.25 + 0.05 * ti + 0.1 * glow))
-        gs = pygame.Surface((gr * 2 + 4, gr * 2 + 4), pygame.SRCALPHA)
-        for k in range(5, 0, -1):
-            pygame.draw.circle(gs, (*col, int((14 + 2.2 * ti) / k)), (gr + 2, gr + 2), int(gr * k / 5))
-        screen.blit(gs, gs.get_rect(center=(cx, cy)))
-    # 광선 (12+)
-    if ti >= 12:
-        cnt = 8 + (ti - 12)
-        for k in range(min(cnt, 24)):
-            a0 = t * (0.5 + 0.02 * ti) + k * 2 * math.pi / min(cnt, 24)
-            l0, l1 = r * 1.15, r * (1.55 + 0.04 * ti + 0.2 * glow)
-            pygame.draw.line(screen, lite, (cx + math.cos(a0) * l0, cy + math.sin(a0) * l0), (cx + math.cos(a0) * l1, cy + math.sin(a0) * l1), 2 if ti < 20 else 3)
-    # 날개: 4+ 한 쌍, 14+ 두 쌍, 21+ 세 쌍
-    def wing(sg, scale, yoff):
-        pts = [(cx + sg * r * 0.8, cy - r * (0.1 + yoff)), (cx + sg * r * (1.2 + 0.7 * scale), cy - r * (0.9 * scale + yoff)),
-               (cx + sg * r * (1.0 + 0.5 * scale), cy - r * (0.1 - 0.1 * scale + yoff)), (cx + sg * r * (1.45 + 0.55 * scale), cy + r * (0.55 * scale - yoff)),
-               (cx + sg * r * 0.8, cy + r * (0.5 - yoff))]
-        pygame.draw.polygon(screen, dark, pts)
-        pygame.draw.polygon(screen, col, pts, 2)
-    pairs = 0 if ti < 4 else (1 if ti < 14 else (2 if ti < 21 else 3))
-    for pi_ in range(pairs):
-        for sg in (-1, 1):
-            wing(sg, max(0.4, 0.62 + 0.012 * ti - 0.1 * pi_), 0.34 * pi_)
-    # 왕관 뿔: 9+ 3개, 14+ 5개, 20+ 7개
-    if ti >= 9:
-        cnt = 3 if ti < 14 else (5 if ti < 20 else 7)
-        for j in range(cnt):
-            dx = (j - (cnt - 1) / 2.0) * r * (0.55 if cnt == 3 else (0.4 if cnt == 5 else 0.3))
-            hgt = 1.25 + 0.012 * ti + (0.14 if j % 2 == 0 else 0)
-            pygame.draw.polygon(screen, col, [(cx + dx - r * 0.14, cy - r * 0.78), (cx + dx + r * 0.14, cy - r * 0.78), (cx + dx, cy - r * hgt)])
-    # 본체
-    pygame.draw.polygon(screen, (8, 10, 22), _hex_pts(cx, cy, r * 1.1, rot, sides))
-    pygame.draw.polygon(screen, dark, _hex_pts(cx, cy, r, rot, sides))
-    pygame.draw.polygon(screen, col, _hex_pts(cx, cy, r * 0.86, rot, sides))
-    pygame.draw.polygon(screen, lite, _hex_pts(cx, cy - r * 0.04, r * 0.62, rot, sides))
-    pygame.draw.polygon(screen, col, _hex_pts(cx, cy, r * 0.5, rot, sides))
-    if ti >= 5:
-        pygame.draw.polygon(screen, (255, 255, 255), _hex_pts(cx, cy, r * 0.68, rot + math.pi / sides, sides), 2)
-    # 가운데 문양: 티어마다 다름 (별 / 마름모 / 십자 / 번개 / 초승달 ...)
-    motif = _mo % 5
-    mc = (255, 255, 255)
-    if motif == 0:
-        pygame.draw.polygon(screen, mc, _star_pts(cx, cy, r * 0.34, r * 0.15, -math.pi / 2))
-    elif motif == 1:
-        pygame.draw.polygon(screen, mc, [(cx, cy - r * 0.34), (cx + r * 0.24, cy), (cx, cy + r * 0.34), (cx - r * 0.24, cy)])
-    elif motif == 2:
-        pygame.draw.rect(screen, mc, (cx - r * 0.1, cy - r * 0.32, r * 0.2, r * 0.64))
-        pygame.draw.rect(screen, mc, (cx - r * 0.32, cy - r * 0.1, r * 0.64, r * 0.2))
-    elif motif == 3:
-        pygame.draw.polygon(screen, mc, [(cx + r * 0.1, cy - r * 0.36), (cx - r * 0.2, cy + r * 0.04), (cx - r * 0.02, cy + r * 0.04), (cx - r * 0.1, cy + r * 0.36), (cx + r * 0.2, cy - r * 0.06), (cx + r * 0.02, cy - r * 0.06)])
-    else:
-        pygame.draw.circle(screen, mc, (int(cx), int(cy)), int(r * 0.28))
-        pygame.draw.circle(screen, col, (int(cx + r * 0.1), int(cy - r * 0.04)), int(r * 0.24))
-    # 별: 티어 구간별 개수 (최대 5)
-    stars = 1 + ti // 6
-    for k in range(min(stars, 5)):
-        sx = cx + (k - (min(stars, 5) - 1) / 2.0) * r * 0.28
-        pygame.draw.polygon(screen, (255, 255, 120), _star_pts(sx, cy + r * 0.5, r * 0.1, r * 0.045, -math.pi / 2))
-    # 공전 보석 (8+)
-    if ti >= 8:
-        g = min(12, ti - 6)
-        for k in range(g):
-            a0 = t * 1.4 + k * 2 * math.pi / g
-            gx, gy = cx + math.cos(a0) * r * 1.38, cy + math.sin(a0) * r * 0.62
-            pygame.draw.circle(screen, (255, 255, 255), (int(gx), int(gy)), max(2, int(r * 0.09)))
-            pygame.draw.circle(screen, col, (int(gx), int(gy)), max(2, int(r * 0.06)))
-    # 상위: 이중 궤도 링 (20+)
-    if ti >= 20:
-        for q, rad in enumerate((1.75, 2.0)):
-            pygame.draw.ellipse(screen, lite, pygame.Rect(cx - r * rad, cy - r * rad * 0.35, r * rad * 2, r * rad * 0.7), 1)
-    sh = (t * 0.8) % 1.6 - 0.3                            # 지나가는 빛
-    if 0 <= sh <= 1:
-        x0 = cx - r + 2 * r * sh
-        pygame.draw.line(screen, (255, 255, 255), (x0 - r * 0.2, cy + r * 0.6), (x0 + r * 0.2, cy - r * 0.6), max(2, int(r * 0.12)))
+    """티어 아이콘 (V97 리메이크: 티어마다 바깥 모양부터 다름). 그림은 tierart.py."""
+    import tierart
+    tierart.draw_emblem(screen, cx, cy, r, ti, t)
 
 
 def pid_text():
@@ -802,7 +719,7 @@ def stats_screen(screen):
         cs.set_alpha(int(255 * k))
         screen.blit(cs, card)
         _gr(screen, tcol, card, 4, border_radius=34)
-        draw_emblem(screen, card.x + 190, card.y + 200, 96, ti, time.time())
+        draw_emblem(screen, card.x + 205, card.y + 168, 78, ti, time.time())
         _txt(screen, "플레이어 " + pid_text(), 40, (235, 240, 255), (card.x + 420, card.y + 26), center=False)
         _txt(screen, tier_label(r), 66, tcol, (card.x + 420, card.y + 76), center=False)
         _txt(screen, "%d 점" % r, 54, (255, 255, 255), (card.x + 420, card.y + 156), center=False)
@@ -867,7 +784,7 @@ def stats_screen(screen):
             rr = pygame.Rect(lad_rect.x + 6, yy, lad_rect.w - 12, row_h - 10)
             _gr(screen, tuple(int(c * 0.35) for c in col) if me else (18, 22, 48), rr, border_radius=18)
             _gr(screen, col if me else (60, 72, 130), rr, 4 if me else 2, border_radius=18)
-            draw_emblem(screen, rr.x + 52, rr.centery + 2, 24, i, time.time())
+            draw_emblem(screen, rr.x + 56, rr.centery + 2, 22, i, time.time())
             _txt(screen, name, 36, col, (rr.x + 120, rr.y + 8), center=False)
             rng = ("%d ~ %d" % (lo, hi - 1)) if hi else ("%d ~" % lo)
             _txt(screen, rng, 28, (205, 215, 245), (rr.right - 22 - _f(28).size(rng)[0], rr.y + 14), center=False, bold=False, shadow=False)

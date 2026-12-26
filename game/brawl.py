@@ -18704,6 +18704,8 @@ class Player:
                 c = P[i]
                 pygame.draw.line(surf, (255, 70, 50), (int(c.x - 9), int(c.y - 9)), (int(c.x + 9), int(c.y + 9)), 4)
                 pygame.draw.line(surf, (255, 70, 50), (int(c.x + 9), int(c.y - 9)), (int(c.x - 9), int(c.y + 9)), 4)
+        if getattr(self, '_portrait', False):
+            return
         # 부위별 체력바 (머리=노랑, 몸통=빨강, 꼬리=보라)
         cols = ((255, 205, 80), (255, 70, 70), (175, 125, 255))
         for i in range(3):
@@ -18766,6 +18768,8 @@ class Player:
             fang = [L(30, sg * (gap + 2)), L(40, sg * (gap + 0.5)), L(33, sg * (gap - 1))]
             pygame.draw.polygon(surf, (250, 245, 230) if alive else (150, 145, 138), fang)
         # 표준 체력바 + 이름표 (합계 체력)
+        if getattr(self, '_portrait', False):
+            return
         hp_ratio = max(0.0, min(1.0, getattr(self, "display_hp", self.hp) / max(1, self.max_hp)))
         bar_w, bar_h = 44, 9
         bx = self.pos.x - bar_w / 2
@@ -28605,6 +28609,8 @@ class Player:
             y1 = int(self.pos.y - self.radius*2.2)
             y2 = int(self.pos.y + self.radius*2.2)
             pygame.draw.line(base_surf, (255,255,255), (x, int(y1)), (x, int(y2)), 3)
+            if getattr(self, '_portrait', False):
+                base_surf = pygame.Surface((1, 1), pygame.SRCALPHA)
             hp_ratio = max(0.0, min(1.0, getattr(self, "display_hp", self.hp) / max(1, self.max_hp)))
             bar_w = 40
             bar_h = 8
@@ -28679,6 +28685,8 @@ class Player:
             pygame.draw.rect(base_surf, (50, 50, 50), pygame.Rect(cx - 2, cy - r//2 - 4, 4, 8))
             
             # 금고 체력바 (일반 플레이어와 동일 스타일)
+            if getattr(self, '_portrait', False):
+                base_surf = pygame.Surface((1, 1), pygame.SRCALPHA)
             hp_ratio = max(0.0, min(1.0, getattr(self, "display_hp", self.hp) / max(1, self.max_hp)))
             bar_w = 62
             bar_h = 11
@@ -28837,6 +28845,8 @@ class Player:
                     pygame.draw.line(base_surf, (255, 255, 255), (int(ex3), int(ey3)), (int(ex4), int(ey4)), 4)
                     pygame.draw.line(base_surf, (200, 200, 200), (int(ex3), int(ey3)), (int(ex4), int(ey4)), 1)
             # HP바 + 이름 (헤비 스타일)
+            if getattr(self, '_portrait', False):
+                base_surf = pygame.Surface((1, 1), pygame.SRCALPHA)
             hp_ratio = max(0.0, min(1.0, getattr(self, "display_hp", self.hp) / max(1, self.max_hp)))
             bar_w = 44
             bar_h = 9
@@ -28951,6 +28961,8 @@ class Player:
                 my2 = cy1 + math.sin(da) * R * 0.35
                 pygame.draw.circle(base_surf, (230, 180, 130), (int(mx2), int(my2)), 2, 0)
             # HP바 + 이름 (헤비 스타일)
+            if getattr(self, '_portrait', False):
+                base_surf = pygame.Surface((1, 1), pygame.SRCALPHA)
             hp_ratio = max(0.0, min(1.0, getattr(self, "display_hp", self.hp) / max(1, self.max_hp)))
             bar_w = 44
             bar_h = 9
@@ -29053,6 +29065,8 @@ class Player:
             pygame.draw.circle(base_surf, (255, 205, 70), (cx - int(R * 0.5), cy2 - int(R * 0.1)), 3)
             pygame.draw.circle(base_surf, col_trim, (cx - int(R * 0.6), cy2 - int(R * 0.7)), 2)
             # HP바 + 이름 (표준 가시성)
+            if getattr(self, '_portrait', False):
+                base_surf = pygame.Surface((1, 1), pygame.SRCALPHA)
             hp_ratio = max(0.0, min(1.0, getattr(self, "display_hp", self.hp) / max(1, self.max_hp)))
             bar_w = 44
             bar_h = 9
@@ -29157,6 +29171,8 @@ class Player:
             pygame.draw.rect(base_surf, (10, 14, 10), (cx + int(R * 0.7), cv - int(R * 0.4), int(R * 0.5), int(R * 0.65)), border_radius=2)
             pygame.draw.line(base_surf, (0, 255, 130), (cx + int(R * 0.75), cv - int(R * 0.3)), (cx + int(R * 1.05), cv - int(R * 0.3) + int(3 * math.sin(now * 10))), 2)
             # HP바 + 이름
+            if getattr(self, '_portrait', False):
+                base_surf = pygame.Surface((1, 1), pygame.SRCALPHA)
             hp_ratio = max(0.0, min(1.0, getattr(self, "display_hp", self.hp) / max(1, self.max_hp)))
             bar_w = 44
             bar_h = 9
@@ -29261,6 +29277,8 @@ class Player:
             else:
                 pygame.draw.circle(base_surf, (255, 210, 90), (cx - int(R * 0.85), cv - int(R * 0.3)), int(R * 0.2))
             # HP바 + 이름
+            if getattr(self, '_portrait', False):
+                base_surf = pygame.Surface((1, 1), pygame.SRCALPHA)
             hp_ratio = max(0.0, min(1.0, getattr(self, "display_hp", self.hp) / max(1, self.max_hp)))
             bar_w = 44
             bar_h = 9
@@ -29348,6 +29366,8 @@ class Player:
             pygame.draw.circle(base_surf, (255, 60, 60), (cx - int(R * 0.2), hc + int(bob2)), 3)
             pygame.draw.circle(base_surf, (255, 60, 60), (cx + int(R * 0.2), hc + int(bob2)), 3)
             # HP바 + 이름
+            if getattr(self, '_portrait', False):
+                base_surf = pygame.Surface((1, 1), pygame.SRCALPHA)
             hp_ratio = max(0.0, min(1.0, getattr(self, "display_hp", self.hp) / max(1, self.max_hp)))
             bar_w = 44
             bar_h = 9
@@ -29403,6 +29423,8 @@ class Player:
             r = int(self.radius)
             pygame.draw.circle(base_surf, (90,90,98), (cx, cy), r)
             pygame.draw.rect(base_surf, (170,170,180), pygame.Rect(cx-4, cy-r-8, 8, r+6))
+            if getattr(self, '_portrait', False):
+                base_surf = pygame.Surface((1, 1), pygame.SRCALPHA)
             hp_ratio = max(0.0, min(1.0, getattr(self, "display_hp", self.hp) / max(1, self.max_hp)))
             bar_w = 40
             bar_h = 8
@@ -29609,7 +29631,8 @@ class Player:
         glow = self.world.get_cached_surface(glow_r*2+4, glow_r*2+4)
         glow_color = (60,140,240) if self.team == 0 else (245,90,150)
         pygame.draw.circle(glow, (*glow_color, 40), (glow_r+2, glow_r+2), glow_r, 2)
-        base_surf.blit(glow, (self.pos.x-glow_r-2, self.pos.y-glow_r-2))
+        if not getattr(self, '_portrait', False):
+            base_surf.blit(glow, (self.pos.x-glow_r-2, self.pos.y-glow_r-2))
         if self.archetype == "okinawa":
             aura_r = int(self.radius * 1.55 + math.sin(self.world.time * 4.2 + getattr(self, "okinawa_wave_aura_phase", 0.0)) * 2.5)
             aura_surf = self.world.get_cached_surface(aura_r * 2 + 16, aura_r * 2 + 16)
@@ -30815,7 +30838,8 @@ class Player:
             arch_color = (180, 100, 255) # 보라색 (영압)
         elif self.archetype == "red_dragon_apocalypse":
             arch_color = (255, 70, 0)
-        pygame.draw.circle(char_surf, arch_color, (cx, cy), int(self.radius+4), 2)
+        if not (getattr(self, '_portrait', False) and arch_color == (200, 200, 200)):
+            pygame.draw.circle(char_surf, arch_color, (cx, cy), int(self.radius+4), 2)
         
         # 덴지: 흑체인소(진정한 체인소 맨) 오라
         if self.archetype == "denji" and getattr(self, "denji_black_chainsaw_until", 0.0) > now:
@@ -30941,6 +30965,8 @@ class Player:
             pygame.draw.circle(surf2, (180,230,255,a), (r+3, r+3), r, 3)
             pygame.draw.line(surf2, (220,245,255,a), (r+3, r-4), (r+3, r*2+4), 3)
             base_surf.blit(surf2, (self.pos.x - r - 3, self.pos.y - r - 3))
+        if getattr(self, '_portrait', False):
+            base_surf = pygame.Surface((1, 1), pygame.SRCALPHA)
         hp_ratio = max(0.0, min(1.0, getattr(self, "display_hp", self.hp) / max(1, self.max_hp)))
         bar_w = 62
         bar_h = 11
@@ -31075,6 +31101,7 @@ class Player:
                     p2 = self.pos + vec2(math.cos(ang2), math.sin(ang2)) * (r + 8)
                     pygame.draw.line(base_surf, (255, 255, 255), p1, p2, 2)
 
+        base_surf = surf
         if char_surf is not base_surf:
             if self.archetype == "full_rage":
                 # 안티에임 왜곡: 본체를 무작위 각도로 꺾고 고속 회전
@@ -31157,6 +31184,8 @@ class Player:
         # 플레이어 이름 출력 (검은 굵은 아웃라인 + 폰트 업그레이드)
         lx = self.pos.x
         ly = self.pos.y + self.radius + 2
+        if getattr(self, '_portrait', False):
+            base_surf = pygame.Surface((1, 1), pygame.SRCALPHA)
         name_font = self.world.get_font(15, True)
         nm_main = self.world.get_cached_text(self.name, (255, 255, 255), name_font)
         nm_shadow = self.world.get_cached_text(self.name, (0, 0, 0), name_font)
