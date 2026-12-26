@@ -30983,6 +30983,8 @@ class Player:
         bar_h = 11
         bx = self.pos.x - bar_w/2
         by = self.pos.y - self.radius - 20
+        if self.archetype in _HERO_FX:
+            by = self.pos.y - self.radius * 1.75 - 10
         
         # 팀 기본 HP 바 색상 팔레트 (위/아래 그라디언트)
         if self.team == 0:
@@ -31195,6 +31197,8 @@ class Player:
         # 플레이어 이름 출력 (검은 굵은 아웃라인 + 폰트 업그레이드)
         lx = self.pos.x
         ly = self.pos.y + self.radius + 2
+        if self.archetype in _HERO_FX:
+            ly = self.pos.y + self.radius * 1.6 + 2
         if getattr(self, '_portrait', False):
             base_surf = pygame.Surface((1, 1), pygame.SRCALPHA)
         name_font = self.world.get_font(15, True)
@@ -47733,6 +47737,9 @@ _HERO_FX = {"ranger": (120, 255, 170), "tank": (120, 170, 255), "assassin": (255
             "mocobomb": (255, 150, 200), "crashno": (190, 130, 255)}
 
 
+# 공격 그림에서 몸이 앞뒤로 쏠린 만큼 (렌더 단위). 그릴 때 빼서 제자리에 고정
+_ATK_LEAN = {'ranger': (0.12, -0.25, -0.09), 'tank': (-0.27, 0.49, 0.2), 'assassin': (0.02, 0.54, 0.24), 'medic': (-0.14, 0.31, 0.08), 'grenadier': (-0.37, 0.41, 0.32), 'guardian': (-0.25, 0.43, 0.25), 'artillery': (0.14, -0.55, -0.22), 'vanguard': (-0.32, 0.54, 0.34), 'trapper': (-0.22, 0.34, 0.14), 'storm': (-0.11, -0.09, 0.29), 'scout': (0.14, -0.18, -0.02), 'bruiser': (-0.27, 0.51, 0.24), 'toxic': (-0.32, 0.36, 0.27), 'frost': (-0.2, 0.38, 0.14), 'warden': (-0.22, 0.44, 0.28), 'ember': (-0.12, 0.25, 0.18), 'zeropang': (-0.04, 0.67, 0.34), 'voltrix': (-0.2, 0.31, 0.11), 'mocobomb': (-0.06, 0.14, 0.12), 'crashno': (-0.44, 0.62, 0.48)}
+
 _ANIM_POSES = ("", "_i1", "_i2", "_i3", "_w0", "_w1", "_w2", "_w3", "_w4", "_w5", "_a0", "_a1", "_a2")
 _ANIM_BASE = {}          # (캐릭터, 키) → {동작: 줄인 그림}, 발끝 위치
 
@@ -47872,7 +47879,7 @@ def _bs_draw_anim(self, surf):
             old = getattr(self, "_walk", 0.0)
             self._walk = old + step
             if int(old / 34) != int(self._walk / 34):          # 발 디딜 때 먼지 + 내 발소리
-                _fx_add(self.world, "dust", x, y + rad * 1.3, (0, 0, 0), 0.3, r=int(rad * 0.45))
+                _fx_add(self.world, "dust", x, y + rad * 1.5, (0, 0, 0), 0.3, r=int(rad * 0.45))
                 if getattr(self.world, "human", None) is self:
                     _sfx("step", 0.22, None, None, 0.2)
             d = x - lp[0]
@@ -47885,8 +47892,6 @@ def _bs_draw_anim(self, surf):
             pose = "_a0" if atk < 0.07 else ("_a1" if atk < 0.21 else "_a2")
             ax, ay = getattr(self, "_atk_d", (1.0, 0.0))
             self._face_l = ax < 0
-            if pose == "_a1":
-                rx, ry = ax * rad * 0.18, ay * rad * 0.18
         elif now < getattr(self, "_mv_until", 0.0):
             pose = "_w%d" % (int(getattr(self, "_walk", 0.0) / 12) % 6)
         else:                                      # 대기: 캐릭터마다 다른 버릇
@@ -47897,12 +47902,15 @@ def _bs_draw_anim(self, surf):
             self._hurt = now + 0.09
         self._lhp = hp
         flip = getattr(self, "_face_l", self.team == 1)
-        hh = max(24, int(rad * 3.6))
+        hh = max(24, int(rad * 3.2))
         im = _anim(arch, hh, flip, pose, now < getattr(self, "_hurt", 0.0))
         if im is not None:
+            if pose[:2] == "_a":
+                lean = _ATK_LEAN[arch][int(pose[2])] * hh / 3.4
+                rx += lean if flip else -lean
             sh = _shadow(int(rad * 2.3))
-            surf.blit(sh, (x - sh.get_width() // 2, y + rad * 1.5 - sh.get_height() * 0.75))
-            at = (int(x + rx - im.get_width() / 2), int(y + rad * 1.5 + ry - _anim_load(arch, hh)[1]))
+            surf.blit(sh, (x - sh.get_width() // 2, y + rad * 1.6 - sh.get_height() * 0.7))
+            at = (int(x + rx - im.get_width() / 2), int(y + rad * 1.6 + ry - _anim_load(arch, hh)[1]))
             g = self.world.grid
             if self.is_human and g.world_to_grid(self.pos) in g.bushes:          # 덤불 속이면 반투명
                 im = im.copy()
@@ -47922,7 +47930,7 @@ def _mark_attack(p, aim_dir, muzzle=True):
     p._atk_t = p.world.time
     p._atk_d = (d.x, d.y)
     if muzzle:
-        _fx_add(p.world, "muzzle", p.pos.x + d.x * p.radius * 1.7, p.pos.y + d.y * p.radius * 1.7 + p.radius * 0.2,
+        _fx_add(p.world, "muzzle", p.pos.x + d.x * p.radius * 1.7, p.pos.y + d.y * p.radius * 1.7,
                 _HERO_FX[p.archetype], 0.13, d.x, d.y, max(7, int(p.radius * 0.7)))
 
 
@@ -48012,7 +48020,7 @@ def _bs_create_anim(self, *a, **k):
     p = _P_create_anim(self, *a, **k)
     try:
         if p is not None and p.archetype in _HERO_FX:            # 경기 시작 때 미리 불러와서 싸우다 안 끊기게
-            _anim_load(p.archetype, max(24, int(p.radius * 3.6)))
+            _anim_load(p.archetype, max(24, int(p.radius * 3.2)))
     except Exception:
         pass
     return p

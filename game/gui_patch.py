@@ -407,3 +407,9 @@ rep("        arch_color = (200,200,200)\n        if self.archetype == \"tank\":"
 rep("        if not (getattr(self, '_portrait', False) and arch_color == (200, 200, 200)):\n",
     "        if self.archetype not in _HERO_FX and not (getattr(self, '_portrait', False) and arch_color == (200, 200, 200)):\n")
 rep("\ndef main():\n", "\n_NOBODY = pygame.Surface((1, 1), pygame.SRCALPHA)\n\n\ndef main():\n")
+
+# 3D 캐릭터는 몸 중심이 실제 위치: 체력바는 머리 위, 이름은 발 아래
+rep("        by = self.pos.y - self.radius - 20\n",
+    "        by = self.pos.y - self.radius - 20\n        if self.archetype in _HERO_FX:\n            by = self.pos.y - self.radius * 1.75 - 10\n")
+rep("        ly = self.pos.y + self.radius + 2\n",
+    "        ly = self.pos.y + self.radius + 2\n        if self.archetype in _HERO_FX:\n            ly = self.pos.y + self.radius * 1.6 + 2\n")
