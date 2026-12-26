@@ -43,8 +43,31 @@ def _su_state(w, me):
     return out, tg
 
 
+# 원래 가장 가까운(약한) 적을 알아서 노리는 스킬 → 끌어서 조준하면 그쪽 적을 노림 (사거리)
+_AIM_PICK = {('gundevil', 1): 600.0, ('toji', 1): 900.0, ('sheep_eat_human', 1): 900.0}
+_PICK_COS = math.cos(math.radians(40))
+
+
+def _in_cone(world, h, d):
+    out = []
+    for e in world.players:
+        if e.alive and e.team != h.team:
+            v = e.pos - h.pos
+            if v.length_squared() > 0 and v.normalize().dot(d) >= _PICK_COS:
+                out.append(e)
+    return out
+
+
 def _sk_shape(arch, i):
     """(모양, 사거리, 굵기, 각도들). 손으로 적은 표(_SU)의 거리 + 실제로 재 본 투사체 모양(_SK_RANGE)"""
+    if (arch, i) in _AIM_PICK:
+        return ('pick', _AIM_PICK[(arch, i)], 0, (0,))
+    if arch == 'hitman' and i == 1:
+        return ('dash', 165.0, 0, (90,))             # 조준의 옆으로 구르는 스킬
+    if arch == 'warigari' and i == 0:
+        return ('dash', 200.0, 0, (-90, 0, 90))      # 앞·왼쪽·오른쪽 중 무작위 순간이동
+    if (arch, i) in (('toxic', 0), ('chaos_rand', 1)):
+        return ('random', 0.0, 0, (0,))
     m = (_SK_RANGE.get(arch) or (None, None))[i]
     s = ((_SU.get(arch) or {}).get('r') or [None, None])[i]
     if s:
@@ -113,7 +136,18 @@ def _manual_cast(world, h, auto_dir):
             d = vec2(x, y) * L
         if d.length_squared() > 0:
             h._aim_d = d.normalize()
-        (h.cast_skill_q if i == 0 else h.cast_skill_e)(world.time, d)
+        cast = h.cast_skill_q if i == 0 else h.cast_skill_e
+        everyone = world.players
+        if code >= 2 and (h.archetype, i) in _AIM_PICK:
+            x, y = TOUCHUI.code_dir(code)
+            aimed = _in_cone(world, h, vec2(x, y))
+            if aimed:                                # 겨눈 쪽에 적이 있으면 그 안에서만 고르게
+                world.players = [p for p in everyone if p.team == h.team or p in aimed]
+        try:
+            cast(world.time, d)
+        finally:
+            if world.players is not everyone:
+                world.players = everyone
 
 
 def _clip(world, a, d, R):
@@ -300,12 +334,27 @@ def _su_guide(w):
                 a = base + math.radians(off)
                 band(vec2(math.cos(a), math.sin(a)), R, max(9.0, float(wid)), c)
         elif kind == 'dash':
-            L = _clip(w, me.pos, d, R)
-            n = max(1, int(L // 34))
-            for j in range(n):
-                dirty.append(pygame.draw.line(lay, c + (230,), me.pos + d * (L * j / n), me.pos + d * (L * (j + 0.6) / n), 6))
-            p = me.pos + d * L
-            disc(p.x, p.y, me.radius + 4, c, 80)
+            base = math.atan2(d.y, d.x)
+            for off in angs:
+                a = base + math.radians(off)
+                dd = vec2(math.cos(a), math.sin(a))
+                L = _clip(w, me.pos, dd, R)
+                n = max(1, int(L // 34))
+                for j in range(n):
+                    dirty.append(pygame.draw.line(lay, c + (230,), me.pos + dd * (L * j / n), me.pos + dd * (L * (j + 0.6) / n), 6))
+                p = me.pos + dd * L
+                disc(p.x, p.y, me.radius + 4, c, 80)
+        elif kind == 'pick':
+            base = math.atan2(d.y, d.x)
+            pts = [me.pos] + [me.pos + vec2(math.cos(base + math.radians(a)), math.sin(base + math.radians(a))) * R
+                              for a in range(-40, 41, 8)]
+            dirty.append(pygame.draw.polygon(lay, c + (35,), pts))
+            dirty.append(pygame.draw.polygon(lay, c + (200,), pts, 3))
+            aimed = _in_cone(w, me, d)
+            aimed = [e for e in aimed if e in foes]
+            if aimed:
+                key = (lambda e: (e.hp, (e.pos - me.pos).length())) if me.archetype == 'toji' else (lambda e: (e.pos - me.pos).length())
+                hit.append(min(aimed, key=key))
         elif kind == 'target':
             rr = int(R)
             for j in range(28):
@@ -317,10 +366,10 @@ def _su_guide(w):
         else:
             disc(me.pos.x, me.pos.y, me.radius + 18, c, 60)
         names = BRAWLER_SKILL_NAMES.get(me.archetype, {})
-        ko = {'circle': "내 주변", 'point': "지정 위치", 'line': "투사체", 'dash': "이동", 'target': "대상 지정", 'buff': "자신 강화"}
+        ko = {'circle': "내 주변", 'point': "지정 위치", 'line': "투사체", 'dash': "이동", 'target': "대상 지정", 'buff': "자신 강화", 'pick': "겨눈 쪽 적 노리기", 'random': "무작위 (조준 안 됨)"}
         sk = getattr(me, "skill_" + slot, None) or me.skill
         bits = ["%s  %s" % (slot.upper(), names.get(slot.upper(), "")), ko.get(kind, "")]
-        if R and kind != 'buff':
+        if R and kind not in ('buff', 'random'):
             bits.append("사거리 %d" % int(R))
         bits.append("쿨타임 %g초" % round(float(sk.cooldown), 1))
         if v == 0:

@@ -478,3 +478,7 @@ def main():
 
 rep("            if use_q_key:\n                h.cast_skill_q(self.time, skill_dir)\n",
     "            if use_q_key and getattr(h, 'control', None) == 'wasd' and not getattr(self, '_online', False) and _real_key(q_key):\n                use_q_key = False          # 내 키보드는 뗄 때 발동 (_manual_cast)\n            if pressed_e and getattr(h, 'control', None) == 'wasd' and not getattr(self, '_online', False) and _real_key(e_key):\n                pressed_e = False\n            _manual_cast(self, h, skill_dir)\n            if use_q_key:\n                h.cast_skill_q(self.time, skill_dir)\n")
+
+# 적과 완전히 겹친 상태에서 밀치기 방향 계산 시 죽던 문제
+src = src.replace("p.knockback_dir = (p.pos - user.pos).normalize()\n",
+                  "p.knockback_dir = (p.pos - user.pos).normalize() if (p.pos - user.pos).length_squared() > 0 else vec2(1, 0)\n")
