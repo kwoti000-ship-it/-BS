@@ -193,7 +193,7 @@ def _ow_pdraw(self, *a, **k):
     if self.archetype == 'owl' and self.alive and getattr(self, 'ow_grab', None):
         return None
     r = _ow_pdraw_prev(self, *a, **k)
-    if self.archetype == 'owl' and self.alive and a and isinstance(a[0], pygame.Surface):
+    if self.archetype == 'owl' and self.alive and a and isinstance(a[0], pygame.Surface) and 'owl' not in globals().get('_HERO_FX', ()):
         _ow_owl(a[0], self.pos.x, self.pos.y, int(self.radius), False, self.world.time)
     return r
 

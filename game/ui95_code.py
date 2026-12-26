@@ -214,6 +214,19 @@ def _ui95_player_huds(self, plist):
             pass
         names = BRAWLER_SKILL_NAMES.get(p.archetype) or {}
         ball = _yb_on(self) and getattr(self, "yb", None) is not None and self.yb["own"] is p
+        if ball:                                                              # 공을 들면 슛 하나만
+            w3 = bs * 3 + gp * 2
+            pygame.draw.rect(sc, (24, 74, 52), (x, ty, w3, bs), border_radius=int(9 * k))
+            pygame.draw.rect(sc, (120, 240, 160), (x, ty, w3, bs), 2, border_radius=int(9 * k))
+            try:
+                TOUCHUI.draw_icon(sc, "kick", x + bs // 2 + int(4 * k), ty + bs // 2, int(bs * 0.27))
+            except Exception:
+                pass
+            for j, tx in enumerate(("슛", "끌어서 조준 · 놓으면 슛" if (TOUCHUI.ANDROID or TOUCHUI.OVERLAY) else "좌클릭 조준 · 놓으면 슛")):
+                f2 = self.get_font(int((17 if j == 0 else 9.5) * k), True)
+                sc.blit(self.get_cached_text(fit_text_to_width(f2, tx, w3 - bs - int(6 * k)), (255, 255, 255) if j == 0 else (190, 240, 208), f2), (x + bs + int(4 * k), ty + int((4 if j == 0 else 27) * k)))
+            x += (bs + gp) * 3
+            S = []
         for lab, sk in S:
             ra = p.blink_ready_at if lab == "DASH" else getattr(sk, "ready_at", 0.0)
             cd = max(0.0, ra - t)

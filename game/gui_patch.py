@@ -38,6 +38,43 @@ _REMATCH = [None]
 
 # ── 로비 배치 새로 짜기: 왼쪽 메뉴 · 가운데 캐릭터 · 오른쪽 대전 버튼 · 아래 모드 ──
 rep("\ndef main():\n", '''
+_MH = {"i": None, "t": 0.0}
+
+
+def _menu_hero(screen, cx, fy, now):
+    """메뉴 무대의 캐릭터: 9초마다 교체, 숨쉬기 → 가끔 공격 동작"""
+    import random as _r
+    H = _MH
+    L = list(_HERO_FX)
+    if H["i"] is None or now - H["t"] > 9.0:
+        H["i"], H["t"] = _r.Random(int(now * 10)).randrange(len(L)), now
+    a = L[H["i"] % len(L)]
+    k = now - H["t"]
+    if 4.2 < k < 5.0:
+        pose = "_a0" if k < 4.45 else "_a1" if k < 4.7 else "_a2"
+    else:
+        pose = ("", "_i1", "_i2", "_i3")[int(k * 3.2) % 4]
+    im = _anim(a, 300, False, pose)
+    if im is None:
+        return
+    foot = _anim_load(a, 300)[1]
+    rise = max(0.0, 1.0 - k / 0.35)                    # 등장: 아래에서 톡 올라옴
+    x = cx - im.get_width() // 2
+    if pose[:2] == "_a":
+        x -= int(_ATK_LEAN[a][int(pose[2])] * 300 / 3.4)
+    if k < 0.35:
+        im = im.copy()
+        im.set_alpha(int(255 * k / 0.35))
+    screen.blit(im, (x, int(fy + 4 - foot + 40 * rise * rise)))
+    f = _ui_font_big(28)
+    t = f.render(_tl_name(a), True, (255, 255, 255))
+    r = pygame.Rect(0, 0, t.get_width() + 44, 46)
+    r.center = (cx, fy + 78)
+    pygame.draw.rect(screen, (34, 28, 84), r, border_radius=23)
+    pygame.draw.rect(screen, _HERO_FX[a], r, 2, border_radius=23)
+    screen.blit(t, (r.x + 22, r.centery - t.get_height() // 2))
+
+
 _LB_SIDE = ["티어표", "리더보드", "패치노트", "설정"]
 _LB_BIG = {"랭킹전": (0, 250), "온라인 1대1": (274, 190), "경쟁전": (488, 170)}
 
@@ -52,7 +89,8 @@ def _menu_rects():
         if l == "내 전적":
             out.append(pygame.Rect(36, 30, 470, 150))
         elif l in _LB_SIDE:
-            out.append(pygame.Rect(36, 222 + _LB_SIDE.index(l) * 158, 156, 144))
+            st = min(158, (HEIGHT - 196 - 222) // max(1, len(_LB_SIDE)))
+            out.append(pygame.Rect(36, 214 + _LB_SIDE.index(l) * st, 156, st - 6))
         elif l in _LB_BIG:
             y, h = _LB_BIG[l]
             out.append(pygame.Rect(WIDTH - 576, 338 + y, 530, h))
@@ -88,7 +126,11 @@ def _draw_main_menu(screen, two_players):
     screen.blit(ring, (cx - 320, fy - 75))
     try:                                              # 내 티어 문장이 무대 위에 크게 떠 있다
         ti = _rk.tier_of(_rk.my_rating()) if _rk.placed() else -1
-        _rk.draw_emblem(screen, cx, int(fy - 250 + _m.sin(now * 1.8) * 12), 128, ti, now)
+        _rk.draw_emblem(screen, cx, int(fy - 318 + _m.sin(now * 1.8) * 8), 150, ti, now)
+    except Exception:
+        pass
+    try:                                              # 문장 앞에 3D 캐릭터가 번갈아 서서 살아 움직인다
+        _menu_hero(screen, cx, fy, now)
     except Exception:
         pass
     for idx, ((k, lab, sub, col), r) in enumerate(zip(_MENU_CARDS, _menu_rects())):
@@ -270,7 +312,6 @@ def _dex_screen(screen, font):
 def _quit_dialog(screen):""")
 # 메뉴: 도감 버튼 + 음악
 rep('_LB_SIDE = ["티어표", "리더보드", "패치노트", "설정"]', '_LB_SIDE = ["티어표", "도감", "리더보드", "패치노트", "설정"]')
-rep('r = pygame.Rect(36, 222 + _LB_SIDE.index(l) * 158, 156, 144)' if False else 'out.append(pygame.Rect(36, 222 + _LB_SIDE.index(l) * 158, 156, 144))', 'out.append(pygame.Rect(36, 204 + _LB_SIDE.index(l) * 140, 156, 136))')
 rep('    ui.update_mouse()\n    ui.background(screen)\n    now = _t.time()\n', '    _bs_music("menu")\n    ui.update_mouse()\n    ui.background(screen)\n    now = _t.time()\n')
 rep('d = 92 if lab in _LB_SIDE else 100', 'd = 80 if lab in _LB_SIDE else 100')
 rep('"패치노트": "doc", "티어표": "tier"}', '"패치노트": "doc", "티어표": "tier", "도감": "card"}')
@@ -438,6 +479,11 @@ def _manual_fire(world, h, auto_aim):
     \"\"\"누를 때만 평타. 연사 간격·탄환·피해는 fire() 그대로. 쿨타임 중에 누른 탭은 잠깐 기억.\"\"\"
     t = world.time
     code = _fire_code(world, h)
+    if getattr(world, "yb", None) is not None and world.yb["own"] is h and _yb_on(world):
+        h._fire_req = None
+        if code:
+            _yb_human_shot(world, h, code)
+        return
     if code:
         h._fire_req = (code, t + 0.22)
     req = getattr(h, "_fire_req", None)

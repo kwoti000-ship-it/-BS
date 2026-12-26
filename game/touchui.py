@@ -254,8 +254,34 @@ def _atk_code():
     return dir_code(dx, dy) if math.hypot(dx, dy) > 42 else 1
 
 
+BALL = False            # 유준볼에서 내가 공을 들고 있음: 슛 버튼 하나만 보이고, 놓을 때 찬다
+_ball = {"stale": False, "mouse": False, "mpos": None}
+
+
+def ball_mode(on):
+    """브롤이 매 프레임 알려 줌. 공을 잡는 순간 누르고 있던 손가락·마우스는 무시"""
+    global BALL
+    on = bool(on)
+    if on == BALL:
+        return
+    BALL = on
+    _ball["mouse"] = False
+    try:
+        held = _atk["id"] is not None or (not (ANDROID or OVERLAY) and pygame.mouse.get_pressed()[0])
+    except Exception:
+        held = _atk["id"] is not None
+    _ball["stale"] = held
+    _latch.update(touch=0, mouse=False, key=False)
+    if on:
+        _sk["id"] = None
+        _skey.clear(); _skey_done.clear()
+        _cast.update(q=0, e=0)
+
+
 def aim_preview(pos=None):
     """지금 직접 조준 중이면 방향 코드 (조준선 그리기용), 아니면 0"""
+    if BALL and _ball["stale"]:
+        return 0
     if _atk["id"] is not None:
         c = _atk_code()
         return c if c > 1 else 0
@@ -276,6 +302,29 @@ def fire_code(pos=None):
     kl, _latch["key"] = _latch["key"], False
     if not in_match:
         return 0
+    if BALL or _ball["stale"]:                    # 공을 들면 놓는 순간 한 번만 (누르는 동안은 조준)
+        down = _atk["id"] is not None
+        m = None
+        if not (ANDROID or OVERLAY) and pos is not None:
+            try:
+                down = down or bool(pygame.mouse.get_pressed()[0])
+                p = pygame.mouse.get_pos()
+                m = dir_code(p[0] - pos[0], p[1] - pos[1])
+            except Exception:
+                pass
+        if _ball["stale"]:
+            if not down:
+                _ball["stale"] = False
+            return 0
+        if tl:
+            return tl
+        if m is not None and _ball["mouse"] and not down:
+            _ball["mouse"] = False
+            return m
+        if m is not None and (down or ml):
+            _ball["mouse"] = down
+            return 0 if down else m
+        return 1 if kl else 0
     if _atk["id"] is not None:
         return _atk_code()
     if tl:
@@ -394,7 +443,7 @@ def _finger(e):
             _post_key(pygame.K_m)
             return
         for name, (cx, cy, r, bit, _l, _c) in BUTTONS.items():
-            if name == "s" and not (CD and CD.get("s")):
+            if (name == "s" and not (CD and CD.get("s"))) or (BALL and name != "atk"):
                 continue
             if (x - cx) ** 2 + (y - cy) ** 2 <= (r + 28) ** 2:
                 _btn_fingers[fid] = name
@@ -846,6 +895,16 @@ def draw_overlay(surf, dx=0):
     for name, (cx, cy, r, _bit, label, col) in BUTTONS.items():
         info = CD.get(name, 0) if CD is not None else 0
         if name == "s" and not info:
+            continue
+        if BALL:
+            if name != "atk":
+                continue
+            label, col = "슛", (60, 185, 110)
+            surf.blit(_sprite("btn_dn" if name in active else "btn", r, label, col, 0, "kick"), (cx - r - 2 + dx, cy - r - 2))
+            pr = r + 7 + int(5 * (0.5 + 0.5 * math.sin(now * 7)))
+            pygame.draw.circle(surf, (200, 255, 210), (cx + dx, cy), pr, 4)
+            if name in active:
+                pygame.draw.circle(surf, (255, 255, 255), (cx + dx, cy), 150, 3)
             continue
         dn_ = name in active and (info == 0 or (info and info[2]))
         if info is None:                                   # 이 브롤러에겐 없는 스킬

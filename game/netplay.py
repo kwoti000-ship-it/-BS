@@ -3050,10 +3050,12 @@ _MU_CACHE = {}
 
 def _warm_matchup(sess, world, screen, total):
     """연출 시작 전에 카드 · 캐릭터 · 문장을 미리 만들어 둠 (도중에 끊기지 않게)."""
+    sess._mu_warm = True
     try:
         draw_matchup(sess, world, pygame.Surface(screen.get_size()).convert(), 1.6, total)
     except Exception as e:
         print("matchup warm fail", e)
+    sess._mu_warm = False
 
 
 def ranked_intro(screen, world, total=3.2):
@@ -3083,8 +3085,29 @@ def ranked_intro(screen, world, total=3.2):
         clk.tick(60)
 
 
+def _snd(name, vol=1.0):
+    f = _G.get("sfx")
+    if f is not None:
+        try:
+            f(name, vol)
+        except Exception:
+            pass
+
+
+def _mu_sounds(sess, t, cues):
+    """연출 소리: (시각, 이름, 볼륨) 을 그 시각이 지나는 순간 한 번씩. 뒤로 돌아가면(반복 체험) 처음부터"""
+    last = getattr(sess, "_mu_t", None)
+    sess._mu_t = t
+    if last is None or t < last:
+        last = -0.01 if t < 0.6 else t
+    for at, nm, vol in cues:
+        if last < at <= t:
+            _snd(nm, vol)
+
+
 def draw_matchup(sess, world, screen, t, total):
     """t: 연출 시작 후 초, total: 전체 길이(초)"""
+    cues = [(0.66, "vs", 1.0)] + [(total - 0.4 - k, "tick", 0.9 if k > 1 else 1.0) for k in (3, 2, 1) if total - 0.4 - k > 1.2]
     import rating as _rt
     W, H = screen.get_size()
     out = max(0.0, (t - (total - 0.4)) / 0.4)            # 끝나기 0.4초 전부터 빠져나감
@@ -3174,6 +3197,8 @@ def draw_matchup(sess, world, screen, t, total):
                 nm, plab = "상대", sess.ai_label
                 if getattr(sess, "ai_unranked", False):
                     ti, eti = 2, -1
+            if ci == 0:                                   # 티어카드마다 다른 등장음 (상대 카드는 한 박자 뒤, 조금 작게)
+                cues.append((delay + 0.08 if ri == 0 else delay + 0.62 + 0.3 * (ri - 1), "tier%d" % ti, 1.0 if ri == 0 else 0.75))
             base = tierart.card_base(cw, ch, ti, team_col)
             layer = screen
             if a < 0.62:                                  # 들어오는 동안만 반투명
@@ -3201,6 +3226,20 @@ def draw_matchup(sess, world, screen, t, total):
             if is_me:
                 pts = tierart.card_pts(cw, ch, ti)
                 pygame.draw.polygon(screen, (255, 255, 255), [(card.x + px, card.y + py) for px, py in pts], 3)
+            hk = t - delay - 0.26                         # 카드가 자리에 꽂히는 순간: 티어 색 충격파
+            if 0 < hk < 0.42 and out <= 0:
+                q = hk / 0.42
+                pts = tierart.card_pts(cw, ch, ti)
+                for j in range(1 + (ti >= 4) + (ti >= 8)):
+                    g = 1.0 + (0.05 + 0.05 * j + 0.012 * ti) * q
+                    pygame.draw.polygon(screen, tierart.lite(tierart.TIER_COLS[ti], 0.35 * (1 - q)),
+                                        [(card.centerx + (px - cw / 2) * g, card.centery + (py - ch / 2) * g) for px, py in pts], max(1, int((7 - j * 2) * (1 - q))))
+                if ti >= 6:                                # 높은 티어: 빛줄기
+                    for j in range(10 + ti):
+                        an = j * 6.2832 / (10 + ti) + ti
+                        r0, r1 = ch * (0.52 + 0.2 * q), ch * (0.56 + 0.34 * q)
+                        pygame.draw.line(screen, tierart.TIER_COLS[ti], (card.centerx + math.cos(an) * r0 * cw / ch * 1.1, card.centery + math.sin(an) * r0),
+                                         (card.centerx + math.cos(an) * r1 * cw / ch * 1.1, card.centery + math.sin(an) * r1), max(1, int(5 * (1 - q))))
             # 티어 엠블럼 (카드 윗변에 걸침)
             ek = _spring((t - delay - 0.25) / 0.5)
             if ek > 0.02 and rt_ is not None and out <= 0:
@@ -3216,6 +3255,8 @@ def draw_matchup(sess, world, screen, t, total):
             screen.blit(o, o.get_rect(center=(W // 2 + dx + shake, int(H * 0.50) + dy)))
         v = f.render("VS", True, (255, 255, 255))
         screen.blit(v, v.get_rect(center=(W // 2 + shake, int(H * 0.50))))
+    if not getattr(sess, "_mu_warm", False):
+        _mu_sounds(sess, t, cues)
     # 카운트다운
     left = max(0.0, total - 0.4 - t)
     num = int(left) + 1
@@ -3358,7 +3399,14 @@ def _draw_bubble(screen, i, x, y, age, scale):
 def draw_pins(sess, world, screen):
     now = time.time()
     sess.pins = [p for p in sess.pins if now - p[2] < 2.7]
+    heard = sess.__dict__.setdefault("_pin_heard", set())
     for pid, i, ts in sess.pins:
+        if (pid, i, ts) not in heard:                       # 핀마다 다른 소리 (티어 핀은 그 티어카드 소리)
+            heard.add((pid, i, ts))
+            if len(heard) > 40:
+                heard.clear(); heard.add((pid, i, ts))
+            n0 = _N_BASE + _N_EXTRA
+            _snd("pin%d" % i if i < n0 else "tier%d" % (i - n0), 1.0 if i < n0 else 0.6)
         ctrl = _pctl(pid)
         for p in getattr(world, "players", []):
             if getattr(p, "control", None) == ctrl and getattr(p, "alive", False):

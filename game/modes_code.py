@@ -89,7 +89,7 @@ GridMap.build = _mp_build
 
 # ======================= V95: 유준볼 (브롤볼 방식) =======================
 # world.yb 하나에 모든 상태를 담아 다른 모드와 섞이지 않게 한다. 규칙:
-#   공은 닿으면 자동으로 잡고, 공을 들고 스킬 버튼(Q/E)을 누르면 조이스틱 방향으로 슛·패스. 2골 선승, 2분 30초 + 연장 1분(골든골, 벽 제거).
+#   공은 닿으면 자동으로 잡고, 공을 들면 슛 버튼 하나만 남아 조준한 방향으로 슛·패스 (톡 누르면 자동 조준). 2골 선승, 2분 30초 + 연장 1분(골든골, 벽 제거).
 YB_TIME, YB_OT, YB_NEED = 150.0, 60.0, 2
 YB_LINE = 3 * TILE                                  # 골라인 x (오른쪽은 WIDTH - YB_LINE)
 YB_Y0, YB_Y1 = _YB_ROW0 * TILE, (_YB_ROW1 + 1) * TILE
@@ -188,47 +188,110 @@ def _yb_shoot(w, p, d, power=1.0):
     yb["pos"] = q if not _yb_solid(w, q.x + d.x * YB_R, q.y + d.y * YB_R) else _yb_free_spot(w, vec2(p.pos))
     yb["vel"] = d * (YB_V0 * power)
     yb["last"], yb["lastp"], yb["lockp"], yb["lockt"] = p.team, p, p, t + YB_REPICK
-    p._yb_hold, p._yb_sk = True, t + YB_REPICK
+    p._yb_sk = t + YB_REPICK                                         # 찬 직후 평타·스킬이 따라 나가지 않게
+    p.next_fire = max(p.next_fire, t + 0.18)
+    p._fire_req = None
     p.last_move_dir = vec2(d)
     w.skill_fx.append([vec2(yb["pos"]), 0.0, 70.0, (255, 255, 255), 0.3])
     w.skill_fx.append([vec2(yb["pos"]), 0.0, 44.0, (100, 180, 255) if p.team == 0 else (255, 120, 110), 0.35])
     w.trigger_shake(7, 0.12)
 
 
-# ---- 스킬 버튼 → 슛 (공을 들었을 때만) ----
-def _yb_cast(prev):
-    def f(self, t, aim_dir, *a, **k):
-        w = self.world
-        yb = getattr(w, "yb", None)
-        if yb is None or not _yb_on(w):
-            return prev(self, t, aim_dir, *a, **k)
-        last = getattr(self, "_yb_call", -9.0)
-        self._yb_call = t
-        human = self.is_human and not getattr(self, "net_ai", False)
-        if yb["own"] is self:
-            if not human:
-                return False                               # AI 슛은 아래 _yb_ai_act 가 따로 판단
-            if getattr(self, "_yb_rel", False):            # 공을 잡기 전부터 누르고 있던 버튼은 무시 (떼었다 다시 눌러야 슛)
-                if t - last < 0.06:
-                    return False
-                self._yb_rel = False
-            if yb["phase"] == "play":
-                d = getattr(self, "last_move_dir", None)
-                d = vec2(d) if d is not None and d.length_squared() > 1e-6 else vec2(_yb_atk(self.team), 0)
-                _yb_shoot(w, self, _yb_assist(w, self, d.normalize()))
-            return True
-        if human and getattr(self, "_yb_hold", False):
-            if t - last < 0.06:
-                return False                               # 슛한 버튼을 아직 누르고 있음 → 스킬이 따라 나가지 않게
-            self._yb_hold = False
-        if t < getattr(self, "_yb_sk", -9.0):
-            return False
-        return prev(self, t, aim_dir, *a, **k)
+# ---- 공을 들면 슛 버튼 하나만: 평타·스킬·이동기는 잠기고, 조준해서 놓으면 슛 ----
+def _yb_owns(p):
+    w = p.world
+    yb = getattr(w, "yb", None)
+    return yb is not None and _yb_on(w) and yb["own"] is p
+
+
+def _yb_lock(prev, ret=None):
+    def f(self, t, *a, **k):
+        if _yb_owns(self) or (_yb_on(self.world) and getattr(self.world, "yb", None) is not None and t < getattr(self, "_yb_sk", -9.0)):
+            return ret
+        return prev(self, t, *a, **k)
     return f
 
 
-Player.cast_skill_q = _yb_cast(Player.cast_skill_q)
-Player.cast_skill_e = _yb_cast(Player.cast_skill_e)
+Player.cast_skill_q = _yb_lock(Player.cast_skill_q, False)
+Player.cast_skill_e = _yb_lock(Player.cast_skill_e, False)
+Player.fire = _yb_lock(Player.fire)
+Player.blink = _yb_lock(Player.blink)
+Player.slide = _yb_lock(Player.slide)
+
+
+def _yb_auto_dir(w, p):
+    """톡 눌렀을 때: 열린 골문 > 앞쪽의 비어 있는 아군 > 이동 방향"""
+    t = w.time
+    foes = [e for e in w.players if e.alive and e.team != p.team and _yb_can(e) and not _yb_cc(e, t)]
+    eg = _yb_goal(1 - p.team)
+    reach = _yb_dist_stop(YB_V0) * 0.96
+    best, bv = None, 0.2
+    for oy in (0, -62, 62, -112, 112):
+        g = vec2(eg.x, eg.y + oy)
+        L = (g - p.pos).length()
+        if L < reach and _yb_clear(w, p.pos, g, YB_R * 0.9):
+            v = 1.0 - _yb_blocked_by(w, p, g, foes)
+            if v > bv:
+                bv, best = v, g
+    if best is None:
+        bv = 0.25
+        for q in w.players:
+            if q is not p and q.alive and q.team == p.team and _yb_can(q):
+                tq = q.pos + q.vel * 0.35
+                L = (tq - p.pos).length()
+                if 90 < L < reach and _yb_clear(w, p.pos, tq):
+                    v = 0.7 - _yb_blocked_by(w, p, tq, foes) + (tq.x - p.pos.x) * _yb_atk(p.team) / 900.0
+                    if v > bv:
+                        bv, best = v, tq
+    if best is not None:
+        return best - p.pos
+    d = getattr(p, "last_move_dir", None)
+    return vec2(d) if d is not None and d.length_squared() > 1e-6 and d.x * _yb_atk(p.team) > -0.5 else vec2(_yb_atk(p.team), 0)
+
+
+def _yb_human_shot(w, p, code):
+    """수동 슛. 코드 1 = 자동, 2~255 = 조준한 방향 그대로 (보정 없음 → 보이는 길 그대로 날아감)"""
+    yb = w.yb
+    if yb["phase"] != "play" or w.time - yb["pick"] < 0.22:          # 공을 잡기 직전에 쏘던 평타가 슛이 되지 않게
+        return
+    if code == 1:
+        d = _yb_auto_dir(w, p)
+    else:
+        x, y = TOUCHUI.code_dir(code)
+        d = vec2(x, y)
+    _yb_shoot(w, p, d)
+
+
+def _yb_trace(w, p, d, dt=1.0 / 60.0):
+    """이 방향으로 차면 공이 실제로 지나갈 길 (튕김·감속 포함). 반환 (점들, 'goal'|'foe'|'mate'|'stop', 걸린 사람)"""
+    d = d.normalize() if d.length_squared() > 1e-6 else vec2(1, 0)
+    q = p.pos + d * (p.radius + YB_R + 3)
+    if _yb_solid(w, q.x + d.x * YB_R, q.y + d.y * YB_R):
+        q = _yb_free_spot(w, vec2(p.pos))
+    fake = _YbSim(w, q, d * YB_V0, p.team)
+    pts = [vec2(q)]
+    for i in range(int(YB_V0 / YB_FR * 60) + 4):
+        _yb_fly(fake, dt)
+        b = fake.yb["pos"]
+        if fake.goal is not None:
+            pts.append(vec2(b))
+            return pts, "goal", None
+        pts.append(vec2(b))
+        if fake.yb["vel"].length_squared() < 4:
+            break
+        for e in w.players:
+            if e is not p and e.alive and _yb_can(e) and (e.pos + e.vel * (i * dt * 0.5) - b).length() <= e.radius + YB_R + 5 and not _yb_cc(e, w.time):
+                return pts, "mate" if e.team == p.team else "foe", e
+    return pts, "stop", None
+
+
+class _YbSim:
+    """공만 따로 굴려 보는 가짜 세계 (_yb_fly 를 그대로 씀)"""
+    __slots__ = ("grid", "yb", "goal", "mode", "time")
+
+    def __init__(self, w, pos, vel, team):
+        self.grid, self.goal, self.mode, self.time = w.grid, None, "yujunball", w.time
+        self.yb = {"pos": vec2(pos), "vel": vec2(vel), "last": team, "spin": 0.0}
 
 
 # ---- 스폰·부활 ----
@@ -407,6 +470,9 @@ def _yb_line(w, carried=False):
             yb["vel"] = vec2(abs(yb["vel"].x) * 0.62 * s, yb["vel"].y * 0.8)
         return False
     if YB_Y0 - 2 <= y <= YB_Y1 + 2:
+        if type(w) is _YbSim:
+            w.goal = 1 - side
+            return True
         _yb_score(w, 1 - side)
         return True
     return False
@@ -470,8 +536,6 @@ def _yb_pickup(w):
             bd, best = d, p
     if best is not None:
         yb["own"], yb["vel"], yb["last"], yb["lastp"], yb["pick"] = best, vec2(0, 0), best.team, best, t
-        best._yb_rel = t - getattr(best, "_yb_call", -9.0) < 0.1
-        best._yb_hold = False
         w.skill_fx.append([vec2(yb["pos"]), 0.0, 40.0, (110, 190, 255) if best.team == 0 else (255, 130, 120), 0.25])
 
 
@@ -587,9 +651,19 @@ def _yb_ai_act(w, p):
             bv, best = v, g
     if best is not None and (bv > 0.42 or (best - p.pos).length() < 210):
         return _yb_shoot(w, p, best - p.pos)
+    if _ai3_k(p, '_ai6_yb') and abs(eg.x - p.pos.x) < reach + 40:            # 바로 넣을 길이 없으면 벽에 튕겨 넣는 길을 찾음
+        if t >= getattr(p, "_yb_bk", 0.0):
+            p._yb_bk = t + 0.22
+            base = math.atan2(eg.y - p.pos.y, eg.x - p.pos.x)
+            for a in (0.0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9, 1.2, -1.2):
+                a += random.uniform(-0.12, 0.12)
+                d = vec2(math.cos(base + a), math.sin(base + a))
+                if _yb_trace(w, p, d, 1.0 / 30.0)[1] == "goal":
+                    return _yb_shoot(w, p, d)
     near = min(((e.pos - p.pos).length() for e in foes), default=9999.0)
     danger = near < 135 or p.hp < p.max_hp * 0.3 and near < 300
-    if danger and held > 0.3:
+    ahead = _ai3_k(p, '_ai6_yb') and held > 0.45 and abs(eg.x - p.pos.x) > reach      # 앞에 빈 아군이 있으면 쫓기기 전에 미리 패스
+    if (danger and held > 0.3) or ahead:
         mates = [q for q in w.players if q is not p and q.alive and q.team == p.team and _yb_can(q) and not _yb_cc(q, t)]
         bq, bs = None, 0.25
         for q in mates:
@@ -600,6 +674,8 @@ def _yb_ai_act(w, p):
                 continue
             op = min(((e.pos - q.pos).length() for e in foes), default=600.0)
             v = min(1.0, op / 320.0) * 0.6 + max(-0.2, min(0.5, d.x * atk / 500.0)) - _yb_blocked_by(w, p, tq, foes) * 0.8
+            if ahead and not danger:
+                v -= 0.0 if d.x * atk > 160 and op > 260 else 9.0
             if v > bs:
                 bs, bq = v, tq
         if bq is not None:
@@ -810,14 +886,45 @@ def _yb_draw_field(w):
     s = _yb_ball_sprite(int(yb["spin"] * 2) % 12)
     sc.blit(s, (x - s.get_width() // 2, y - s.get_height() // 2))
     me = w._find_me()
-    if o is not None and o is me and yb["phase"] == "play":          # 슛 방향 안내선
-        d = _yb_assist(w, me, me.last_move_dir.normalize()) if me.last_move_dir.length_squared() > 0 else vec2(_yb_atk(me.team), 0)
-        a = p
-        for i in range(1, 12):
-            q = a + d * (i * 34)
-            if _yb_solid(w, q.x, q.y):
-                break
-            pygame.draw.circle(sc, (255, 255, 255), (int(q.x), int(q.y)), max(2, 6 - i // 3))
+
+
+def _yb_aim_guide(w):
+    """내가 공을 들고 조준 중일 때: 튕김까지 포함한 실제 공 길과 결과"""
+    yb = w.yb
+    me = w._find_me()
+    if me is None or yb["own"] is not me or yb["phase"] != "play":
+        return
+    code = TOUCHUI.aim_preview((me.pos.x, me.pos.y))
+    aiming = bool(code)
+    if aiming:
+        x, y = TOUCHUI.code_dir(code)
+        d = vec2(x, y)
+    else:
+        d = _yb_auto_dir(w, me)
+    pts, res, who = _yb_trace(w, me, d)
+    sc = w.screen
+    col = {"goal": (120, 255, 140), "foe": (255, 95, 85), "mate": (110, 195, 255), "stop": (255, 255, 255)}[res]
+    step = 3 if aiming else 5
+    n = len(pts)
+    for i in range(1, n, step):
+        q = pts[i]
+        r = max(2, int((9 if aiming else 5) * (1.0 - 0.55 * i / n)))
+        pygame.draw.circle(sc, (12, 14, 30), (int(q.x), int(q.y)), r + 2)
+        pygame.draw.circle(sc, col, (int(q.x), int(q.y)), r)
+    if not aiming:
+        return
+    e = pts[-1]
+    pygame.draw.circle(sc, (12, 14, 30), (int(e.x), int(e.y)), int(YB_R) + 6, 7)
+    pygame.draw.circle(sc, col, (int(e.x), int(e.y)), int(YB_R) + 4, 3)
+    if who is not None:
+        pygame.draw.circle(sc, col, (int(who.pos.x), int(who.pos.y)), int(who.radius) + 12, 4)
+    txt = {"goal": "골!", "foe": "막힘", "mate": "패스", "stop": ""}[res]
+    if txt:
+        ts = _ui_font_big(30).render(txt, True, col)
+        bx = max(4, min(WIDTH - ts.get_width() - 24, int(e.x) - ts.get_width() // 2 - 10))
+        by = max(4, int(e.y) - 66)
+        pygame.draw.rect(sc, (20, 18, 44), (bx, by, ts.get_width() + 20, ts.get_height() + 6), border_radius=12)
+        sc.blit(ts, (bx + 10, by + 3))
 
 
 _yb_fx_prev = World.draw_skill_fx
@@ -867,13 +974,27 @@ def _yb_touch_sync(self):
     if not _yb_on(self) or getattr(self, "yb", None) is None:
         return
     me = self._find_me()
-    if me is not None and self.yb["own"] is me and TOUCHUI.CD is not None:      # 공을 들면 Q/E 버튼이 둘 다 '슛' (쿨타임과 상관없음)
-        TOUCHUI.CD["q"] = TOUCHUI.CD["e"] = (0.0, 1.0, True)
-        TOUCHUI.ICON["q"] = TOUCHUI.ICON["e"] = "kick"
+    if me is not None and self.yb["own"] is me:
         TOUCHUI.HINT = {}
 
 
 World._touch_sync = _yb_touch_sync
+_yb_pl_prev = World.draw_players
+
+
+def _yb_draw_players(self):
+    on = _yb_on(self) and getattr(self, "yb", None) is not None
+    TOUCHUI.ball_mode(on and self.state == "playing" and self.yb["own"] is not None and self.yb["own"] is self._find_me())
+    r = _yb_pl_prev(self)
+    if on:
+        try:
+            _yb_aim_guide(self)
+        except Exception:
+            pass
+    return r
+
+
+World.draw_players = _yb_draw_players
 _yb_hud_prev = _bs_top_hud
 
 
@@ -1071,6 +1192,6 @@ def select_play_mode(screen, title, sub, keys):
         ui.button(screen, back, "뒤로", "pm_back", (52, 58, 88), size=34)
         for i, (k, r) in enumerate(zip(keys, R)):
             nm, ds, col = _MODE_CARD[k]
-            ui.card(screen, r, nm, "pm_" + k, col, sub=ds, idx=i)
+            ui.card(screen, r, nm, "pm_" + k, col, sub=ds, idx=i, icon="m_" + k)
         ui.draw_toasts(screen)
         pygame.display.flip()

@@ -163,8 +163,8 @@ def _clip(world, a, d, R):
 
 # 탄이 없는 근접 평타: (거리, 반각도). 반각 180 = 가까운 적을 알아서 때림
 _ATK_MELEE = {'baldwin_iv': (180, 75), 'charger': (140, 75), 'saber': (220, 60), 'slasher': (220, 60),
-              'death_deal': (460, 75), 'toji': (80, 180), 'yoin': (125, 180), 'leesin': (60, 180),
-              'leesin_corrupted': (60, 180), 'naoya': (60, 180)}
+              'death_deal': (460, 75), 'toji': (80, 180), 'yoin': (125, 180), 'leesin': (80, 180),
+              'leesin_corrupted': (80, 180), 'naoya': (60, 180)}
 
 
 def _atk_guide(w, me, d, foes, hit, lay, dirty, disc):
@@ -261,6 +261,8 @@ def _su_guide(w):
         return
     cfg = (getattr(w, "key_config", None) or {}).get("p1", {})
     TOUCHUI.SKILL_KEYS = {"q": cfg.get("skill_q", pygame.K_q), "e": cfg.get("skill_e", pygame.K_e)}
+    if getattr(TOUCHUI, "BALL", False):
+        return                                    # 유준볼 슛 안내는 _yb_aim_guide 가 그림
     pos = (me.pos.x, me.pos.y)
     pv = TOUCHUI.skill_preview(pos, _sk_reach(me))
     atk = TOUCHUI.aim_preview(pos) if pv is None else 0

@@ -53,6 +53,52 @@ def _ic(surf, name, r, t=0.0):
     if name == "online":                       # 지구본
         C(0, 0, 20, 4); pygame.draw.ellipse(surf, W_, pygame.Rect(cx - 9 * s, cy - 20 * s, 18 * s, 40 * s), max(2, int(3 * s))); L((-20, 0), (20, 0), 3)
         pygame.draw.circle(surf, (0, 230, 120), P(14, -14), int(6 * s))
+    elif name == "m_random":                   # 주사위
+        pygame.draw.rect(surf, W_, pygame.Rect(cx - 19 * s, cy - 19 * s, 38 * s, 38 * s), border_radius=max(2, int(8 * s)))
+        for x, y in ((-9, -9), (9, -9), (0, 0), (-9, 9), (9, 9)):
+            pygame.draw.circle(surf, (90, 70, 190), P(x, y), max(1, int(4 * s)))
+    elif name == "m_knockout":                 # 해골
+        C(0, -4, 19); pygame.draw.rect(surf, W_, pygame.Rect(cx - 10 * s, cy + 8 * s, 20 * s, 13 * s), border_radius=max(1, int(3 * s)))
+        for x in (-8, 8):
+            pygame.draw.circle(surf, (60, 40, 70), P(x, -3), max(1, int(6 * s)))
+        for x in (-4, 4):
+            pygame.draw.line(surf, (60, 40, 70), P(x, 13), P(x, 21), max(1, int(2.5 * s)))
+        pygame.draw.polygon(surf, (60, 40, 70), [P(0, 3), P(-3, 8), P(3, 8)])
+    elif name == "m_gemgrab":                  # 보석
+        pygame.draw.polygon(surf, W_, [P(-12, -18), P(12, -18), P(22, -5), P(0, 21), P(-22, -5)])
+        for a, b in (((-22, -5), (22, -5)), ((-12, -18), (-7, -5)), ((12, -18), (7, -5)), ((-7, -5), (0, 21)), ((7, -5), (0, 21))):
+            pygame.draw.line(surf, (150, 80, 220), P(*a), P(*b), max(1, int(2.5 * s)))
+    elif name == "m_hotzone":                  # 점령 구역 + 깃발
+        pygame.draw.ellipse(surf, W_, pygame.Rect(cx - 22 * s, cy + 5 * s, 44 * s, 17 * s), max(2, int(4 * s)))
+        L((-3, 14), (-3, -21), 4); pygame.draw.polygon(surf, W_, [P(-1, -21), P(19, -13), P(-1, -4)])
+    elif name == "m_heist":                    # 금고
+        pygame.draw.rect(surf, W_, pygame.Rect(cx - 20 * s, cy - 19 * s, 40 * s, 36 * s), border_radius=max(2, int(6 * s)))
+        pygame.draw.circle(surf, (190, 60, 70), P(0, -1), max(2, int(10 * s)), max(1, int(3 * s)))
+        for k in range(3):
+            q = k * 2.094 - 1.57
+            pygame.draw.line(surf, (190, 60, 70), P(0, -1), P(math.cos(q) * 13, -1 + math.sin(q) * 13), max(1, int(3 * s)))
+        for x in (-13, 13):
+            L((x, 16), (x, 21), 6)
+    elif name == "m_boss":                     # 뿔 달린 보스
+        pygame.draw.polygon(surf, W_, [P(-15, -6), P(-23, -22), P(-6, -14), P(6, -14), P(23, -22), P(15, -6), P(16, 8), P(0, 21), P(-16, 8)])
+        for x in (-1, 1):
+            pygame.draw.polygon(surf, (150, 30, 50), [P(x * 3, 1), P(x * 12, -5), P(x * 10, 4)])
+        for x in (-5, 0, 5):
+            pygame.draw.polygon(surf, (150, 30, 50), [P(x - 2.4, 9), P(x + 2.4, 9), P(x, 14)])
+    elif name == "m_yujunball":                # 축구공
+        C(0, 0, 21)
+        for k in range(6):
+            q = k * 1.2566 - 1.57
+            x, y, rr = (0, 0, 7.5) if k == 5 else (math.cos(q) * 18, math.sin(q) * 18, 6)
+            pygame.draw.polygon(surf, (30, 60, 90), [P(x + math.cos(q2) * rr, y + math.sin(q2) * rr) for q2 in [j * 1.2566 - 1.57 for j in range(5)]])
+        pygame.draw.circle(surf, W_, P(0, 0), max(2, int(22 * s)), max(1, int(3 * s)))
+    elif name in ("m_mirror", "m_mirror3", "m_mirror5"):      # 마주 본 둘
+        for x in (-1, 1):
+            C(x * 13, -9, 7.5); pygame.draw.polygon(surf, W_, [P(x * 13 - 9, 17), P(x * 13 + 9, 17), P(x * 13 + 6, 1), P(x * 13 - 6, 1)])
+        for y in (-18, -8, 2, 12):
+            L((0, y), (0, y + 5), 2.5)
+    elif name in ("m_default", "m_free"):      # 엇갈린 칼
+        return _ic(surf, "swords", r, t)
     elif name == "trophy":                     # 트로피
         pygame.draw.polygon(surf, W_, [P(-14, -18), P(14, -18), P(10, 2), P(-10, 2)])
         pygame.draw.arc(surf, W_, pygame.Rect(cx - 22 * s, cy - 16 * s, 14 * s, 14 * s), 1.6, 4.7, max(2, int(4 * s)))

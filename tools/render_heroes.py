@@ -635,6 +635,12 @@ def render(name, pose=""):
 
 if __name__ == "__main__":
     from PIL import Image
+    sys.modules["render_heroes"] = sys.modules["__main__"]
+    import heroes2
+    HEROES += heroes2.HEROES2
+    if os.environ.get("ONLY"):                       # 미리보기: 서 있는 그림만
+        POSES = os.environ["ONLY"].split(",") if os.environ["ONLY"] != "base" else [""]
+        OUT = os.environ.get("OUT", OUT)
     for n in (sys.argv[1:] or HEROES):
         for p in POSES:
             render(n, p)

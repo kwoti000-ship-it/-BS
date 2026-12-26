@@ -576,7 +576,10 @@ def _patchnotes_screen(screen, font):
                             else:
                                 pygame.draw.polygon(screen, col, [(_ax - 12, _ay - 8 - _bb), (_ax + 12, _ay - 8 - _bb), (_ax, _ay + 12 - _bb)])
                             _tx += 40
-                        ui.text(screen, txt, (_tx, y + (ROW - 14 - 32) // 2), 30, (235, 240, 255), shadow=False)
+                        _sz = 30                                       # 칸을 넘치면 글자를 줄여서 끝까지 보이게
+                        while _sz > 19 and ui._lab(txt, _sz, (235, 240, 255)).get_width() > panel.right - 26 - _tx:
+                            _sz -= 1
+                        ui.text(screen, txt, (_tx, y + (ROW - 14 - _sz) // 2), _sz, (235, 240, 255), shadow=False)
                 y += ROW
             y += GAP
         screen.set_clip(None)

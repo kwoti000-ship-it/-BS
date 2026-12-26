@@ -19378,7 +19378,7 @@ class Player:
         is_hyper = self.hyper_charge_active and self.world.time < self.hyper_charge_until
         hp_ratio = clamp(self.hp / max(1, self.max_hp), 0.0, 1.0)
         missing = 1.0 - hp_ratio
-        melee_range = self.radius + (35.0 if self.archetype == "mahoraga" else (48.0 if self.archetype == "toji" else (170.0 if self.archetype == "baldwin_iv" else (110.0 if self.archetype == "charger" else (95.0 if self.archetype == "yoin" else 30.0)))))
+        melee_range = self.radius + (35.0 if self.archetype == "mahoraga" else (48.0 if self.archetype == "toji" else (170.0 if self.archetype == "baldwin_iv" else (110.0 if self.archetype == "charger" else (95.0 if self.archetype == "yoin" else 48.0)))))
         if is_hyper and self.archetype == "baldwin_iv":
             melee_range *= 3.2  # 하이퍼: 화면 전체급 거대 범위
             dmg *= 2.1
@@ -28018,21 +28018,21 @@ class Player:
                 return
             x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)
             tm = self.world.time
-            for j in range(11):
-                a = j * 0.571 + math.sin(tm * 1.7 + j) * 0.5
-                _wm_worm(surf, _wm_strand(x, y, a, r + 30 + 8 * math.sin(tm * 6 + j * 2), tm, j), 9, tm, j)
-            pygame.draw.circle(surf, (120, 40, 54), (x, y), r)
-            for j in range(3):
-                ex, ey = x + (j - 1) * 13, y - 6 + abs(j - 1) * 5
-                pygame.draw.circle(surf, (255, 240, 120), (ex, ey), 6)
-                pygame.draw.circle(surf, (20, 0, 0), (ex, ey), 2)
+            pass
+
+
+            pass
+            pass
+
+
+
         if self.alive and self.archetype == "hunter":
             x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)
             tm = self.world.time
-            pygame.draw.circle(surf, (30, 24, 20), (x, y), r + 9)
-            pygame.draw.circle(surf, (255, 170, 40), (x, y), r + 9, 3)
-            for sx in (-1, 1):
-                _he_eye(surf, x + sx * int(r * 0.62), y - 2, int(r * 1.2), tm)
+            pass
+            pass
+            pass
+
         if self.alive and self.archetype == "kimoi":
             x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)
             tm = self.world.time
@@ -28045,53 +28045,53 @@ class Player:
                 _km_face(surf, x, y, r + 7, tm)
         if self.alive and self.archetype == "dragunov":
             x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)
-            pygame.draw.circle(surf, (60, 70, 45), (x, y), r + 4)
-            pygame.draw.circle(surf, (225, 200, 175), (x, y), r)
-            pygame.draw.ellipse(surf, (90, 70, 50), (x - r - 6, y - r - 8, 2 * r + 12, r + 6))
-            pygame.draw.rect(surf, (90, 70, 50), (x - r - 6, y - r * 0.3, 8, r))
-            pygame.draw.rect(surf, (90, 70, 50), (x + r - 2, y - r * 0.3, 8, r))
-            pygame.draw.circle(surf, (200, 30, 30), (x, y - r + 2), 5)
-            pygame.draw.circle(surf, (20, 20, 20), (x - 6, y + 2), 3)
-            pygame.draw.circle(surf, (20, 20, 20), (x + 6, y + 2), 3)
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
             _ad = getattr(self, "_aim_d", None) or vec2(1, 0)
             _pv = vec2(-_ad.y, _ad.x)
             _g0 = (x + int(_ad.x * (r - 4)), y + int(_ad.y * (r - 4)))
             _g1 = (x + int(_ad.x * (r + 46)), y + int(_ad.y * (r + 46)))
-            pygame.draw.line(surf, (110, 80, 50), _g0, (x + int(_ad.x * (r + 14)), y + int(_ad.y * (r + 14))), 8)
-            pygame.draw.line(surf, (40, 40, 45), (x + int(_ad.x * (r + 10)), y + int(_ad.y * (r + 10))), _g1, 4)
-            pygame.draw.line(surf, (30, 30, 35), (x + int(_ad.x * (r + 6) + _pv.x * 7), y + int(_ad.y * (r + 6) + _pv.y * 7)), (x + int(_ad.x * (r + 24) + _pv.x * 7), y + int(_ad.y * (r + 24) + _pv.y * 7)), 5)
+            pass
+            pass
+            pass
         if self.alive and self.archetype == "death_deal":
             x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)
-            pygame.draw.circle(surf, (40, 25, 15), (x, y), r + 4)
-            pygame.draw.circle(surf, (230, 228, 215), (x, y), r)
-            pygame.draw.circle(surf, (20, 10, 10), (x - int(r * 0.38), y - 2), 5)
-            pygame.draw.circle(surf, (20, 10, 10), (x + int(r * 0.38), y - 2), 5)
-            pygame.draw.circle(surf, (255, 40, 40), (x - int(r * 0.38), y - 2), 2)
-            pygame.draw.circle(surf, (255, 40, 40), (x + int(r * 0.38), y - 2), 2)
-            pygame.draw.polygon(surf, (170, 20, 30), [(x - r + 2, y + 6), (x + r - 2, y + 6), (x, y + r + 4)])
-            pygame.draw.ellipse(surf, (25, 18, 12), (x - r - 14, y - r + 2, 2 * r + 28, 12))
-            pygame.draw.rect(surf, (25, 18, 12), (x - int(r * 0.65), y - r - 14, int(r * 1.3), 18), border_radius=5)
-            pygame.draw.rect(surf, (170, 20, 30), (x - int(r * 0.65), y - r - 1, int(r * 1.3), 4))
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
             _ad = getattr(self, "_aim_d", None) or vec2(1, 0)
             _g0 = (x + int(_ad.x * r), y + int(_ad.y * r))
             _g1 = (x + int(_ad.x * (r + 26)), y + int(_ad.y * (r + 26)))
-            pygame.draw.line(surf, (70, 70, 80), _g0, _g1, 7)
-            pygame.draw.circle(surf, (110, 110, 120), (x + int(_ad.x * (r + 6)), y + int(_ad.y * (r + 6))), 7)
+            pass
+            pass
         if self.alive and self.archetype == "chaos_rand":
             x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)
             _now = self.world.time
             _cols = ((255, 80, 80), (80, 220, 120), (80, 160, 255), (255, 120, 255), (255, 215, 60))
-            for _k in range(5):
-                pygame.draw.arc(surf, _cols[(_k + int(_now * 6)) % 5], (x - r - 5, y - r - 5, 2 * r + 10, 2 * r + 10), _k * 1.256, _k * 1.256 + 1.256, 6)
-            pygame.draw.circle(surf, (250, 240, 230), (x, y), r - 1)
+            pass
+
+            pass
             _ex = int(math.sin(_now * 7) * 3)
-            pygame.draw.circle(surf, (255, 255, 255), (x - 7, y - 3), 7)
-            pygame.draw.circle(surf, (255, 255, 255), (x + 8, y - 4), 5)
-            pygame.draw.circle(surf, (0, 0, 0), (x - 7 + _ex, y - 3), 3)
-            pygame.draw.circle(surf, (0, 0, 0), (x + 8 - _ex, y - 4), 2)
-            pygame.draw.arc(surf, (200, 40, 60), (x - 9, y + 2, 18, 12), 3.3, 6.1, 3)
-            pygame.draw.polygon(surf, (255, 80, 200), [(x - 10, y - r + 2), (x + 10, y - r + 2), (x + 4, y - r - 22)])
-            pygame.draw.circle(surf, (255, 215, 60), (x + 4, y - r - 24), 5)
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
             _t9 = _ui_font_big(22).render("?!#@%&*"[int(_now * 4) % 7], True, _cols[int(_now * 3) % 5])
             surf.blit(_t9, (x + r, y - r - 18))
         if self.alive and self.archetype == "bad_idol":
@@ -28099,37 +28099,37 @@ class Player:
             _now = self.world.time
             _kl = _now < getattr(self, "bd_kill_until", 0.0)
             _sp = _now * 14 if _kl else 0
-            pygame.draw.circle(surf, (15, 15, 20), (x, y), r + 5)
-            pygame.draw.circle(surf, (235, 210, 195), (x, y), r)
-            pygame.draw.ellipse(surf, (20, 20, 25), (x - r - 2, y - r - 6, 2 * r + 4, r + 2))
+            pass
+            pass
+            pass
             for _k in range(5):
                 _aa = 3.4 + _k * 0.28 + _sp
                 pygame.draw.line(surf, (20, 20, 25), (x, y - r + 2), (x + int(math.cos(_aa) * (r + 8)), y + int(math.sin(_aa) * (r + 8))), 4)
-            pygame.draw.rect(surf, (200, 20, 40), (x - r + 2, y - 6, 2 * r - 4, 6))
-            pygame.draw.circle(surf, (40, 20, 20), (x - int(r * 0.35), y + 4), 3)
-            pygame.draw.circle(surf, (40, 20, 20), (x + int(r * 0.35), y + 4), 3)
-            pygame.draw.line(surf, (120, 30, 40), (x - 5, y + 12), (x + 5, y + 11), 2)
-            pygame.draw.circle(surf, (200, 200, 210), (x + r - 4, y + 6), 3)
-            pygame.draw.line(surf, (180, 180, 190), (x + r - 4, y + 6), (x + 4, y + 13), 1)
-            pygame.draw.circle(surf, (40, 40, 45), (x + 4, y + 13), 3)
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
         if self.alive and self.archetype == "obsidian":
             x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)
             _now = self.world.time
             _ht = getattr(self, "ob_heat", 0.0)
             _ov = getattr(self, "ob_over", False)
             _pts = []
-            for _k in range(8):
-                _aa = _k * 0.785 + 0.39
-                _rr = r + 6 + (6 if _k % 2 else 0)
-                _pts.append((x + int(math.cos(_aa) * _rr), y + int(math.sin(_aa) * _rr)))
-            pygame.draw.polygon(surf, (22, 14, 34), _pts)
-            pygame.draw.polygon(surf, (150, 120, 230), _pts, 3)
+            pass
+
+
+
+            pass
+            pass
             _glow = min(255, int(80 + _ht * 1.7))
             _lc = (255, int(60 + _ht), 20) if _ht >= 60 else (_glow, int(_glow * 0.4), 10)
             for _a0, _a1 in ((0.3, 2.2), (2.6, 4.0), (4.4, 5.9)):
                 pygame.draw.line(surf, _lc, (x + int(math.cos(_a0) * r * 0.2), y + int(math.sin(_a0) * r * 0.2)), (x + int(math.cos(_a1) * r * 0.9), y + int(math.sin(_a1) * r * 0.9)), 3 if _ht < 60 else 5)
-            pygame.draw.polygon(surf, (90, 70, 150), [(x - 10, y - r + 2), (x - 2, y - r - 14), (x + 4, y - r + 2)])
-            pygame.draw.polygon(surf, (90, 70, 150), [(x + 4, y - r + 2), (x + 12, y - r - 10), (x + 16, y - r + 4)])
+            pass
+            pass
             for _sx in (-1, 1):
                 pygame.draw.circle(surf, (255, 150, 40) if _ht >= 60 else (200, 180, 255), (x + _sx * int(r * 0.35), y - 2), 4)
             if _ht >= 60:
@@ -28145,9 +28145,9 @@ class Player:
                     _sp.append((x + int(math.cos(_aa) * _rr), y + int(math.sin(_aa) * _rr)))
                 pygame.draw.polygon(surf, (170, 140, 255), _sp, 4)
             _bw = 54
-            pygame.draw.rect(surf, (20, 20, 20), (x - _bw // 2, y + r + 12, _bw, 8))
+            pass
             pygame.draw.rect(surf, (255, 60, 20) if _ov else ((255, 140, 30) if _ht >= 60 else (150, 120, 230)), (x - _bw // 2 + 1, y + r + 13, int((_bw - 2) * min(100.0, _ht) / 100.0), 6))
-            pygame.draw.line(surf, (255, 255, 255), (x - _bw // 2 + int(_bw * 0.6), y + r + 11), (x - _bw // 2 + int(_bw * 0.6), y + r + 21), 1)
+            pass
         if self.alive and self.archetype == "greek_gifter":
             x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)
             _now = self.world.time
@@ -28188,16 +28188,16 @@ class Player:
             _now = self.world.time
             _ac = (255, 50, 50) if _bu else (80, 170, 255)
             pygame.draw.circle(surf, _ac, (x, y), r + 8 + int(abs(math.sin(_now * 6)) * 4), 3)
-            pygame.draw.circle(surf, (20, 10, 20), (x, y), r + 4)
-            pygame.draw.rect(surf, (60, 120, 230), (x - r, y - r, r, 2 * r), border_top_left_radius=r, border_bottom_left_radius=r)
-            pygame.draw.rect(surf, (220, 40, 40), (x, y - r, r, 2 * r), border_top_right_radius=r, border_bottom_right_radius=r)
-            pygame.draw.line(surf, (20, 10, 20), (x, y - r), (x, y + r), 3)
-            pygame.draw.polygon(surf, (30, 60, 140), [(x - r + 2, y - r + 8), (x - r - 10, y - r - 18), (x - 4, y - r + 2)])
-            pygame.draw.polygon(surf, (150, 0, 0), [(x + r - 2, y - r + 8), (x + r + 10, y - r - 18), (x + 4, y - r + 2)])
-            pygame.draw.circle(surf, (200, 240, 255), (x - int(r * 0.45), y - 3), 4)
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
             pygame.draw.circle(surf, (255, 230, 80), (x + int(r * 0.45), y - 3), 5 if _bu else 3)
-            pygame.draw.line(surf, (255, 255, 255), (x - 10, y + 9), (x, y + 6), 2)
-            pygame.draw.polygon(surf, (255, 255, 255), [(x, y + 5), (x + 12, y + 5), (x + 6, y + 13)])
+            pass
+            pass
             if _bu:
                 _ad = getattr(self, "_aim_d", None) or vec2(1, 0)
                 _pv = vec2(-_ad.y, _ad.x)
@@ -28239,17 +28239,17 @@ class Player:
         if self.alive and self.archetype == "excusemesir":
             x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)
             _now = self.world.time
-            pygame.draw.circle(surf, (25, 25, 35), (x, y), r + 5)
-            pygame.draw.circle(surf, (225, 195, 165), (x, y), r)
-            pygame.draw.rect(surf, (15, 15, 20), (x - r - 6, y - r - 2, 2 * r + 12, 6))
-            pygame.draw.rect(surf, (15, 15, 20), (x - int(r * 0.65), y - r - 26, int(r * 1.3), 26))
-            pygame.draw.rect(surf, (150, 30, 40), (x - int(r * 0.65), y - r - 8, int(r * 1.3), 5))
-            pygame.draw.circle(surf, (40, 30, 25), (x - int(r * 0.35), y - 2), 3)
-            pygame.draw.circle(surf, (230, 200, 80), (x + int(r * 0.35), y - 2), 7, 2)
-            pygame.draw.circle(surf, (40, 30, 25), (x + int(r * 0.35), y - 2), 3)
-            pygame.draw.line(surf, (230, 200, 80), (x + int(r * 0.35) + 5, y + 3), (x + int(r * 0.35) + 9, y + 14), 1)
-            pygame.draw.arc(surf, (60, 40, 25), (x - 14, y + 2, 14, 10), 0.2, 3.0, 4)
-            pygame.draw.arc(surf, (60, 40, 25), (x, y + 2, 14, 10), 0.2, 3.0, 4)
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
             _ad = getattr(self, "_aim_d", None) or vec2(1, 0)
             if _now < getattr(self, "em_umb_until", 0.0):
                 _c = (x + int(_ad.x * (r + 22)), y + int(_ad.y * (r + 22)))
@@ -28282,7 +28282,7 @@ class Player:
                     pygame.draw.polygon(surf, (210, 215, 225), [(_gx - 36, _by), (_gx + 36, _by - 18), (_gx + 36, _by + 10), (_gx - 36, _by + 10)])
                     pygame.draw.polygon(surf, (90, 90, 100), [(_gx - 36, _by), (_gx + 36, _by - 18), (_gx + 36, _by + 10), (_gx - 36, _by + 10)], 2)
             _rv = getattr(self, "mc_rev", 0.0)
-            pygame.draw.rect(surf, (30, 30, 30), (x - 26, y + r + 8, 52, 7))
+            pass
             pygame.draw.rect(surf, (230, 50, 50) if _rv >= 100 else (255, 200, 60), (x - 25, y + r + 9, int(50 * _rv / 100.0), 5))
             for _bar in getattr(self.world, "mc_bars", []):
                 if _bar[2] is self and _now < _bar[1]:
@@ -28298,24 +28298,24 @@ class Player:
                         pygame.draw.rect(surf, _cc, (_fp[0] + _i * 8, _fp[1], 8, 14))
             if _now < getattr(self, "mc_lib_until", 0.0):
                 pygame.draw.circle(surf, (255, 210, 70), (x, y), r + 10, 3)
-            pygame.draw.line(surf, (60, 50, 40), (x + r - 2, y - r + 2), (x + r + 6, y - r - 26), 3)
-            for _i, _cc in enumerate(((30, 60, 170), (245, 245, 245), (210, 40, 50))):
-                pygame.draw.rect(surf, _cc, (x + r + 6 + _i * 7, y - r - 26, 7, 12))
-            pygame.draw.circle(surf, (20, 40, 120), (x, y), r + 6)
-            pygame.draw.circle(surf, (210, 40, 50), (x, y), r + 6, 3)
-            pygame.draw.circle(surf, (235, 205, 175), (x, y), r)
-            pygame.draw.polygon(surf, (20, 20, 30), [(x - r - 12, y - r + 4), (x + r + 12, y - r + 4), (x, y - r - 16)])
-            pygame.draw.circle(surf, (245, 245, 245), (x, y - r - 2), 5)
-            pygame.draw.circle(surf, (30, 60, 170), (x, y - r - 2), 3)
-            pygame.draw.circle(surf, (210, 40, 50), (x, y - r - 2), 1)
-            pygame.draw.line(surf, (200, 40, 50), (x - r + 4, y + 2), (x + r - 4, y + 2), 4)
-            for _sx in (-1, 1):
-                pygame.draw.circle(surf, (40, 30, 25), (x + _sx * int(r * 0.35), y - 1), 3)
+            pass
+            pass
+
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
+
             _ad = getattr(self, "_aim_d", None) or vec2(1, 0)
             _h0 = (x + int(_ad.x * (r - 2)), y + int(_ad.y * (r - 2)))
             _h1 = (x + int(_ad.x * (r + 16)), y + int(_ad.y * (r + 16)))
-            pygame.draw.line(surf, (60, 60, 70), _h0, _h1, 2)
-            pygame.draw.rect(surf, (245, 240, 220), (_h1[0] - 9, _h1[1] - 6, 18, 12))
+            pass
+            pass
         if self.alive and self.archetype == "saptipus":
             x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)
             _now = self.world.time
@@ -28326,43 +28326,43 @@ class Player:
                     pygame.draw.ellipse(surf, (60, 40, 25) if _rdy else (110, 80, 50), (_px - 80, _py - 40, 160, 80))
                     pygame.draw.ellipse(surf, (25, 15, 10), (_px - 60, _py - 28, 120, 56))
                     pygame.draw.ellipse(surf, (140, 100, 60), (_px - 80, _py - 40, 160, 80), 3)
-            pygame.draw.circle(surf, (120, 85, 50), (x, y), r + 3)
-            pygame.draw.circle(surf, (230, 200, 160), (x, y), r)
-            pygame.draw.ellipse(surf, (200, 170, 40), (x - r - 4, y - r - 6, 2 * r + 8, r))
-            pygame.draw.rect(surf, (200, 170, 40), (x - int(r * 0.55), y - r - 14, int(r * 1.1), 12), border_radius=4)
-            for _sx in (-1, 1):
-                pygame.draw.circle(surf, (40, 30, 20), (x + _sx * int(r * 0.35), y + 2), 3)
-            pygame.draw.arc(surf, (120, 60, 40), (x - 7, y + 5, 14, 9), 3.4, 6.0, 2)
+            pass
+            pass
+            pass
+            pass
+            pass
+
+            pass
             _ad = getattr(self, "_aim_d", None) or vec2(1, 0)
             _sw = math.sin(_now * 9) * 0.35
             _ca, _sa = math.cos(_sw), math.sin(_sw)
             _dv = vec2(_ad.x * _ca - _ad.y * _sa, _ad.x * _sa + _ad.y * _ca)
             _h0 = (x + int(_dv.x * (r - 4)), y + int(_dv.y * (r - 4)))
             _h1 = (x + int(_dv.x * (r + 30)), y + int(_dv.y * (r + 30)))
-            pygame.draw.line(surf, (130, 90, 50), _h0, _h1, 5)
+            pass
             _pv = vec2(-_dv.y, _dv.x)
-            pygame.draw.polygon(surf, (175, 180, 190), [(_h1[0] + int(_pv.x * 10), _h1[1] + int(_pv.y * 10)), (_h1[0] - int(_pv.x * 10), _h1[1] - int(_pv.y * 10)), (_h1[0] + int(_dv.x * 18), _h1[1] + int(_dv.y * 18))])
+            pass
         if self.alive and self.archetype == "memory_patcher":
             x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)
             _now = self.world.time
             _wd = self.world
-            pygame.draw.circle(surf, (24, 30, 40), (x, y), r + 5)
-            pygame.draw.circle(surf, (46, 54, 70), (x, y), r)
-            pygame.draw.arc(surf, (70, 230, 150), (x - r - 5, y - r - 5, 2 * r + 10, 2 * r + 10), 0.4, 2.74, 3)
-            pygame.draw.ellipse(surf, (14, 18, 26), (x - int(r * 0.72), y - int(r * 0.5), int(r * 1.44), int(r * 1.05)))
+            pass
+            pass
+            pass
+            pass
             _vh = max(5, int(r * 0.3))
-            pygame.draw.rect(surf, (40, 255, 150), (x - int(r * 0.64), y - int(r * 0.24), int(r * 1.28), _vh), border_radius=3)
+            pass
             _bits = "0110100111"
             _o = int(_now * 10) % 10
             _bt = _wd.get_cached_text((_bits[_o:] + _bits[:_o])[:5], (8, 70, 34), _wd.get_font(max(9, _vh), True))
             surf.blit(_bt, (x - _bt.get_width() // 2, y - int(r * 0.24) + _vh // 2 - _bt.get_height() // 2))
-            pygame.draw.rect(surf, (28, 36, 46), (x - int(r * 0.6), y + int(r * 0.42), int(r * 1.2), int(r * 0.38)), border_radius=3)
-            pygame.draw.line(surf, (70, 230, 150), (x - int(r * 0.48), y + int(r * 0.6)), (x + int(r * 0.48), y + int(r * 0.6)), 2)
+            pass
+            pass
             _gf = _wd.get_font(13, True)
-            for _k, _g in enumerate(("0x", "FF", "7F", "&p")):
-                _an = _now * 1.6 + _k * 1.5708
-                _gs = _wd.get_cached_text(_g, (90, 255, 170), _gf)
-                surf.blit(_gs, (int(x + math.cos(_an) * (r + 18)) - _gs.get_width() // 2, int(y + math.sin(_an) * (r + 14)) - _gs.get_height() // 2))
+            pass
+
+
+
         if self.alive and self.archetype == "rainbowking":
             x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)
             _now = self.world.time
@@ -28391,23 +28391,23 @@ class Player:
                     _a = k * 1.047 + _now * 1.5
                     pygame.draw.circle(surf, (225, 80, 45), (_zx + int(math.cos(_a) * 110), _zy + int(math.sin(_a) * 110)), 16)
                 pygame.draw.circle(surf, (235, 100, 55), (_zx, _zy), 40)
-            pygame.draw.circle(surf, (244, 242, 234), (x, y), r)
-            pygame.draw.circle(surf, (120, 120, 130), (x, y), r, 3)
-            pygame.draw.circle(surf, (215, 65, 40), (x, y), int(r * 0.75))
+            pass
+            pass
+            pass
             if self.hp < self.max_hp * 0.35:
                 pygame.draw.circle(surf, (255, 60, 30), (x, y), r + 5, 4)
-            for k in range(3):
-                _sx = x - 14 + k * 14
-                pygame.draw.lines(surf, (235, 235, 240), False, [(_sx + int(4 * math.sin(_now * 3 + k + j)), y - r - 4 - j * 6) for j in range(4)], 2)
-            for k in range(5):
-                _a = k * 1.26 + _now * 1.2
-                pygame.draw.arc(surf, (255, 200, 120), (x - int(r * 0.6) + k * 2, y - int(r * 0.6), int(r * 1.2), int(r * 1.2)), _a, _a + 1.6, 3)
-            pygame.draw.circle(surf, (255, 250, 230), (x - int(r * 0.25), y - int(r * 0.2)), int(r * 0.28))
-            pygame.draw.circle(surf, (255, 190, 40), (x - int(r * 0.25), y - int(r * 0.2)), int(r * 0.13))
-            pygame.draw.circle(surf, (110, 190, 90), (x + int(r * 0.3), y + int(r * 0.15)), int(r * 0.16))
-            pygame.draw.circle(surf, (110, 190, 90), (x + int(r * 0.12), y + int(r * 0.35)), int(r * 0.13))
-            pygame.draw.line(surf, (170, 120, 70), (x + int(r * 0.5), y - r - 6), (x + int(r * 0.1), y - int(r * 0.2)), 3)
-            pygame.draw.line(surf, (170, 120, 70), (x + int(r * 0.7), y - r - 3), (x + int(r * 0.3), y - int(r * 0.2)), 3)
+            pass
+
+
+            pass
+
+
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
             for rec in getattr(self, "bm_sp", {}).values():
                 _e = rec[0]
                 if _e.alive:
@@ -28427,13 +28427,13 @@ class Player:
                     _pts.append((_tx + sx * k * 3 + int(5 * math.sin(_now * 4 + k + sx)), y - int(r * 0.4) + k * int(r * 0.45)))
                 pygame.draw.lines(surf, (150, 120, 230) if not _suf else (110, 120, 190), False, _pts, 6)
             pygame.draw.circle(surf, (236, 238, 250) if not _suf else (170, 190, 235), (x, y), r)
-            pygame.draw.circle(surf, (110, 90, 190), (x, y), r, 3)
-            pygame.draw.arc(surf, (60, 60, 90), (x - r - 9, y - r - 9, 2 * r + 18, 2 * r + 18), 0, 6.283, 4)
+            pass
+            pass
             if _br > 0:
                 pygame.draw.arc(surf, (255, 235, 140) if (_hi or _br >= 60) else (140, 220, 255), (x - r - 9, y - r - 9, 2 * r + 18, 2 * r + 18), 1.5708, 1.5708 + 6.283 * _br / 100.0, 4)
-            pygame.draw.line(surf, (90, 80, 160), (x - r, y - int(r * 0.15)), (x + r, y - int(r * 0.15)), 4)
-            pygame.draw.circle(surf, (90, 80, 160), (x - r, y - int(r * 0.15)), 7)
-            pygame.draw.circle(surf, (90, 80, 160), (x + r, y - int(r * 0.15)), 7)
+            pass
+            pass
+            pass
             for sx in (-1, 1):
                 _cx, _cy = x + sx * int(r * 0.34), y + int(r * 0.1)
                 if _suf:
@@ -28470,33 +28470,33 @@ class Player:
                 _ey = y + math.sin(_ang) * (r + 14) - _v.y * 0.05
                 pygame.draw.line(surf, (200, 150, 120), (x, y), (int(_ex), int(_ey)), 7)
                 pygame.draw.circle(surf, (225, 175, 140), (int(_ex), int(_ey)), 6)
-            pygame.draw.circle(surf, (214, 170, 132), (x, y), r)
-            pygame.draw.circle(surf, (120, 80, 60), (x, y), r, 3)
-            pygame.draw.rect(surf, (200, 90, 110), (x - int(r * 0.7), y + int(r * 0.15), int(r * 0.55), int(r * 0.5)))
-            pygame.draw.line(surf, (90, 60, 50), (x, y - r), (x, y + r), 2)
-            for sx in (-1, 1):
-                _cx, _cy = x + sx * int(r * 0.34), y - int(r * 0.2)
-                pygame.draw.line(surf, (40, 30, 30), (_cx - 4, _cy - 4), (_cx + 4, _cy + 4), 3)
-                pygame.draw.line(surf, (40, 30, 30), (_cx - 4, _cy + 4), (_cx + 4, _cy - 4), 3)
+            pass
+            pass
+            pass
+            pass
+            pass
+
+
+
             _mp = [(x - int(r * 0.4) + i * int(r * 0.2), y + int(r * 0.32) + (3 if i % 2 else -3)) for i in range(5)]
-            pygame.draw.lines(surf, (60, 40, 40), False, _mp, 2)
+            pass
         if self.alive and self.archetype == "slasher":
             x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)
             _now = self.world.time
             a = getattr(self, "_aim_d", None) or (self.vel.normalize() if self.vel.length_squared() > 1 else vec2(1, 0))
             pp = vec2(-a.y, a.x)
-            pygame.draw.circle(surf, (26, 24, 30), (x, y), r)
-            pygame.draw.circle(surf, (110, 20, 28), (x, y), r, 3)
-            pygame.draw.circle(surf, (226, 226, 214), (x, y - 1), int(r * 0.62))
-            for sx in (-1, 1):
-                pygame.draw.circle(surf, (14, 12, 16), (x + sx * int(r * 0.24), y - int(r * 0.1)), max(2, int(r * 0.12)))
-            for k in range(3):
-                pygame.draw.line(surf, (190, 20, 30), (x - int(r * 0.4) + k * int(r * 0.2), y - int(r * 0.55)), (x - int(r * 0.2) + k * int(r * 0.2), y + int(r * 0.3)), 2)
+            pass
+            pass
+            pass
+            pass
+
+            pass
+
             _bx, _by = x + a.x * (r + 18), y + a.y * (r + 18)
-            pygame.draw.line(surf, (90, 60, 40), (x + a.x * r * 0.3, y + a.y * r * 0.3), (_bx, _by), 6)
+            pass
             _bl = [(_bx - pp.x * 7, _by - pp.y * 7), (_bx + pp.x * 7, _by + pp.y * 7), (_bx + a.x * 46 + pp.x * 14, _by + a.y * 46 + pp.y * 14), (_bx + a.x * 46 - pp.x * 7, _by + a.y * 46 - pp.y * 7)]
-            pygame.draw.polygon(surf, (190, 196, 204), _bl)
-            pygame.draw.polygon(surf, (120, 10, 20), _bl, 2)
+            pass
+            pass
             _fx = getattr(self, "_sl_fx", None)
             if _fx and _now - _fx[0] < 0.2:
                 _p = min(1.0, (_now - _fx[0]) / 0.14)
@@ -28515,9 +28515,9 @@ class Player:
                 pygame.draw.circle(surf, (230, 30, 40), (x, y), r + 10 + int(3 * math.sin(_now * 20)), 3)
         if self.alive and self.archetype == "eclipse":
             x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)
-            pygame.draw.circle(surf, (36, 28, 70), (x, y), r)
-            pygame.draw.circle(surf, (190, 160, 255), (x, y), r, 3)
-            pygame.draw.circle(surf, (14, 10, 30), (x + 5, y - 3), int(r * 0.78))
+            pass
+            pass
+            pass
             for k in range(5):
                 _c = (255, 235, 150) if k < getattr(self, "ec_g", 0) else (70, 60, 110)
                 pygame.draw.circle(surf, _c, (x - 20 + k * 10, y - r - 12), 4)
@@ -28560,22 +28560,22 @@ class Player:
                 pygame.draw.circle(surf, (255, 255, 255), (x, y), r + 20, 1)
         if self.alive and self.archetype == "avantgarde":
             x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)
-            for k, cl in enumerate(((255, 80, 120), (80, 200, 255), (255, 220, 60), (160, 255, 120))):
-                pygame.draw.arc(surf, cl, (x - r, y - r, 2 * r, 2 * r), k * 1.5708, (k + 1) * 1.5708, r)
-            pygame.draw.circle(surf, (30, 30, 30), (x, y), r, 2)
-            pygame.draw.ellipse(surf, (40, 40, 48), (x - r, y - r - 8, 2 * r, 14))
-            pygame.draw.circle(surf, (40, 40, 48), (x + r // 3, y - r - 8), 4)
+            pass
+
+            pass
+            pass
+            pass
         if self.alive and self.archetype == "hitman":
             x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)
-            pygame.draw.circle(surf, (30, 30, 36), (x, y), r)
-            pygame.draw.polygon(surf, (240, 240, 240), [(x - 5, y - 2), (x + 5, y - 2), (x, y + r - 3)])
-            pygame.draw.polygon(surf, (200, 30, 40), [(x - 2, y + 1), (x + 2, y + 1), (x + 3, y + r - 6), (x, y + r - 2), (x - 3, y + r - 6)])
-            pygame.draw.circle(surf, (14, 14, 18), (x, y), r, 2)
-            pygame.draw.ellipse(surf, (18, 18, 22), (x - r - 6, y - r - 2, 2 * r + 12, 10))
-            pygame.draw.rect(surf, (18, 18, 22), (x - r + 4, y - r - 14, 2 * r - 8, 14), border_radius=4)
-            pygame.draw.rect(surf, (170, 30, 40), (x - r + 4, y - r - 5, 2 * r - 8, 4))
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
             a = getattr(self, "_aim_d", vec2(1, 0))
-            pygame.draw.line(surf, (60, 60, 70), (x, y), (x + int(a.x * (r + 12)), y + int(a.y * (r + 12))), 4)
+            pass
         if self.alive and getattr(self, "yoon_role", None):
             self._bs_draw_soldier(surf)
 
@@ -40950,8 +40950,12 @@ def _bs_pick(screen, title, sub="", exclude=(), random_token=False):
             pygame.draw.circle(screen, _rc if picked != a else (255, 255, 255), (rr.right - 26, rr.y + 26), 7)
             nm = _tl_name(a)
             ts = f_nm.render(nm, True, (255, 255, 255))
-            if ts.get_width() > rr.w - 24:
-                ts = pygame.transform.smoothscale(ts, (rr.w - 24, int(ts.get_height() * (rr.w - 24) / ts.get_width())))
+            _mw = rr.w - 36 - (128 if _hero(a, 96) is not None else 0)
+            if ts.get_width() > _mw:
+                _k = max(0.62, _mw / ts.get_width())
+                ts = pygame.transform.smoothscale(ts, (int(ts.get_width() * _k), int(ts.get_height() * _k)))
+                if ts.get_width() > _mw:
+                    ts = ts.subsurface((0, 0, _mw, ts.get_height()))
             screen.blit(ts, (rr.x + 18, rr.y + 22))
             rl = {"rng": "원거리", "mel": "근접", "sup": "탱/서폿"}[_PK_ROLE.get(ARCHETYPE_ROLE.get(a, ""), "rng")]
             screen.blit(f_rl.render(rl, True, (196, 188, 240)), (rr.x + 18, rr.y + 70))
@@ -41272,7 +41276,11 @@ def play_roulette_animation(screen, font):
             s.blit(ft, (32, r.h - 150))
             fd = pygame.font.SysFont("malgungothic", 24).render(descs[m], True, (255, 255, 255) if on else (139, 149, 161))
             s.blit(fd, (34, r.h - 80))
-            pygame.draw.circle(s, (255, 255, 255, 230 if on else 60), (56, 60), 22)
+            import dynui as _dyi
+            _ob = GLASSUI.orb(96, cols[m])
+            _ob.set_alpha(255 if on else 120)
+            s.blit(_ob, _ob.get_rect(center=(80, 84)))
+            _dyi._ic(s, 'm_' + m, pygame.Rect(43, 47, 74, 74), t)
             s.set_alpha(fade)
             screen.blit(s, r.topleft)
         pygame.display.flip()
@@ -45227,6 +45235,7 @@ _MENU_CARDS = [
     (pygame.K_2, "연습 모드", "벽/부쉬 없음 3v3", (80, 130, 150)),
     (pygame.K_5, "1대1 연습장", "캐릭터 · 모드 고르기", (110, 100, 190)),
     (pygame.K_8, "3인용", "녹아웃·젬그랩·하이스트", (170, 110, 60)),
+    (pygame.K_u, "튜토리얼", "조작 배우기 1~2분", (70, 190, 120)),
     (pygame.K_9, "훈련장", "DPS 측정 샌드백", (120, 120, 130)),
     (pygame.K_0, "리더보드", "통계 · 최근 30경기", (190, 150, 50)),
     (pygame.K_6, "설정", "소리 · 표시", (90, 90, 110)),
@@ -46452,7 +46461,10 @@ def _patchnotes_screen(screen, font):
                             else:
                                 pygame.draw.polygon(screen, col, [(_ax - 12, _ay - 8 - _bb), (_ax + 12, _ay - 8 - _bb), (_ax, _ay + 12 - _bb)])
                             _tx += 40
-                        ui.text(screen, txt, (_tx, y + (ROW - 14 - 32) // 2), 30, (235, 240, 255), shadow=False)
+                        _sz = 30                                       # 칸을 넘치면 글자를 줄여서 끝까지 보이게
+                        while _sz > 19 and ui._lab(txt, _sz, (235, 240, 255)).get_width() > panel.right - 26 - _tx:
+                            _sz -= 1
+                        ui.text(screen, txt, (_tx, y + (ROW - 14 - _sz) // 2), _sz, (235, 240, 255), shadow=False)
                 y += ROW
             y += GAP
         screen.set_clip(None)
@@ -47593,6 +47605,43 @@ def _nfx_draw(w):
                 pygame.draw.polygon(sc, (255, 60, 60), [(int(e.pos.x) - 30 + j * 15, int(e.pos.y) - 74), (int(e.pos.x) - 22 + j * 15, int(e.pos.y) - 74), (int(e.pos.x) - 26 + j * 15, int(e.pos.y) - 62)])
 
 
+_MH = {"i": None, "t": 0.0}
+
+
+def _menu_hero(screen, cx, fy, now):
+    """메뉴 무대의 캐릭터: 9초마다 교체, 숨쉬기 → 가끔 공격 동작"""
+    import random as _r
+    H = _MH
+    L = list(_HERO_FX)
+    if H["i"] is None or now - H["t"] > 9.0:
+        H["i"], H["t"] = _r.Random(int(now * 10)).randrange(len(L)), now
+    a = L[H["i"] % len(L)]
+    k = now - H["t"]
+    if 4.2 < k < 5.0:
+        pose = "_a0" if k < 4.45 else "_a1" if k < 4.7 else "_a2"
+    else:
+        pose = ("", "_i1", "_i2", "_i3")[int(k * 3.2) % 4]
+    im = _anim(a, 300, False, pose)
+    if im is None:
+        return
+    foot = _anim_load(a, 300)[1]
+    rise = max(0.0, 1.0 - k / 0.35)                    # 등장: 아래에서 톡 올라옴
+    x = cx - im.get_width() // 2
+    if pose[:2] == "_a":
+        x -= int(_ATK_LEAN[a][int(pose[2])] * 300 / 3.4)
+    if k < 0.35:
+        im = im.copy()
+        im.set_alpha(int(255 * k / 0.35))
+    screen.blit(im, (x, int(fy + 4 - foot + 40 * rise * rise)))
+    f = _ui_font_big(28)
+    t = f.render(_tl_name(a), True, (255, 255, 255))
+    r = pygame.Rect(0, 0, t.get_width() + 44, 46)
+    r.center = (cx, fy + 78)
+    pygame.draw.rect(screen, (34, 28, 84), r, border_radius=23)
+    pygame.draw.rect(screen, _HERO_FX[a], r, 2, border_radius=23)
+    screen.blit(t, (r.x + 22, r.centery - t.get_height() // 2))
+
+
 _LB_SIDE = ["티어표", "도감", "리더보드", "패치노트", "설정"]
 _LB_BIG = {"랭킹전": (0, 250), "온라인 1대1": (274, 190), "경쟁전": (488, 170)}
 
@@ -47607,7 +47656,8 @@ def _menu_rects():
         if l == "내 전적":
             out.append(pygame.Rect(36, 30, 470, 150))
         elif l in _LB_SIDE:
-            out.append(pygame.Rect(36, 204 + _LB_SIDE.index(l) * 140, 156, 136))
+            st = min(158, (HEIGHT - 196 - 222) // max(1, len(_LB_SIDE)))
+            out.append(pygame.Rect(36, 214 + _LB_SIDE.index(l) * st, 156, st - 6))
         elif l in _LB_BIG:
             y, h = _LB_BIG[l]
             out.append(pygame.Rect(WIDTH - 576, 338 + y, 530, h))
@@ -47631,7 +47681,7 @@ def _draw_main_menu(screen, two_players):
     now = _t.time()
     icons = {"온라인 1대1": "online", "랭킹전": "trophy", "경쟁전": "swords", "1대1 듀얼": "swords", "기본 3v3": "team", "연습 모드": "target",
              "1대1 연습장": "dumbbell", "3인용": "three", "훈련장": "sandbag", "리더보드": "chart", "2P 토글": "pad", "설정": "gear",
-             "패치노트": "doc", "티어표": "tier", "도감": "card"}
+             "패치노트": "doc", "티어표": "tier", "도감": "card", "튜토리얼": "pad"}
     ui.text(screen, "유준스타즈", (WIDTH // 2, 36), 76, (255, 255, 255), center=True)
     # 가운데 캐릭터
     cx, fy = (192 + WIDTH - 576) // 2, HEIGHT - 260
@@ -47644,7 +47694,11 @@ def _draw_main_menu(screen, two_players):
     screen.blit(ring, (cx - 320, fy - 75))
     try:                                              # 내 티어 문장이 무대 위에 크게 떠 있다
         ti = _rk.tier_of(_rk.my_rating()) if _rk.placed() else -1
-        _rk.draw_emblem(screen, cx, int(fy - 250 + _m.sin(now * 1.8) * 12), 128, ti, now)
+        _rk.draw_emblem(screen, cx, int(fy - 318 + _m.sin(now * 1.8) * 8), 150, ti, now)
+    except Exception:
+        pass
+    try:                                              # 문장 앞에 3D 캐릭터가 번갈아 서서 살아 움직인다
+        _menu_hero(screen, cx, fy, now)
     except Exception:
         pass
     for idx, ((k, lab, sub, col), r) in enumerate(zip(_MENU_CARDS, _menu_rects())):
@@ -47770,7 +47824,8 @@ def _anim_load(arch, h):
                     bb = src.get_bounding_rect(min_alpha=20)
                     sc = h / float(bb.h)
                     foot = int(bb.bottom * sc)
-                frames[p] = pygame.transform.smoothscale(src, (max(1, int(src.get_width() * sc)), max(1, int(src.get_height() * sc))))
+                    size = (max(1, int(src.get_width() * sc)), max(1, int(src.get_height() * sc)))      # 움직임 그림은 용량 때문에 작게 저장돼 있음 → 기본 그림 크기에 맞춤
+                frames[p] = pygame.transform.smoothscale(src, size)
         except Exception as e:
             print("anim load fail", arch, e)
         _ANIM_BASE[k] = (frames, foot)
@@ -48003,6 +48058,12 @@ _SHOT_KIND = {"ranger": "bullet", "tank": "wave", "assassin": "dagger", "medic":
               "ember": "flame", "zeropang": "claw", "voltrix": "bolt", "mocobomb": "bomb", "crashno": "wave",
               "reaper": "axe", "yokai": "flame", "trickster": "shard", "alea": "gear", "akani": "wave", "aoni": "glove",
               "shironi": "shard", "midorini": "flask", "soul_master": "bolt", "magma": "flame"}
+
+# ── 3D 2차분 56명 (tools/heroes2.py) ──
+_HERO_FX.update({"grabber": (255, 170, 60), "nebulloid": (200, 120, 255), "psyker": (225, 110, 255), "rewinder": (255, 90, 70), "bunnyhop": (255, 150, 190), "sacrifice": (255, 60, 90), "shockworld": (90, 220, 255), "nytrom": (255, 110, 50), "despair": (130, 110, 240), "chunram": (110, 190, 255), "reguard": (80, 230, 255), "okinawa": (80, 220, 235), "perfect_face": (235, 225, 255), "infinity_detector": (90, 255, 220), "mogger": (255, 200, 70), "oblivion": (170, 110, 255), "red_dragon_apocalypse": (255, 90, 40), "cheater": (80, 255, 130), "nebula": (255, 160, 235), "warigari": (255, 80, 180), "marionettist": (220, 60, 120), "sheep_eat_human": (245, 240, 250), "corrupted_toxic": (200, 100, 255), "coco": (190, 120, 80), "inferno": (255, 130, 30), "charger": (230, 150, 90), "yoin": (200, 205, 225), "full_rage": (255, 60, 120), "tokyo_madness": (255, 80, 170), "villain": (255, 50, 80), "alphamale": (255, 190, 140), "shield_counter": (255, 140, 60), "death_creator": (120, 255, 160), "hitman": (220, 220, 235), "avantgarde": (255, 90, 130), "eclipse": (255, 200, 80), "slasher": (230, 80, 70), "ragdoller": (240, 190, 110), "nonbreath": (255, 220, 110), "bibimmyeon": (255, 110, 60), "memory_patcher": (90, 255, 170), "saptipus": (200, 160, 100), "marcus": (235, 225, 200), "excusemesir": (100, 150, 240), "void_worm": (130, 255, 205), "lane_devil": (255, 80, 110), "greek_gifter": (240, 205, 120), "obsidian": (255, 140, 60), "bad_idol": (255, 60, 100), "chaos_rand": (255, 210, 60), "death_deal": (255, 190, 90), "dragunov": (200, 210, 150), "kimoi": (250, 235, 90), "hunter": (190, 230, 90), "worms": (255, 150, 150), "owl": (230, 190, 120)})
+_ATK_LEAN.update({'grabber': (-0.3, 0.35, 0.25), 'nebulloid': (-0.2, 0.33, 0.1), 'psyker': (-0.21, 0.36, 0.11), 'rewinder': (-0.37, 0.43, 0.31), 'bunnyhop': (-0.39, 0.46, 0.34), 'sacrifice': (-0.31, 0.46, 0.27), 'shockworld': (-0.25, 0.51, 0.26), 'nytrom': (0.11, -0.24, -0.09), 'despair': (-0.23, 0.39, 0.12), 'chunram': (-0.41, 0.62, 0.36), 'reguard': (-0.23, 0.47, 0.24), 'okinawa': (-0.33, 0.5, 0.29), 'perfect_face': (-0.21, 0.36, 0.11), 'infinity_detector': (0.12, -0.26, -0.1), 'mogger': (-0.31, 0.62, 0.32), 'oblivion': (-0.18, 0.31, 0.09), 'red_dragon_apocalypse': (-0.25, 0.51, 0.26), 'cheater': (0.11, -0.24, -0.09), 'nebula': (-0.23, 0.39, 0.12), 'warigari': (0.13, -0.28, -0.1), 'marionettist': (-0.18, 0.31, 0.09), 'sheep_eat_human': (-0.25, 0.51, 0.26), 'corrupted_toxic': (-0.35, 0.4, 0.29), 'coco': (-0.37, 0.43, 0.31), 'inferno': (-0.24, 0.41, 0.12), 'charger': (-0.23, 0.47, 0.24), 'yoin': (0.11, -0.23, -0.08), 'full_rage': (0.11, -0.24, -0.09), 'tokyo_madness': (-0.22, 0.31, 0.09), 'villain': (-0.24, 0.41, 0.12), 'alphamale': (-0.23, 0.47, 0.24), 'shield_counter': (-0.33, 0.5, 0.29), 'death_creator': (-0.21, 0.36, 0.11), 'hitman': (0.12, -0.26, -0.1), 'avantgarde': (-0.41, 0.62, 0.36), 'eclipse': (-0.31, 0.46, 0.27), 'slasher': (-0.32, 0.38, 0.27), 'ragdoller': (-0.35, 0.4, 0.29), 'nonbreath': (-0.22, 0.31, 0.09), 'bibimmyeon': (-0.41, 0.62, 0.36), 'memory_patcher': (0.1, -0.21, -0.08), 'saptipus': (-0.33, 0.5, 0.29), 'marcus': (-0.35, 0.4, 0.29), 'excusemesir': (-0.38, 0.58, 0.34), 'void_worm': (-0.24, 0.41, 0.12), 'lane_devil': (-0.31, 0.46, 0.27), 'greek_gifter': (-0.32, 0.38, 0.27), 'obsidian': (-0.27, 0.55, 0.28), 'bad_idol': (-0.22, 0.31, 0.09), 'chaos_rand': (-0.39, 0.46, 0.34), 'death_deal': (0.1, -0.21, -0.08), 'dragunov': (0.11, -0.23, -0.08), 'kimoi': (-0.21, 0.36, 0.11), 'hunter': (0.12, -0.26, -0.1), 'worms': (-0.39, 0.46, 0.34), 'owl': (-0.23, 0.47, 0.24)})
+_SHOT_KIND.update({"grabber": "gear", "nebulloid": "shard", "psyker": "shard", "rewinder": "bomb", "bunnyhop": "bomb", "sacrifice": "dagger", "shockworld": "glove", "nytrom": "bolt", "despair": "flask", "chunram": "wave", "reguard": "gear", "okinawa": "wave", "perfect_face": "shard", "infinity_detector": "bolt", "mogger": "gear", "oblivion": "flask", "red_dragon_apocalypse": "flame", "cheater": "bullet", "nebula": "shard", "warigari": "bolt", "marionettist": "dagger", "sheep_eat_human": "glove", "corrupted_toxic": "flask", "coco": "gear", "inferno": "flame", "charger": "wave", "yoin": "bullet", "full_rage": "bullet", "tokyo_madness": "wave", "villain": "bolt", "alphamale": "glove", "shield_counter": "axe", "death_creator": "dagger", "hitman": "shell", "avantgarde": "flask", "eclipse": "wave", "slasher": "axe", "ragdoller": "bomb", "nonbreath": "wave", "bibimmyeon": "flask", "memory_patcher": "bolt", "saptipus": "shell", "marcus": "dagger", "excusemesir": "shard", "void_worm": "claw", "lane_devil": "claw", "greek_gifter": "bomb", "obsidian": "shard", "bad_idol": "wave", "chaos_rand": "gear", "death_deal": "bullet", "dragunov": "shell", "kimoi": "flask", "hunter": "dagger", "worms": "claw", "owl": "claw"})
+_SHOT_KIND.pop("death_creator", None); _HERO_FX.pop("death_creator", None)          # 머리·몸통·꼬리가 따로 맞는 캐릭터라 부위가 보이는 원래 그림을 씀
 _SHOT_IMG = {}
 
 
@@ -48180,6 +48241,11 @@ def _manual_fire(world, h, auto_aim):
     """누를 때만 평타. 연사 간격·탄환·피해는 fire() 그대로. 쿨타임 중에 누른 탭은 잠깐 기억."""
     t = world.time
     code = _fire_code(world, h)
+    if getattr(world, "yb", None) is not None and world.yb["own"] is h and _yb_on(world):
+        h._fire_req = None
+        if code:
+            _yb_human_shot(world, h, code)
+        return
     if code:
         h._fire_req = (code, t + 0.22)
     req = getattr(h, "_fire_req", None)
@@ -48188,6 +48254,7 @@ def _manual_fire(world, h, auto_aim):
     if h.archetype == "slasher" and t < getattr(h, "bs_stealth_until", 0.0):
         return
     code = req[0]
+    h._fcode = code
     if code == 1:
         aim = auto_aim
         if aim.length_squared() == 0:                      # 적이 없으면 바라보는 쪽으로
@@ -48288,6 +48355,7 @@ def main():
     except Exception:
         pass
 
+    _tut_offer(screen, font, key_config)
     while True:
         TOUCHUI.in_match = False
         _rm = _REMATCH[0]
@@ -48378,6 +48446,8 @@ def main():
                         mode = "duel"; selecting = False
                     elif event.key == pygame.K_b:
                         _dex_screen(screen, font)
+                    elif event.key == pygame.K_u:
+                        run_tutorial(screen, font, key_config)
                     elif event.key == pygame.K_3:
                         pass
                     elif event.key == pygame.K_5:
@@ -56291,7 +56361,7 @@ def _ow_pdraw(self, *a, **k):
     if self.archetype == 'owl' and self.alive and getattr(self, 'ow_grab', None):
         return None
     r = _ow_pdraw_prev(self, *a, **k)
-    if self.archetype == 'owl' and self.alive and a and isinstance(a[0], pygame.Surface):
+    if self.archetype == 'owl' and self.alive and a and isinstance(a[0], pygame.Surface) and 'owl' not in globals().get('_HERO_FX', ()):
         _ow_owl(a[0], self.pos.x, self.pos.y, int(self.radius), False, self.world.time)
     return r
 
@@ -56977,7 +57047,7 @@ GridMap.build = _mp_build
 
 # ======================= V95: 유준볼 (브롤볼 방식) =======================
 # world.yb 하나에 모든 상태를 담아 다른 모드와 섞이지 않게 한다. 규칙:
-#   공은 닿으면 자동으로 잡고, 공을 들고 스킬 버튼(Q/E)을 누르면 조이스틱 방향으로 슛·패스. 2골 선승, 2분 30초 + 연장 1분(골든골, 벽 제거).
+#   공은 닿으면 자동으로 잡고, 공을 들면 슛 버튼 하나만 남아 조준한 방향으로 슛·패스 (톡 누르면 자동 조준). 2골 선승, 2분 30초 + 연장 1분(골든골, 벽 제거).
 YB_TIME, YB_OT, YB_NEED = 150.0, 60.0, 2
 YB_LINE = 3 * TILE                                  # 골라인 x (오른쪽은 WIDTH - YB_LINE)
 YB_Y0, YB_Y1 = _YB_ROW0 * TILE, (_YB_ROW1 + 1) * TILE
@@ -57076,47 +57146,110 @@ def _yb_shoot(w, p, d, power=1.0):
     yb["pos"] = q if not _yb_solid(w, q.x + d.x * YB_R, q.y + d.y * YB_R) else _yb_free_spot(w, vec2(p.pos))
     yb["vel"] = d * (YB_V0 * power)
     yb["last"], yb["lastp"], yb["lockp"], yb["lockt"] = p.team, p, p, t + YB_REPICK
-    p._yb_hold, p._yb_sk = True, t + YB_REPICK
+    p._yb_sk = t + YB_REPICK                                         # 찬 직후 평타·스킬이 따라 나가지 않게
+    p.next_fire = max(p.next_fire, t + 0.18)
+    p._fire_req = None
     p.last_move_dir = vec2(d)
     w.skill_fx.append([vec2(yb["pos"]), 0.0, 70.0, (255, 255, 255), 0.3])
     w.skill_fx.append([vec2(yb["pos"]), 0.0, 44.0, (100, 180, 255) if p.team == 0 else (255, 120, 110), 0.35])
     w.trigger_shake(7, 0.12)
 
 
-# ---- 스킬 버튼 → 슛 (공을 들었을 때만) ----
-def _yb_cast(prev):
-    def f(self, t, aim_dir, *a, **k):
-        w = self.world
-        yb = getattr(w, "yb", None)
-        if yb is None or not _yb_on(w):
-            return prev(self, t, aim_dir, *a, **k)
-        last = getattr(self, "_yb_call", -9.0)
-        self._yb_call = t
-        human = self.is_human and not getattr(self, "net_ai", False)
-        if yb["own"] is self:
-            if not human:
-                return False                               # AI 슛은 아래 _yb_ai_act 가 따로 판단
-            if getattr(self, "_yb_rel", False):            # 공을 잡기 전부터 누르고 있던 버튼은 무시 (떼었다 다시 눌러야 슛)
-                if t - last < 0.06:
-                    return False
-                self._yb_rel = False
-            if yb["phase"] == "play":
-                d = getattr(self, "last_move_dir", None)
-                d = vec2(d) if d is not None and d.length_squared() > 1e-6 else vec2(_yb_atk(self.team), 0)
-                _yb_shoot(w, self, _yb_assist(w, self, d.normalize()))
-            return True
-        if human and getattr(self, "_yb_hold", False):
-            if t - last < 0.06:
-                return False                               # 슛한 버튼을 아직 누르고 있음 → 스킬이 따라 나가지 않게
-            self._yb_hold = False
-        if t < getattr(self, "_yb_sk", -9.0):
-            return False
-        return prev(self, t, aim_dir, *a, **k)
+# ---- 공을 들면 슛 버튼 하나만: 평타·스킬·이동기는 잠기고, 조준해서 놓으면 슛 ----
+def _yb_owns(p):
+    w = p.world
+    yb = getattr(w, "yb", None)
+    return yb is not None and _yb_on(w) and yb["own"] is p
+
+
+def _yb_lock(prev, ret=None):
+    def f(self, t, *a, **k):
+        if _yb_owns(self) or (_yb_on(self.world) and getattr(self.world, "yb", None) is not None and t < getattr(self, "_yb_sk", -9.0)):
+            return ret
+        return prev(self, t, *a, **k)
     return f
 
 
-Player.cast_skill_q = _yb_cast(Player.cast_skill_q)
-Player.cast_skill_e = _yb_cast(Player.cast_skill_e)
+Player.cast_skill_q = _yb_lock(Player.cast_skill_q, False)
+Player.cast_skill_e = _yb_lock(Player.cast_skill_e, False)
+Player.fire = _yb_lock(Player.fire)
+Player.blink = _yb_lock(Player.blink)
+Player.slide = _yb_lock(Player.slide)
+
+
+def _yb_auto_dir(w, p):
+    """톡 눌렀을 때: 열린 골문 > 앞쪽의 비어 있는 아군 > 이동 방향"""
+    t = w.time
+    foes = [e for e in w.players if e.alive and e.team != p.team and _yb_can(e) and not _yb_cc(e, t)]
+    eg = _yb_goal(1 - p.team)
+    reach = _yb_dist_stop(YB_V0) * 0.96
+    best, bv = None, 0.2
+    for oy in (0, -62, 62, -112, 112):
+        g = vec2(eg.x, eg.y + oy)
+        L = (g - p.pos).length()
+        if L < reach and _yb_clear(w, p.pos, g, YB_R * 0.9):
+            v = 1.0 - _yb_blocked_by(w, p, g, foes)
+            if v > bv:
+                bv, best = v, g
+    if best is None:
+        bv = 0.25
+        for q in w.players:
+            if q is not p and q.alive and q.team == p.team and _yb_can(q):
+                tq = q.pos + q.vel * 0.35
+                L = (tq - p.pos).length()
+                if 90 < L < reach and _yb_clear(w, p.pos, tq):
+                    v = 0.7 - _yb_blocked_by(w, p, tq, foes) + (tq.x - p.pos.x) * _yb_atk(p.team) / 900.0
+                    if v > bv:
+                        bv, best = v, tq
+    if best is not None:
+        return best - p.pos
+    d = getattr(p, "last_move_dir", None)
+    return vec2(d) if d is not None and d.length_squared() > 1e-6 and d.x * _yb_atk(p.team) > -0.5 else vec2(_yb_atk(p.team), 0)
+
+
+def _yb_human_shot(w, p, code):
+    """수동 슛. 코드 1 = 자동, 2~255 = 조준한 방향 그대로 (보정 없음 → 보이는 길 그대로 날아감)"""
+    yb = w.yb
+    if yb["phase"] != "play" or w.time - yb["pick"] < 0.22:          # 공을 잡기 직전에 쏘던 평타가 슛이 되지 않게
+        return
+    if code == 1:
+        d = _yb_auto_dir(w, p)
+    else:
+        x, y = TOUCHUI.code_dir(code)
+        d = vec2(x, y)
+    _yb_shoot(w, p, d)
+
+
+def _yb_trace(w, p, d, dt=1.0 / 60.0):
+    """이 방향으로 차면 공이 실제로 지나갈 길 (튕김·감속 포함). 반환 (점들, 'goal'|'foe'|'mate'|'stop', 걸린 사람)"""
+    d = d.normalize() if d.length_squared() > 1e-6 else vec2(1, 0)
+    q = p.pos + d * (p.radius + YB_R + 3)
+    if _yb_solid(w, q.x + d.x * YB_R, q.y + d.y * YB_R):
+        q = _yb_free_spot(w, vec2(p.pos))
+    fake = _YbSim(w, q, d * YB_V0, p.team)
+    pts = [vec2(q)]
+    for i in range(int(YB_V0 / YB_FR * 60) + 4):
+        _yb_fly(fake, dt)
+        b = fake.yb["pos"]
+        if fake.goal is not None:
+            pts.append(vec2(b))
+            return pts, "goal", None
+        pts.append(vec2(b))
+        if fake.yb["vel"].length_squared() < 4:
+            break
+        for e in w.players:
+            if e is not p and e.alive and _yb_can(e) and (e.pos + e.vel * (i * dt * 0.5) - b).length() <= e.radius + YB_R + 5 and not _yb_cc(e, w.time):
+                return pts, "mate" if e.team == p.team else "foe", e
+    return pts, "stop", None
+
+
+class _YbSim:
+    """공만 따로 굴려 보는 가짜 세계 (_yb_fly 를 그대로 씀)"""
+    __slots__ = ("grid", "yb", "goal", "mode", "time")
+
+    def __init__(self, w, pos, vel, team):
+        self.grid, self.goal, self.mode, self.time = w.grid, None, "yujunball", w.time
+        self.yb = {"pos": vec2(pos), "vel": vec2(vel), "last": team, "spin": 0.0}
 
 
 # ---- 스폰·부활 ----
@@ -57295,6 +57428,9 @@ def _yb_line(w, carried=False):
             yb["vel"] = vec2(abs(yb["vel"].x) * 0.62 * s, yb["vel"].y * 0.8)
         return False
     if YB_Y0 - 2 <= y <= YB_Y1 + 2:
+        if type(w) is _YbSim:
+            w.goal = 1 - side
+            return True
         _yb_score(w, 1 - side)
         return True
     return False
@@ -57358,8 +57494,6 @@ def _yb_pickup(w):
             bd, best = d, p
     if best is not None:
         yb["own"], yb["vel"], yb["last"], yb["lastp"], yb["pick"] = best, vec2(0, 0), best.team, best, t
-        best._yb_rel = t - getattr(best, "_yb_call", -9.0) < 0.1
-        best._yb_hold = False
         w.skill_fx.append([vec2(yb["pos"]), 0.0, 40.0, (110, 190, 255) if best.team == 0 else (255, 130, 120), 0.25])
 
 
@@ -57475,9 +57609,19 @@ def _yb_ai_act(w, p):
             bv, best = v, g
     if best is not None and (bv > 0.42 or (best - p.pos).length() < 210):
         return _yb_shoot(w, p, best - p.pos)
+    if _ai3_k(p, '_ai6_yb') and abs(eg.x - p.pos.x) < reach + 40:            # 바로 넣을 길이 없으면 벽에 튕겨 넣는 길을 찾음
+        if t >= getattr(p, "_yb_bk", 0.0):
+            p._yb_bk = t + 0.22
+            base = math.atan2(eg.y - p.pos.y, eg.x - p.pos.x)
+            for a in (0.0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9, 1.2, -1.2):
+                a += random.uniform(-0.12, 0.12)
+                d = vec2(math.cos(base + a), math.sin(base + a))
+                if _yb_trace(w, p, d, 1.0 / 30.0)[1] == "goal":
+                    return _yb_shoot(w, p, d)
     near = min(((e.pos - p.pos).length() for e in foes), default=9999.0)
     danger = near < 135 or p.hp < p.max_hp * 0.3 and near < 300
-    if danger and held > 0.3:
+    ahead = _ai3_k(p, '_ai6_yb') and held > 0.45 and abs(eg.x - p.pos.x) > reach      # 앞에 빈 아군이 있으면 쫓기기 전에 미리 패스
+    if (danger and held > 0.3) or ahead:
         mates = [q for q in w.players if q is not p and q.alive and q.team == p.team and _yb_can(q) and not _yb_cc(q, t)]
         bq, bs = None, 0.25
         for q in mates:
@@ -57488,6 +57632,8 @@ def _yb_ai_act(w, p):
                 continue
             op = min(((e.pos - q.pos).length() for e in foes), default=600.0)
             v = min(1.0, op / 320.0) * 0.6 + max(-0.2, min(0.5, d.x * atk / 500.0)) - _yb_blocked_by(w, p, tq, foes) * 0.8
+            if ahead and not danger:
+                v -= 0.0 if d.x * atk > 160 and op > 260 else 9.0
             if v > bs:
                 bs, bq = v, tq
         if bq is not None:
@@ -57698,14 +57844,45 @@ def _yb_draw_field(w):
     s = _yb_ball_sprite(int(yb["spin"] * 2) % 12)
     sc.blit(s, (x - s.get_width() // 2, y - s.get_height() // 2))
     me = w._find_me()
-    if o is not None and o is me and yb["phase"] == "play":          # 슛 방향 안내선
-        d = _yb_assist(w, me, me.last_move_dir.normalize()) if me.last_move_dir.length_squared() > 0 else vec2(_yb_atk(me.team), 0)
-        a = p
-        for i in range(1, 12):
-            q = a + d * (i * 34)
-            if _yb_solid(w, q.x, q.y):
-                break
-            pygame.draw.circle(sc, (255, 255, 255), (int(q.x), int(q.y)), max(2, 6 - i // 3))
+
+
+def _yb_aim_guide(w):
+    """내가 공을 들고 조준 중일 때: 튕김까지 포함한 실제 공 길과 결과"""
+    yb = w.yb
+    me = w._find_me()
+    if me is None or yb["own"] is not me or yb["phase"] != "play":
+        return
+    code = TOUCHUI.aim_preview((me.pos.x, me.pos.y))
+    aiming = bool(code)
+    if aiming:
+        x, y = TOUCHUI.code_dir(code)
+        d = vec2(x, y)
+    else:
+        d = _yb_auto_dir(w, me)
+    pts, res, who = _yb_trace(w, me, d)
+    sc = w.screen
+    col = {"goal": (120, 255, 140), "foe": (255, 95, 85), "mate": (110, 195, 255), "stop": (255, 255, 255)}[res]
+    step = 3 if aiming else 5
+    n = len(pts)
+    for i in range(1, n, step):
+        q = pts[i]
+        r = max(2, int((9 if aiming else 5) * (1.0 - 0.55 * i / n)))
+        pygame.draw.circle(sc, (12, 14, 30), (int(q.x), int(q.y)), r + 2)
+        pygame.draw.circle(sc, col, (int(q.x), int(q.y)), r)
+    if not aiming:
+        return
+    e = pts[-1]
+    pygame.draw.circle(sc, (12, 14, 30), (int(e.x), int(e.y)), int(YB_R) + 6, 7)
+    pygame.draw.circle(sc, col, (int(e.x), int(e.y)), int(YB_R) + 4, 3)
+    if who is not None:
+        pygame.draw.circle(sc, col, (int(who.pos.x), int(who.pos.y)), int(who.radius) + 12, 4)
+    txt = {"goal": "골!", "foe": "막힘", "mate": "패스", "stop": ""}[res]
+    if txt:
+        ts = _ui_font_big(30).render(txt, True, col)
+        bx = max(4, min(WIDTH - ts.get_width() - 24, int(e.x) - ts.get_width() // 2 - 10))
+        by = max(4, int(e.y) - 66)
+        pygame.draw.rect(sc, (20, 18, 44), (bx, by, ts.get_width() + 20, ts.get_height() + 6), border_radius=12)
+        sc.blit(ts, (bx + 10, by + 3))
 
 
 _yb_fx_prev = World.draw_skill_fx
@@ -57755,13 +57932,27 @@ def _yb_touch_sync(self):
     if not _yb_on(self) or getattr(self, "yb", None) is None:
         return
     me = self._find_me()
-    if me is not None and self.yb["own"] is me and TOUCHUI.CD is not None:      # 공을 들면 Q/E 버튼이 둘 다 '슛' (쿨타임과 상관없음)
-        TOUCHUI.CD["q"] = TOUCHUI.CD["e"] = (0.0, 1.0, True)
-        TOUCHUI.ICON["q"] = TOUCHUI.ICON["e"] = "kick"
+    if me is not None and self.yb["own"] is me:
         TOUCHUI.HINT = {}
 
 
 World._touch_sync = _yb_touch_sync
+_yb_pl_prev = World.draw_players
+
+
+def _yb_draw_players(self):
+    on = _yb_on(self) and getattr(self, "yb", None) is not None
+    TOUCHUI.ball_mode(on and self.state == "playing" and self.yb["own"] is not None and self.yb["own"] is self._find_me())
+    r = _yb_pl_prev(self)
+    if on:
+        try:
+            _yb_aim_guide(self)
+        except Exception:
+            pass
+    return r
+
+
+World.draw_players = _yb_draw_players
 _yb_hud_prev = _bs_top_hud
 
 
@@ -57959,7 +58150,7 @@ def select_play_mode(screen, title, sub, keys):
         ui.button(screen, back, "뒤로", "pm_back", (52, 58, 88), size=34)
         for i, (k, r) in enumerate(zip(keys, R)):
             nm, ds, col = _MODE_CARD[k]
-            ui.card(screen, r, nm, "pm_" + k, col, sub=ds, idx=i)
+            ui.card(screen, r, nm, "pm_" + k, col, sub=ds, idx=i, icon="m_" + k)
         ui.draw_toasts(screen)
         pygame.display.flip()
 
@@ -58329,6 +58520,7 @@ def _manual_cast(world, h, auto_dir):
         if not v:
             continue
         code, dist = v & 255, v >> 8
+        h._ccode = (i, v)
         d = auto_dir
         if code >= 2:
             kind, R, _w, _a = _sk_shape(h.archetype, i)
@@ -58364,8 +58556,8 @@ def _clip(world, a, d, R):
 
 # 탄이 없는 근접 평타: (거리, 반각도). 반각 180 = 가까운 적을 알아서 때림
 _ATK_MELEE = {'baldwin_iv': (180, 75), 'charger': (140, 75), 'saber': (220, 60), 'slasher': (220, 60),
-              'death_deal': (460, 75), 'toji': (80, 180), 'yoin': (125, 180), 'leesin': (60, 180),
-              'leesin_corrupted': (60, 180), 'naoya': (60, 180)}
+              'death_deal': (460, 75), 'toji': (80, 180), 'yoin': (125, 180), 'leesin': (80, 180),
+              'leesin_corrupted': (80, 180), 'naoya': (60, 180)}
 
 
 def _atk_guide(w, me, d, foes, hit, lay, dirty, disc):
@@ -58462,6 +58654,8 @@ def _su_guide(w):
         return
     cfg = (getattr(w, "key_config", None) or {}).get("p1", {})
     TOUCHUI.SKILL_KEYS = {"q": cfg.get("skill_q", pygame.K_q), "e": cfg.get("skill_e", pygame.K_e)}
+    if getattr(TOUCHUI, "BALL", False):
+        return                                    # 유준볼 슛 안내는 _yb_aim_guide 가 그림
     pos = (me.pos.x, me.pos.y)
     pv = TOUCHUI.skill_preview(pos, _sk_reach(me))
     atk = TOUCHUI.aim_preview(pos) if pv is None else 0
@@ -58875,6 +59069,671 @@ Player.cast_skill_q = _w5_cast(Player.cast_skill_q, 0)
 Player.cast_skill_e = _w5_cast(Player.cast_skill_e, 1)
 
 
+# tools/measure_dps.py 가 잰 값: 좌우로 움직이는 상대에게 넣은 초당 평타 피해 (거리 _DPS_D 마다)
+_DPS_D = (36, 55, 90, 130, 180, 240, 310, 390, 480, 580, 700, 840, 1000)
+_DPS_T = {
+    'ranger': (436, 507, 483, 614, 536, 517, 357, 219, 219, 259, 146, 98, 0),
+    'tank': (126, 72, 62, 136, 101, 64, 24, 62, 0, 0, 0, 0, 0),
+    'assassin': (389, 529, 454, 383, 447, 211, 123, 181, 48, 56, 0, 0, 0),
+    'toji': (122, 82, 27, 27, 27, 27, 0, 0, 0, 0, 0, 0, 0),
+    'medic': (273, 233, 243, 169, 169, 70, 0, 36, 0, 37, 0, 0, 0),
+    'grenadier': (295, 323, 210, 204, 187, 72, 0, 22, 1, 0, 0, 0, 0),
+    'guardian': (123, 78, 59, 122, 44, 28, 0, 28, 0, 0, 0, 0, 0),
+    'artillery': (833, 704, 552, 676, 293, 171, 450, 447, 23, 50, 46, 0, 0),
+    'vanguard': (421, 649, 367, 280, 307, 268, 133, 135, 49, 0, 0, 0, 0),
+    'trapper': (169, 137, 148, 258, 222, 252, 138, 93, 0, 0, 0, 0, 0),
+    'storm': (647, 537, 367, 379, 458, 453, 326, 291, 112, 0, 0, 0, 0),
+    'scout': (974, 790, 1003, 798, 663, 123, 34, 76, 80, 34, 0, 0, 0),
+    'bruiser': (1807, 1741, 1541, 1477, 1315, 713, 772, 404, 488, 0, 0, 0, 0),
+    'toxic': (285, 159, 680, 376, 248, 439, 505, 278, 128, 0, 0, 0, 0),
+    'frost': (131, 73, 56, 157, 129, 19, 0, 72, 0, 0, 0, 0, 0),
+    'warden': (123, 68, 62, 83, 43, 0, 0, 40, 0, 0, 0, 0, 0),
+    'ember': (344, 433, 412, 385, 508, 1076, 165, 176, 109, 2120, 13, 0, 0),
+    'zeropang': (314, 242, 316, 314, 235, 93, 66, 44, 0, 0, 0, 0, 0),
+    'voltrix': (1025, 423, 1037, 1202, 1357, 0, 469, 1551, 1081, 0, 0, 0, 0),
+    'spiderman': (300, 198, 205, 248, 223, 157, 33, 112, 0, 49, 51, 0, 0),
+    'mocobomb': (153, 211, 220, 289, 158, 141, 149, 183, 78, 0, 0, 0, 0),
+    'crashno': (383, 357, 367, 381, 378, 144, 0, 30, 66, 0, 0, 0, 0),
+    'nebulloid': (293, 297, 257, 324, 249, 122, 84, 137, 84, 56, 0, 0, 0),
+    'gojo': (336, 352, 315, 364, 377, 248, 80, 4, 0, 34, 0, 0, 0),
+    'sukuna': (721, 475, 464, 421, 419, 300, 48, 49, 314, 0, 0, 0, 0),
+    'reaper': (396, 261, 275, 257, 171, 482, 31, 93, 4, 0, 0, 0, 0),
+    'leesin': (336, 247, 105, 112, 100, 112, 100, 0, 0, 0, 0, 0, 0),
+    'psyker': (566, 539, 749, 874, 604, 485, 308, 234, 9, 0, 0, 0, 0),
+    'higuruma': (338, 338, 254, 152, 64, 64, 30, 30, 0, 0, 0, 0, 0),
+    'hakari': (408, 237, 208, 229, 208, 201, 97, 31, 0, 0, 0, 0, 0),
+    'grabber': (404, 404, 381, 440, 417, 325, 274, 268, 138, 0, 0, 0, 0),
+    'rewinder': (131, 78, 78, 92, 32, 0, 0, 0, 0, 0, 0, 0, 0),
+    'bunnyhop': (965, 1032, 904, 796, 1024, 366, 89, 159, 102, 76, 0, 0, 0),
+    'sacrifice': (127, 101, 76, 129, 53, 35, 43, 35, 39, 0, 0, 0, 0),
+    'shockworld': (535, 560, 421, 475, 460, 298, 196, 242, 198, 61, 39, 0, 0),
+    'reze': (470, 495, 441, 531, 368, 247, 67, 143, 0, 0, 0, 0, 0),
+    'nytrom': (840, 666, 824, 794, 906, 842, 166, 67, 43, 164, 108, 0, 0),
+    'magma': (421, 493, 437, 427, 542, 355, 78, 307, 42, 2117, 52, 4, 0),
+    'despair': (569, 605, 653, 685, 789, 434, 73, 178, 44, 44, 63, 22, 0),
+    'chunram': (175, 164, 135, 280, 273, 224, 59, 112, 28, 109, 56, 53, 46),
+    'mahoraga': (137, 91, 42, 60, 59, 42, 0, 0, 19, 0, 0, 0, 0),
+    'jogo': (464, 501, 460, 546, 473, 378, 361, 399, 301, 45, 0, 0, 48),
+    'makima': (369, 247, 387, 459, 518, 442, 362, 387, 386, 39, 76, 0, 0),
+    'naoya': (79, 41, 41, 41, 41, 41, 0, 0, 0, 0, 0, 0, 0),
+    'yuta': (171, 154, 122, 213, 210, 148, 76, 57, 55, 0, 0, 0, 0),
+    'erceus': (737, 763, 693, 647, 442, 191, 49, 160, 8, 249, 79, 30, 9),
+    'denji': (692, 745, 700, 497, 736, 36, 0, 0, 0, 0, 0, 0, 0),
+    'reinhard': (349, 425, 458, 483, 564, 587, 402, 0, 0, 0, 0, 0, 0),
+    'shadow': (332, 297, 229, 484, 456, 321, 294, 315, 105, 0, 0, 0, 0),
+    'aizen': (133, 101, 66, 167, 138, 162, 56, 0, 0, 0, 0, 0, 0),
+    'gundevil': (878, 798, 882, 918, 900, 993, 652, 513, 379, 795, 259, 277, 218),
+    'yokai': (384, 405, 342, 474, 472, 409, 256, 130, 77, 56, 65, 107, 0),
+    'reguard': (119, 36, 42, 140, 67, 57, 45, 108, 54, 203, 78, 77, 71),
+    'okinawa': (232, 180, 193, 234, 338, 436, 305, 307, 186, 85, 116, 0, 0),
+    'perfect_face': (175, 84, 76, 90, 200, 104, 46, 46, 15, 0, 0, 0, 0),
+    'subaru': (255, 232, 238, 235, 376, 430, 222, 250, 0, 0, 0, 0, 0),
+    'infinity_detector': (234, 202, 202, 202, 310, 284, 148, 258, 138, 150, 127, 0, 0),
+    'mogger': (369, 384, 373, 487, 540, 559, 302, 109, 44, 0, 0, 0, 0),
+    'oblivion': (270, 243, 262, 366, 471, 737, 218, 434, 161, 231, 42, 84, 0),
+    'red_dragon_apocalypse': (840, 956, 676, 649, 834, 693, 297, 23, 0, 16, 0, 0, 0),
+    'trickster': (218, 175, 182, 329, 379, 312, 129, 183, 85, 200, 28, 0, 0),
+    'cheater': (150, 164, 145, 145, 234, 199, 96, 124, 87, 185, 31, 90, 0),
+    'aizo': (250, 201, 334, 303, 388, 285, 225, 103, 98, 186, 38, 0, 0),
+    'nebula': (277, 375, 451, 435, 515, 402, 262, 230, 197, 435, 101, 10, 0),
+    'soul_master': (164, 112, 105, 70, 137, 66, 34, 70, 24, 110, 0, 0, 0),
+    'warigari': (401, 384, 454, 481, 566, 605, 420, 310, 312, 465, 183, 16, 0),
+    'alea': (334, 614, 552, 541, 441, 194, 283, 48, 69, 255, 82, 0, 0),
+    'aoni': (497, 539, 598, 480, 565, 379, 175, 298, 0, 0, 0, 0, 0),
+    'akani': (656, 522, 742, 670, 700, 276, 119, 57, 0, 0, 0, 0, 0),
+    'midorini': (377, 296, 228, 276, 247, 322, 178, 189, 122, 3194, 27, 0, 0),
+    'shironi': (633, 630, 617, 574, 696, 620, 432, 195, 240, 44, 0, 0, 0),
+    'marionettist': (940, 878, 814, 726, 872, 1037, 258, 326, 158, 188, 0, 0, 0),
+    'sheep_eat_human': (280, 229, 237, 227, 298, 200, 54, 0, 0, 0, 0, 0, 0),
+    'baldwin_iv': (126, 88, 88, 77, 172, 46, 0, 0, 0, 0, 0, 0, 0),
+    'corrupted_toxic': (361, 347, 332, 322, 243, 65, 51, 200, 0, 0, 0, 0, 0),
+    'leesin_corrupted': (487, 234, 234, 359, 315, 183, 78, 0, 0, 0, 0, 0, 0),
+    'gojo_shibuya': (552, 563, 307, 311, 291, 107, 0, 148, 0, 0, 0, 0, 0),
+    'saitama': (454, 435, 475, 401, 256, 242, 84, 129, 0, 0, 0, 0, 0),
+    'coco': (664, 562, 219, 231, 202, 49, 2, 0, 0, 0, 0, 0, 0),
+    'inferno': (405, 335, 264, 327, 349, 418, 3, 379, 55, 1566, 0, 0, 0),
+    'charger': (703, 447, 527, 300, 0, 0, 0, 184, 0, 0, 0, 0, 0),
+    'yoin': (107, 199, 84, 89, 44, 49, 49, 44, 0, 0, 0, 0, 0),
+    'sans': (417, 225, 272, 253, 192, 45, 48, 88, 3, 3345, 0, 0, 0),
+    'full_rage': (1489, 1242, 388, 612, 268, 503, 194, 246, 92, 153, 56, 56, 53),
+    'tokyo_madness': (383, 283, 204, 224, 197, 6, 6, 45, 6, 0, 0, 0, 0),
+    'yoru': (315, 414, 344, 155, 462, 198, 8, 29, 38, 0, 0, 0, 0),
+    'yoon_suk_yeol': (617, 633, 549, 566, 459, 353, 141, 123, 152, 27, 0, 0, 0),
+    'villain': (568, 415, 599, 504, 502, 359, 249, 272, 117, 21, 21, 0, 0),
+    'alphamale': (1793, 1751, 1706, 1694, 1842, 1715, 1500, 1207, 828, 930, 0, 0, 0),
+    'shield_counter': (656, 640, 543, 455, 482, 526, 358, 129, 173, 59, 30, 0, 0),
+    'death_creator': (267, 267, 288, 233, 340, 212, 121, 229, 111, 36, 0, 0, 0),
+    'hitman': (93, 42, 38, 134, 120, 38, 38, 120, 38, 120, 120, 120, 0),
+    'avantgarde': (234, 272, 230, 218, 242, 147, 37, 135, 68, 470, 0, 0, 0),
+    'indominus': (351, 313, 313, 383, 321, 183, 32, 0, 0, 0, 0, 0, 0),
+    'saber': (400, 389, 390, 422, 341, 145, 98, 78, 0, 0, 0, 0, 0),
+    'claude': (320, 344, 317, 404, 480, 326, 293, 127, 121, 129, 0, 0, 0),
+    'eclipse': (278, 265, 252, 391, 429, 247, 240, 282, 82, 135, 0, 0, 0),
+    'slasher': (430, 452, 410, 542, 353, 173, 22, 0, 0, 0, 0, 0, 0),
+    'ragdoller': (330, 323, 289, 359, 579, 269, 145, 138, 44, 0, 0, 0, 0),
+    'nonbreath': (533, 588, 457, 491, 528, 383, 307, 242, 55, 0, 0, 0, 0),
+    'bibimmyeon': (311, 299, 340, 398, 302, 214, 188, 104, 39, 0, 0, 0, 0),
+    'rainbowking': (287, 239, 357, 348, 446, 264, 175, 213, 0, 0, 0, 0, 0),
+    'memory_patcher': (311, 320, 292, 297, 434, 308, 215, 188, 138, 0, 0, 0, 0),
+    'saptipus': (219, 165, 219, 209, 287, 223, 140, 34, 0, 0, 0, 0, 0),
+    'marcus': (341, 275, 291, 338, 343, 114, 102, 217, 93, 0, 0, 0, 0),
+    'excusemesir': (174, 138, 128, 246, 247, 175, 86, 102, 68, 0, 0, 0, 0),
+    'void_worm': (228, 188, 174, 234, 210, 44, 90, 41, 0, 0, 0, 0, 0),
+    'lane_devil': (220, 207, 193, 284, 263, 19, 19, 40, 19, 161, 0, 0, 0),
+    'greek_gifter': (154, 81, 75, 145, 160, 84, 33, 136, 21, 0, 0, 0, 0),
+    'obsidian': (545, 562, 541, 616, 791, 406, 280, 326, 155, 0, 0, 0, 0),
+    'bad_idol': (1133, 1324, 1157, 1081, 1308, 975, 536, 438, 0, 0, 0, 0, 0),
+    'chaos_rand': (310, 347, 344, 420, 313, 129, 70, 167, 123, 94, 52, 0, 0),
+    'death_deal': (63, 66, 63, 110, 75, 32, 0, 0, 80, 66, 0, 0, 0),
+    'dragunov': (253, 242, 242, 349, 290, 237, 243, 257, 190, 232, 191, 0, 0),
+    'kimoi': (332, 272, 228, 345, 212, 135, 144, 131, 49, 0, 0, 0, 0),
+    'hunter': (363, 345, 315, 428, 346, 250, 250, 259, 141, 103, 0, 0, 0),
+    'worms': (145, 157, 158, 177, 190, 137, 72, 58, 0, 0, 0, 0, 0),
+    'owl': (265, 289, 266, 284, 284, 144, 153, 273, 127, 0, 0, 0, 0),
+}
+# tools/measure_skill_dmg.py 가 잰 값: 거리(_SKD_D)마다 (피해, 행동불가 초), 회복, 이동 거리, 쿨타임, 발동 횟수
+_SKD_D = (45, 90, 140, 200, 270, 350, 440, 540, 660, 800, 960)
+_SKD = {
+    'ranger': (((1607, 1698, 1577, 1409, 605, 728, 149, 579, 0, 579, 517), (0.15, 0.18, 0.18, 0.18, 0.12, 0.06, 0.06, 0.0, 0.0, 0.0, 0.0), 28, 70, 7.3, 33), ((877, 742, 334, 267, 336, 335, 785, 346, 128, 0, 0), (0.14, 0.19, 0.18, 0.06, 0.06, 0.0, 0.14, 0.1, 0.12, 0.0, 0.0), 0, 70, 9.5, 33)),
+    'tank': (((90, 90, 99, 213, 196, 221, 210, 82, 0, 0, 0), (0.36, 0.36, 0.36, 0.36, 0.36, 0.36, 0.36, 0.36, 0.0, 0.0, 0.0), 191, 320, 13.8, 33), ((90, 90, 99, 212, 195, 121, 0, 0, 0, 0, 0), (0.36, 0.36, 0.36, 0.36, 0.36, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 191, 320, 19.0, 33)),
+    'assassin': (((802, 1822, 1620, 1047, 203, 918, 0, 177, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 14, 421, 5.3, 33), ((430, 1405, 914, 278, 506, 1716, 414, 255, 447, 904, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 28, 421, 6.5, 33)),
+    'toji': (((122, 126, 138, 133, 122, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 7, 393, 4.0, 33), ((122, 126, 138, 133, 122, 138, 133, 111, 133, 133, 133), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 7, 1022, 6.5, 33)),
+    'medic': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 420, 0, 4.5, 33), ((67, 68, 76, 74, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 390, 0, 5.5, 33)),
+    'grenadier': (((1660, 1426, 742, 490, 0, 0, 0, 210, 253, 84, 253), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 419, 0, 5.3, 33), ((129, 129, 114, 111, 111, 27, 21, 15, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 60, 8.0, 33)),
+    'guardian': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 200, 0, 13.8, 33), ((671, 480, 226, 115, 105, 115, 115, 28, 76, 0, 0), (0.45, 0.46, 0.45, 0.45, 0.45, 0.45, 0.45, 0.15, 0.3, 0.0, 0.0), 213, 0, 19.0, 33)),
+    'artillery': (((115, 105, 72, 48, 48, 50, 49, 97, 110, 75, 128), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 70, 7.3, 33), ((0, 0, 4, 15, 36, 19, 21, 64, 104, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 70, 11.0, 33)),
+    'vanguard': (((603, 870, 1012, 3399, 4395, 1110, 463, 225, 564, 29, 0), (1.53, 1.52, 1.52, 1.86, 1.5, 1.55, 1.54, 1.0, 0.0, 0.5, 0.0), 2361, 281, 4.5, 33), ((1315, 810, 767, 807, 723, 578, 355, 0, 0, 0, 0), (1.53, 1.51, 1.53, 1.85, 1.5, 1.52, 1.54, 0.0, 0.0, 0.0, 0.0), 809, 337, 6.0, 33)),
+    'trapper': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.35, 0.12, 0.0, 0.0, 0.0, 0.0), 11, 0, 4.5, 0), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.12, 0.23, 0.35, 0.0, 0.0, 0.0, 0.3, 0.0, 0.0, 0.0, 0.0), 0, 0, 8.5, 0)),
+    'storm': (((2425, 1408, 946, 653, 449, 2500, 767, 53, 0, 0, 0), (1.4, 0.85, 0.88, 0.89, 0.89, 0.55, 0.78, 0.45, 0.0, 0.0, 0.0), 35, 70, 5.7, 33), ((2328, 1459, 788, 591, 468, 1761, 707, 62, 0, 0, 0), (0.76, 0.75, 0.77, 0.72, 0.62, 0.45, 0.8, 0.18, 0.0, 0.0, 0.0), 41, 70, 9.0, 33)),
+    'scout': (((165, 168, 185, 179, 177, 192, 179, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 5, 70, 4.1, 33), ((165, 168, 185, 179, 177, 192, 179, 150, 179, 179, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 10, 70, 9.5, 33)),
+    'bruiser': (((9771, 7033, 5185, 3497, 2414, 655, 1246, 1277, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 7.7, 33), ((1427, 419, 1359, 3688, 1099, 1147, 1227, 0, 0, 0, 0), (0.65, 0.65, 0.65, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 7, 0, 7.5, 33)),
+    'toxic': (((159, 224, 1196, 177, 282, 904, 343, 156, 542, 615, 1116), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 89, 0, 5.3, 33), ((340, 886, 1366, 316, 273, 899, 288, 0, 0, 0, 0), (0.12, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 73, 0, 8.0, 33)),
+    'frost': (((85, 88, 96, 93, 0, 0, 0, 0, 0, 0, 0), (2.5, 2.5, 2.5, 2.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 2, 0, 11.7, 33), ((702, 3827, 9655, 1602, 586, 2299, 114, 130, 118, 0, 0), (2.8, 2.77, 2.77, 3.0, 2.73, 2.63, 2.49, 2.21, 1.51, 0.0, 0.0), 31, 0, 8.5, 33)),
+    'warden': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 220, 0, 6.5, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 0.0, 0)),
+    'ember': (((65, 2830, 1799, 1227, 542, 2133, 73, 30, 13, 11, 13), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 25, 0, 5.3, 33), ((609, 2652, 2423, 915, 483, 2220, 336, 13, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 22, 70, 8.5, 33)),
+    'zeropang': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.82, 0.0, 0.0, 0.0, 0.0), 0, 0, 4.5, 0), ((52, 89, 68, 215, 21, 21, 212, 66, 146, 133, 60), (0.0, 0.32, 0.0, 0.32, 0.0, 0.23, 0.97, 0.67, 0.07, 0.0, 0.0), 7, 0, 9.8, 33)),
+    'voltrix': (((2654, 6072, 6489, 8066, 6518, 295, 2626, 3665, 4115, 1100, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 483, 70, 4.5, 33), ((5587, 6410, 6409, 6324, 6492, 7118, 3953, 207, 245, 269, 220), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 483, 70, 7.5, 33)),
+    'spiderman': (((808, 724, 634, 462, 875, 2457, 398, 59, 71, 47, 0), (2.25, 2.27, 2.27, 2.0, 2.28, 2.27, 2.08, 1.2, 1.2, 0.8, 0.0), 16, 85, 7.3, 33), ((883, 1361, 706, 455, 395, 2240, 341, 177, 130, 131, 126), (2.0, 2.0, 2.0, 2.0, 1.51, 2.19, 2.0, 1.33, 1.89, 1.64, 1.34), 45, 85, 8.0, 33)),
+    'mocobomb': (((56, 101, 88, 95, 111, 120, 194, 103, 211, 294, 251), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 59, 5.0, 33), ((10, 64, 60, 72, 72, 85, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 60, 9.0, 33)),
+    'crashno': (((663, 576, 602, 202, 51, 215, 273, 0, 183, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 19, 681, 4.7, 33), ((0, 0, 0, 705, 663, 1083, 537, 866, 1076, 722, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.4, 0.4, 0.4, 0.4, 0.0), 31, 681, 9.2, 33)),
+    'nebulloid': (((734, 729, 747, 701, 385, 434, 420, 350, 420, 420, 420), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 36, 960, 5.0, 33), ((561, 1149, 1094, 537, 311, 916, 326, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 585, 443, 10.7, 33)),
+    'gojo': (((730, 745, 795, 376, 367, 0, 0, 0, 0, 0, 138), (1.5, 1.5, 1.5, 1.5, 1.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 23, 319, 6.5, 33), ((809, 834, 825, 873, 884, 639, 429, 357, 544, 598, 0), (1.5, 1.5, 1.5, 1.5, 1.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 208, 320, 12.0, 33)),
+    'sukuna': (((2500, 2350, 2420, 1291, 1260, 890, 1291, 1083, 416, 416, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 173, 0, 7.3, 33), ((3454, 2950, 1469, 2141, 1755, 3318, 1655, 773, 737, 725, 0), (0.3, 0.3, 0.3, 0.3, 0.3, 0.0, 0.3, 0.3, 0.3, 0.29, 0.0), 200, 70, 14.0, 33)),
+    'reaper': (((557, 1763, 1540, 457, 124, 819, 260, 311, 368, 327, 0), (2.98, 2.97, 2.87, 0.71, 0.0, 0.86, 1.75, 1.22, 1.52, 1.15, 0.0), 147, 0, 5.3, 33), ((597, 2852, 3063, 780, 331, 3336, 312, 146, 0, 0, 0), (2.79, 1.19, 1.96, 2.6, 1.9, 0.81, 2.65, 1.76, 0.0, 0.0, 0.0), 210, 85, 10.0, 33)),
+    'leesin': (((1359, 574, 630, 610, 0, 223, 227, 0, 203, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 224, 85, 3.1, 33), ((1358, 600, 683, 635, 355, 871, 683, 356, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 231, 85, 7.5, 33)),
+    'psyker': (((55, 153, 154, 222, 225, 92, 28, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 4.5, 33), ((23, 57, 0, 105, 0, 0, 28, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 260, 0, 9.0, 33)),
+    'higuruma': (((137, 141, 155, 150, 137, 155, 150, 0, 0, 0, 0), (0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.0, 0.0, 0.0, 0.0), 7, 396, 6.5, 21), ((137, 141, 155, 150, 137, 351, 330, 0, 0, 0, 0), (0.55, 0.55, 0.55, 0.55, 0.55, 0.54, 0.54, 0.0, 0.0, 0.0, 0.0), 7, 232, 16.0, 33)),
+    'hakari': (((312, 400, 352, 0, 113, 125, 113, 113, 0, 113, 0), (1.8, 1.8, 1.8, 0.0, 0.6, 0.6, 0.6, 0.6, 0.0, 0.6, 0.0), 13, 0, 3.9, 33), ((481, 866, 552, 338, 380, 353, 420, 91, 0, 0, 0), (1.8, 1.88, 1.8, 1.2, 1.8, 1.8, 1.87, 0.67, 0.0, 0.0, 0.0), 545, 0, 9.5, 27)),
+    'grabber': (((452, 465, 510, 494, 0, 0, 0, 0, 0, 0, 0), (0.48, 0.48, 0.48, 0.48, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 14, 0, 3.1, 33), ((473, 491, 510, 329, 2, 525, 494, 0, 0, 0, 0), (0.57, 0.57, 0.48, 0.32, 0.0, 0.48, 0.48, 0.0, 0.0, 0.0, 0.0), 14, 0, 7.0, 33)),
+    'rewinder': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 210, 0, 6.5, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 210, 0, 12.0, 33)),
+    'bunnyhop': (((2433, 2312, 1691, 747, 428, 433, 381, 0, 296, 197, 0), (1.6, 1.6, 1.6, 0.0, 0.0, 0.0, 0.53, 0.0, 1.41, 0.94, 0.0), 63, 0, 3.6, 33), ((2435, 2210, 1692, 1046, 804, 628, 274, 0, 0, 0, 0), (1.6, 1.6, 1.6, 1.07, 1.07, 0.53, 0.0, 0.0, 0.0, 0.0, 0.0), 59, 0, 6.5, 33)),
+    'sacrifice': (((327, 364, 364, 267, 236, 279, 312, 0, 0, 0, 0), (0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.0, 0.0, 0.0, 0.0), 250, 59, 7.3, 33), ((341, 378, 371, 267, 236, 279, 312, 222, 171, 0, 0), (0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.2, 0.0, 0.0), 250, 60, 14.0, 33)),
+    'shockworld': (((351, 359, 378, 374, 0, 208, 196, 0, 126, 0, 123), (0.64, 0.73, 0.72, 0.72, 0.38, 0.58, 0.34, 0.0, 0.13, 0.0, 0.13), 11, 70, 5.0, 33), ((485, 531, 390, 453, 701, 615, 332, 323, 220, 0, 0), (0.63, 0.79, 0.52, 0.46, 0.84, 0.74, 0.77, 0.2, 0.15, 0.0, 0.0), 35, 70, 12.0, 33)),
+    'reze': (((780, 747, 714, 645, 1202, 603, 144, 0, 0, 0, 0), (0.54, 0.54, 0.54, 0.54, 0.54, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 216, 59, 5.3, 32), ((576, 556, 557, 613, 1156, 799, 217, 0, 0, 0, 0), (0.54, 0.54, 0.54, 0.54, 0.54, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 246, 60, 11.5, 33)),
+    'nytrom': (((232, 238, 251, 248, 237, 164, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 13, 220, 4.5, 33), ((255, 263, 266, 276, 145, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 8, 190, 11.2, 33)),
+    'magma': (((627, 660, 694, 430, 101, 110, 108, 0, 180, 90, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 18, 60, 5.8, 33), ((566, 679, 690, 603, 673, 754, 465, 431, 707, 11, 344), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 31, 520, 11.5, 33)),
+    'despair': (((108, 102, 112, 23, 26, 38, 32, 0, 30, 0, 0), (0.12, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 4, 0, 8.1, 33), ((131, 131, 114, 120, 15, 101, 99, 0, 0, 0, 0), (0.12, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 10, 0, 16.0, 33)),
+    'chunram': (((116, 39, 30, 19, 10, 4, 86, 17, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 70, 6.5, 33), ((144, 101, 111, 275, 355, 84, 93, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.4, 0.6, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 70, 12.0, 33)),
+    'mahoraga': (((192, 197, 217, 210, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 1410, 0, 8.1, 33), ((192, 193, 211, 210, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 1410, 0, 15.0, 33)),
+    'jogo': (((501, 581, 601, 535, 493, 635, 525, 234, 216, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 16, 60, 8.9, 33), ((513, 1127, 1101, 481, 352, 969, 388, 36, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 19, 60, 30.0, 33)),
+    'makima': (((867, 935, 994, 1011, 859, 1100, 988, 530, 640, 640, 640), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 36, 0, 10.5, 33), ((758, 782, 785, 872, 779, 960, 798, 132, 160, 160, 160), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 26, 0, 20.0, 33)),
+    'naoya': (((187, 192, 210, 204, 187, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 10, 339, 4.9, 33), ((187, 192, 210, 204, 187, 210, 204, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 10, 420, 5.0, 33)),
+    'yuta': (((0, 0, 0, 137, 126, 142, 137, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 314, 320, 8.1, 33), ((0, 0, 0, 137, 126, 138, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 374, 320, 25.0, 33)),
+    'erceus': (((92, 252, 125, 22, 22, 16, 19, 9, 7, 7, 7), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 1, 70, 9.7, 33), ((51, 170, 133, 24, 14, 180, 67, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 70, 18.0, 33)),
+    'denji': (((165, 169, 186, 180, 165, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 65, 220, 6.5, 33), ((165, 0, 186, 180, 165, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 9, 220, 1.0, 33)),
+    'reinhard': (((110, 113, 124, 120, 110, 124, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 650, 0, 8.1, 33), ((153, 153, 167, 167, 97, 167, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 700, 0, 25.0, 33)),
+    'shadow': (((0, 0, 114, 110, 101, 114, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 5, 333, 3.6, 33), ((0, 41, 86, 115, 101, 181, 0, 251, 935, 901, 968), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 192, 329, 30.0, 33)),
+    'aizen': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 880, 17.8, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 274, 45.0, 33)),
+    'gundevil': (((49, 208, 260, 264, 225, 187, 235, 188, 214, 155, 252), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 8, 668, 12.2, 33), ((270, 247, 238, 276, 225, 374, 444, 150, 142, 184, 223), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 13, 600, 90.0, 33)),
+    'yokai': (((305, 410, 491, 392, 453, 372, 115, 72, 62, 15, 9), (1.33, 1.0, 1.0, 2.37, 2.03, 1.03, 0.7, 0.0, 0.0, 0.0, 0.0), 26, 320, 6.5, 33), ((114, 548, 131, 401, 434, 765, 372, 232, 110, 99, 0), (0.67, 1.33, 1.0, 2.7, 2.7, 1.7, 2.7, 1.0, 1.33, 0.67, 0.0), 24, 320, 8.0, 33)),
+    'reguard': (((31, 31, 34, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 70, 8.1, 33), ((38, 38, 39, 0, 0, 0, 0, 64, 68, 65, 53), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 3, 70, 12.0, 33)),
+    'okinawa': (((255, 240, 264, 255, 234, 264, 0, 0, 85, 85, 85), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 13, 0, 8.9, 33), ((255, 240, 264, 255, 234, 264, 170, 149, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 13, 110, 8.0, 33)),
+    'perfect_face': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 10.5, 33), ((0, 0, 64, 68, 67, 0, 0, 1, 0, 0, 0), (0.0, 0.0, 0.23, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 3, 220, 8.5, 33)),
+    'subaru': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 11.3, 33), ((107, 101, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 3, 0, 9.0, 33)),
+    'infinity_detector': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 9.7, 33), ((1354, 1985, 1646, 841, 962, 337, 895, 223, 0, 0, 0), (0.12, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 57, 0, 10.0, 33)),
+    'mogger': (((836, 978, 772, 596, 794, 788, 521, 0, 0, 0, 0), (0.6, 0.6, 0.6, 0.6, 0.6, 0.52, 0.52, 0.0, 0.0, 0.0, 0.0), 27, 0, 8.1, 33), ((934, 1023, 929, 711, 895, 1064, 716, 783, 600, 600, 630), (0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.55, 0.55, 0.55), 47, 450, 12.0, 33)),
+    'oblivion': (((39, 459, 463, 43, 38, 461, 41, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 2, 0, 8.9, 33), ((0, 0, 172, 166, 153, 172, 166, 0, 0, 0, 0), (0.0, 0.0, 0.14, 0.14, 0.14, 0.14, 0.14, 0.0, 0.0, 0.0, 0.0), 8, 375, 9.0, 33)),
+    'red_dragon_apocalypse': (((1547, 1461, 1244, 754, 347, 340, 223, 100, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 40, 0, 8.1, 33), ((1810, 1385, 1259, 937, 724, 1488, 654, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 39, 0, 16.0, 33)),
+    'trickster': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (1.3, 1.13, 1.3, 1.3, 1.13, 1.13, 1.13, 1.13, 1.09, 1.0, 0.0), 0, 344, 2.1, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (1.11, 1.0, 1.11, 1.11, 1.0, 1.0, 1.0, 0.67, 0.0, 0.0, 0.0), 0, 289, 4.0, 33)),
+    'cheater': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 70, 5.7, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 70, 9.0, 33)),
+    'aizo': (((1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 0.0, 0.0, 0.0, 0.0), 0, 279, 6.9, 33), ((1, 0, 0, 6, 13, 12, 0, 1, 1, 0, 0), (1.5, 1.5, 1.5, 1.59, 1.5, 1.5, 1.5, 1.2, 0.5, 0.0, 0.0), 0, 280, 6.5, 33)),
+    'nebula': (((427, 337, 175, 43, 61, 45, 69, 0, 26, 7, 7), (0.0, 0.0, 0.23, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 8, 260, 7.3, 33), ((177, 69, 95, 289, 256, 154, 72, 433, 194, 0, 0), (0.0, 0.0, 0.0, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 12, 260, 8.0, 33)),
+    'soul_master': (((309, 265, 149, 0, 2, 2, 0, 0, 0, 0, 0), (0.29, 0.29, 0.13, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 10, 0, 4.9, 33), ((8, 0, 0, 0, 2, 2, 0, 0, 0, 0, 0), (0.12, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 8.0, 33)),
+    'warigari': (((472, 589, 532, 216, 453, 1234, 476, 201, 173, 0, 0), (0.26, 0.25, 0.18, 0.22, 0.22, 0.26, 0.27, 0.12, 0.13, 0.0, 0.0), 16, 236, 4.1, 33), ((836, 574, 446, 390, 366, 3469, 529, 399, 431, 296, 437), (0.16, 0.18, 0.25, 0.26, 0.27, 0.39, 0.3, 0.39, 0.39, 0.25, 0.28), 25, 219, 10.0, 33)),
+    'alea': (((205, 100, 121, 59, 53, 2198, 123, 0, 0, 0, 0), (0.74, 1.1, 0.79, 0.5, 0.54, 1.38, 1.14, 0.0, 0.0, 0.0, 0.0), 2, 85, 4.9, 33), ((374, 197, 119, 58, 42, 15, 16, 50, 0, 0, 0), (1.41, 0.9, 0.5, 0.44, 0.76, 0.33, 0.09, 0.22, 0.0, 0.0, 0.0), 5, 85, 12.0, 33)),
+    'aoni': (((293, 284, 312, 307, 277, 307, 302, 0, 0, 0, 0), (1.27, 1.27, 1.27, 1.27, 1.27, 1.27, 1.27, 0.0, 0.0, 0.0, 0.0), 15, 398, 4.9, 33), ((295, 275, 291, 176, 154, 234, 189, 98, 0, 0, 0), (1.0, 1.0, 1.0, 0.5, 0.5, 0.5, 0.5, 0.23, 0.0, 0.0, 0.0), 8, 402, 14.0, 33)),
+    'akani': (((135, 120, 122, 108, 0, 0, 0, 0, 0, 0, 0), (0.16, 0.16, 0.16, 0.16, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 3, 0, 10.5, 33), ((132, 117, 120, 106, 0, 0, 0, 0, 0, 0, 0), (0.16, 0.16, 0.16, 0.16, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 3, 0, 16.0, 33)),
+    'midorini': (((145, 215, 734, 166, 145, 730, 162, 174, 0, 0, 0), (2.31, 2.31, 2.36, 2.36, 2.36, 2.36, 2.36, 0.26, 0.0, 0.0, 0.0), 5, 0, 5.7, 33), ((167, 824, 915, 208, 178, 907, 201, 248, 0, 0, 0), (2.36, 2.36, 2.36, 2.36, 2.36, 2.36, 0.61, 0.57, 0.0, 0.0, 0.0), 8, 0, 10.0, 33)),
+    'shironi': (((350, 329, 361, 350, 320, 361, 350, 0, 0, 0, 0), (1.12, 1.12, 1.12, 1.12, 1.12, 1.12, 1.12, 0.0, 0.0, 0.0, 0.0), 18, 400, 7.3, 33), ((350, 329, 361, 350, 320, 361, 350, 0, 0, 0, 0), (1.13, 1.13, 1.13, 1.13, 1.13, 1.13, 1.13, 0.0, 0.0, 0.0, 0.0), 18, 396, 13.0, 33)),
+    'marionettist': (((199, 739, 767, 225, 181, 735, 86, 0, 0, 0, 0), (0.85, 0.85, 0.85, 0.85, 0.85, 0.85, 0.8, 0.0, 0.0, 0.0, 0.0), 7, 0, 4.1, 33), ((215, 308, 329, 242, 201, 86, 86, 78, 86, 0, 0), (0.8, 0.8, 0.8, 0.8, 0.8, 0.8, 0.8, 0.64, 0.8, 0.0, 0.0), 7, 0, 12.0, 33)),
+    'sheep_eat_human': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (1.2, 1.2, 1.2, 1.2, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 387, 12.2, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (1.2, 1.2, 1.2, 1.2, 1.2, 1.2, 1.2, 0.96, 1.2, 0.96, 1.2), 0, 904, 13.0, 33)),
+    'baldwin_iv': (((223, 214, 235, 230, 209, 75, 72, 0, 0, 0, 0), (0.84, 0.84, 0.84, 0.84, 0.84, 0.55, 0.55, 0.0, 0.0, 0.0, 0.0), 11, 280, 9.7, 33), ((212, 209, 229, 228, 0, 0, 0, 0, 0, 0, 0), (0.84, 0.84, 0.84, 0.84, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 6, 280, 16.0, 33)),
+    'corrupted_toxic': (((517, 1634, 1329, 71, 129, 141, 0, 68, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 2, 0, 1.6, 33), ((752, 1589, 1383, 885, 13, 779, 754, 0, 0, 0, 0), (0.18, 0.19, 0.13, 0.26, 0.16, 0.12, 0.12, 0.0, 0.0, 0.0, 0.0), 0, 0, 2.0, 33)),
+    'leesin_corrupted': (((745, 771, 843, 860, 388, 33, 31, 0, 189, 189, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 85, 2.8, 33), ((957, 993, 1030, 1037, 975, 1072, 845, 505, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 85, 9.5, 33)),
+    'gojo_shibuya': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 5.7, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 20.0, 33)),
+    'saitama': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 7.3, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 22.0, 33)),
+    'coco': (((51, 51, 48, 49, 49, 51, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 8.1, 33), ((0, 0, 0, 0, 0, 11, 10, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 26.0, 33)),
+    'inferno': (((104, 126, 105, 92, 85, 83, 49, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 70, 6.5, 33), ((69, 69, 65, 67, 67, 19, 26, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 70, 18.0, 33)),
+    'charger': (((1857, 1511, 1045, 1122, 876, 508, 2260, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 49, 0, 5.7, 0), ((65, 65, 61, 12, 12, 13, 12, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 8.0, 33)),
+    'yoin': (((156, 217, 247, 230, 653, 1401, 0, 0, 0, 0, 0), (0.0, 0.0, 0.08, 0.02, 0.4, 0.4, 0.02, 0.0, 0.0, 0.0, 0.0), 203, 279, 7.3, 0), ((699, 463, 248, 230, 201, 795, 246, 129, 0, 0, 0), (0.4, 0.46, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 40, 480, 11.0, 33)),
+    'sans': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.52, 0.78, 0.78, 0.52, 0.78, 0.52, 0.52, 0.0, 0.0, 0.0, 0.0), 0, 85, 8.1, 0), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (1.2, 1.2, 1.2, 1.2, 1.2, 1.2, 1.2, 0.0, 0.0, 0.0, 0.0), 0, 85, 14.0, 0)),
+    'full_rage': (((702, 604, 242, 0, 355, 362, 200, 68, 153, 44, 46), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 2, 156, 6.5, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 0.0, 0)),
+    'tokyo_madness': (((29, 30, 33, 32, 27, 32, 32, 26, 0, 0, 0), (0.23, 0.43, 0.43, 0.45, 0.45, 0.45, 0.45, 0.0, 0.0, 0.0, 0.0), 1, 0, 9.7, 33), ((31, 32, 34, 34, 30, 35, 32, 0, 0, 0, 0), (0.2, 0.0, 0.13, 0.5, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 1, 0, 8.0, 33)),
+    'yoru': (((428, 1129, 1152, 94, 100, 0, 434, 165, 19, 283, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 18, 0, 8.1, 33), ((0, 0, 0, 0, 0, 0, 136, 0, 198, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 8, 0, 9.0, 33)),
+    'yoon_suk_yeol': (((1379, 1408, 1417, 1520, 569, 119, 1202, 0, 0, 0, 0), (2.73, 2.73, 2.73, 2.73, 2.73, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 92, 0, 9.7, 33), ((1503, 1508, 1543, 1611, 1449, 499, 362, 305, 299, 144, 21), (2.98, 2.98, 2.98, 2.98, 2.98, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 131, 0, 15.0, 33)),
+    'villain': (((2516, 2265, 1920, 1140, 1243, 1287, 749, 614, 765, 177, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 71, 510, 5.7, 33), ((816, 950, 1250, 825, 1025, 2158, 2620, 2753, 1750, 1551, 697), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 84, 510, 11.0, 33)),
+    'alphamale': (((341, 352, 386, 0, 0, 0, 0, 0, 0, 0, 0), (0.8, 0.8, 0.8, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 11, 0, 7.3, 33), ((341, 352, 386, 0, 0, 0, 0, 0, 0, 0, 0), (0.8, 0.8, 0.8, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 11, 0, 12.0, 33)),
+    'shield_counter': (((559, 559, 559, 225, 225, 0, 0, 0, 0, 70, 0), (1.2, 1.2, 1.2, 1.2, 1.2, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 16, 0, 3.2, 33), ((428, 428, 225, 225, 225, 210, 210, 0, 0, 0, 0), (1.2, 1.2, 1.2, 1.2, 1.2, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 13, 0, 13.0, 33)),
+    'death_creator': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 10.5, 33), ((0, 0, 0, 0, 0, 0, 0, 356, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 9, 0, 18.0, 33)),
+    'hitman': (((0, 0, 0, 0, 0, 191, 0, 0, 0, 0, 0), (0.11, 0.0, 0.0, 0.0, 0.0, 0.52, 0.0, 0.0, 0.0, 0.0, 0.0), 88, 85, 6.1, 33), ((146, 92, 51, 0, 0, 191, 0, 0, 0, 0, 0), (0.3, 0.2, 0.1, 0.0, 0.0, 0.38, 0.0, 0.0, 0.0, 0.0, 0.0), 220, 85, 12.0, 33)),
+    'avantgarde': (((208, 214, 0, 0, 2, 2, 0, 0, 0, 0, 0), (0.27, 0.27, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 6, 0, 6.5, 33), ((217, 223, 0, 0, 2, 2, 0, 0, 0, 0, 0), (0.24, 0.24, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 6, 0, 12.0, 33)),
+    'indominus': (((148, 152, 167, 162, 148, 0, 0, 0, 0, 0, 0), (0.94, 0.94, 0.94, 0.94, 0.94, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 8, 0, 8.1, 33), ((148, 152, 167, 162, 148, 0, 0, 0, 0, 0, 0), (0.94, 0.94, 0.94, 0.94, 0.94, 0.0, 0.93, 0.0, 0.0, 0.0, 0.0), 8, 0, 7.0, 33)),
+    'saber': (((0, 0, 0, 460, 421, 475, 460, 0, 0, 0, 0), (0.55, 0.55, 0.55, 0.55, 0.55, 0.55, 0.55, 0.0, 0.0, 0.0, 0.0), 24, 0, 5.7, 33), ((0, 0, 0, 460, 421, 475, 0, 0, 0, 0, 0), (0.55, 0.55, 0.55, 0.55, 0.55, 0.55, 0.0, 0.0, 0.0, 0.0, 0.0), 24, 0, 6.0, 33)),
+    'claude': (((215, 214, 235, 234, 231, 0, 0, 0, 0, 0, 0), (0.3, 0.3, 0.3, 0.3, 0.3, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 322, 70, 5.8, 33), ((215, 219, 241, 234, 231, 251, 234, 196, 234, 0, 0), (0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.0, 0.0), 310, 70, 4.8, 33)),
+    'eclipse': (((190, 195, 214, 208, 190, 214, 208, 0, 0, 0, 0), (0.24, 0.24, 0.24, 0.24, 0.24, 0.24, 0.24, 0.0, 0.0, 0.0, 0.0), 10, 487, 8.9, 33), ((190, 195, 214, 208, 190, 214, 208, 9, 0, 0, 0), (0.24, 0.24, 0.24, 0.24, 0.24, 0.24, 0.24, 0.16, 0.0, 0.0, 0.0), 10, 484, 6.0, 21)),
+    'slasher': (((102, 105, 115, 112, 102, 115, 112, 93, 0, 0, 0), (0.45, 0.45, 0.45, 0.45, 0.45, 0.45, 0.45, 0.45, 0.0, 0.0, 0.0), 5, 84, 6.5, 33), ((107, 110, 125, 116, 102, 182, 0, 0, 0, 0, 0), (0.45, 0.45, 0.45, 0.45, 0.45, 0.45, 0.45, 0.3, 0.0, 0.0, 0.0), 32, 85, 9.0, 33)),
+    'ragdoller': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 7.3, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 7.0, 33)),
+    'nonbreath': (((675, 744, 779, 737, 675, 779, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 8.1, 33), ((675, 744, 779, 737, 675, 779, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 7.0, 33)),
+    'bibimmyeon': (((178, 183, 201, 195, 178, 201, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 155, 0, 7.3, 33), ((178, 183, 201, 195, 178, 201, 195, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 155, 0, 6.5, 33)),
+    'rainbowking': (((176, 180, 198, 192, 176, 198, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 135, 0, 7.3, 33), ((176, 180, 198, 192, 176, 198, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 140, 0, 7.0, 33)),
+    'memory_patcher': (((170, 171, 188, 182, 2, 2, 0, 0, 0, 0, 0), (0.12, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 5, 0, 7.3, 33), ((179, 178, 188, 182, 2, 193, 182, 0, 0, 0, 0), (0.12, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 5, 0, 12.0, 33)),
+    'saptipus': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 6.5, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 11.0, 33)),
+    'marcus': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 6.5, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 10.0, 33)),
+    'excusemesir': (((74, 76, 83, 81, 71, 0, 0, 0, 0, 0, 0), (1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 0.0, 0.0, 0.0, 0.0), 3, 0, 7.3, 15), ((83, 76, 83, 81, 71, 2, 0, 0, 0, 0, 0), (1.19, 1.19, 1.1, 1.1, 1.1, 1.1, 1.1, 0.0, 0.0, 0.0, 0.0), 2, 0, 10.0, 33)),
+    'void_worm': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 7.3, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 11.0, 33)),
+    'lane_devil': (((96, 98, 108, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 3, 85, 2.4, 33), ((100, 103, 117, 70, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 3, 85, 9.0, 33)),
+    'greek_gifter': (((0, 0, 0, 0, 2, 2, 0, 0, 0, 0, 0), (0.12, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 4.1, 33), ((9, 0, 0, 0, 2, 2, 0, 0, 0, 0, 0), (0.12, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 13.0, 33)),
+    'obsidian': (((123, 127, 139, 0, 0, 0, 0, 0, 0, 0, 0), (0.3, 0.3, 0.3, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 4, 0, 5.7, 33), ((123, 127, 139, 0, 0, 0, 0, 0, 0, 0, 0), (0.3, 0.3, 0.3, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 4, 0, 9.0, 33)),
+    'bad_idol': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.48, 0.48, 0.48, 0.48, 0.48, 0.48, 0.48, 0.0, 0.0, 0.0, 0.0), 0, 0, 7.3, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.48, 0.48, 0.48, 0.48, 0.48, 0.48, 0.48, 0.48, 0.0, 0.0, 0.0), 0, 0, 11.0, 33)),
+    'chaos_rand': (((82, 82, 0, 164, 142, 172, 245, 0, 0, 0, 0), (0.0, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 7, 466, 6.5, 33), ((164, 231, 82, 164, 82, 82, 163, 61, 82, 82, 0), (0.0, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 7, 827, 9.0, 33)),
+    'death_deal': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 70, 4.9, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 70, 12.0, 27)),
+    'dragunov': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 70, 6.5, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 70, 10.0, 33)),
+    'kimoi': (((0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0), (0.12, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 8.1, 15), ((9, 0, 0, 0, 2, 2, 0, 0, 0, 0, 0), (0.12, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 11.0, 33)),
+    'hunter': (((248, 253, 279, 270, 266, 290, 0, 0, 0, 0, 0), (0.81, 0.81, 0.81, 0.81, 0.81, 0.81, 0.0, 0.0, 0.0, 0.0, 0.0), 15, 70, 8.1, 33), ((311, 309, 402, 326, 266, 0, 0, 0, 0, 0, 0), (0.81, 0.81, 0.81, 0.81, 0.81, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 15, 70, 9.0, 33)),
+    'worms': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 85, 8.1, 21), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 85, 11.0, 24)),
+    'owl': (((252, 75, 284, 275, 252, 284, 275, 0, 0, 0, 0), (1.24, 1.22, 1.22, 1.22, 1.23, 1.23, 1.22, 0.0, 0.0, 0.0, 0.0), 14, 200, 8.1, 21), ((171, 176, 193, 187, 171, 193, 187, 156, 0, 0, 0), (1.34, 1.34, 1.34, 1.34, 1.34, 1.34, 1.34, 1.35, 0.0, 0.0, 0.0), 9, 543, 12.0, 24)),
+}
+# ======================= V99: AI6 — 실제로 닿는 거리를 알고, 이길 수 있는 거리에서 싸움 =======================
+# 거리별 실제 초당 피해표(dps_table.py, 전 브롤러 실측)로 "지금 체력에서 어느 거리가 나한테 제일 유리한가"를 계산한다.
+#   _ai6_ds : 그 거리로 움직이려는 힘 (0 = 예전 방식)      _ai6_od : 목표가 있는 모드에서의 힘
+#   _ai6_fr : 사거리 값이 틀린 브롤러도 실제로 닿으면 평타를 쏨
+#   _ai6_sk : 실제로 잰 스킬 모양·사거리로 맞을 때만 쓰고, 마무리되면 아끼지 않음
+#   _ai6_p2 : 두 번 꺾는 회피까지 내다봄
+_AI3_DEF.update({'_ai6_ds': 0.0, '_ai6_od': 0.0, '_ai6_fr': 0, '_ai6_sk': 0, '_ai6_p2': 0, '_ai6_yb': 0, '_ai6_T': 3.0, '_ai6_la': 1.0})
+_A6_STEP, _A6_N = 25.0, 44
+_A6_C = {}
+
+
+def _a6_tab(arch):
+    """25px 간격 초당 피해 (부드럽게 이은 값)"""
+    c = _A6_C.get(arch)
+    if c is None:
+        T = _DPS_T.get(arch)
+        if T is None:
+            return None
+        T = [float(v) for v in T]
+        for i in range(len(T)):                                  # 폭발 한 번에 튄 값은 이웃 중앙값의 1.6배로 자름
+            m = sorted(T[max(0, i - 2):i + 3])
+            T[i] = min(T[i], 1.6 * m[len(m) // 2] + 5.0)
+        S = [T[0]] + [(T[i - 1] + 2 * T[i] + T[i + 1]) / 4.0 if T[i] and T[i + 1] else float(T[i]) for i in range(1, len(T) - 1)] + [T[-1]]
+        out = []
+        for k in range(_A6_N):
+            x = k * _A6_STEP
+            if x <= _DPS_D[0]:
+                out.append(float(S[0]))
+                continue
+            for i in range(1, len(_DPS_D)):
+                if x <= _DPS_D[i]:
+                    f = (x - _DPS_D[i - 1]) / float(_DPS_D[i] - _DPS_D[i - 1])
+                    out.append(S[i - 1] * (1 - f) + S[i] * f)
+                    break
+            else:
+                out.append(float(S[-1]))
+        c = _A6_C[arch] = out
+    return c
+
+
+def _a6_reach(arch):
+    """평타가 실제로 의미 있게 닿는 가장 먼 거리"""
+    c = _a6_tab(arch)
+    if not c:
+        return None
+    m = max(c)
+    r = 0
+    for k, v in enumerate(c):
+        if v > m * 0.12:
+            r = k
+    return r * _A6_STEP
+
+
+def _a6_adv(self, foe):
+    """거리별 (내가 상대 체력을 깎는 비율 - 상대가 내 체력을 깎는 비율) / 초"""
+    A, B = _a6_tab(self.archetype), _a6_tab(foe.archetype)
+    if A is None or B is None:
+        return None
+    t = self.world.time
+    ka = getattr(self, "_orb_dm", 1.0) / max(150.0, foe.hp)
+    kb = getattr(foe, "_orb_dm", 1.0) / max(150.0, self.hp) * float(_ai3_k(self, '_ai6_la') or 1.0)
+    if t < getattr(foe, "frozen_until", 0.0) - 0.15:
+        kb = 0.0
+    return [a * ka - b * kb for a, b in zip(A, B)]
+
+
+def _a6_want(self, foe):
+    """앞으로 T초 동안 이득이 가장 큰 거리 (가는 길에서 얻고 잃는 것까지 계산)"""
+    c = getattr(self, "_a6_wc", None)
+    t = self.world.time
+    if c is not None and t < c[0] and c[2] is foe:
+        return c[1]
+    adv = _a6_adv(self, foe)
+    if adv is None:
+        return None
+    L = (foe.pos - self.pos).length()
+    k0 = max(1, min(_A6_N - 1, int(L / _A6_STEP + 0.5)))
+    T = float(_ai3_k(self, '_ai6_T') or 3.0)
+    near, far = max(40.0, _ai3_speed(self) * 0.85), max(40.0, _ai3_speed(self) * 0.55)      # 다가가기는 쉽고 벌리기는 어려움
+    best, bk = -1e18, k0
+    for step, sp in ((-1, near), (1, far)):
+        acc, tm, k = 0.0, 0.0, k0
+        while True:
+            v = acc + adv[k] * max(0.0, T - tm) - 0.00002 * abs(k - k0)
+            if v > best:
+                best, bk = v, k
+            k += step
+            if k < 1 or k >= _A6_N or tm > T:
+                break
+            h = _A6_STEP / sp
+            tm += h
+            acc += adv[k] * h
+    w = max(foe.radius + self.radius + 4.0, bk * _A6_STEP)
+    if c is not None and c[2] is foe:
+        w = c[1] * 0.5 + w * 0.5
+    self._a6_wc = (t + 0.15, w, foe)
+    return w
+
+
+_a6_wd_prev = _ai3_want_dist
+
+
+def _ai3_want_dist(self, foe):
+    if _ai3_k(self, '_ai6_ds'):
+        w = _a6_want(self, foe)
+        if w is not None:
+            return w
+    return _a6_wd_prev(self, foe)
+
+
+_a6_plan_prev = _ai3_plan
+
+
+def _ai3_plan(self, iv):
+    try:
+        w = self.world
+        if _ai3_k(self, '_ai6_fr') and w.time >= self.next_fire:
+            foe = _ai3_foe(self)
+            if foe is not None:
+                d = foe.pos - self.pos
+                L = d.length()
+                c = _a6_tab(self.archetype)
+                if c and c[min(_A6_N - 1, int(L / _A6_STEP))] > max(c) * 0.08 and w.grid.los((self.pos.x, self.pos.y), (foe.pos.x, foe.pos.y)):
+                    self.fire(w.time, _bs_aim(self, foe, self.bullet_speed))
+        kd = float(_ai3_k(self, '_ai6_ds') or 0.0)
+        mode = getattr(w, "mode", "")
+        objm = mode in ("gemgrab", "hotzone", "heist", "yujunball") or getattr(w, "boss_hunt", False)
+        if objm:
+            kd = float(_ai3_k(self, '_ai6_od') or 0.0)
+        if kd:
+            foe = _ai3_foe(self)
+            if foe is not None:
+                d = foe.pos - self.pos
+                L = d.length()
+                if 1 < L < 760:
+                    want = _a6_want(self, foe)
+                    if want is not None:
+                        e = max(-1.0, min(1.0, (L - want) / 90.0)) * kd
+                        base = iv if iv is not None else vec2(0, 0)
+                        bl = base.length()
+                        if not objm and bl > 1e-6:                       # 싸우는 모드: 예전 '앞으로/뒤로' 성분은 버리고 옆 움직임만 남김
+                            n = d / L
+                            base = base / bl
+                            base = base - n * base.dot(n) * min(1.0, kd)
+                        elif bl > 1.0:
+                            base = base / bl
+                        if objm and _ai4_stake(self) > 0.45:
+                            e *= 0.5
+                        iv = base + d / L * e
+    except Exception:
+        pass
+    return _a6_plan_prev(self, iv)
+
+
+# ---- 스킬: 거리별 실측 효과표(skill_dmg.py)로 '지금 쓰면 얼마나 이득인가'를 보고 씀 ----
+_AI3_DEF.update({'_ai6_vt': 0.45, '_ai6_sw': 0.0, '_ai6_pr': 0})
+_A6_SK = {}
+
+
+def _a6_sk(arch, i):
+    """(거리별 이득 25px 간격, 최대 이득, 회복량, 이동 거리)"""
+    c = _A6_SK.get((arch, i))
+    if c is None:
+        r = _SKD.get(arch)
+        if r is None:
+            return None
+        D, C, heal, mv, cd, use = r[i]
+        tb = _a6_tab(arch)
+        pk = min(500.0, sorted(tb)[-6]) if tb else 200.0
+        v = [min(1500.0, float(a)) + min(3.0, b) * pk * 0.75 for a, b in zip(D, C)]
+        out = []
+        for k in range(_A6_N):
+            x = k * _A6_STEP
+            if x <= _SKD_D[0]:
+                out.append(v[0])
+                continue
+            for j in range(1, len(_SKD_D)):
+                if x <= _SKD_D[j]:
+                    f = (x - _SKD_D[j - 1]) / float(_SKD_D[j] - _SKD_D[j - 1])
+                    a, b = v[j - 1], v[j]
+                    out.append(a * (1 - f) + b * f if a and b else (a if f < 0.5 else b))
+                    break
+            else:
+                out.append(v[-1])
+        m = max(out)
+        # 잡음처럼 작은 피해(기본 평타 몇 발 값)뿐이면 효과 없음으로 봄
+        c = _A6_SK[(arch, i)] = (out, m if m >= 35.0 else 0.0, float(heal), float(mv), use)
+    return c
+
+
+def _a6_near(self):
+    """가장 가까운 때릴 대상(금고·보스 포함)까지의 거리와 대상"""
+    best, bd = None, 1e18
+    for e in self.world.players:
+        if e.alive and e.team != self.team and e.archetype != "sandbag":
+            d = (e.pos - self.pos).length_squared()
+            if d < bd:
+                bd, best = d, e
+    return best, bd ** 0.5 if best is not None else 1e9
+
+
+def _a6_gain(self, i, e, L):
+    s = _a6_sk(self.archetype, i)
+    if s is None or s[1] <= 0:
+        return None
+    return s[0][min(_A6_N - 1, max(0, int(L / _A6_STEP + 0.5)))]
+
+
+def _a6_cast(prev, i):
+    def f(self, t, aim_dir, *a, **k):
+        try:
+            th = float(_ai3_k(self, '_ai6_sk') or 0.0) and float(_ai3_k(self, '_ai6_vt') or 0.0)
+            if th and _ai3_is_ai(self):
+                s = _a6_sk(self.archetype, i)
+                if s is not None and s[4] and s[1] > 0 and s[2] < self.max_hp * 0.12:
+                    e, L = _a6_near(self)
+                    if e is None:
+                        return False
+                    L2 = L
+                    try:                                                   # 0.15초 뒤 거리
+                        L2 = (e.pos + e.vel * 0.15 - self.pos).length()
+                    except Exception:
+                        pass
+                    g = max(_a6_gain(self, i, e, L), _a6_gain(self, i, e, L2)) if L2 < L else min(_a6_gain(self, i, e, L), _a6_gain(self, i, e, L2))
+                    if g < s[1] * th and g < e.hp:
+                        return False
+        except Exception:
+            pass
+        return prev(self, t, aim_dir, *a, **k)
+    return f
+
+
+Player.cast_skill_q = _a6_cast(Player.cast_skill_q, 0)
+Player.cast_skill_e = _a6_cast(Player.cast_skill_e, 1)
+
+_a6_adv_prev = _a6_adv
+
+
+def _a6_ready(p, i, t):
+    s = getattr(p, "skill_q" if i == 0 else "skill_e", None)
+    if s is None or (i and s is getattr(p, "skill_q", None)):
+        return False
+    return getattr(s, "ready_at", 0.0) <= t + 0.6 and t >= getattr(p, "skill_silence_until", 0.0) - 0.3
+
+
+def _a6_adv(self, foe):
+    """평타 교환 + 준비된 스킬이 주는 이득까지 합친 거리별 유불리"""
+    A = _a6_adv_prev(self, foe)
+    k = float(_ai3_k(self, '_ai6_sw') or 0.0)
+    if A is None or not k:
+        return A
+    t = self.world.time
+    T = float(_ai3_k(self, '_ai6_T') or 3.0)
+    A = list(A)
+    for p, o, sg in ((self, foe, 1.0), (foe, self, -1.0)):
+        for i in (0, 1):
+            if _a6_ready(p, i, t):
+                s = _a6_sk(p.archetype, i)
+                if s is not None and s[1] > 0:
+                    c = sg * k / T / max(150.0, o.hp)
+                    A = [x + min(y, o.hp) * c for x, y in zip(A, s[0])]
+    return A
+
+
+_a6_sp_prev = _ai3_skill_policy
+
+
+def _ai3_skill_policy(self):
+    """효과가 최대에 가까운 거리면 바로, 이 한 방으로 끝낼 수 있으면 무조건, 회복은 낭비 없을 때"""
+    try:
+        if _ai3_k(self, '_ai6_pr'):
+            w = self.world
+            t = w.time
+            if t >= getattr(self, "frozen_until", 0.0) and t >= getattr(self, "skill_silence_until", 0.0):
+                foe = _ai3_foe(self)
+                if foe is not None:
+                    d = foe.pos - self.pos
+                    L = d.length()
+                    los = None
+                    for i, nm, cast in ((0, "skill_q", self.cast_skill_q), (1, "skill_e", self.cast_skill_e)):
+                        s = getattr(self, nm, None)
+                        if s is None or (i and s is getattr(self, "skill_q", None)) or not s.can_use(t):
+                            continue
+                        r = _a6_sk(self.archetype, i)
+                        if r is None or not r[4]:
+                            continue
+                        go = False
+                        if r[2] >= self.max_hp * 0.08 and r[2] > r[1] * 0.5:
+                            go = self.max_hp - self.hp > r[2] * 0.85 or self.hp < self.max_hp * 0.35
+                        elif r[1] > 0 and t >= getattr(foe, "invulnerable_until", 0.0):
+                            g = _a6_gain(self, i, foe, L)
+                            if g >= r[1] * 0.8 or g >= foe.hp > 0:
+                                if los is None:
+                                    los = w.grid.los((self.pos.x, self.pos.y), (foe.pos.x, foe.pos.y))
+                                go = los
+                        if go and cast(t, d):
+                            return
+    except Exception:
+        pass
+    return _a6_sp_prev(self)
+
+
+# ---- 두 번 꺾는 회피: 한 방향으로 쭉 가서는 못 피하는 탄막을 '이쪽으로 0.18초 → 저쪽' 으로 빠져나감 ----
+_A6_D = [(math.cos(i * math.tau / 12), math.sin(i * math.tau / 12)) for i in range(12)] + [(0.0, 0.0)]
+
+
+def _a6_threats(self, H):
+    w = self.world
+    px, py = self.pos.x, self.pos.y
+    rr = float(getattr(self, "radius", 20) or 20)
+    out = []
+    for b in w.bullets:
+        o = b.owner
+        if not b.alive or o is None or o.team == self.team:
+            continue
+        vx, vy = b.vel.x, b.vel.y
+        vv = vx * vx + vy * vy
+        if vv < 400.0:
+            continue
+        rx, ry = b.pos.x - px, b.pos.y - py
+        d2 = rx * rx + ry * ry
+        if d2 > 490000.0:
+            continue
+        if rx * vx + ry * vy > 0 and d2 > (rr + b.radius + 40) ** 2:
+            continue
+        T = H
+        md = getattr(b, "max_dist", None)
+        if md:
+            T = min(T, max(0.0, float(md) - (b.pos - b.origin).length()) / math.sqrt(vv))
+        if T <= 0.0:
+            continue
+        t0 = -(rx * vx + ry * vy) / vv                                   # 대충 닿을 수 있는 탄만 (내가 움직여도)
+        cx, cy = rx + vx * min(T, max(0.0, t0)), ry + vy * min(T, max(0.0, t0))
+        rad = rr + float(b.radius)
+        if cx * cx + cy * cy > (rad + 330.0 * H) ** 2 or _w5_blocked(self, b):
+            continue
+        out.append((rx, ry, vx, vy, rad, float(getattr(b, "damage", 100.0) or 100.0), T))
+    out.sort(key=lambda q: q[0] * q[0] + q[1] * q[1])
+    return out[:14]
+
+
+def _a6_seg(rx, ry, ux, uy, t0, t1, rad):
+    """상대 위치 (rx,ry) 가 (ux,uy) 로 t0~t1 동안 움직일 때 가장 가까운 거리^2"""
+    v2 = ux * ux + uy * uy
+    s = 0.0 if v2 < 1e-6 else -(rx * ux + ry * uy) / v2
+    s = 0.0 if s < 0.0 else (t1 - t0 if s > t1 - t0 else s)
+    x, y = rx + ux * s, ry + uy * s
+    return x * x + y * y
+
+
+def _a6_dang(B, ax, ay, bx, by, t1, mg):
+    """0~t1 은 속도 (ax,ay), 그 뒤는 (bx,by) 로 움직일 때 맞을 피해 (스치면 일부)"""
+    tot = 0.0
+    for rx, ry, vx, vy, rad, dm, T in B:
+        e = t1 if T > t1 else T
+        d = _a6_seg(rx, ry, vx - ax, vy - ay, 0.0, e, rad)
+        if T > t1:
+            d = min(d, _a6_seg(rx + (vx - ax) * t1, ry + (vy - ay) * t1, vx - bx, vy - by, t1, T, rad))
+        if d < rad * rad:
+            tot += dm
+        elif d < (rad + mg) ** 2:
+            tot += dm * 0.3
+    return tot
+
+
+_a6_plan_prev2 = _ai3_plan
+
+
+def _ai3_plan(self, iv):
+    out = _a6_plan_prev2(self, iv)
+    try:
+        k = float(_ai3_k(self, '_ai6_p2') or 0.0)
+        if not k or out is None:
+            return out
+        w = self.world
+        t = w.time
+        c = getattr(self, "_a6_p2c", None)
+        if c is not None and t < c[0]:
+            return c[1] if c[1] is not None else out
+        B = _a6_threats(self, 0.6)
+        res = None
+        if B:
+            sp = _ai3_speed(self)
+            L = out.length()
+            ox, oy = (out.x / L, out.y / L) if L > 1e-6 else (0.0, 0.0)
+            d0 = _a6_dang(B, ox * sp, oy * sp, ox * sp, oy * sp, 0.18, 12.0)
+            if d0 > 0.0:
+                g = w.grid
+                px, py = self.pos.x, self.pos.y
+                wl = getattr(g, "walls", False)
+                wt = k * 3.0 / max(300.0, 0.6 * self.hp + 0.2 * self.max_hp)
+                best, bs = None, -d0 * wt + 0.12
+                for ax, ay in _A6_D:
+                    qx, qy = px + ax * sp * 0.22, py + ay * sp * 0.22
+                    if qx < 30 or qy < 30 or qx > WIDTH - 30 or qy > HEIGHT - 30 or g.blocked(int(qx // TILE), int(qy // TILE)):
+                        continue
+                    if wl and (ax or ay) and not _walk_ok(g, px, py, qx, qy, 12.0):
+                        continue
+                    al = (ax * ox + ay * oy - 1.0) * 0.10
+                    if al <= bs:
+                        continue
+                    m = 1e18
+                    for bx, by in ((ax, ay), (-ay, ax), (ay, -ax), (-ax, -ay), (0.0, 0.0)):
+                        d = _a6_dang(B, ax * sp, ay * sp, bx * sp, by * sp, 0.18, 12.0)
+                        if d < m:
+                            m = d
+                            if m <= 0.0:
+                                break
+                    s = al - m * wt
+                    if s > bs:
+                        bs, best = s, (ax, ay)
+                if best is not None:
+                    res = vec2(best[0], best[1]) * max(1.0, L)
+        self._a6_p2c = (t + 0.033, res)
+        if res is not None:
+            return res
+    except Exception:
+        pass
+    return out
+
+
 # ======================= V95: 2.5D 맵 그리기 =======================
 _MAP_THEME = {                     # 모드별 색: 바닥 둘, 벽 윗면, 벽 앞면, 모서리 빛
     None: ((12, 17, 31), (16, 22, 40), (60, 76, 116), (29, 37, 62), (128, 156, 220)),
@@ -59091,6 +59950,19 @@ def _ui95_player_huds(self, plist):
             pass
         names = BRAWLER_SKILL_NAMES.get(p.archetype) or {}
         ball = _yb_on(self) and getattr(self, "yb", None) is not None and self.yb["own"] is p
+        if ball:                                                              # 공을 들면 슛 하나만
+            w3 = bs * 3 + gp * 2
+            pygame.draw.rect(sc, (24, 74, 52), (x, ty, w3, bs), border_radius=int(9 * k))
+            pygame.draw.rect(sc, (120, 240, 160), (x, ty, w3, bs), 2, border_radius=int(9 * k))
+            try:
+                TOUCHUI.draw_icon(sc, "kick", x + bs // 2 + int(4 * k), ty + bs // 2, int(bs * 0.27))
+            except Exception:
+                pass
+            for j, tx in enumerate(("슛", "끌어서 조준 · 놓으면 슛" if (TOUCHUI.ANDROID or TOUCHUI.OVERLAY) else "좌클릭 조준 · 놓으면 슛")):
+                f2 = self.get_font(int((17 if j == 0 else 9.5) * k), True)
+                sc.blit(self.get_cached_text(fit_text_to_width(f2, tx, w3 - bs - int(6 * k)), (255, 255, 255) if j == 0 else (190, 240, 208), f2), (x + bs + int(4 * k), ty + int((4 if j == 0 else 27) * k)))
+            x += (bs + gp) * 3
+            S = []
         for lab, sk in S:
             ra = p.blink_ready_at if lab == "DASH" else getattr(sk, "ready_at", 0.0)
             cd = max(0.0, ra - t)
@@ -59220,6 +60092,446 @@ def _ui95_match_over(self):
     if not TOUCHUI.ANDROID:
         h = _ui_font_big(26).render("[R] 다시 하기   ·   [BACKSPACE] 메뉴로", True, (190, 202, 236))
         sc.blit(h, (WIDTH // 2 - h.get_width() // 2, HEIGHT - 90))
+
+
+# ======================= V99: 쿨타임 동안 할 일 · 상황별 음악 · 튜토리얼 =======================
+# 1) 평타 적중: 상대 최대 체력의 10%를 깎을 때마다 내 스킬 쿨타임 0.5초 감소 (1초에 최대 0.6초)
+# 2) 아슬아슬 회피: 나를 스쳐 지나간 탄 하나마다 쿨타임 0.6초 감소 (0.7초에 한 번)
+#    사람·AI 모두 똑같이 적용. 스킬이 도는 동안에도 맞히고 피하는 것이 곧 다음 스킬이 된다.
+_JC_HIT, _JC_HIT_CAP, _JC_DODGE, _JC_DODGE_CD = 5.0, 0.6, 0.6, 0.7
+_JC_ON = [True]
+
+
+def _jc_cut(p, sec):
+    """돌고 있는 스킬 쿨타임을 sec 초 줄임. 실제로 줄어든 게 있으면 True"""
+    t = p.world.time
+    ok = False
+    for s in {id(x): x for x in (getattr(p, "skill_q", None), getattr(p, "skill_e", None)) if x is not None}.values():
+        ra = getattr(s, "ready_at", 0.0)
+        if ra > t:
+            s.ready_at = max(t, ra - sec)
+            ok = True
+    return ok
+
+
+_jc_fire_prev = Player.fire
+
+
+def _jc_fire(self, t, aim_dir, *a, **k):
+    w = self.world
+    n0 = len(w.bullets)
+    self._jc_in = True
+    try:
+        return _jc_fire_prev(self, t, aim_dir, *a, **k)
+    finally:
+        self._jc_in = False
+        for b in w.bullets[n0:]:
+            if b.owner is self:
+                b._ba = True
+
+
+Player.fire = _jc_fire
+_jc_dmg_prev = _v74_dmg
+
+
+def _v74_dmg(b, p, dmg):
+    if getattr(b, "_ba", False):
+        p._jc_b = (b.owner, p.world.time)
+    return _jc_dmg_prev(b, p, dmg)
+
+
+_jc_take_prev = Player.take_damage
+
+
+def _jc_take(self, dmg, attacker):
+    hp0 = self.hp
+    r = _jc_take_prev(self, dmg, attacker)
+    try:
+        lost = hp0 - self.hp
+        if lost > 0:
+            w = self.world
+            t = w.time
+            self._jc_ht = t
+            a = attacker
+            if _JC_ON[0] and a is not None and a is not self and getattr(a, "team", self.team) != self.team and self.archetype != "heist_safe" and a.alive:
+                lb = getattr(self, "_jc_b", None)
+                if getattr(a, "_jc_in", False) or (lb is not None and lb[0] is a and lb[1] == t):
+                    b0 = getattr(a, "_jc_bk", (t, _JC_HIT_CAP))                  # 1초에 _JC_HIT_CAP 초까지만 차오르는 통
+                    have = min(_JC_HIT_CAP, b0[1] + (t - b0[0]) * _JC_HIT_CAP)
+                    use = min(have, _JC_HIT * lost / max(1.0, self.max_hp))
+                    a._jc_bk = (t, have - use)
+                    if use > 0.01 and _jc_cut(a, use):
+                        a._jc_fl = t
+    except Exception:
+        pass
+    return r
+
+
+Player.take_damage = _jc_take
+
+
+def _jc_dodges(w):
+    """스쳐 지나간 탄 찾기 (탄 하나당 한 사람 한 번)"""
+    t = w.time
+    ps = [(p, p.pos.x, p.pos.y, p.radius) for p in w.players
+          if p.alive and p.archetype not in ("heist_safe", "sandbag", "bruiser_turret") and t >= getattr(p, "_jc_dt", 0.0) and t - getattr(p, "_jc_ht", -9.0) > 0.12]
+    if not ps:
+        return
+    for b in w.bullets:
+        if not b.alive or b.owner is None:
+            continue
+        v = b.vel
+        vv = v.x * v.x + v.y * v.y
+        if vv < 40000.0:
+            continue
+        tm = getattr(b.owner, "team", None)
+        for p, x, y, r in ps:
+            if p.team == tm:
+                continue
+            dx, dy = x - b.pos.x, y - b.pos.y
+            near = r + b.radius + 30.0
+            d2 = dx * dx + dy * dy
+            if d2 > (near + 26.0) ** 2:
+                continue
+            al = dx * v.x + dy * v.y
+            if al > 0:                                                   # 아직 다가오는 중
+                if (dx * v.y - dy * v.x) ** 2 < near * near * vv:
+                    b.__dict__.setdefault("_dg", {})[id(p)] = 1
+                continue
+            g = getattr(b, "_dg", None)
+            if not g or g.get(id(p)) != 1:
+                continue
+            g[id(p)] = 2
+            if p.vel.x * p.vel.x + p.vel.y * p.vel.y < 1600.0 or t < getattr(p, "_jc_dt", 0.0) or t - getattr(p, "_jc_ht", -9.0) < 0.12:
+                continue
+            p._jc_dt = t + _JC_DODGE_CD
+            p._jc_n = getattr(p, "_jc_n", 0) + 1
+            if (_jc_cut(p, _JC_DODGE) or getattr(w, "_tut", False)) and p is w.__dict__.get("_jc_me"):
+                w.damage_texts.append([p.pos.copy() + vec2(0, -30), "회피! 쿨타임 -0.6초", (130, 255, 220), 0.7])
+                _sfx("dodge", 0.9)
+
+
+_jc_up_prev = World.update
+
+
+def _jc_update(self, dt):
+    r = _jc_up_prev(self, dt)
+    if self.state == "playing" and _JC_ON[0]:
+        try:
+            _jc_dodges(self)
+        except Exception:
+            pass
+    return r
+
+
+World.update = _jc_update
+
+
+# ---- 상황별 음악 (전투 · 유준볼 · 막판) ----
+def _jc_track(w):
+    yb = getattr(w, "yb", None) if _yb_on(w) else None
+    if w.state == "playing" and not getattr(w, "is_training", False):
+        left = float(getattr(w, "remaining", 99.0) or 0.0)
+        cd = getattr(w, "gem_countdown_active", False)
+        hot = max([0.0] + [float(v) for v in getattr(w, "hotzone_progress", {}).values()]) if getattr(w, "mode", "") == "hotzone" else 0.0
+        if (yb is not None and (yb["ot"] or yb["clock"] < 25)) or cd or hot >= 80 or (yb is None and getattr(w, "mode", "") in ("gemgrab", "hotzone", "heist") and 0 < left < 20):
+            return "clutch"
+        w._jc_tr = "ball" if yb is not None else "battle"
+    return w.__dict__.get("_jc_tr", "ball" if yb is not None else "battle") if w.state == "playing" else None
+
+
+_jc_draw_prev = World.draw
+
+
+def _jc_draw(self, *a, **k):
+    try:
+        self._jc_me = self._find_me()
+        now = _bs_time.time()
+        if TOUCHUI.in_match and now >= self.__dict__.get("_jc_mt", 0.0):
+            self._jc_mt = now + 0.5
+            tr = _jc_track(self)
+            if tr is not None and tr != _MUSIC[0] and now >= self.__dict__.get("_jc_mh", 0.0):
+                self._jc_mh = now + 5.0                                       # 자주 바뀌어 정신없지 않게
+                _bs_music(tr)
+    except Exception:
+        pass
+    return _jc_draw_prev(self, *a, **k)
+
+
+World.draw = _jc_draw
+if NETPLAY is not None:
+    NETPLAY._G["sfx"] = _sfx
+
+# ---- 유준볼 소리 ----
+_jc_shoot_prev, _jc_score_prev, _jc_kick_prev = _yb_shoot, _yb_score, _yb_kickoff
+
+
+def _yb_shoot(w, p, d, power=1.0):
+    r = _jc_shoot_prev(w, p, d, power)
+    _sfx("kick", 1.0, p.pos, w)
+    return r
+
+
+def _yb_score(w, team):
+    r = _jc_score_prev(w, team)
+    _sfx("goal", 1.0)
+    return r
+
+
+def _yb_kickoff(w):
+    r = _jc_kick_prev(w)
+    _sfx("whistle", 0.8)
+    return r
+
+
+# ======================= 튜토리얼 =======================
+_TUT_PATH = os.path.join(os.path.dirname(_BS_SET_PATH), "tutorial.json")
+
+
+def _tut_state(v=None):
+    try:
+        if v is None:
+            with open(_TUT_PATH, encoding="utf-8") as f:
+                return _sj.load(f)
+        with open(_TUT_PATH, "w", encoding="utf-8") as f:
+            _sj.dump(v, f)
+    except Exception:
+        pass
+    return {} if v is None else v
+
+
+def _tut_steps(touch):
+    """(제목, 설명, 목표 수, 지금까지 한 수를 세는 함수)"""
+    def moved(s):
+        return min(1.0, s["dist"] / 420.0)
+    return [
+        ("움직이기", "왼쪽 조이스틱을 끌어서 움직여 보세요" if touch else "WASD 로 움직여 보세요", 1, moved, "move"),
+        ("평타: 자동 조준", "공격 버튼을 톡 누르면 가까운 적을 자동으로 노려요" if touch else "스페이스를 누르면 가까운 적을 자동으로 노려요", 3, lambda s: s["auto_hit"], "atk"),
+        ("평타: 직접 조준", "공격 버튼을 누른 채 끌어서 맞혀 보세요" if touch else "마우스로 겨누고 왼쪽 클릭으로 맞혀 보세요", 3, lambda s: s["man_hit"], "atk"),
+        ("스킬: 자동 조준", "Q 버튼을 톡 누르면 바로 나가요" if touch else "Q 를 짧게 누르면 바로 나가요", 1, lambda s: s["q_auto"], "q"),
+        ("스킬: 보고 쏘기", "E 버튼을 끌면 범위가 보여요. 놓으면 발동, 가운데로 되돌리면 취소" if touch else "E 를 꾹 누르면 범위가 보여요. 떼면 발동, 우클릭은 취소", 1, lambda s: s["e_man"], "e"),
+        ("아슬아슬 회피", "날아오는 탄을 옆으로 피하세요. 스치듯 피하면 스킬 쿨타임이 줄어요", 3, lambda s: s["dodge"], "move"),
+        ("이동기", "F 버튼으로 순간 이동해 보세요" if touch else "F 로 순간 이동해 보세요 (움직이는 방향)", 1, lambda s: s["blink"], "f"),
+        ("유준볼: 조준 슛", "공을 들면 슛 버튼만 남아요. 끌어서 길을 보고 놓아서 골을 넣으세요" if touch else "공을 들면 왼쪽 클릭이 슛이에요. 꾹 눌러 길을 보고 떼서 골을 넣으세요", 1, lambda s: s["goal"], "atk"),
+    ]
+
+
+def _tut_panel(screen, i, n, title, text, prog, need, done_k):
+    W, H = screen.get_size()
+    f1, f2, f3 = _ui_font_big(38), _ui_font_big(26), _ui_font_big(22)
+    t2 = f2.render(text, True, (226, 222, 255))
+    w = max(760, t2.get_width() + 80)
+    r = pygame.Rect(0, 0, min(W - 60, w), 148)
+    r.midtop = (W // 2, 92)
+    screen.blit(GLASSUI.slab(r.w, r.h, (46, 150, 96) if done_k else (52, 46, 128), 236, 34, 4), r.topleft)
+    head = f3.render("튜토리얼 %d/%d" % (i + 1, n), True, (190, 182, 240) if not done_k else (210, 255, 226))
+    screen.blit(head, (r.x + 34, r.y + 14))
+    screen.blit(f1.render("좋아요!" if done_k else title, True, (255, 255, 255)), (r.x + 34, r.y + 38))
+    if t2.get_width() > r.w - 68:
+        t2 = pygame.transform.smoothscale(t2, (r.w - 68, t2.get_height() * (r.w - 68) // t2.get_width()))
+    screen.blit(t2, (r.x + 34, r.y + 94))
+    x = r.right - 40
+    for k in range(int(need) - 1, -1, -1):                                  # 목표 점
+        c = (x - 12, r.y + 58)
+        pygame.draw.circle(screen, (24, 20, 60), c, 15)
+        if done_k or prog >= k + 1:
+            pygame.draw.circle(screen, (255, 222, 110), c, 12)
+        elif prog > k:
+            pygame.draw.arc(screen, (255, 222, 110), (c[0] - 12, c[1] - 12, 24, 24), math.pi / 2 - math.tau * (prog - k), math.pi / 2, 5)
+        x -= 40
+
+
+def _tut_target(w, h, pos):
+    """안 움직이는 연습 상대"""
+    e = w.create_player("tank", 1, vec2(pos), "연습 상대", is_human=False)
+    e.update_ai = lambda dt: None
+    e.max_hp = e.hp = 4000.0
+    return e
+
+
+def run_tutorial(screen, font, key_config=None):
+    """조작을 하나씩 직접 해 보는 튜토리얼. 끝까지 하면 True"""
+    touch = bool(TOUCHUI.ANDROID or TOUCHUI.OVERLAY)
+    steps = _tut_steps(touch)
+    clk = pygame.time.Clock()
+    S = dict(dist=0.0, auto_hit=0, man_hit=0, q_auto=0, e_man=0, dodge=0, blink=0, goal=0)
+
+    def make(ball):
+        globals()["_BOSS_NEXT"] = False
+        lo = {0: [random_loadout_for_brawler("ranger")], 1: [random_loadout_for_brawler("tank")]}
+        w = World(screen, font, mode="yujunball" if ball else "knockout", two_players=False, practice_pair=None, competitive_lineups=(["ranger"], ["tank"]),
+                  competitive_loadouts=lo, key_config=key_config or load_key_config(), is_3p=False, is_training=False, training_brawler=None)
+        w.grid = GridMap(mode="yujunball" if ball else "knockout", map_data=MAP_DATA_DICT["yujunball"][0][1] if ball else generate_empty_map())
+        _bs_relocate(w)
+        w._tut = True
+        w.is_duel_mode = False
+        w.gas_start = 1e9
+        h = w.human
+        h.pos = vec2(WIDTH * (0.62 if ball else 0.36), HEIGHT / 2)
+        if ball:
+            w.players[:] = [h]
+            e = None
+        else:
+            e = _tut_target(w, h, vec2(WIDTH * 0.62, HEIGHT / 2))
+            w.players[:] = [h, e]
+        w.powerups = [] if hasattr(w, "powerups") else None
+        return w, h, e
+
+    w, h, e = make(False)
+    TOUCHUI.in_match = True
+    _bs_music("battle")
+    i, ok_at, shot_at, last_pos, nf, bl = 0, None, 0.0, vec2(h.pos), h.next_fire, h.blink_ready_at
+    done = False
+    try:
+        while True:
+            dt = min(0.05, clk.tick(FPS) / 1000.0)
+            for ev in pygame.event.get():
+                if ev.type == pygame.QUIT:
+                    pygame.quit()
+                    raise SystemExit
+                if ev.type == pygame.KEYDOWN and ev.key in (pygame.K_ESCAPE, pygame.K_BACKSPACE):
+                    return False
+            hp0 = e.hp if e is not None else 0.0
+            kind = steps[i][4]
+            n = max(1, min(4, int(dt * 60.0 + 0.5)))
+            for _ in range(n):
+                h.hp = h.max_hp
+                h.alive = True
+                w.time_in_round = min(w.time_in_round, 5.0)
+                w.remaining = 99.0
+                w.next_powerup_time = 1e9
+                if e is None and w.yb is not None:
+                    w.yb["clock"] = 99.0
+                    if w.yb["phase"] == "goal" and ok_at is None:
+                        S["goal"] = 1
+                    if w.yb["phase"] == "play" and w.yb["own"] is None and w.yb["vel"].length_squared() < 4 and w.time > 1.0:      # 빗나가면 공을 다시 줌
+                        w.yb["pos"] = vec2(h.pos)
+                        w.yb["lockt"] = -9.0
+                w.update(dt / n)
+                w.state = "playing" if w.state in ("round_over", "match_over") else w.state
+            S["dist"] += (h.pos - last_pos).length()
+            last_pos = vec2(h.pos)
+            if e is not None:
+                if e.hp < hp0 - 1:
+                    if getattr(h, "_fcode", 0) == 1:
+                        S["auto_hit"] += 1
+                    elif getattr(h, "_fcode", 0) >= 2:
+                        S["man_hit"] += 1
+                e.hp, e.alive = e.max_hp, True
+                e.pos = vec2(WIDTH * 0.62, HEIGHT / 2)
+                c = getattr(h, "_ccode", None)
+                if c is not None:
+                    h._ccode = None
+                    if c[0] == 0:
+                        S["q_auto"] += 1
+                    elif c[1] & 255 >= 2:
+                        S["e_man"] += 1
+                if i == 5 and ok_at is None and w.time >= shot_at:                    # 피하기 연습용 느린 탄
+                    shot_at = w.time + 1.25
+                    d = h.pos - e.pos
+                    if d.length_squared() > 1:
+                        d = d.normalize()
+                        b = Bullet(e, e.pos + d * 40, d * 430, 60, radius=11, max_dist=1400)
+                        w.bullets.append(b)
+                S["dodge"] = getattr(h, "_jc_n", 0) if i >= 5 else 0
+                if i < 5:
+                    h._jc_n = 0
+                if h.blink_ready_at > bl + 0.5:
+                    if i == 6:
+                        S["blink"] = 1
+                    bl = h.blink_ready_at
+                if i == 6 and not S["blink"] and h.blink_ready_at > w.time + 1.0:
+                    h.blink_ready_at = bl = w.time
+                for s in (h.skill_q, h.skill_e):                                     # 연습 중엔 금방 다시 쓸 수 있게
+                    s.ready_at = min(s.ready_at, w.time + 1.2)
+            screen.fill((0, 0, 0))
+            w.draw()
+            title, text, need, cnt, _k = steps[i]
+            prog = float(cnt(S))
+            now = _bs_time.time()
+            if ok_at is None and prog >= need:
+                ok_at = now
+                _sfx("step_ok", 1.0)
+            _tut_panel(screen, i, len(steps), title, text, prog, need, ok_at is not None)
+            _tut_point(screen, kind if ok_at is None else None, now, touch)
+            pygame.display.flip()
+            if ok_at is not None and now - ok_at > (1.9 if i == len(steps) - 1 else 1.0):
+                ok_at = None
+                i += 1
+                if i >= len(steps):
+                    done = True
+                    return True
+                if i == len(steps) - 1:
+                    w, h, e = make(True)
+                    last_pos = vec2(h.pos)
+                    h._fcode = 0
+                    w.update(1 / 60.0)
+                    w.players[:] = [h]
+                    w.yb["pos"] = vec2(h.pos)
+                    _bs_music("ball")
+                h._fcode = 0
+                h._ccode = None
+                S.update(q_auto=0 if i <= 3 else 1, e_man=0 if i <= 4 else 1, auto_hit=S["auto_hit"] if i > 1 else 0, man_hit=0 if i == 2 else S["man_hit"])
+    finally:
+        TOUCHUI.ball_mode(False)
+        TOUCHUI.in_match = False
+        _tut_state({"done": bool(done), "seen": True})
+        _bs_music("menu")
+
+
+def _tut_point(screen, kind, now, touch):
+    """지금 눌러야 할 버튼을 깜빡이는 고리로 가리킴"""
+    if not touch or kind is None:
+        return
+    if kind == "move":
+        c, r = TOUCHUI.JOY_HOME, TOUCHUI.JOY_R
+    else:
+        b = TOUCHUI.BUTTONS[kind]
+        c, r = (b[0], b[1]), b[2]
+    k = (now * 1.4) % 1.0
+    pygame.draw.circle(screen, (255, 226, 120), (int(c[0]), int(c[1])), int(r + 10 + 34 * k), max(1, int(8 * (1 - k))))
+
+
+def _tut_offer(screen, font, key_config=None):
+    """처음 켰을 때 한 번만 물어봄"""
+    if os.environ.get("SDL_VIDEODRIVER") == "dummy" or _tut_state().get("seen"):
+        return
+    try:
+        import rating as _r
+        if _r.load().get("games", 0) > 0:
+            _tut_state({"seen": True})
+            return
+    except Exception:
+        pass
+    ui = _ui_for_screen()
+    clk = pygame.time.Clock()
+    p = pygame.Rect(0, 0, 820, 340)
+    p.center = (WIDTH // 2, HEIGHT // 2)
+    a, b = pygame.Rect(p.x + 50, p.bottom - 124, 345, 84), pygame.Rect(p.right - 395, p.bottom - 124, 345, 84)
+    while True:
+        clk.tick(60)
+        go = None
+        for ev in pygame.event.get():
+            if ev.type == pygame.QUIT:
+                pygame.quit()
+                raise SystemExit
+            if ev.type == pygame.KEYDOWN and ev.key in (pygame.K_RETURN, pygame.K_ESCAPE):
+                go = ev.key == pygame.K_RETURN
+            if ev.type == pygame.MOUSEBUTTONDOWN:
+                go = True if a.collidepoint(ev.pos) else False if b.collidepoint(ev.pos) else None
+        screen.blit(GLASSUI.backdrop(WIDTH, HEIGHT), (0, 0))
+        screen.blit(GLASSUI.slab(p.w, p.h, (52, 46, 128), 240, 40, 6), p.topleft)
+        ui.text(screen, "처음 오셨나요?", (p.centerx, p.y + 44), 48, (255, 255, 255), center=True)
+        ui.text(screen, "조작을 1~2분 동안 하나씩 해 볼 수 있어요. 메뉴에서 언제든 다시 할 수 있어요.", (p.centerx, p.y + 124), 25, (214, 208, 250), center=True, bold=False)
+        for r, col, lab in ((a, (70, 190, 120), "튜토리얼 시작"), (b, (92, 88, 150), "바로 시작")):
+            GLASSUI.button(screen, r, col, lip=5)
+            ui.text(screen, lab, (r.centerx, r.centery - 18), 32, (255, 255, 255), center=True)
+        pygame.display.flip()
+        if go is not None:
+            _tut_state({"seen": True})
+            if go:
+                run_tutorial(screen, font, key_config)
+            return
 
 
 if __name__ == "__main__":
