@@ -127,6 +127,97 @@ def _clip(world, a, d, R):
     return R
 
 
+# 탄이 없는 근접 평타: (거리, 반각도). 반각 180 = 가까운 적을 알아서 때림
+_ATK_MELEE = {'baldwin_iv': (180, 75), 'charger': (140, 75), 'saber': (220, 60), 'slasher': (220, 60),
+              'death_deal': (460, 75), 'toji': (80, 180), 'yoin': (125, 180), 'leesin': (60, 180),
+              'leesin_corrupted': (60, 180), 'naoya': (60, 180)}
+
+
+def _atk_guide(w, me, d, foes, hit, lay, dirty, disc):
+    """평타 조준선: 실제로 잰 탄 하나하나의 길 (분열은 노랑, 맞으면 갈라지는 탄은 점선)"""
+    white, gold = (255, 255, 255), (255, 214, 70)
+    arch = me.archetype
+    paths, onhit, hd, over = _ATK_PATH.get(arch) or ((), (), 0, 0)
+    reach = float(getattr(me, "range", 400) or 0)
+    if arch == 'full_rage':                       # 스핀봇: 원래 조준과 상관없이 돌면서 쏨
+        disc(me.pos.x, me.pos.y, reach, white, 30)
+        return
+    if arch in _ATK_MELEE or not paths:
+        R, half = _ATK_MELEE.get(arch, (reach, 8))
+        if half >= 180:
+            disc(me.pos.x, me.pos.y, R, white, 35)
+            return
+        base = math.atan2(d.y, d.x)
+        pts = [me.pos] + [me.pos + vec2(math.cos(base + math.radians(a)), math.sin(base + math.radians(a))) * R
+                          for a in range(-half, half + 1, max(1, half // 6))]
+        dirty.append(pygame.draw.polygon(lay, white + (45,), pts))
+        dirty.append(pygame.draw.polygon(lay, white + (220,), pts, 3))
+        for e in foes:
+            v = e.pos - me.pos
+            n = v.length()
+            if 0 < n <= R + e.radius and v.dot(d) / n >= math.cos(math.radians(half)):
+                hit.append(e)
+        return
+
+    def at(q):
+        return vec2(me.pos.x + q[0] * d.x - q[1] * d.y, me.pos.y + q[0] * d.y + q[1] * d.x)
+
+    def walk(pts, shift):
+        """벽에 닿으면 거기서 끊은 점들"""
+        out = [at(pts[0]) + shift]
+        for q in pts[1:]:
+            a, b = out[-1], at(q) + shift
+            v = b - a
+            L = v.length()
+            if L < 1:
+                continue
+            if not over:
+                c = _clip(w, a, v / L, L)
+                if c < L - 7:
+                    out.append(a + v / L * c)
+                    return out
+            out.append(b)
+        return out
+
+    def stroke(pts, r, c, dashed):
+        for a, b in zip(pts, pts[1:]):
+            v = b - a
+            L = v.length()
+            if L < 1:
+                continue
+            u = v / L
+            side = vec2(-u.y, u.x) * r
+            if not dashed:
+                dirty.append(pygame.draw.polygon(lay, c + (38,), [a + side, b + side, b - side, a - side]))
+                dirty.append(pygame.draw.line(lay, c + (215,), a, b, 3))
+            else:
+                for j in range(int(L // 26) + 1):
+                    dirty.append(pygame.draw.line(lay, c + (225,), a + u * min(L, j * 26), a + u * min(L, j * 26 + 14), 4))
+        dirty.append(pygame.draw.circle(lay, c + (235,), pts[-1], max(5, int(r)), 2))
+
+    if arch == 'avantgarde' and (getattr(me, 'av_n', 0) + 1) % 4 == 0:      # 네 번째마다 '걸작!' 두 갈래 추가
+        paths = list(paths) + [(((int(24 * math.cos(g)), int(24 * math.sin(g))), (int(reach * math.cos(g)), int(reach * math.sin(g)))), 10, 1)
+                               for g in (-0.25, 0.25)]
+    first = None                                  # 처음 맞는 적까지의 거리
+    for pts, r, child in paths:
+        line = walk(pts, vec2(0, 0))
+        stroke(line, r, gold if child else white, False)
+        for a, b in zip(line, line[1:]):
+            v = b - a
+            for e in foes:
+                t = max(0.0, min(1.0, (e.pos - a).dot(v) / max(1.0, v.length_squared())))
+                if (e.pos - a - v * t).length() <= e.radius + r:
+                    hit.append(e)
+                    if not child:
+                        along = (e.pos - me.pos).dot(d)
+                        first = along if first is None else min(first, along)
+    if first is None and not over and _clip(w, me.pos, d, hd) < hd - 7:
+        return                                    # 벽에 막혀 맞을 수 없으면 분열도 없음
+    shift = d * (first - hd) if first is not None else vec2(0, 0)
+    for pts, r in onhit:
+        stroke(walk(pts, shift), r, gold, True)
+
+
 def _su_guide(w):
     """조준하고 있을 때만: 사거리 · 투사체 길 · 범위 · 맞는 적"""
     if TOUCHUI is None:
@@ -178,7 +269,7 @@ def _su_guide(w):
 
     if atk:
         x, y = TOUCHUI.code_dir(atk)
-        band(vec2(x, y), float(getattr(me, "range", 400) or 0), 9.0, (255, 255, 255))
+        _atk_guide(w, me, vec2(x, y), foes, hit, lay, dirty, disc)
     else:
         slot, v = pv
         i = 0 if slot == "q" else 1
