@@ -28167,21 +28167,21 @@ class Player:
                 pygame.draw.rect(surf, (30, 30, 30), (x - 30, y - 34 + _bob, 60, 6))
                 pygame.draw.rect(surf, (255, 210, 90), (x - 30, y - 34 + _bob, int(60 * _rem / 3.0), 6))
             else:
-                pygame.draw.circle(surf, (120, 80, 30), (x, y), r + 4)
-                pygame.draw.circle(surf, (230, 200, 170), (x, y), r)
-                pygame.draw.ellipse(surf, (200, 150, 60), (x - r - 2, y - r - 6, 2 * r + 4, r + 4))
-                pygame.draw.rect(surf, (200, 150, 60), (x - r - 2, y - r * 0.4, 8, r))
-                pygame.draw.rect(surf, (200, 150, 60), (x + r - 6, y - r * 0.4, 8, r))
-                for _k in range(9):
-                    pygame.draw.circle(surf, (210, 30, 30), (x - 16 + _k * 4, y - r - 10 - int(math.sin(_k * 0.39) * 10)), 5)
-                pygame.draw.circle(surf, (40, 30, 20), (x - 6, y + 2), 3)
-                pygame.draw.circle(surf, (40, 30, 20), (x + 6, y + 2), 3)
-                pygame.draw.arc(surf, (120, 50, 30), (x - 8, y + 4, 16, 10), 3.5, 6.0, 2)
+                pass
+                pass
+                pass
+                pass
+                pass
+                pass
+
+                pass
+                pass
+                pass
                 _ad = getattr(self, "_aim_d", None) or vec2(1, 0)
                 _gx, _gy = x + int(_ad.x * (r + 14)), y + int(_ad.y * (r + 14))
-                pygame.draw.rect(surf, (60, 170, 255), (_gx - 11, _gy - 11, 22, 22), border_radius=3)
-                pygame.draw.rect(surf, (255, 215, 80), (_gx - 3, _gy - 11, 6, 22))
-                pygame.draw.rect(surf, (255, 215, 80), (_gx - 11, _gy - 3, 22, 6))
+                pass
+                pass
+                pass
         if self.alive and self.archetype == "lane_devil":
             x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)
             _bu = getattr(self, "ld_burst", False)
@@ -28227,15 +28227,15 @@ class Player:
                 _ad = getattr(self, "_aim_d", None) or vec2(1, 0)
                 _pv = vec2(-_ad.y, _ad.x)
                 _op = abs(math.sin(_now * 8)) * 0.5 + 0.3
-                for _sx in (-1, 1):
-                    _m0 = (x + int(_ad.x * r * 0.7 + _pv.x * _sx * r * 0.5), y + int(_ad.y * r * 0.7 + _pv.y * _sx * r * 0.5))
-                    _m1 = (x + int(_ad.x * (r + 14) + _pv.x * _sx * r * _op), y + int(_ad.y * (r + 14) + _pv.y * _sx * r * _op))
-                    pygame.draw.line(surf, (230, 220, 240), _m0, _m1, 4)
-                pygame.draw.circle(surf, (40, 0, 80), (x, y), r + 4)
-                pygame.draw.circle(surf, (120, 40, 200), (x, y), r)
-                pygame.draw.circle(surf, (10, 0, 20), (x + int(_ad.x * 5), y + int(_ad.y * 5)), int(r * 0.55))
-                for _sx in (-1, 1):
-                    pygame.draw.circle(surf, (255, 60, 200), (x + int(_pv.x * _sx * r * 0.45 - _ad.x * 4), y + int(_pv.y * _sx * r * 0.45 - _ad.y * 4)), 3)
+                pass
+
+
+
+                pass
+                pass
+                pass
+                pass
+
         if self.alive and self.archetype == "excusemesir":
             x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)
             _now = self.world.time
@@ -28258,8 +28258,8 @@ class Player:
                 pygame.draw.arc(surf, (150, 30, 40), (_c[0] - 46, _c[1] - 46, 92, 92), -_ang - 1.3, -_ang + 1.3, 3)
             else:
                 _h1 = (x + int(_ad.x * (r + 26)), y + int(_ad.y * (r + 26)))
-                pygame.draw.line(surf, (20, 20, 30), (x + int(_ad.x * r), y + int(_ad.y * r)), _h1, 4)
-                pygame.draw.circle(surf, (120, 80, 40), _h1, 4)
+                pass
+                pass
             if getattr(self, "em_ready", False):
                 pygame.draw.circle(surf, (255, 215, 120), (x, y), r + 9, 2)
             if getattr(self, "em_still", 0.0) > 0.8:
@@ -28448,7 +28448,7 @@ class Player:
             elif _suf:
                 pygame.draw.line(surf, (80, 60, 120), (x - 8, y + int(r * 0.45)), (x + 8, y + int(r * 0.45)), 3)
             else:
-                pygame.draw.circle(surf, (210, 90, 130), (x, y + int(r * 0.45)), 4)
+                pass
         if self.alive and self.archetype == "ragdoller":
             x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)
             _now = self.world.time
@@ -41782,7 +41782,7 @@ def _bs_pro_on(self):
     if getattr(w, "is_training", False) or getattr(w, "boss_hunt", False):
         return False
     for p in w.players:
-        if p.alive and p.team != self.team and p.is_human and not getattr(p, "net_ai", False):
+        if p.is_human and not getattr(p, "net_ai", False):
             return True
     return False
 
@@ -45903,6 +45903,18 @@ def _draw_update_popup(screen, ui):
 
 
 PATCH_NOTES = [      # 최신이 맨 위. 새 빌드마다 맨 앞에 한 덩어리 추가
+    {"ver": 99, "date": "2026-12-27", "title": "유준볼 조준 슛 · 3D 캐릭터 85명 · 튜토리얼", "items": [
+        ("신규", "유준볼: 공을 들면 슛 버튼 하나. 끌면 튕기는 길까지 보이고 놓으면 그대로 슛"),
+        ("신규", "유준볼: 톡 누르면 빈 골문이나 아군에게 자동으로 참"),
+        ("신규", "3D 캐릭터 55명 추가 (모두 85명) · 새 평타 소리와 탄 모양"),
+        ("신규", "튜토리얼: 이동·조준·스킬·회피·슛을 직접 해 보며 배우기"),
+        ("신규", "쿨타임 동안 할 일: 평타를 맞히거나 탄을 아슬아슬 피하면 스킬이 빨리 돌아옴"),
+        ("신규", "티어카드마다 다른 등장 소리와 충격파 · 핀 23개 소리 · 골·킥·호루라기 소리"),
+        ("신규", "유준볼 응원곡과 막판 음악"),
+        ("AI", "@AI@"),
+        ("버그", "리 신이 몸을 겹쳐야만 평타가 닿던 것 · 저항 장비가 둔화에 안 먹던 것"),
+        ("변경", "메뉴에 3D 캐릭터 · 모드 그림 · 도감과 패치노트 글자 넘침 정리"),
+    ]},
     {"ver": 98, "date": "2026-12-27", "title": "수동 조준과 3D 캐릭터", "items": [
         ("신규", "평타는 이제 직접 쏨. 톡 누르면 자동 조준, 끌면 원하는 방향으로 (PC는 마우스, 스페이스는 자동 조준)"),
         ("신규", "스킬도 끌어서 범위를 보고 놓으면 발동. 톡 누르면 자동 조준"),
@@ -57882,12 +57894,18 @@ def _yb_aim_guide(w):
     if aiming:
         x, y = TOUCHUI.code_dir(code)
         d = vec2(x, y)
-    else:
-        d = _yb_auto_dir(w, me)
-    pts, res, who = _yb_trace(w, me, d)
+    if aiming:
+        pts, res, who = _yb_trace(w, me, d)
+    else:                                             # 조준 전의 옅은 안내선은 0.1초마다만 다시 계산
+        c = w.__dict__.get("_yb_gc2")
+        if c is None or not c[0] <= w.time < c[0] + 0.1:
+            c = w._yb_gc2 = (w.time, _yb_trace(w, me, _yb_auto_dir(w, me), 1.0 / 30.0), vec2(me.pos))
+        pts, res, who = c[1]
+        off = me.pos - c[2]
+        pts = [q + off for q in pts]
     sc = w.screen
     col = {"goal": (120, 255, 140), "foe": (255, 95, 85), "mate": (110, 195, 255), "stop": (255, 255, 255)}[res]
-    step = 3 if aiming else 5
+    step = 3
     n = len(pts)
     for i in range(1, n, step):
         q = pts[i]
@@ -60241,6 +60259,8 @@ def _ui95_player_huds(self, plist):
                     cv = self.get_cached_surface(bs - 4, hh)
                     cv.fill((6, 8, 20, 170))
                     sc.blit(cv, (x + 2, ty + 2))
+                if lab != "DASH" and t - max(getattr(p, "_jc_fl", -9.0), getattr(p, "_jc_dt", -9.0) - 0.7) < 0.16:      # 맞히거나 스쳐 피해서 쿨타임이 줄어든 순간 반짝
+                    pygame.draw.rect(sc, (130, 255, 220), (x - 1, ty - 1, bs + 2, bs + 2), max(2, int(3 * k)), border_radius=int(10 * k))
                 ct = "%.1f" % cd if cd < 10 else "%d" % int(cd)
                 f = self.get_font(int(18 * k), True)
                 self.blit_text_with_outline(ct, (x + bs // 2, ty + bs // 2 - f.get_height() // 2), (255, 232, 140), font=f, center=True)
