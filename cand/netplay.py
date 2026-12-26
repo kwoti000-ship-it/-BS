@@ -19,6 +19,7 @@ import zlib
 
 import pygame
 import glassui
+import tierart
 
 # 공개 무료 MQTT 브로커 (방코드 첫 자리로 어느 브로커인지 정해짐: 0-3, 4-6, 7-9)
 BROKERS = [
@@ -27,7 +28,7 @@ BROKERS = [
     ("test.mosquitto.org", 1883),
 ]
 TOPIC_ROOT = "yjbs1"
-BUILD = 93                  # 새 빌드마다 올림: 빌드 번호가 다르면 같은 방에 못 들어간다 (구버전 차단)
+BUILD = 98                  # 새 빌드마다 올림: 빌드 번호가 다르면 같은 방에 못 들어간다 (구버전 차단)
 HOST_ID = "h00000000"       # 모든 id 는 9글자 고정 (UDP 패킷 헤더/ S 메시지 목록에서 사용)
 TICK_HZ = 60
 KEEP_TICKS = 900           # 입력 기록 보관(15초): 지연이 커도 재전송이 항상 진짜 입력을 담도록
@@ -1678,8 +1679,8 @@ class Session:
 
     def send_inputs(self, k, window=24):
         n = min(window, k + 1)
-        bits = bytes(self.local.get(k - n + 1 + i, 0) for i in range(n))
-        self._tx(b"I", bytes([self.epoch & 255]) + struct.pack("<IB", k, n) + bits)
+        vals = [self.local.get(k - n + 1 + i, 0) for i in range(n)]       # 버튼 8 + 평타 조준 8 + Q 16 + E 16 비트
+        self._tx(b"I", bytes([self.epoch & 255]) + struct.pack("<IB%dQ" % n, k, n, *vals))
 
     # ---- 수신 ----
     def pump(self):
@@ -1780,7 +1781,7 @@ class Session:
                 return
             body = body[1:]
             k, n = struct.unpack("<IB", body[:5])
-            arr = body[5:5 + n]
+            arr = struct.unpack("<%dQ" % (len(body[5:5 + 8 * n]) // 8), body[5:5 + (len(body[5:5 + 8 * n]) // 8) * 8])
             rem = self.remote.setdefault(p, {})
             for i, b in enumerate(arr):
                 t = k - n + 1 + i
@@ -2427,10 +2428,20 @@ def keys_from_bits(world, bits_list):
     return _VKeys(s)
 
 
-def local_bits():
+def local_bits(sess=None):
     try:
         import touchui
-        return _cheat_bits(touchui.get_local_bits())
+        if sess is not None and (sess.tick + sess.D) in sess.local:      # 이번 값은 안 쓰임 → 발동을 아껴 둠
+            return _cheat_bits(touchui.get_local_bits()) & 255
+        aim = cq = ce = 0
+        w = _G.get("world")
+        if w is not None:
+            me = w._find_me() if getattr(w, "_online", False) else w.human
+            if me is not None:
+                aim = touchui.fire_code((me.pos.x, me.pos.y))
+                reach = _G.get("reach")
+                cq, ce = touchui.cast_values((me.pos.x, me.pos.y), reach(me) if reach else (400, 400))
+        return (_cheat_bits(touchui.get_local_bits()) & 255) | (aim << 8) | (cq << 16) | (ce << 32)
     except Exception:
         return 0
 
@@ -2457,6 +2468,8 @@ def step_world(sess, world):
             _o = slot_owner(world, _t)
             _b.append(bl[_o] if _o is not None and _o < len(bl) else 0)
         bl = _b
+    world._fire_in = {c: (b >> 8) & 255 for c, b in zip(("wasd", "arrows", "gvbn"), bl)}
+    world._cast_in = {c: ((b >> 16) & 0xFFFF, (b >> 32) & 0xFFFF) for c, b in zip(("wasd", "arrows", "gvbn"), bl)}
     orig = pygame.key.get_pressed
     pygame.key.get_pressed = lambda: keys_from_bits(world, bl)
     _out = random.getstate()
@@ -2485,6 +2498,7 @@ def step_world(sess, world):
 
 def run_frame(sess, world, screen, font, clock):
     """반환: 'run' | 'leave'"""
+    _G["world"] = world          # 평타 조준(local_bits)이 내 위치를 알 수 있게
     now = time.perf_counter()
     if sess.last_t is None:
         sess.last_t = now
@@ -2616,14 +2630,14 @@ def run_frame(sess, world, screen, font, clock):
         if steps:
             sess.pump()
             sess.service_resync(world)
-        ok = sess.advance(local_bits())
+        ok = sess.advance(local_bits(sess))
         if not ok and steps == 0:
             # 입력이 아직 안 왔으면 프레임 끝까지 기다리지 말고 최대 12ms 동안 바로바로 확인 (프레임 지연 제거)
             t_end = time.perf_counter() + 0.004
             while not ok and time.perf_counter() < t_end:
                 time.sleep(0.0005)
                 sess.pump()
-                ok = sess.advance(local_bits())
+                ok = sess.advance(local_bits(sess))
         if not ok:
             stalled = True
             break
@@ -2879,34 +2893,39 @@ INTRO_ROUND = 110          # 다음 라운드 연출 틱
 _PORTRAITS = {}
 
 
-def _portrait(p, size):
-    key = (id(p), getattr(p, "archetype", ""), size)
+def _portrait(p, maxw, maxh):
+    """카드용 캐릭터 그림: 체력바 · 이름표 없이, 잘라서 크게."""
+    key = (id(p), getattr(p, "archetype", ""), maxw, maxh)
     im = _PORTRAITS.get(key)
     if im is not None:
         return im
-    surf = pygame.Surface((240, 240), pygame.SRCALPHA)
+    surf = pygame.Surface((360, 360), pygame.SRCALPHA)
     ok = False
-    if getattr(p, "archetype", "") != "death_creator":
-        ox, oy = p.pos.x, p.pos.y
-        st = random.getstate()
-        try:
-            p.pos.x, p.pos.y = 120, 134
-            p.draw(surf)
-            ok = True
-        except Exception:
-            ok = False
-        finally:
-            p.pos.x, p.pos.y = ox, oy
-            random.setstate(st)
+    ox, oy = p.pos.x, p.pos.y
+    st = random.getstate()
+    human = getattr(p, "is_human", False)
+    try:
+        p.pos.x, p.pos.y = 180, 190
+        p.is_human = False          # 덤불 반투명 · 내 캐릭터 표시 없이 또렷하게
+        p._portrait = True          # brawl 쪽에서 체력바 · 이름 · 게이지를 버림
+        p.draw(surf)
+        ok = surf.get_bounding_rect(min_alpha=40).w > 8
+    except Exception:
+        ok = False
+    finally:
+        p._portrait = False
+        p.is_human = human
+        p.pos.x, p.pos.y = ox, oy
+        random.setstate(st)
     if not ok:                                   # 그릴 수 없는 브롤러는 팀 색 원 + 얼굴
+        surf.fill((0, 0, 0, 0))
         col = (90, 170, 255) if p.team == 0 else ((255, 110, 110) if p.team == 1 else (120, 230, 120))
-        pygame.draw.circle(surf, (20, 20, 30), (120, 130), 62)
-        pygame.draw.circle(surf, col, (120, 130), 56)
+        pygame.draw.circle(surf, (20, 20, 30), (180, 180), 34)
+        pygame.draw.circle(surf, col, (180, 180), 30)
         for sx in (-1, 1):
-            pygame.draw.circle(surf, (255, 255, 255), (120 + sx * 20, 120), 12)
-            pygame.draw.circle(surf, (20, 20, 30), (120 + sx * 20, 122), 6)
-    crop = surf.subsurface(pygame.Rect(120 - 52, 138 - 52, 104, 104)).copy() if ok else surf.subsurface(pygame.Rect(30, 40, 180, 180)).copy()
-    im = pygame.transform.smoothscale(crop, (size, size))
+            pygame.draw.circle(surf, (255, 255, 255), (180 + sx * 11, 174), 7)
+            pygame.draw.circle(surf, (20, 20, 30), (180 + sx * 11, 175), 3)
+    im = tierart.upscale(surf, maxw, maxh)
     if len(_PORTRAITS) > 40:
         _PORTRAITS.clear()
     _PORTRAITS[key] = im
@@ -2918,75 +2937,40 @@ _TEAM_CARD = {0: ((255, 176, 70), (140, 58, 20), (255, 225, 120)),
               2: ((90, 210, 120), (20, 90, 50), (190, 255, 190))}
 
 
-def _tier_deco(screen, card, body, _rt, ti, tt, a):
-    """카드 위 티어 장식: 티어가 높을수록 테두리·광채·불꽃·빛줄기가 화려해진다."""
-    if a < 0.3:
+def _tier_deco(screen, rect, ti, tt):
+    """카드 위에 얹는 움직이는 장식: 흐르는 빛 (실버+), 떠오르는 빛가루 (골드+), 도는 별 (챌린저+), 번쩍임 (마스터+)."""
+    if ti < 1:
         return
-    n = len(_rt.TIERS)
-    col = _rt.tier_color(ti, tt)
-    ti = int(round(ti * 26.0 / max(1, n - 1)))
-    n = 27
-    k = ti / float(n - 1)                                     # 0.0 ~ 1.0
-    W_, H_ = screen.get_size()
-    cw, ch = card.w, card.h
-    # 바깥 광채
-    gl = pygame.Surface((cw + 120, ch + 120), pygame.SRCALPHA)
-    off = (60 - card.x, 60 - card.y)
-    pts = [(px + off[0], py + off[1]) for px, py in body]
-    pulse = 0.65 + 0.35 * math.sin(tt * 4 + ti)
-    layers = 2 + ti // 5
-    for q in range(layers, 0, -1):
-        pygame.draw.polygon(gl, (*col, int((30 + 70 * k) * pulse / q)), pts, 6 + q * 7)
-    screen.blit(gl, (card.x - 60, card.y - 60))
-    # 티어색 테두리 (높을수록 두껍고 이중)
-    bw = 3 + ti // 5
-    pygame.draw.polygon(screen, col, body, bw)
-    if ti >= 9:
-        inner = [(card.centerx + (px - card.centerx) * 0.965, card.centery + (py - card.centery) * 0.94) for px, py in body]
-        pygame.draw.polygon(screen, (255, 255, 255), inner, 1)
-    # 흐르는 빛 띠
-    if ti >= 2:
-        sw = (tt * (0.6 + 0.5 * k)) % 1.8 - 0.4
-        bx = card.x - 60 + (cw + 120) * sw
-        band = pygame.Surface((cw, ch), pygame.SRCALPHA)
-        pygame.draw.polygon(band, (255, 255, 255, int(50 + 60 * k)), [(bx - card.x, 0), (bx - card.x + 50, 0), (bx - card.x - 10, ch), (bx - card.x - 60, ch)])
-        _mkk = ("mk", cw, ch)
-        mk = _MU_CACHE.get(_mkk)
-        if mk is None:
-            mk = pygame.Surface((cw, ch), pygame.SRCALPHA)
-            pygame.draw.polygon(mk, (255, 255, 255, 255), [(px - card.x, py - card.y) for px, py in body])
-            _MU_CACHE[_mkk] = mk
-        band.blit(mk, (0, 0), special_flags=pygame.BLEND_RGBA_MIN)
-        screen.blit(band, card.topleft)
-    # 솟아오르는 불꽃/별가루
-    cnt = min(70, 2 + int(ti * 2.6))
-    for q in range(cnt):
-        sp = 0.35 + (q * 37 % 100) / 100.0 * 0.9
-        px = card.x + ((q * 131 + 17) % cw)
-        py = card.bottom - ((tt * 70 * sp + q * 53) % (ch + 30))
-        rr = 1 + (q % 3 if ti < 14 else 1 + q % 3)
-        al = int(255 * max(0.0, min(1.0, (py - card.y) / max(1.0, ch))) * 0.9)
-        dot = pygame.Surface((rr * 4, rr * 4), pygame.SRCALPHA)
-        pygame.draw.circle(dot, (*col, al), (rr * 2, rr * 2), rr * 2)
-        pygame.draw.circle(dot, (255, 255, 255, al), (rr * 2, rr * 2), max(1, rr))
-        screen.blit(dot, (px - rr * 2, py - rr * 2))
-    # 모서리 보석 (6+) / 별 폭죽 (15+)
-    if ti >= 6:
-        for cxp, cyp in ((card.x + 24, card.y + 8), (card.right - 6, card.y + 8), (card.x + 4, card.bottom - 8), (card.right - 26, card.bottom - 8)):
-            pygame.draw.polygon(screen, (255, 255, 255), [(cxp, cyp - 10), (cxp + 7, cyp), (cxp, cyp + 10), (cxp - 7, cyp)])
-            pygame.draw.polygon(screen, col, [(cxp, cyp - 7), (cxp + 5, cyp), (cxp, cyp + 7), (cxp - 5, cyp)])
-    if ti >= 15:
-        for q in range(2):
-            ang = tt * 1.2 + q * math.pi
-            sx = card.centerx + math.cos(ang) * cw * 0.46
-            sy = card.centery + math.sin(ang) * ch * 0.46
-            pts2 = _rt._star_pts(sx, sy, 13 + ti // 3, 5, ang)
-            pygame.draw.polygon(screen, (255, 255, 255), pts2)
-    # 입장 순간 번쩍임 (8+)
-    if ti >= 8 and 0.25 < tt < 0.6:
-        fl = pygame.Surface((cw, ch), pygame.SRCALPHA)
-        pygame.draw.polygon(fl, (255, 255, 255, int(190 * (1.0 - (tt - 0.25) / 0.35))), [(px - card.x, py - card.y) for px, py in body])
-        screen.blit(fl, card.topleft)
+    col = tierart.TIER_COLS[ti]
+    w, h = rect.size
+    pts = tierart.card_pts(w, h, ti)
+    mk = _MU_CACHE.get(("mk", w, h, ti))
+    if mk is None:
+        mk = pygame.Surface((w, h), pygame.SRCALPHA)
+        pygame.draw.polygon(mk, (255, 255, 255, 255), pts)
+        _MU_CACHE[("mk", w, h, ti)] = mk
+    sw = (tt * (0.45 + ti * 0.02)) % 1.9 - 0.45
+    if -0.3 < sw < 1.3:
+        band = _MU_CACHE.get(("band", w, h, ti))
+        if band is None:
+            band = pygame.Surface((int(w * 0.34) + 2, h), pygame.SRCALPHA)
+            pygame.draw.polygon(band, (255, 255, 255, 38 + ti * 4), [(w * 0.22, 0), (w * 0.34, 0), (w * 0.12, h), (0, h)])
+            _MU_CACHE[("band", w, h, ti)] = band
+        old = screen.get_clip()
+        screen.set_clip(rect.clip(old))
+        screen.blit(band, (rect.x + int(w * sw - w * 0.22), rect.y))
+        screen.set_clip(old)
+    for q in range(0 if ti < 2 else min(24, ti * 2)):          # 피어오르는 불티
+        sp = 0.4 + (q * 37 % 100) / 100.0
+        x = rect.x + w * 0.06 + (q * 131 + 17) % max(1, int(w * 0.88)) + math.sin(tt * 2 + q) * 6
+        rise = (tt * 52 * sp + q * 53) % (h * 0.8)
+        k = 1.0 - rise / (h * 0.8)
+        g = tierart.glow(tierart.lite(col, 0.3), (5 + q % 4 * 2) * (0.5 + k * 0.5), 250 * k)
+        screen.blit(g, g.get_rect(center=(x, rect.y + h * 0.8 - rise)))
+    if ti >= 5 and 0.3 < tt < 0.65:
+        fl = mk
+        fl.set_alpha(int(170 * (1.0 - (tt - 0.3) / 0.35)))
+        screen.blit(fl, rect.topleft)
 
 
 class _FP:
@@ -3002,6 +2986,25 @@ class _FS:
     pass
 
 
+def _preview_fighters(screen):
+    """체험용으로 아무 캐릭터 둘 (게임 난수는 건드리지 않음). 만들 수 없으면 색 원."""
+    st = random.getstate()
+    try:
+        B = sys.modules.get("brawl") or sys.modules["__main__"]
+        w = B.World(screen, _pin_font(20), mode="knockout", two_players=True)
+        pick = random.Random(time.time()).sample(list(B.BRAWLER_TYPES), 2)
+        out = []
+        for team, (arch, ctrl) in enumerate(zip(pick, ("wasd", "arrows"))):
+            p = w.create_player(arch, team, B.vec2(300 + team * 1300, 540), arch, is_human=True)
+            p.control = ctrl
+            out.append(p)
+        return out
+    except Exception:
+        return [_FP(0, 300, 540, "wasd"), _FP(1, 1600, 540, "arrows")]
+    finally:
+        random.setstate(st)
+
+
 def preview_matchup(screen, ti):
     """전적 화면: 티어를 눌러 그 티어 카드로 매치업 연출을 체험."""
     import rating as _rt
@@ -3015,10 +3018,11 @@ def preview_matchup(screen, ti):
     sess.fake_opp_rating = mid
     sess.opp_pid = 0xA1B2
     world = _FS()
-    world.players = [_FP(0, 300, 540, "wasd"), _FP(1, 1600, 540, "arrows")]
+    world.players = _preview_fighters(screen)
     bg = screen.copy()
     clk = pygame.time.Clock()
     total = 3.6
+    _warm_matchup(sess, world, screen, total)
     t0 = time.time()
     while True:
         for ev in pygame.event.get():
@@ -3042,6 +3046,41 @@ def preview_matchup(screen, ti):
 
 
 _MU_CACHE = {}
+
+
+def _warm_matchup(sess, world, screen, total):
+    """연출 시작 전에 카드 · 캐릭터 · 문장을 미리 만들어 둠 (도중에 끊기지 않게)."""
+    try:
+        draw_matchup(sess, world, pygame.Surface(screen.get_size()).convert(), 1.6, total)
+    except Exception as e:
+        print("matchup warm fail", e)
+
+
+def ranked_intro(screen, world, total=3.2):
+    """로컬 랭킹전 시작 전 매치업 카드."""
+    import rating as _rt
+    sess = _FS()
+    sess.pid, sess.n = 0, 2
+    r = _rt.my_rating()
+    sess.opp_rating = r
+    sess.ai_unranked = not _rt.placed()
+    sess.ai_label = "AI ×%.2f" % _rt.ai_mult(r)
+    sess.opp_pid = None
+    world.draw()
+    bg = screen.copy()
+    clk = pygame.time.Clock()
+    _warm_matchup(sess, world, screen, total)
+    t0 = time.time()
+    while time.time() - t0 < total:
+        for ev in pygame.event.get():
+            if ev.type == pygame.QUIT:
+                pygame.quit(); raise SystemExit
+            if ev.type in (pygame.KEYDOWN, pygame.MOUSEBUTTONDOWN) and time.time() - t0 > 1.0:
+                return
+        screen.blit(bg, (0, 0))
+        draw_matchup(sess, world, screen, time.time() - t0, total)
+        pygame.display.flip()
+        clk.tick(60)
 
 
 def draw_matchup(sess, world, screen, t, total):
@@ -3083,15 +3122,24 @@ def draw_matchup(sess, world, screen, t, total):
     opp_id = getattr(sess, "opp_pid", None)
     rows = len(keys)
     two = rows == 2
-    cw = int(min(430, (W - 200) / max(3, max(len(v) for v in teams.values())) - 20))
-    ch = int(H * (0.31 if two else 0.36))
+    per = max(len(v) for v in teams.values())
+    gap = 34
+    ch = int(H * (0.375 if two else (0.33 if rows > 2 else 0.56)))
+    cw = int(min(ch * 1.2, (W - 200) / max(1, per) - gap))
+    if rows > 2:                                          # 3팀 난전: 세 팀을 옆으로
+        ch = int(H * 0.46)
+        cw = int(min(ch * 0.74, (W - 120) / max(1, sum(len(v) for v in teams.values())) - gap))
+    duel = two and per == 1                                # 1대1: 좌우로 마주 보게 크게
+    if duel:
+        ch = int(H * 0.62)
+        cw = int(min(ch * 1.2, W * 0.5 - 180))
+    order = [p for tm in keys for p in teams[tm]]
     for ri, tm in enumerate(keys):
         ps = teams[tm]
-        c_top, c_bot, c_hi = _TEAM_CARD.get(tm, _TEAM_CARD[0])
+        team_col = _TEAM_CARD.get(tm, _TEAM_CARD[0])[0]
         n = len(ps)
-        gap = 26
         total_w = n * cw + (n - 1) * gap
-        y0 = int(H * 0.12) if (two and ri == 0) else (int(H * 0.56) if two else int(H * 0.30))
+        y0 = int(H * 0.055) if (two and ri == 0) else (int(H * 0.575) if two else int(H * 0.2))
         slide_dir = -1 if (ri % 2 == 0) else 1
         for ci, p in enumerate(ps):
             delay = 0.12 + ri * 0.18 + ci * 0.1
@@ -3100,82 +3148,64 @@ def draw_matchup(sess, world, screen, t, total):
                 a = 1.0 - out
             if a <= 0.01:
                 continue
-            x = W // 2 - total_w // 2 + ci * (cw + gap)
-            x = int(x + slide_dir * (1.0 - min(a, 1.0)) * W * 0.7)
-            pop = 1.0 + 0.0 * a
+            if rows > 2:
+                tot = len(order) * cw + (len(order) - 1) * gap
+                x = W // 2 - tot // 2 + order.index(p) * (cw + gap)
+            else:
+                x = W // 2 - total_w // 2 + ci * (cw + gap)
+            if not duel:
+                x = int(x + slide_dir * (1.0 - min(a, 1.0)) * W * 0.7)
             y = y0
+            if duel:
+                x = W // 2 + (-1 if ri == 0 else 1) * (cw // 2 + 108) - cw // 2
+                y = int(H * 0.17)
+                x = int(x + slide_dir * (1.0 - min(a, 1.0)) * W * 0.7)
             card = pygame.Rect(x, y, cw, ch)
-            # 평행사변형 카드
-            sk = 22
-            body = [(card.x + sk, card.y), (card.right, card.y), (card.right - sk, card.bottom), (card.x, card.bottom)]
-            _sk = ("sh", cw, ch)
-            sh = _MU_CACHE.get(_sk)
-            if sh is None:
-                sh = pygame.Surface((cw + 60, ch + 60), pygame.SRCALPHA)
-                _b0 = [(card.x + sk, card.y), (card.right, card.y), (card.right - sk, card.bottom), (card.x, card.bottom)]
-                pygame.draw.polygon(sh, (0, 0, 0, 110), [(px - card.x + 36, py - card.y + 38) for px, py in _b0])
-                _MU_CACHE[_sk] = sh
-            screen.blit(sh, (card.x - 30, card.y - 30))
-            _gk = ("bg", tm, cw, ch)
-            _gb = _MU_CACHE.get(_gk)
-            if _gb is None:                                   # 그라데이션 + 평행사변형 마스크는 매 프레임 같으므로 캐시
-                _gb = pygame.Surface((cw, ch), pygame.SRCALPHA)
-                for j in range(ch):
-                    fr = j / ch
-                    col = tuple(int(c_top[k] * (1 - fr) + c_bot[k] * fr) for k in range(3))
-                    pygame.draw.line(_gb, col, (0, j), (cw, j))
-                _MU_CACHE[_gk] = _gb
-            cs = _gb.copy()
-            for q in range(5):                            # 빛줄기 무늬
-                bx = int(((t * 60 + q * 120) % (cw + 200)) - 100)
-                pygame.draw.polygon(cs, (*c_hi, 34), [(bx, 0), (bx + 40, 0), (bx - 30, ch), (bx - 70, ch)])
-            _mkk = ("mk", cw, ch)
-            mk = _MU_CACHE.get(_mkk)
-            if mk is None:
-                mk = pygame.Surface((cw, ch), pygame.SRCALPHA)
-                pygame.draw.polygon(mk, (255, 255, 255, 255), [(px - card.x, py - card.y) for px, py in body])
-                _MU_CACHE[_mkk] = mk
-            cs.blit(mk, (0, 0), special_flags=pygame.BLEND_RGBA_MIN)
-            # 초상화
-            ps_ = int(ch * 0.92)
-            pim = _portrait(p, ps_)
-            cs.blit(pim, (cw // 2 - ps_ // 2, int(ch * 0.02) - int(6 * math.sin(t * 3 + ci))))
-            # 이름판
-            pygame.draw.polygon(cs, (8, 8, 12, 235), [(0, int(ch * 0.78)), (cw - sk, int(ch * 0.78)), (cw - sk - 18, ch), (0, ch)])
             is_me = (p is mine) or (mine is None and ci == 0 and p.team == 0 and my_pid == 0)
             if is_me:
-                nm, rt_, idt = "나", my_rt, my_id
+                nm, rt_ = "나", my_rt
             else:
-                nm, rt_, idt = "상대", opp_rt, ("#%04X" % opp_id if opp_id is not None else "")
-            nf = _pin_font(max(20, int(ch * 0.095)))
-            tf = _pin_font(max(16, int(ch * 0.075)))
-            ntxt = nf.render("%s %s" % (nm, idt), True, (255, 255, 255))
-            cs.blit(ntxt, (24, int(ch * 0.765)))
-            if rt_ is not None:
-                lab = _rt.tier_label(rt_)
-                tcol = _rt.TIERS[_rt.tier_of(rt_)][2]
-                ttxt = tf.render("%s · %d" % (lab, rt_), True, tcol)
-            else:
-                ttxt = tf.render("티어 확인 중", True, (170, 175, 200))
-            cs.blit(ttxt, (24, ch - ttxt.get_height() - 10))
+                nm, rt_ = "상대", opp_rt
+            ti = _rt.tier_of(rt_) if rt_ is not None else 0
+            eti, plab = ti, None
+            if is_me and getattr(sess, "fake_my_rating", None) is None and not _rt.placed():
+                ti, eti, plab = 0, -1, "배치고사 %d/%d" % (_rt.load()["games"], _rt.PLACEMENT)
+            if not is_me and getattr(sess, "ai_label", None):
+                nm, plab = "상대", sess.ai_label
+                if getattr(sess, "ai_unranked", False):
+                    ti, eti = 2, -1
+            base = tierart.card_base(cw, ch, ti, team_col)
+            layer = screen
+            if a < 0.62:                                  # 들어오는 동안만 반투명
+                base = base.copy()
+                base.set_alpha(int(255 * a * 1.6))
+            layer.blit(base, (card.x - tierart.CARD_PAD, card.y - tierart.CARD_PAD))
+            _tier_deco(screen, card, ti, max(0.0, t - delay))
+            pim = _portrait(p, int(cw * 0.56), int(ch * 0.58))
+            bob = math.sin(t * 2.6 + ci + ri) * ch * 0.008
+            screen.blit(pim, pim.get_rect(midbottom=(card.centerx, int(card.y + ch * 0.75 + bob))))
+            # 아래 띠: 나/상대 · 티어 · 점수
+            col = tierart.TIER_COLS[ti]
+            lab = plab or (_rt.tier_label(rt_) if rt_ is not None else "티어 확인 중")
+            f1 = _pin_font(max(18, int(ch * 0.068)))
+            f2 = _pin_font(max(14, int(ch * 0.042)))
+            who = nm
+            if rt_ is not None and plab is None:
+                who = "%s · %d점" % (nm, rt_)
+            t1 = f1.render(lab, True, tierart.lite(col, 0.35))
+            if t1.get_width() > cw * 0.86:
+                t1 = pygame.transform.smoothscale(t1, (int(cw * 0.86), int(t1.get_height() * cw * 0.86 / t1.get_width())))
+            t2 = f2.render(who, True, (255, 255, 255) if is_me else (190, 196, 228))
+            screen.blit(t1, t1.get_rect(midleft=(card.x + int(cw * 0.07), int(card.y + ch * 0.842))))
+            screen.blit(t2, t2.get_rect(midleft=(card.x + int(cw * 0.07), int(card.y + ch * 0.918))))
             if is_me:
-                pygame.draw.polygon(cs, (*c_hi, 255), [(0, 0), (cw // 2, 0), (cw // 2 - 20, 8), (0, 8)])
-            cs.set_alpha(int(255 * min(1.0, a * 1.6)))
-            screen.blit(cs, (card.x, card.y))
-            pygame.draw.polygon(screen, (255, 255, 255) if is_me else (20, 16, 20), body, 5 if is_me else 3)
-            if rt_ is not None:
-                try:
-                    _tier_deco(screen, card, body, _rt, _rt.tier_of(rt_), t - delay, a)
-                except Exception:
-                    pass
-            # 티어 엠블럼 + 별 (카드 위로 튀어나옴)
+                pts = tierart.card_pts(cw, ch, ti)
+                pygame.draw.polygon(screen, (255, 255, 255), [(card.x + px, card.y + py) for px, py in pts], 3)
+            # 티어 엠블럼 (카드 윗변에 걸침)
             ek = _spring((t - delay - 0.25) / 0.5)
             if ek > 0.02 and rt_ is not None and out <= 0:
-                er = int((40 + 0.9 * _rt.tier_of(rt_)) * min(1.15, ek))
-                try:
-                    _rt.draw_emblem(screen, card.right - er * 1.5 - 18, card.y + er * 1.15 + 6, er, _rt.tier_of(rt_), t)
-                except Exception:
-                    pass
+                er = int(ch * 0.092 * min(1.15, ek))
+                _rt.draw_emblem(screen, card.right - int(ch * 0.15), card.y + int(ch * 0.15), er, eti, t)
     # VS
     vk = _spring((t - 0.55) / 0.5)
     if two and vk > 0.02 and out <= 0:
@@ -3209,334 +3239,12 @@ def _w2s(world, x, y):
     return x, y, 1.0
 
 
-def _heart_pts(cx, cy, r, n=56):
-    pts = []
-    for k in range(n):
-        a = 2 * math.pi * k / n
-        x = 16 * math.sin(a) ** 3
-        y = 13 * math.cos(a) - 5 * math.cos(2 * a) - 2 * math.cos(3 * a) - math.cos(4 * a)
-        pts.append((cx + x * r / 17.0, cy - y * r / 17.0))
-    return pts
-
-
-def _lerpc(a, b, t):
-    return (int(a[0] + (b[0] - a[0]) * t), int(a[1] + (b[1] - a[1]) * t), int(a[2] + (b[2] - a[2]) * t))
-
-
-def _sparkle(c, x, y, r, col):
-    pygame.draw.polygon(c, col, [(x, y - r), (x + r * 0.28, y - r * 0.28), (x + r, y), (x + r * 0.28, y + r * 0.28),
-                                 (x, y + r), (x - r * 0.28, y + r * 0.28), (x - r, y), (x - r * 0.28, y - r * 0.28)])
-
-
-def _face(c, P, k, base, rim, edge=(40, 24, 10)):
-    """그라데이션 얼굴 원 (바깥→안쪽으로 밝아짐) + 하이라이트"""
-    for j in range(10):
-        pygame.draw.circle(c, _lerpc(rim, base, j / 9.0), P(0, 0), int((44 - j * 1.5) * k))
-    pygame.draw.circle(c, edge, P(0, 0), int(46 * k), max(3, int(4 * k)))
-    pygame.draw.ellipse(c, _lerpc(base, (255, 255, 255), 0.55), pygame.Rect(*P(-27, -37), int(28 * k), int(12 * k)))
-
-
-_PIC = {}
-
-
 def draw_pin_icon(surf, i, cx, cy, s, t=None):
-    """핀 아이콘 (그림 결과를 1/15초 단위로 캐시 → 매 프레임 벡터 그리기·회전·축소를 안 함)."""
+    """핀 아이콘 (스티커 그림은 tierart 가 한 번 그려 캐시하고, 여기선 움직임만 얹음)."""
     if t is None:
         t = time.time()
-    q = int(t * 15)
-    k = (i, int(s), q)
-    out = _PIC.get(k)
-    if out is None:
-        if len(_PIC) > 160:
-            _PIC.clear()
-        out = _draw_pin_icon_raw(None, i, 0, 0, s, q / 15.0)
-        _PIC[k] = out
-    if out is not None:
-        surf.blit(out, out.get_rect(center=(cx, cy)))
-
-
-def _draw_pin_icon_raw(surf, i, cx, cy, s, t=None):
-    """4배 아니라 2배 확대해서 그린 뒤 줄여 계단 현상 없이 부드럽게. t = 애니메이션 시간(초)"""
-    if t is None:
-        t = time.time()
-    S2 = max(8, int(s * 2))
-    c = pygame.Surface((S2, S2), pygame.SRCALPHA)
-    k = S2 / 112.0
-    mid = S2 // 2
-    P = lambda dx, dy: (int(mid + dx * k), int(mid + dy * k))
-    ang = 0.0
-    sc = 1.0
-    ink = (48, 30, 14)
-    if i >= 23:
-        _draw_tier_pin(c, i - 23, k, mid, t)
-    elif 7 <= i <= 22:
-        _draw_extra_pin(c, i, k, mid, P, t)
-    elif i in (0, 1):
-        gold = (255, 206, 70) if i == 0 else (255, 150, 100)
-        hi = (255, 240, 160) if i == 0 else (255, 205, 170)
-        sh = (214, 150, 30) if i == 0 else (205, 95, 60)
-        # 소매, 주먹, 엄지
-        cuff = pygame.Rect(*P(-46, 8), int(22 * k), int(44 * k))
-        pygame.draw.rect(c, (70, 110, 235), cuff, border_radius=int(6 * k))
-        pygame.draw.rect(c, (30, 50, 130), cuff, max(3, int(4 * k)), border_radius=int(6 * k))
-        fist = pygame.Rect(*P(-26, -4), int(66 * k), int(54 * k))
-        thumb = pygame.Rect(*P(-22, -44), int(24 * k), int(52 * k))
-        for rc, rad in ((thumb, int(12 * k)), (fist, int(14 * k))):
-            pygame.draw.rect(c, ink, rc.inflate(int(8 * k), int(8 * k)), border_radius=rad + 3)
-        for rc, rad in ((thumb, int(12 * k)), (fist, int(14 * k))):
-            pygame.draw.rect(c, gold, rc, border_radius=rad)
-        pygame.draw.rect(c, sh, pygame.Rect(fist.x, fist.y + int(34 * k), fist.w, int(20 * k)), border_bottom_left_radius=int(14 * k), border_bottom_right_radius=int(14 * k))
-        pygame.draw.rect(c, hi, pygame.Rect(thumb.x + int(4 * k), thumb.y + int(5 * k), int(7 * k), int(26 * k)), border_radius=int(4 * k))
-        for j in range(3):
-            yy = fist.y + int((14 + j * 14) * k)
-            pygame.draw.line(c, ink, (fist.x + int(30 * k), yy), (fist.right - int(7 * k), yy), max(2, int(3 * k)))
-        if i == 1:
-            c = pygame.transform.flip(c, False, True)
-        ang = 9 * math.sin(t * 8.0)
-        for q in range(3):
-            ph = (t * 1.6 + q * 0.33) % 1.0
-            _sparkle(c, int(mid + (28 + q * 6) * k * (1 if q % 2 else -1) * 0.9), int(mid + (-34 + q * 12) * k * (1 if i == 0 else -1)),
-                     int(max(1, (1 - ph) * 9 * k)), (255, 255, 255, int(230 * (1 - ph))))
-    elif i == 2:
-        beat = 1.0 + 0.13 * max(0.0, math.sin(t * 9.0)) ** 2
-        r = 46 * k * beat
-        pygame.draw.polygon(c, (110, 14, 50), _heart_pts(mid, mid + 2 * k, r * 1.13))
-        pygame.draw.polygon(c, (235, 40, 90), _heart_pts(mid, mid + 2 * k, r * 1.02))
-        pygame.draw.polygon(c, (255, 92, 130), _heart_pts(mid, mid - 1 * k, r * 0.84))
-        pygame.draw.polygon(c, (255, 150, 175), _heart_pts(mid - 3 * k, mid - 5 * k, r * 0.5))
-        pygame.draw.ellipse(c, (255, 255, 255, 235), pygame.Rect(*P(-30, -26), int(15 * k), int(9 * k)))
-        for q in range(3):                                         # 위로 떠오르는 작은 하트
-            ph = (t * 0.9 + q * 0.34) % 1.0
-            hx = mid + (-32 + q * 32) * k
-            hy = mid + (30 - ph * 78) * k
-            pygame.draw.polygon(c, (255, 120, 160, int(255 * (1 - ph))), _heart_pts(hx, hy, (8 + 4 * (q % 2)) * k * (1 - ph * 0.4)))
-    elif i in (3, 4, 5):
-        if i == 3:
-            ang = 7 * math.sin(t * 22.0)
-            _face(c, P, k, (255, 224, 90), (238, 160, 30))
-            for sx in (-1, 1):
-                pygame.draw.arc(c, ink, pygame.Rect(*P(sx * 17 - 11, -22), int(22 * k), int(20 * k)), 0.2, math.pi - 0.2, max(3, int(5 * k)))
-                pygame.draw.circle(c, (255, 150, 135), P(sx * 30, 8), int(7 * k))
-            pygame.draw.ellipse(c, (90, 20, 30), pygame.Rect(*P(-23, 0), int(46 * k), int(34 * k)))
-            pygame.draw.rect(c, (255, 255, 255), pygame.Rect(*P(-19, 1), int(38 * k), int(10 * k)), border_radius=int(4 * k))
-            pygame.draw.ellipse(c, (255, 110, 130), pygame.Rect(*P(-12, 18), int(24 * k), int(14 * k)))
-            pygame.draw.ellipse(c, ink, pygame.Rect(*P(-23, 0), int(46 * k), int(34 * k)), max(3, int(4 * k)))
-            for sx in (-1, 1):                                    # 웃다가 튀는 눈물
-                ph = (t * 2.4 + (0 if sx < 0 else 0.5)) % 1.0
-                pygame.draw.circle(c, (110, 190, 255, int(255 * (1 - ph))), P(sx * 40 + sx * ph * 10, -10 + ph * 8), int(6 * k))
-        elif i == 4:
-            _face(c, P, k, (150, 200, 255), (70, 120, 220), (20, 40, 100))
-            for sx in (-1, 1):
-                pygame.draw.ellipse(c, (255, 255, 255), pygame.Rect(*P(sx * 17 - 11, -22), int(22 * k), int(26 * k)))
-                pygame.draw.circle(c, (30, 60, 150), P(sx * 17, -8), int(7 * k))
-                pygame.draw.circle(c, (255, 255, 255), P(sx * 17 + 2, -11), int(3 * k))
-                pygame.draw.ellipse(c, (20, 40, 100), pygame.Rect(*P(sx * 17 - 11, -22), int(22 * k), int(26 * k)), max(2, int(3 * k)))
-                for q in range(2):                                # 줄줄 흐르는 눈물
-                    ph = (t * 1.5 + q * 0.5 + (0.25 if sx > 0 else 0)) % 1.0
-                    ty = -2 + ph * 46
-                    pygame.draw.ellipse(c, (60, 140, 255, int(255 * (1 - ph * 0.6))), pygame.Rect(*P(sx * 17 - 4, ty), int(8 * k), int(13 * k)))
-            pygame.draw.arc(c, (20, 40, 100), pygame.Rect(*P(-14, 14 + 2 * math.sin(t * 9)), int(28 * k), int(20 * k)), 0.5, math.pi - 0.5, max(3, int(4 * k)))
-        else:
-            ang = 5 * math.sin(t * 26.0)
-            _face(c, P, k, (255, 110, 90), (200, 30, 40), (70, 8, 14))
-            for sx in (-1, 1):
-                pygame.draw.line(c, (60, 6, 10), P(sx * 32, -24), P(sx * 6, -9), max(4, int(7 * k)))
-                pygame.draw.circle(c, (255, 255, 255), P(sx * 16, -2), int(8 * k))
-                pygame.draw.circle(c, (60, 6, 10), P(sx * 15, -1), int(4 * k))
-            pygame.draw.rect(c, (255, 255, 255), pygame.Rect(*P(-18, 14), int(36 * k), int(14 * k)), border_radius=int(4 * k))
-            pygame.draw.rect(c, (60, 6, 10), pygame.Rect(*P(-18, 14), int(36 * k), int(14 * k)), max(2, int(3 * k)), border_radius=int(4 * k))
-            for q in range(1, 4):
-                pygame.draw.line(c, (60, 6, 10), P(-18 + q * 9, 14), P(-18 + q * 9, 28), max(2, int(2 * k)))
-            pul = 1.0 + 0.25 * math.sin(t * 12)                    # 💢 혈관 마크
-            for a0 in (0, 90, 180, 270):
-                ar = math.radians(a0 + 45)
-                pygame.draw.arc(c, (255, 40, 50), pygame.Rect(*P(10, -52), int(26 * k * pul), int(26 * k * pul)), ar, ar + 1.1, max(3, int(5 * k)))
-            for q in range(2):                                    # 머리 위 김
-                ph = (t * 1.3 + q * 0.5) % 1.0
-                pygame.draw.circle(c, (255, 255, 255, int(200 * (1 - ph))), P(-18 + q * 30, -36 - ph * 14), int((6 + ph * 7) * k))
-    else:
-        pul = 1.0 + 0.06 * math.sin(t * 7.0)
-        sc = pul
-        rb = pygame.Rect(*P(-50, -26), int(100 * k), int(52 * k))
-        pygame.draw.rect(c, (16, 40, 110), rb.inflate(int(8 * k), int(8 * k)), border_radius=int(16 * k))
-        for j in range(8):
-            pygame.draw.rect(c, _lerpc((60, 130, 245), (30, 80, 200), j / 7.0), pygame.Rect(rb.x, rb.y + j * rb.h // 8, rb.w, rb.h // 8 + 1))
-        m = pygame.Surface(rb.size, pygame.SRCALPHA)
-        pygame.draw.rect(m, (255, 255, 255, 255), m.get_rect(), border_radius=int(14 * k))
-        c2 = pygame.Surface(rb.size, pygame.SRCALPHA)
-        c2.blit(c, (0, 0), rb)
-        c2.blit(m, (0, 0), special_flags=pygame.BLEND_RGBA_MIN)
-        sx = int(((t * 1.1) % 1.6 - 0.3) * rb.w)                  # 지나가는 빛줄기
-        pygame.draw.polygon(c2, (255, 255, 255, 130), [(sx, 0), (sx + int(18 * k), 0), (sx - int(6 * k), rb.h), (sx - int(24 * k), rb.h)])
-        c2.blit(m, (0, 0), special_flags=pygame.BLEND_RGBA_MIN)
-        c.blit(c2, rb.topleft)
-        pygame.draw.rect(c, (120, 180, 255), pygame.Rect(rb.x + int(8 * k), rb.y + int(5 * k), rb.w - int(16 * k), int(8 * k)), border_radius=int(4 * k))
-        f = _pin_font(max(14, int(46 * k)))
-        tt = f.render("GG", True, (255, 255, 255))
-        oo = f.render("GG", True, (12, 30, 90))
-        for dx, dy in ((-3, 0), (3, 0), (0, -3), (0, 3), (3, 3), (-3, 3)):
-            c.blit(oo, oo.get_rect(center=(mid + dx, mid + dy)))
-        c.blit(tt, tt.get_rect(center=(mid, mid)))
-        for q in range(2):
-            ph = (t * 1.4 + q * 0.5) % 1.0
-            _sparkle(c, int(mid + (-38 + q * 76) * k), int(mid + (-30 + q * 8) * k), int(max(1, (1 - ph) * 11 * k)), (255, 245, 170, int(255 * (1 - ph))))
-    if abs(ang) > 0.01 or abs(sc - 1.0) > 0.001:
-        c = pygame.transform.rotozoom(c, ang, sc)
-    out = pygame.transform.smoothscale(c, (max(1, int(c.get_width() / 2)), max(1, int(c.get_height() / 2))))
-    if surf is None:
-        return out
+    out = tierart.render_pin(i, int(s), t)
     surf.blit(out, out.get_rect(center=(cx, cy)))
-
-
-# ---- 추가 핀 (7~22) + 티어 핀 (23~) ----
-_EX = {
-    7: ((255, 214, 80), (255, 150, 40), "happy", "open", ()),
-    8: ((255, 214, 80), (255, 150, 40), "wink", "tongue", ("sparkle",)),
-    9: ((190, 220, 255), (90, 130, 220), "x", "o", ("sweat",)),
-    10: ((255, 214, 80), (255, 150, 40), "shades", "smile", ()),
-    11: ((170, 200, 255), (90, 110, 210), "sleep", "flat", ("zzz",)),
-    12: ((255, 170, 190), (235, 80, 120), "heart", "smile", ("hearts",)),
-    13: ((255, 226, 120), (255, 160, 50), "big", "o", ("sweat",)),
-    14: ((255, 110, 90), (190, 30, 30), "angry", "teeth", ("steam",)),
-    15: ((170, 215, 255), (70, 130, 230), "cry", "frown", ()),
-    16: ((255, 214, 80), (255, 150, 40), "smirk", "smirk", ("blush",)),
-    17: ((255, 226, 120), (255, 160, 50), "star", "open", ("sparkle",)),
-    18: ((240, 240, 235), (170, 170, 175), "x", "teeth", ()),
-    19: ((255, 214, 80), (255, 150, 40), "happy", "smile", ("crown",)),
-    20: ((255, 150, 60), (220, 50, 20), "angry", "open", ("fire",)),
-}
-
-
-def _draw_extra_pin(c, i, k, mid, P, t):
-    if i in (21, 22):
-        txt = "ㅇㅈ" if i == 21 else "ㄱㄱ"
-        col = (255, 120, 150) if i == 21 else (110, 230, 160)
-        rb = pygame.Rect(*P(-50, -28), int(100 * k), int(56 * k))
-        pygame.draw.rect(c, (24, 20, 40), rb.inflate(int(8 * k), int(8 * k)), border_radius=int(18 * k))
-        pygame.draw.rect(c, col, rb, border_radius=int(16 * k))
-        pygame.draw.rect(c, _lerpc(col, (255, 255, 255), 0.6), pygame.Rect(rb.x + int(8 * k), rb.y + int(5 * k), rb.w - int(16 * k), int(9 * k)), border_radius=int(4 * k))
-        f = _pin_font(max(14, int(44 * k)))
-        tt = f.render(txt, True, (255, 255, 255)); oo = f.render(txt, True, (40, 20, 40))
-        bob = int(3 * k * math.sin(t * 6))
-        for dx, dy in ((-3, 0), (3, 0), (0, -3), (0, 3)):
-            c.blit(oo, oo.get_rect(center=(mid + dx, mid + dy + bob)))
-        c.blit(tt, tt.get_rect(center=(mid, mid + bob)))
-        return
-    base, rim, eyes, mouth, ex = _EX[i]
-    bob = int(3 * k * math.sin(t * 5))
-    _face(c, lambda dx, dy: P(dx, dy + bob * 0), k, base, rim)
-    lw = max(3, int(5 * k))
-    ink = (48, 30, 14)
-    E = lambda dx, dy: P(dx, dy - 6)
-    if eyes == "happy":
-        for sx in (-17, 17):
-            pygame.draw.arc(c, ink, pygame.Rect(*E(sx - 9, -8), int(18 * k), int(18 * k)), 0.3, math.pi - 0.3, lw)
-    elif eyes == "wink":
-        pygame.draw.circle(c, ink, E(-17, 0), int(6 * k))
-        pygame.draw.arc(c, ink, pygame.Rect(*E(8, -8), int(18 * k), int(18 * k)), 0.3, math.pi - 0.3, lw)
-    elif eyes == "x":
-        for sx in (-17, 17):
-            a, b = E(sx - 7, -7), E(sx + 7, 7)
-            pygame.draw.line(c, ink, a, b, lw); pygame.draw.line(c, ink, (a[0], b[1]), (b[0], a[1]), lw)
-    elif eyes == "shades":
-        pygame.draw.rect(c, (20, 20, 30), pygame.Rect(*E(-33, -8), int(30 * k), int(18 * k)), border_radius=int(6 * k))
-        pygame.draw.rect(c, (20, 20, 30), pygame.Rect(*E(3, -8), int(30 * k), int(18 * k)), border_radius=int(6 * k))
-        pygame.draw.line(c, (20, 20, 30), E(-4, -2), E(4, -2), lw)
-        pygame.draw.line(c, (120, 140, 190), E(-29, -4), E(-20, -4), max(2, int(3 * k)))
-    elif eyes == "sleep":
-        for sx in (-17, 17):
-            pygame.draw.arc(c, ink, pygame.Rect(*E(sx - 9, -4), int(18 * k), int(14 * k)), math.pi + 0.3, 2 * math.pi - 0.3, lw)
-    elif eyes == "heart":
-        for sx in (-17, 17):
-            x, y = E(sx, 0)
-            pygame.draw.circle(c, (230, 40, 80), (x - int(4 * k), y - int(2 * k)), int(6 * k))
-            pygame.draw.circle(c, (230, 40, 80), (x + int(4 * k), y - int(2 * k)), int(6 * k))
-            pygame.draw.polygon(c, (230, 40, 80), [(x - int(10 * k), y), (x + int(10 * k), y), (x, y + int(12 * k))])
-    elif eyes == "big":
-        for sx in (-17, 17):
-            pygame.draw.circle(c, (255, 255, 255), E(sx, 0), int(11 * k)); pygame.draw.circle(c, ink, E(sx, 0), int(11 * k), max(2, int(3 * k)))
-            pygame.draw.circle(c, ink, E(sx, 1), int(4 * k))
-    elif eyes == "angry":
-        for sx, sg in ((-17, 1), (17, -1)):
-            pygame.draw.circle(c, ink, E(sx, 4), int(5.5 * k))
-            pygame.draw.line(c, ink, E(sx - 11 * sg, -12), E(sx + 11 * sg, -4), lw + 1)
-    elif eyes == "cry":
-        for sx in (-17, 17):
-            pygame.draw.circle(c, ink, E(sx, 0), int(5.5 * k))
-            ph = (t * 1.6 + (0.3 if sx > 0 else 0)) % 1.0
-            pygame.draw.ellipse(c, (110, 190, 255), pygame.Rect(*E(sx - 4, 6 + ph * 22), int(8 * k), int(12 * k)))
-    elif eyes == "smirk":
-        pygame.draw.circle(c, ink, E(-17, 0), int(5.5 * k)); pygame.draw.circle(c, ink, E(17, 0), int(5.5 * k))
-        pygame.draw.line(c, ink, E(-27, -11), E(-8, -8), lw); pygame.draw.line(c, ink, E(8, -12), E(27, -6), lw)
-    elif eyes == "star":
-        for sx in (-17, 17):
-            x, y = E(sx, 0)
-            pygame.draw.polygon(c, (255, 80, 60), _rt0._star_pts(x, y, int(12 * k), int(5 * k), t * 2, 5))
-    M = lambda dx, dy: P(dx, dy + 14)
-    if mouth == "smile":
-        pygame.draw.arc(c, ink, pygame.Rect(*M(-17, -14), int(34 * k), int(28 * k)), math.pi + 0.5, 2 * math.pi - 0.5, lw)
-    elif mouth == "open":
-        pygame.draw.ellipse(c, (120, 30, 40), pygame.Rect(*M(-15, -6), int(30 * k), int(24 * k)))
-        pygame.draw.ellipse(c, (255, 120, 130), pygame.Rect(*M(-8, 6), int(16 * k), int(9 * k)))
-    elif mouth == "tongue":
-        pygame.draw.arc(c, ink, pygame.Rect(*M(-17, -14), int(34 * k), int(28 * k)), math.pi + 0.5, 2 * math.pi - 0.5, lw)
-        pygame.draw.ellipse(c, (255, 110, 130), pygame.Rect(*M(-6, 4), int(14 * k), int(16 * k)))
-    elif mouth == "o":
-        pygame.draw.ellipse(c, (110, 30, 40), pygame.Rect(*M(-8, -4), int(16 * k), int(20 * k)))
-    elif mouth == "flat":
-        pygame.draw.line(c, ink, M(-11, 4), M(11, 4), lw)
-    elif mouth == "frown":
-        pygame.draw.arc(c, ink, pygame.Rect(*M(-14, 2), int(28 * k), int(22 * k)), 0.5, math.pi - 0.5, lw)
-    elif mouth == "teeth":
-        rr = pygame.Rect(*M(-17, -2), int(34 * k), int(18 * k))
-        pygame.draw.rect(c, (255, 255, 255), rr, border_radius=int(5 * k)); pygame.draw.rect(c, ink, rr, max(2, int(3 * k)), border_radius=int(5 * k))
-        pygame.draw.line(c, ink, (rr.centerx, rr.y), (rr.centerx, rr.bottom), max(2, int(2 * k)))
-    elif mouth == "smirk":
-        pygame.draw.arc(c, ink, pygame.Rect(*M(-6, -12), int(28 * k), int(24 * k)), math.pi + 0.7, 2 * math.pi - 0.2, lw)
-    for e in ex:
-        if e == "blush":
-            for sx in (-28, 28):
-                s2 = pygame.Surface((int(22 * k), int(12 * k)), pygame.SRCALPHA); pygame.draw.ellipse(s2, (255, 90, 110, 150), s2.get_rect())
-                c.blit(s2, P(sx - 11, 6))
-        elif e == "sweat":
-            ph = (t * 1.2) % 1.0
-            pygame.draw.ellipse(c, (120, 200, 255), pygame.Rect(*P(30, -30 + ph * 14), int(10 * k), int(15 * k)))
-        elif e == "zzz":
-            f = _pin_font(max(12, int(26 * k)))
-            for q in range(2):
-                ph = (t * 0.9 + q * 0.5) % 1.0
-                z = f.render("z", True, (60, 80, 180)); z.set_alpha(int(255 * (1 - ph)))
-                c.blit(z, P(24 + q * 10 + ph * 6, -30 - ph * 22 - q * 8))
-        elif e == "hearts":
-            for q in range(2):
-                ph = (t * 1.0 + q * 0.5) % 1.0
-                x, y = P(-30 + q * 60, -34 - ph * 16)
-                pygame.draw.circle(c, (255, 70, 110, int(255 * (1 - ph))), (x - int(3 * k), y), int(5 * k)); pygame.draw.circle(c, (255, 70, 110), (x + int(3 * k), y), int(5 * k))
-                pygame.draw.polygon(c, (255, 70, 110), [(x - int(8 * k), y + int(1 * k)), (x + int(8 * k), y + int(1 * k)), (x, y + int(10 * k))])
-        elif e == "sparkle":
-            for q in range(2):
-                ph = (t * 1.4 + q * 0.5) % 1.0
-                _sparkle(c, int(mid + (-38 + q * 76) * k), int(mid + (-30 + q * 8) * k), int(max(1, (1 - ph) * 11 * k)), (255, 245, 170, int(255 * (1 - ph))))
-        elif e == "steam":
-            for q in range(2):
-                ph = (t * 1.3 + q * 0.5) % 1.0
-                pygame.draw.circle(c, (255, 255, 255, int(200 * (1 - ph))), P(-18 + q * 30, -42 - ph * 14), int((6 + ph * 7) * k))
-        elif e == "crown":
-            pts = [P(-26, -36), P(-30, -62), P(-14, -48), P(0, -68), P(14, -48), P(30, -62), P(26, -36)]
-            pygame.draw.polygon(c, (255, 200, 40), pts); pygame.draw.polygon(c, (150, 100, 10), pts, max(2, int(3 * k)))
-            pygame.draw.circle(c, (230, 50, 70), P(0, -50), int(4 * k))
-        elif e == "fire":
-            for q in range(5):
-                ph = (t * 2.2 + q * 0.2) % 1.0
-                x, y = P(-34 + q * 17, -40 - ph * 20)
-                pygame.draw.polygon(c, (255, 190 - q * 10, 40, int(255 * (1 - ph))), [(x - int(8 * k), y + int(14 * k)), (x, y - int(14 * k * (1.2 - ph * 0.5))), (x + int(8 * k), y + int(14 * k))])
-
-
-def _draw_tier_pin(c, ti, k, mid, t):
-    import rating as _rt
-    pygame.draw.circle(c, (20, 24, 56, 235), (mid, mid), int(50 * k))
-    pygame.draw.circle(c, _rt.tier_color(ti, t), (mid, mid), int(50 * k), max(3, int(5 * k)))
-    _rt.draw_emblem(c, mid, mid - int(4 * k), int((30 + ti * 0.5) * k), ti, t)
 
 
 _PIN_COLS, _PIN_ROWS = 7, 1
@@ -3613,40 +3321,38 @@ def _spring(a):
     return 1 - math.exp(-7.0 * a) * math.cos(16.0 * a)
 
 
+_BUBBLE = {}
+
+
+def _bubble_base(d):
+    """작은 밤하늘 유리 말풍선 (크기별 한 번만 만듦)"""
+    s = _BUBBLE.get(d)
+    if s is None:
+        S = 2
+        D, pad = d * S, 6 * S
+        b = pygame.Surface((D + pad * 2, D + pad * 2 + 14 * S), pygame.SRCALPHA)
+        cx, cy, r = pad + D // 2, pad + D // 2, D // 2
+        for col, g in (((206, 190, 255, 235), 0), ((40, 34, 96, 232), 3 * S)):
+            pygame.draw.circle(b, col, (cx, cy), r - g)
+            pygame.draw.polygon(b, col, [(cx - 12 * S + g, cy + r - 6 * S - g), (cx + 12 * S - g, cy + r - 6 * S - g), (cx, cy + r + 13 * S - g * 2)])
+        s = _BUBBLE[d] = pygame.transform.smoothscale(b, (b.get_width() // S, b.get_height() // S))
+    return s
+
+
 def _draw_bubble(screen, i, x, y, age, scale):
     pop = _spring(min(age, 0.8))
-    leave = max(0.0, (age - 2.1) / 0.45)
-    fade = 1.0 - leave
-    sz = int(150 * scale * max(0.0, pop))
-    if sz < 20 or fade <= 0:
+    leave = max(0.0, (age - 2.2) / 0.4)
+    d = int(100 * scale)
+    if pop <= 0.15 or leave >= 1:
         return
-    bw = sz
-    bob = 3.5 * math.sin(age * 5.5)
-    rise = leave * 26
-    W2, H2 = bw + 40, bw + 66
-    surf = pygame.Surface((W2, H2), pygame.SRCALPHA)
-    r = pygame.Rect(20, 14, bw, bw)
-    rad = bw // 3
-    pygame.draw.rect(surf, (0, 0, 0, 80), r.move(0, 7), border_radius=rad)                      # 그림자
-    pygame.draw.rect(surf, (28, 34, 80), r.inflate(8, 8), border_radius=rad + 3)               # 바깥 테두리
-    pygame.draw.rect(surf, (246, 249, 255), r, border_radius=rad)
-    pygame.draw.rect(surf, (200, 214, 245), pygame.Rect(r.x + 4, r.bottom - bw // 5, r.w - 8, bw // 5 - 3),
-                     border_bottom_left_radius=rad - 3, border_bottom_right_radius=rad - 3)
-    tail = [(r.centerx - 15, r.bottom - 2), (r.centerx + 15, r.bottom - 2), (r.centerx + 3, r.bottom + 28)]
-    pygame.draw.polygon(surf, (28, 34, 80), [(tail[0][0] - 3, tail[0][1] - 3), (tail[1][0] + 3, tail[1][1] - 3), (tail[2][0], tail[2][1] + 4)])
-    pygame.draw.polygon(surf, (246, 249, 255), tail)
-    draw_pin_icon(surf, i, r.centerx, r.centery, int(bw * 0.8), t=age)
-    ang = 4.5 * math.sin(age * 6.0) * (1 - min(1.0, age / 1.6)) + (-8 * leave)
-    if abs(ang) > 0.1:
-        surf = pygame.transform.rotozoom(surf, ang, 1.0)
-    if fade < 1:
-        surf.set_alpha(int(255 * fade))
-    if age < 0.4:                                                                              # 등장 충격 링
-        ra = int(40 + age * 220)
-        ring = pygame.Surface((ra * 2 + 8, ra * 2 + 8), pygame.SRCALPHA)
-        pygame.draw.circle(ring, (255, 255, 255, int(200 * (1 - age / 0.4))), (ra + 4, ra + 4), ra, 5)
-        screen.blit(ring, (int(x - ra - 4), int(y - bw // 2 - 10 - ra)))
-    screen.blit(surf, (int(x - surf.get_width() / 2), int(y - bw - 34 + bob - rise)))
+    surf = _bubble_base(d).copy()
+    pin = tierart.render_pin(i, int(d * 0.74), age)
+    surf.blit(pin, pin.get_rect(center=(d // 2 + 6, d // 2 + 6)))
+    if abs(pop - 1) > 0.02:
+        surf = pygame.transform.smoothscale(surf, (max(2, int(surf.get_width() * pop)), max(2, int(surf.get_height() * pop))))
+    if leave > 0:
+        surf.set_alpha(int(255 * (1 - leave)))
+    screen.blit(surf, (int(x - surf.get_width() / 2), int(y - surf.get_height() + 6 - leave * 18 + 2.5 * math.sin(age * 4.5))))
 
 
 def draw_pins(sess, world, screen):
@@ -4473,7 +4179,7 @@ def lobby(screen, font, sess_in=None):
         elif state in ("title", "list", "join"):
             back_lab = "← 뒤로"
         ui.button(st, L["back"], back_lab, "back", (80, 40, 60), size=32)
-        ui.text(st, "ONLINE", (cx, 52), 76, (255, 220, 120), center=True)
+        ui.text(st, "ONLINE", (cx, 52), 76, (255, 255, 255), center=True)
 
         if state == "menu":
             ui.text(st, "폰끼리 직접연결(P2P) · 와이파이도 데이터도 OK", (cx, 170), 30, (150, 175, 225), center=True, bold=False)
@@ -4773,9 +4479,9 @@ def _cheat_bits(bits, world=None):
                 fl = []
                 for k in range(sess.tick, sess.tick + lead):
                     last = loc.get(k, last)
-                    fl.append(last)
-            return client.process(bits, w, me, lead, fl, _raw_bits(bits)) & 255
-        return client.process(bits, w, w.human, 0, (), _raw_bits(bits)) & 255
+                    fl.append(last & 255)
+            return (client.process(bits & 255, w, me, lead, fl, _raw_bits(bits & 255)) & 255) | (bits & ~0xFF)
+        return (client.process(bits & 255, w, w.human, 0, (), _raw_bits(bits & 255)) & 255) | (bits & ~0xFF)
     except Exception:
         return bits
 
@@ -4855,7 +4561,7 @@ def _draw_global(surf):
 
 
 def install_global(rooms=True):
-    """검색(/) → 맵(M) 으로 클라이언트 창, 다른 사람이 방을 만들면 어느 화면에서든 알람."""
+    """검색(/) → 맵(M) 또는 INS 키로 클라이언트 창, 다른 사람이 방을 만들면 어느 화면에서든 알람."""
     if _G.get("installed"):
         return
     _G["installed"] = True
@@ -4870,6 +4576,9 @@ def install_global(rooms=True):
     def get(*a, **k):
         out = []
         for e in _oget(*a, **k):
+            if e.type == pygame.KEYDOWN and e.key == pygame.K_INSERT:   # PC: INS → 새 치트창 (예전 치트 메뉴 대신)
+                client.set_open(not client.is_open())
+                continue
             if e.type == pygame.KEYDOWN and e.key == pygame.K_SLASH:
                 _G["slash"] = time.time()
             elif e.type == pygame.KEYDOWN and e.key == pygame.K_m and time.time() - _G["slash"] < 2.0:

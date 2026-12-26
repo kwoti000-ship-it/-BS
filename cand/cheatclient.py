@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""YUJUN CLIENT — 검색(/) → 맵(M) 으로 여는 보조(치트) 클라이언트.
+"""YUJUN CLIENT — 검색(/) → 맵(M), PC 는 INS 키로도 여는 보조(치트) 클라이언트.
 
 원칙
 - '입력 비트'와 '내 화면'만 건드린다. 온라인은 락스텝이라 상대 기기 계산을 바꾸지 않아 화면이 안 어긋난다.
@@ -22,7 +22,7 @@ B_UP, B_DOWN, B_LEFT, B_RIGHT, B_BLINK, B_Q, B_E, B_SLIDE = 1, 2, 4, 8, 16, 32, 
 MOVE = B_UP | B_DOWN | B_LEFT | B_RIGHT
 DT = 1.0 / 60.0
 
-CATS = [("dodge", "회피"), ("attack", "공격"), ("move", "이동"), ("info", "정보"), ("sync", "특수")]
+CATS = [("dodge", "회피"), ("attack", "공격"), ("move", "이동"), ("info", "정보"), ("sync", "특수"), ("tier", "티어")]
 MODS = [
     ("GhostMove", "dodge", "고스트 무빙", "맞을 탄만 골라 최소한으로 비켜섬. 가던 방향은 유지"),
     ("FakeStep", "dodge", "페이크 스텝", "상대가 쏜 직후 방향을 꺾어서 예측샷을 흘려보냄"),
@@ -797,9 +797,59 @@ def _rects():
             continue
         R["mod:" + m[0]] = pygame.Rect(P.x + 300 + (n % 2) * 658, P.y + 128 + (n // 2) * 172, 640, 154)
         n += 1
+    if _U["cat"] == "tier":                                   # 티어 조작: 티어 12칸 + 점수 버튼
+        import rating as rt
+        for i in range(len(rt.TIERS)):
+            R["tier:%d" % i] = pygame.Rect(P.x + 300 + (i % 4) * 329, P.y + 128 + (i // 4) * 172, 312, 154)
+        for i, (k, _n) in enumerate(TIER_BTNS):
+            R["pt:" + k] = pygame.Rect(P.x + 300 + i * 263, P.bottom - 112, 246, 78)
+        return R
     for i, (nm, _d) in enumerate(PRESETS):
         R["pre:%d" % i] = pygame.Rect(P.x + 300 + i * 329, P.bottom - 112, 312, 78)
     return R
+
+
+TIER_BTNS = [("un", "배치 전"), ("-500", "-500점"), ("-100", "-100점"), ("+100", "+100점"), ("+500", "+500점")]
+
+
+def set_rating(value=None, delta=0):
+    """내 기기의 랭크 점수를 바꿈. value=None, delta=0 이면 배치고사 전으로."""
+    import rating as rt
+    d = rt.load()
+    if value is None and not delta:
+        d["rating"], d["games"] = rt.START, 0
+    else:
+        d["rating"] = max(100, int(value if value is not None else d["rating"] + delta))
+        d["games"] = max(int(d["games"]), rt.PLACEMENT)        # 배치고사는 끝난 걸로
+    d["protect"] = 0
+    d.pop("pending", None)
+    d["hist"] = (d["hist"] + [d["rating"]])[-30:]
+    d["peak"] = max(d["peak"], d["rating"])
+    d["best_ti"] = max(int(d.get("best_ti", 0)), rt.disp_ti(d))
+    rt.save(d)
+    return d
+
+
+def _tier_tap(k):
+    import rating as rt
+    if k.startswith("tier:"):
+        i = int(k[5:])
+        lo, hi = rt.TIERS[i][1], rt.tier_hi(i)
+        d = set_rating(int((lo + hi) / 2) if hi else lo + 150)
+    elif k == "pt:un":
+        d = set_rating()
+    else:
+        d = set_rating(delta=int(k[3:]))
+    _U["msg"] = (_tier_now(d) + " 적용", time.time() + 1.6)
+    _U["surf"] = None
+
+
+def _tier_now(d=None):
+    import rating as rt
+    d = d or rt.load()
+    if not rt.placed(d):
+        return "배치고사 %d/%d" % (d["games"], rt.PLACEMENT)
+    return "%s %d점" % (rt.tier_label(d["rating"]), d["rating"])
 
 
 def lv_rect(rc, i):
@@ -822,6 +872,9 @@ def tap(x, y):
             SHOW_LIST[0] = not SHOW_LIST[0]
         elif k.startswith("cat:"):
             _U["cat"] = k[4:]
+        elif k.startswith(("tier:", "pt:")):
+            _tier_tap(k)
+            return True
         elif k.startswith("pre:"):
             nm, d = PRESETS[int(k[4:])]
             ON.clear()
@@ -847,7 +900,7 @@ def tap(x, y):
     return True
 
 
-_CATC = {"dodge": (72, 160, 255), "attack": (255, 108, 92), "move": (72, 214, 150), "info": (182, 122, 255), "sync": (255, 186, 70)}
+_CATC = {"dodge": (72, 160, 255), "attack": (255, 108, 92), "move": (72, 214, 150), "info": (182, 122, 255), "sync": (255, 186, 70), "tier": (255, 96, 140)}
 
 
 def _render():
@@ -904,12 +957,33 @@ def _render():
                     pygame.draw.rect(s, (255, 255, 255, 120 if a else 46), lr, 2, border_radius=12)
                     q = font(21).render(lb, True, (255, 255, 255) if a else (138, 150, 186))
                     s.blit(q, (lr.centerx - q.get_width() // 2, lr.centery - q.get_height() // 2))
+        elif k.startswith("tier:"):
+            import rating as rt
+            import tierart
+            i = int(k[5:])
+            me = rt.load()
+            on = rt.placed(me) and rt.tier_of(me["rating"]) == i
+            col = tierart.TIER_COLS[i]
+            G.panel(s, r, tuple(int(x * 0.34) + 10 for x in col) if on else (38, 46, 78), 224 if on else 188, 24, 9, glow=col if on else None, sh=False)
+            em = tierart.emblem_base(i, 29)
+            s.blit(em, em.get_rect(center=(r.x + 70, r.centery)))
+            q = font(30).render(rt.TIERS[i][0], True, (255, 255, 255))
+            s.blit(q, (r.x + 134, r.centery - q.get_height() + 2))
+            q = font(21).render("%d점~" % rt.TIERS[i][1], True, (170, 182, 220))
+            s.blit(q, (r.x + 134, r.centery + 10))
+        elif k.startswith("pt:"):
+            G.button(s, r, (120, 60, 80) if k == "pt:un" else (58, 78, 158), r=22, lip=9)
+            q = font(31).render(dict(TIER_BTNS)[k[3:]], True, (255, 255, 255))
+            s.blit(q, (r.centerx - q.get_width() // 2, r.centery - q.get_height() // 2))
         elif k.startswith("pre:"):
             nm, d = PRESETS[int(k[4:])]
             same = bool(d) and set(d) == ON and all(LV[x] == d[x] for x in d if x in LEVELED)
             G.button(s, r, (40, 170, 120) if same else (120, 60, 80) if not d else (58, 78, 158), pressed=0.7 if same else 0.0, r=22, lip=9)
             q = font(31).render(nm, True, (255, 255, 255))
             s.blit(q, (r.centerx - q.get_width() // 2, r.centery - q.get_height() // 2 + (5 if same else 0)))
+    if _U["cat"] == "tier":
+        q = font(30).render("지금: " + _tier_now(), True, (255, 225, 120))
+        s.blit(q, (P.x + 300 + ox, P.y + 128 + 3 * 172 + 14 + oy))
     return s
 
 

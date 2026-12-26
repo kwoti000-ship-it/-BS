@@ -97,10 +97,11 @@ B_SLIDE = 128
 JOY_R = 130
 JOY_HOME = (300, 800)
 BUTTONS = {            # name -> (cx, cy, r, bit, label, color)
-    "q": (1700, 690, 92, B_Q, "Q", (90, 160, 255)),
-    "e": (1500, 850, 92, B_E, "E", (255, 150, 80)),
-    "f": (1770, 900, 78, B_BLINK, "F", (200, 120, 255)),
-    "s": (1300, 930, 70, B_SLIDE, "슬라이딩", (120, 230, 170)),
+    "atk": (1745, 865, 128, 0, "공격", (235, 70, 80)),
+    "q": (1715, 610, 88, B_Q, "Q", (90, 160, 255)),
+    "e": (1500, 725, 88, B_E, "E", (255, 150, 80)),
+    "f": (1500, 940, 76, B_BLINK, "F", (200, 120, 255)),
+    "s": (1290, 940, 70, B_SLIDE, "슬라이딩", (120, 230, 170)),
 }
 TOP_BTNS = {           # name -> (rect, label, key)
     "esc": (pygame.Rect(W - 104, 56, 84, 66), "ESC", pygame.K_ESCAPE),
@@ -233,6 +234,177 @@ TAPS = []
 TAP_HOOK = None         # 치트 창·알람 배너 탭 (netplay 가 채움)
 
 
+# ---- 수동 평타 ----
+# 조준 코드: 0 안 쏨 · 1 자동 조준 · 2~255 방향 (254칸). 온라인에서는 입력에 그대로 실려 감.
+_atk = {"id": None, "base": (0, 0), "cur": (0, 0)}
+_latch = {"touch": 0, "mouse": False, "key": False}
+
+
+def dir_code(dx, dy):
+    return 2 + int(round(math.atan2(dy, dx) / (2 * math.pi) * 254)) % 254
+
+
+def code_dir(code):
+    a = (code - 2) / 254.0 * 2 * math.pi
+    return math.cos(a), math.sin(a)
+
+
+def _atk_code():
+    dx, dy = _atk["cur"][0] - _atk["base"][0], _atk["cur"][1] - _atk["base"][1]
+    return dir_code(dx, dy) if math.hypot(dx, dy) > 42 else 1
+
+
+BALL = False            # 유준볼에서 내가 공을 들고 있음: 슛 버튼 하나만 보이고, 놓을 때 찬다
+_ball = {"stale": False, "mouse": False, "mpos": None}
+
+
+def ball_mode(on):
+    """브롤이 매 프레임 알려 줌. 공을 잡는 순간 누르고 있던 손가락·마우스는 무시"""
+    global BALL
+    on = bool(on)
+    if on == BALL:
+        return
+    BALL = on
+    _ball["mouse"] = False
+    try:
+        held = _atk["id"] is not None or (not (ANDROID or OVERLAY) and pygame.mouse.get_pressed()[0])
+    except Exception:
+        held = _atk["id"] is not None
+    _ball["stale"] = held
+    _latch.update(touch=0, mouse=False, key=False)
+    if on:
+        _sk["id"] = None
+        _skey.clear(); _skey_done.clear()
+        _cast.update(q=0, e=0)
+
+
+def aim_preview(pos=None):
+    """지금 직접 조준 중이면 방향 코드 (조준선 그리기용), 아니면 0"""
+    if BALL and _ball["stale"]:
+        return 0
+    if _atk["id"] is not None:
+        c = _atk_code()
+        return c if c > 1 else 0
+    if pos is not None and not (ANDROID or OVERLAY):
+        try:
+            if pygame.mouse.get_pressed()[0]:
+                m = pygame.mouse.get_pos()
+                return dir_code(m[0] - pos[0], m[1] - pos[1])
+        except Exception:
+            pass
+    return 0
+
+
+def fire_code(pos=None):
+    """P1 평타 입력. pos = 내 캐릭터 화면 위치 (마우스 조준용). 짧은 탭도 한 번은 반드시 전달."""
+    tl, _latch["touch"] = _latch["touch"], 0
+    ml, _latch["mouse"] = _latch["mouse"], False
+    kl, _latch["key"] = _latch["key"], False
+    if not in_match:
+        return 0
+    if BALL or _ball["stale"]:                    # 공을 들면 놓는 순간 한 번만 (누르는 동안은 조준)
+        down = _atk["id"] is not None
+        m = None
+        if not (ANDROID or OVERLAY) and pos is not None:
+            try:
+                down = down or bool(pygame.mouse.get_pressed()[0])
+                p = pygame.mouse.get_pos()
+                m = dir_code(p[0] - pos[0], p[1] - pos[1])
+            except Exception:
+                pass
+        if _ball["stale"]:
+            if not down:
+                _ball["stale"] = False
+            return 0
+        if tl:
+            return tl
+        if m is not None and _ball["mouse"] and not down:
+            _ball["mouse"] = False
+            return m
+        if m is not None and (down or ml):
+            _ball["mouse"] = down
+            return 0 if down else m
+        return 1 if kl else 0
+    if _atk["id"] is not None:
+        return _atk_code()
+    if tl:
+        return tl
+    try:
+        if not (ANDROID or OVERLAY) and pos is not None and (ml or pygame.mouse.get_pressed()[0]):
+            m = pygame.mouse.get_pos()
+            return dir_code(m[0] - pos[0], m[1] - pos[1])
+        if kl or (_orig_get_pressed or pygame.key.get_pressed)()[pygame.K_SPACE]:
+            return 1
+    except Exception:
+        pass
+    return 0
+
+
+# ---- 수동 스킬 ----
+# 값(16비트): 아래 8비트 조준 코드(1 자동, 2~255 방향) | 위 8비트 거리(0~255)
+_sk = {"id": None, "slot": "q", "cur": (0, 0), "dragged": False}
+_cast = {"q": 0, "e": 0}                      # 놓아서 확정된 발동 (한 번만 전달)
+_skey = {}                                    # PC: 누르고 있는 스킬 키 → 누른 시각
+_skey_done = {}                               # PC: 길게 눌렀다 뗀 것 (마우스 위치로 확정)
+_cast_at = {"q": 0.0, "e": 0.0}
+SKILL_KEYS = {"q": 113, "e": 101}             # brawl 이 키 설정에 맞춰 바꿈
+HOLD_AIM = 0.22
+
+
+def _sk_touch_value():
+    b = BUTTONS[_sk["slot"]]
+    dx, dy = _sk["cur"][0] - b[0], _sk["cur"][1] - b[1]
+    d = math.hypot(dx, dy)
+    if d <= 42:
+        return 0 if _sk["dragged"] else 1         # 끌었다가 가운데로 되돌리면 취소
+    return dir_code(dx, dy) | (int(min(1.0, (d - 42) / 108.0) * 255) << 8)
+
+
+def _mouse_value(pos, reach):
+    m = pygame.mouse.get_pos()
+    dx, dy = m[0] - pos[0], m[1] - pos[1]
+    return dir_code(dx, dy) | (int(min(1.0, math.hypot(dx, dy) / max(60.0, reach)) * 255) << 8)
+
+
+def cast_values(pos, reach):
+    """이번에 발동할 (Q값, E값). reach = (Q 사거리, E 사거리)"""
+    out = []
+    for i, k in enumerate(("q", "e")):
+        v, _cast[k] = _cast[k], 0
+        if _skey_done.pop(k, None) and pos is not None:
+            v = _mouse_value(pos, reach[i])
+        out.append(v if in_match and time.time() - _cast_at[k] < 0.5 else 0)
+    return out
+
+
+def skill_preview(pos, reach):
+    """조준 중인 스킬 (칸, 값). 값 0 = 취소 위치. 조준 중이 아니면 None"""
+    if _sk["id"] is not None:
+        return _sk["slot"], _sk_touch_value()
+    now = time.time()
+    for i, k in enumerate(("q", "e")):
+        t0 = _skey.get(k)
+        if t0 is not None and now - t0 >= HOLD_AIM and pos is not None:
+            return k, _mouse_value(pos, reach[i])
+    return None
+
+
+def _skill_key(e, down):
+    for k in ("q", "e"):
+        if getattr(e, "key", None) == SKILL_KEYS[k]:
+            if down:
+                _skey.setdefault(k, time.time())
+            else:
+                t0 = _skey.pop(k, None)
+                if t0 is None:
+                    continue
+                if time.time() - t0 < HOLD_AIM:
+                    _cast[k] = 1                      # 톡 = 자동 조준
+                else:
+                    _skey_done[k] = True
+                _cast_at[k] = time.time()
+
+
 def _finger(e):
     x, y = _to_logical(e)
     fid = e.finger_id
@@ -271,10 +443,16 @@ def _finger(e):
             _post_key(pygame.K_m)
             return
         for name, (cx, cy, r, bit, _l, _c) in BUTTONS.items():
-            if name == "s" and not (CD and CD.get("s")):
+            if (name == "s" and not (CD and CD.get("s"))) or (BALL and name != "atk"):
                 continue
             if (x - cx) ** 2 + (y - cy) ** 2 <= (r + 28) ** 2:
                 _btn_fingers[fid] = name
+                if name in ("q", "e"):
+                    info = CD.get(name, 0) if CD is not None else 0
+                    if info == 0 or (info and info[2]):
+                        _sk.update(id=fid, slot=name, cur=(x, y), dragged=False)
+                if name == "atk":
+                    _atk.update(id=fid, base=(cx, cy), cur=(x, y))
                 return
         if (not _on_joy_side(x)) or _joy["id"] is not None:
             TAPS.append((int(x), int(y)))         # 조이스틱·버튼이 아닌 탭 (핀 등) — 이동 중 다른 손가락도 OK
@@ -284,6 +462,13 @@ def _finger(e):
             _joy["base"] = (x, y)
             _joy["cur"] = (x, y)
     elif e.type == pygame.FINGERMOTION:
+        if fid == _atk["id"]:
+            _atk["cur"] = (x, y)
+        if fid == _sk["id"]:
+            _sk["cur"] = (x, y)
+            b = BUTTONS[_sk["slot"]]
+            if math.hypot(x - b[0], y - b[1]) > 42:
+                _sk["dragged"] = True
         if fid == _joy["id"]:
             _joy["cur"] = (x, y)
             # 베이스가 너무 멀어지면 끌고 간다 (플로팅 조이스틱)
@@ -301,6 +486,13 @@ def _finger(e):
             _joy["base"] = JOY_HOME
             _joy["cur"] = JOY_HOME
         _btn_fingers.pop(fid, None)
+        if fid == _atk["id"]:
+            _latch["touch"] = _atk_code()
+            _atk["id"] = None
+        if fid == _sk["id"]:
+            _cast[_sk["slot"]] = _sk_touch_value()
+            _cast_at[_sk["slot"]] = time.time()
+            _sk["id"] = None
 
 
 def _joy_bits():
@@ -323,6 +515,8 @@ def _joy_bits():
 def _touch_bits():
     bits = _joy_bits()
     for name in set(_btn_fingers.values()):
+        if name in ("q", "e"):
+            continue                          # 스킬은 놓을 때 발동 (cast_values)
         if CD is not None:
             info = CD.get(name, 0)
             if info is None or (info != 0 and not info[2]):
@@ -353,8 +547,6 @@ def get_local_bits():
         if k[K.K_a] or k[K.K_LEFT]: bits |= B_LEFT
         if k[K.K_d] or k[K.K_RIGHT]: bits |= B_RIGHT
         if k[K.K_f]: bits |= B_BLINK
-        if k[K.K_q]: bits |= B_Q
-        if k[K.K_e]: bits |= B_E
         if k[K.K_x]: bits |= B_SLIDE
     except Exception:
         pass
@@ -404,6 +596,17 @@ def _filter_events(evs):
     out = []
     for e in evs:
         t = e.type
+        if in_match:
+            if t == pygame.MOUSEBUTTONDOWN and getattr(e, "button", 0) == 1 and not (ANDROID or OVERLAY):
+                _latch["mouse"] = True
+            elif t == pygame.KEYDOWN and getattr(e, "key", None) == pygame.K_SPACE:
+                _latch["key"] = True
+            if t in (pygame.KEYDOWN, pygame.KEYUP):
+                _skill_key(e, t == pygame.KEYDOWN)
+            elif t == pygame.MOUSEBUTTONDOWN and getattr(e, "button", 0) == 3:
+                _skey.clear()                         # 우클릭 = 조준 취소
+        else:
+            _skey.clear()
         if t in (pygame.FINGERDOWN, pygame.FINGERMOTION, pygame.FINGERUP):
             if OVERLAY:
                 _finger(e)
@@ -683,9 +886,25 @@ def draw_overlay(surf, dx=0):
     surf.blit(_sprite("joy_knob"), (kx - 50 + dx, ky - 50))
     active = set(_btn_fingers.values())
     now = time.time()
+    if _atk["id"] is not None and "atk" in BUTTONS:          # 끌어서 조준: 버튼 위에 손잡이
+        cx, cy = BUTTONS["atk"][0], BUTTONS["atk"][1]
+        kx, ky = _atk["cur"]
+        d = math.hypot(kx - cx, ky - cy)
+        if d > 150:
+            kx, ky = cx + (kx - cx) * 150 / d, cy + (ky - cy) * 150 / d
     for name, (cx, cy, r, _bit, label, col) in BUTTONS.items():
         info = CD.get(name, 0) if CD is not None else 0
         if name == "s" and not info:
+            continue
+        if BALL:
+            if name != "atk":
+                continue
+            label, col = "슛", (60, 185, 110)
+            surf.blit(_sprite("btn_dn" if name in active else "btn", r, label, col, 0, "kick"), (cx - r - 2 + dx, cy - r - 2))
+            pr = r + 7 + int(5 * (0.5 + 0.5 * math.sin(now * 7)))
+            pygame.draw.circle(surf, (200, 255, 210), (cx + dx, cy), pr, 4)
+            if name in active:
+                pygame.draw.circle(surf, (255, 255, 255), (cx + dx, cy), 150, 3)
             continue
         dn_ = name in active and (info == 0 or (info and info[2]))
         if info is None:                                   # 이 브롤러에겐 없는 스킬
@@ -709,6 +928,16 @@ def draw_overlay(surf, dx=0):
             pr = r + 6 + int(4 * (0.5 + 0.5 * math.sin(now * 6)))
             pygame.draw.circle(surf, (255, 255, 255, 0) if False else (255, 255, 200), (cx + dx, cy), pr, 3)
 
+    if _atk["id"] is not None:
+        surf.blit(_sprite("joy_knob"), (kx - 50 + dx, ky - 50))
+    if _sk["id"] is not None:
+        cx, cy = BUTTONS[_sk["slot"]][0], BUTTONS[_sk["slot"]][1]
+        sx, sy = _sk["cur"]
+        d = math.hypot(sx - cx, sy - cy)
+        if d > 150:
+            sx, sy = cx + (sx - cx) * 150 / d, cy + (sy - cy) * 150 / d
+        pygame.draw.circle(surf, (255, 255, 255), (cx + dx, cy), 150, 3)
+        surf.blit(_sprite("joy_knob"), (sx - 50 + dx, sy - 50))
     if in_match:
         _draw_hints(surf, dx)
 

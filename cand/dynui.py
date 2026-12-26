@@ -107,6 +107,10 @@ def _ic(surf, name, r, t=0.0):
     return True
 
 
+_ORBS = ((0.035, 0.30, 7, (255, 140, 200)), (0.965, 0.22, 9, (130, 200, 255)), (0.06, 0.86, 10, (170, 140, 255)),
+         (0.94, 0.80, 6, (255, 196, 130)), (0.72, 0.07, 5, (150, 235, 255)), (0.30, 0.94, 6, (255, 150, 190)))
+
+
 def _dark(c):
     return tuple(int(x * 0.34) for x in c[:3])
 
@@ -154,11 +158,20 @@ class DynUI:
 
     def background(self, screen):
         t = time.time() - self.t0
+        W, H = self.W, self.H
         screen.blit(self.bg_s, (0, 0))
-        for g, i in self.glows:                                    # 천천히 떠다니는 빛 (유리판 뒤로 비침)
-            x = self.W * (0.5 + 0.42 * math.sin(t * (0.13 + 0.05 * i) + i * 1.9))
-            y = self.H * (0.5 + 0.38 * math.cos(t * (0.11 + 0.04 * i) + i * 2.7))
-            screen.blit(g, (x - g.get_width() / 2, y - g.get_height() / 2))
+        for i, (fx, fy, r, col) in enumerate(_ORBS):              # 둥둥 떠다니는 빛 구슬
+            d = self._dotspr(r, col)
+            x = W * fx + math.sin(t * (0.21 + i * 0.017) + i * 2.1) * 30
+            y = H * fy + math.cos(t * (0.33 + i * 0.013) + i) * 22
+            screen.blit(d, (x - d.get_width() / 2, y - d.get_height() / 2))
+        for i in range(14):                                        # 반짝이는 별
+            a = math.sin(t * (1.1 + (i % 5) * 0.23) + i * 1.7)
+            if a > 0.2:
+                x, y = (i * 0.618 + 0.07) % 1.0 * W, (i * 0.377 + 0.03) % 0.42 * H
+                n = int(2 + 5 * a)
+                pygame.draw.line(screen, (225, 220, 255), (x - n, y), (x + n, y), 1)
+                pygame.draw.line(screen, (225, 220, 255), (x, y - n), (x, y + n), 1)
 
     def title(self, surf, s, center, size=84, col=(255, 220, 120)):
         """굵은 흰 글씨 + 아래로 두꺼운 그림자(2.5D)가 부드럽게 떠오름."""
@@ -254,7 +267,7 @@ class DynUI:
         return t
 
     def card(self, surf, rect, label, key, accent=(49, 130, 246), sub=None, idx=0, icon=None):
-        """유리 카드: 입체 아이콘 칩 + 큰 제목 + 설명. 올리면 떠오르고 누르면 눌림."""
+        """둥근 유리 타일: 빛나는 동그라미 아이콘 + 이름 + 설명. 올리면 떠오르고 누르면 눌림."""
         rect = pygame.Rect(rect)
         h = self._h(key, rect)
         now = time.time()
@@ -263,29 +276,33 @@ class DynUI:
             return rect
         pt = now - self.prs.get(key, -9)
         dn = math.sin(min(1.0, pt / 0.28) * math.pi) if pt < 0.28 else 0.0
-        r = rect.move(0, int((1 - e) * 44) - int(round(5 * h)))
-        tint = tuple(int(b + (a - b) * (0.13 + (0.16 if h > 0.5 else 0.0))) for a, b in zip(accent[:3], (30, 38, 78)))
-        r = G.button(surf, r, tint, dn, True, 26, 9, tuple(accent[:3]) if h > 0.5 else None, 190)
-        isz = min(70, r.h - 108) if r.h >= 170 else min(56, r.h - 30)
-        ic = pygame.Rect(r.x + 20, r.y + 18, isz, isz)
-        G.chip(surf, ic, accent, 18 if isz > 50 else 13)
-        bob = int(math.sin((now - self.t0) * 2.0 + idx) * 2 * (0.4 + h))
-        if not (icon and _ic(surf, icon, ic.move(0, bob).inflate(-6, -6), now - self.t0)):
-            it = self._lab(label[:1], int(isz * 0.5), (255, 255, 255))
-            surf.blit(it, (ic.centerx - it.get_width() // 2, ic.centery - it.get_height() // 2))
-        side = r.h < 170                                            # 낮은 카드는 글자를 아이콘 오른쪽에
-        tx = ic.right + 18 if side else r.x + 22
-        t = self._lab(label, 36, (255, 255, 255))
-        room = r.right - 20 - tx
+        r = rect.move(0, int((1 - e) * 44) - int(round(5 * h)) + int(6 * dn))
+        surf.blit(G.slab(r.w, r.h, (38, 36, 100), 150 if h <= 0.5 else 196, 30, 0,
+                         glow=(196, 182, 255) if h > 0.5 else None), r.topleft)
+        tall = r.h >= 170
+        d = max(40, min(96, r.h - 108)) if tall else min(66, r.h - 24)
+        bob = int(math.sin((now - self.t0) * 2.0 + idx * 0.8) * (2 + 2 * h))
+        cx = r.centerx if tall else r.x + 18 + d // 2
+        cy = (r.y + 12 + d // 2 if tall else r.centery) + bob
+        o = G.orb(d, accent[:3])
+        surf.blit(o, (cx - o.get_width() // 2, cy - o.get_height() // 2))
+        box = pygame.Rect(0, 0, int(d * 0.76), int(d * 0.76))
+        box.center = (cx, cy)
+        if not (icon and _ic(surf, icon, box, now - self.t0)):
+            it = self._lab(label[:1], int(d * 0.46), (255, 255, 255))
+            surf.blit(it, (cx - it.get_width() // 2, cy - it.get_height() // 2))
+        tx = r.x + 14 if tall else r.x + d + 34
+        room = r.right - 14 - tx
+        t = self._lab(label, 34, (255, 255, 255))
         if t.get_width() > room:
             t = pygame.transform.smoothscale(t, (room, int(t.get_height() * room / t.get_width())))
-        ty = (r.centery - t.get_height() // 2 - (15 if sub else 0)) if side else ic.bottom + 8
-        surf.blit(t, (tx, ty))
+        ty = r.y + d + 20 if tall else r.centery - t.get_height() // 2 - (15 if sub else 0)
+        surf.blit(t, (r.centerx - t.get_width() // 2 if tall else tx, ty))
         if sub:
-            st = self._lab(sub, 23, (176, 188, 222), False)
+            st = self._lab(sub, 21, (206, 200, 246), False)
             if st.get_width() > room:
                 st = pygame.transform.smoothscale(st, (room, int(st.get_height() * room / st.get_width())))
-            surf.blit(st, (tx, min(ty + t.get_height() - 4, r.bottom - st.get_height() - 6)))
+            surf.blit(st, (r.centerx - st.get_width() // 2 if tall else tx, min(ty + t.get_height() - 4, r.bottom - st.get_height() - 5)))
         return r
 
     def panel(self, surf, rect, col=(32, 33, 40, 240), border=(32, 33, 40)):
@@ -329,13 +346,16 @@ class DynUI:
 
     def draw_ripples(self, screen):
         now = time.time()
-        self.rip = [r for r in self.rip if now - r[2] < 0.55]
+        self.rip = [r for r in self.rip if now - r[2] < 0.3]
         for x, y, t0 in self.rip:
-            k = (now - t0) / 0.55
-            rad = int(20 + 150 * ease_out(k))
-            s = pygame.Surface((rad * 2 + 8, rad * 2 + 8), pygame.SRCALPHA)
-            pygame.draw.circle(s, (255, 255, 255, int(150 * (1 - k))), (rad + 4, rad + 4), rad, 4)
-            screen.blit(s, (x - rad - 4, y - rad - 4))
+            step = min(5, int((now - t0) / 0.05))
+            k = ("rip", step)
+            s = self._dot.get(k)
+            if s is None:
+                rad = 16 + step * 13
+                s = self._dot[k] = pygame.Surface((rad * 2 + 8, rad * 2 + 8), pygame.SRCALPHA)
+                pygame.draw.circle(s, (214, 204, 255, 170 - step * 30), (rad + 4, rad + 4), rad, 3)
+            screen.blit(s, (x - s.get_width() // 2, y - s.get_height() // 2))
 
     def draw_toasts(self, screen):
         self.draw_ripples(screen)
