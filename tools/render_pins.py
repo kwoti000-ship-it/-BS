@@ -280,5 +280,6 @@ def render(i):
     bpy.ops.render.render(write_still=True)
 
 
-for i in ([int(a) for a in sys.argv[1:]] or range(23)):
-    render(i)
+if __name__ == "__main__":
+    for i in ([int(a) for a in sys.argv[1:]] or range(23)):
+        render(i)

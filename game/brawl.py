@@ -40877,7 +40877,10 @@ def _bs_pick(screen, title, sub="", exclude=(), random_token=False):
                 if scr.tap is not None:
                     for r, a in rects:
                         if r.collidepoint(scr.tap):
-                            picked, pick_t = a, _t.time()
+                            if scr.tap[0] > r.right - 70 and scr.tap[1] > r.bottom - 60:
+                                _moveset_popup(screen, a)
+                            else:
+                                picked, pick_t = a, _t.time()
             if ev.type == pygame.MOUSEBUTTONDOWN and getattr(ev, "button", 1) == 1 and picked is None:
                 if back.collidepoint(ev.pos):
                     _sstop()
@@ -40939,7 +40942,13 @@ def _bs_pick(screen, title, sub="", exclude=(), random_token=False):
                 ts = pygame.transform.smoothscale(ts, (rr.w - 24, int(ts.get_height() * (rr.w - 24) / ts.get_width())))
             screen.blit(ts, (rr.x + 18, rr.y + 22))
             rl = {"rng": "원거리", "mel": "근접", "sup": "탱/서폿"}[_PK_ROLE.get(ARCHETYPE_ROLE.get(a, ""), "rng")]
-            screen.blit(f_rl.render(rl, True, (139, 149, 161)), (rr.x + 18, rr.y + 70))
+            screen.blit(f_rl.render(rl, True, (196, 188, 240)), (rr.x + 18, rr.y + 70))
+            pygame.draw.circle(screen, (214, 204, 255), (rr.right - 28, rr.bottom - 26), 16, 2)
+            _it = f_rl.render("i", True, (255, 255, 255))
+            screen.blit(_it, _it.get_rect(center=(rr.right - 28, rr.bottom - 27)))
+            _pim = _hero(a, 96)
+            if _pim is not None:
+                screen.blit(_pim, _pim.get_rect(midright=(rr.right - 46, rr.centery)))
         screen.set_clip(None)
         ui.draw_toasts(screen)
         pygame.display.flip()
@@ -44454,7 +44463,11 @@ def select_competitive_lineups(screen, font, comp_mode=None, comp_map_name=None,
                     screen.blit(tdisp, (card_rect.centerx - tdisp.get_width()//2, card_rect.bottom - 16 - tdisp.get_height()//2))
                 else:
                     name_col = (255, 255, 255) if (is_hover or is_temp) else (215, 215, 225)
+                    _ch = _hero(arch_name, min(120, int(cell_h * 0.42)))
+                    if _ch is not None:
+                        screen.blit(_ch, _ch.get_rect(midtop=(card_rect.centerx + cell_w // 6, card_rect.y + 6)))
                     if is_temp:
+                        _CP_SEL[0] = arch_name
                         tf = pygame.font.SysFont("malgungothic", 34, bold=True)
                         tdisp = _cp_name(nm, tf, cell_w - 14, (255, 240, 150))
                         screen.blit(tdisp, (card_rect.centerx - tdisp.get_width()//2, card_rect.centery - tdisp.get_height()//2 - 4))
@@ -44559,6 +44572,7 @@ def select_competitive_lineups(screen, font, comp_mode=None, comp_map_name=None,
             screen.blit(help_text, (WIDTH//2 - help_text.get_width()//2, HEIGHT - 30))
             _draw_drafter_fairy(screen, dr_rec, phase, current_picker, fx_pulse)
 
+        _cp_strip(screen)
         pygame.display.flip()
 
     try:
@@ -45194,6 +45208,7 @@ def _lobby_font(size):
 _MENU_CARDS = [
     (pygame.K_o, "온라인 1대1", "방 만들기 · 방 목록 · 코드 참가", (70, 90, 235)),
     (pygame.K_7, "경쟁전", "룰렛 · 3:3 픽/밴", (200, 80, 90)),
+    (pygame.K_b, "도감", "무브셋 보기", (90, 170, 230)),
     (pygame.K_r, "랭킹전", "AI 대전 · 티어 반영", (200, 80, 90)),
     (pygame.K_4, "1대1 듀얼", "모드 고르기 · AI 대전", (60, 150, 110)),
     (pygame.K_1, "기본 3v3", "모드 고르기 · AI 팀원", (60, 120, 190)),
@@ -45590,6 +45605,133 @@ def _draw_main_menu(screen, two_players):
         ui.card(screen, r, lab, str(k), col, sub=sub, idx=_MENU_CARDS.index((k, lab, sub, col)) if (k, lab, sub, col) in _MENU_CARDS else 0, icon={'온라인 1대1': 'online', '랭킹전': 'trophy', '경쟁전': 'trophy', '1대1 듀얼': 'swords', '기본 3v3': 'team', '연습 모드': 'target', '1대1 연습장': 'dumbbell', '3인용': 'three', '훈련장': 'sandbag', '리더보드': 'chart', '2P 토글': 'pad', '설정': 'gear', '패치노트': 'doc', '내 전적': 'card', '티어표': 'tier'}.get(lab))
     _draw_update_popup(screen, ui)
     ui.draw_toasts(screen)
+
+
+_MUSIC = [None]
+
+
+def _bs_music(name):
+    """배경음 바꾸기 (같은 곡이면 그대로)"""
+    try:
+        vol = max(0.0, min(1.0, _BS_SET.get("bgm", 0.35) * 0.8))
+        if not pygame.mixer.get_init():
+            pygame.mixer.init(48000, -16, 2, 512)
+        if _MUSIC[0] != name:
+            _MUSIC[0] = name
+            here = os.path.dirname(os.path.abspath(__file__))
+            pygame.mixer.music.load(os.path.join(here, "assets", "bgm", name + ".ogg"))
+            pygame.mixer.music.play(-1)
+        pygame.mixer.music.set_volume(vol)
+    except Exception as e:
+        print("bgm fail", e)
+
+
+_HERO_IMG = {}
+
+
+def _hero(arch, h, flip=False):
+    """3D 로 렌더한 캐릭터 그림 (없으면 None)"""
+    k = (arch, h, flip)
+    if k not in _HERO_IMG:
+        src = _HERO_IMG.get(arch)
+        if src is None and arch not in _HERO_IMG:
+            try:
+                p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "hero", arch + ".png")
+                src = pygame.image.load(p).convert_alpha()
+                src = src.subsurface(src.get_bounding_rect(min_alpha=20)).copy()
+            except Exception:
+                src = None
+            _HERO_IMG[arch] = src
+        if src is None:
+            return None
+        im = pygame.transform.smoothscale(src, (max(1, src.get_width() * h // src.get_height()), h))
+        _HERO_IMG[k] = pygame.transform.flip(im, True, False) if flip else im
+    return _HERO_IMG[k]
+
+
+_INFO = {}
+
+
+def _move_info(arch):
+    """(이름, 역할, 체력, [(칸, 기술 이름, 종류, 쿨타임초)])"""
+    if arch not in _INFO:
+        st = random.getstate()
+        try:
+            w = _INFO.get("_w")
+            if w is None:
+                w = _INFO["_w"] = World(pygame.display.get_surface(), pygame.font.Font(None, 20), mode="knockout", two_players=True)
+            p = w.create_player(arch, 0, vec2(300, 500), arch, is_human=True)
+            names = BRAWLER_SKILL_NAMES.get(arch, {})
+            kinds = dict(zip(("Q", "E"), _BS_MAN.get(arch, ())))
+            ko = {"shot": "사격", "move": "이동", "shield": "방어", "attack": "공격", "invis": "은신", "buff": "강화", "heal": "회복",
+                  "aoe": "범위", "trap": "설치", "cc": "군중 제어", "pull": "끌어오기", "summon": "소환", "stun": "기절", "blink": "순간이동", "ult": "필살"}
+            rows = []
+            for slot, attr in (("Q", "skill_q"), ("E", "skill_e"), ("DASH", "skill")):
+                if slot not in names:
+                    continue
+                sk = getattr(p, attr, None) or (getattr(p, "blink", None) if slot == "DASH" else None)
+                cd = getattr(sk, "cooldown", getattr(sk, "cd", None))
+                rows.append((slot, names[slot], "이동" if slot == "DASH" else ko.get(kinds.get(slot), "기술"), cd))
+            role = {"rng": "원거리", "mel": "근접", "sup": "탱/서폿"}[_PK_ROLE.get(ARCHETYPE_ROLE.get(arch, ""), "rng")]
+            _INFO[arch] = (_tl_name(arch), role, int(getattr(p, "max_hp", 0)), rows)
+        except Exception as e:
+            print("info fail", arch, e)
+            _INFO[arch] = (_tl_name(arch), "", 0, [(k, v, "", None) for k, v in BRAWLER_SKILL_NAMES.get(arch, {}).items()])
+        finally:
+            random.setstate(st)
+    return _INFO[arch]
+
+
+def _moveset_popup(screen, arch):
+    """무브셋 카드. 아무 데나 누르면 닫힘"""
+    name, role, hp, rows = _move_info(arch)
+    ui = _ui_for_screen()
+    bg = screen.copy()
+    shade = pygame.Surface(screen.get_size(), pygame.SRCALPHA)
+    shade.fill((8, 6, 30, 190))
+    bg.blit(shade, (0, 0))
+    p = pygame.Rect(0, 0, 1180, 680)
+    p.center = (WIDTH // 2, HEIGHT // 2)
+    clk = pygame.time.Clock()
+    pygame.event.clear()
+    while True:
+        clk.tick(30)
+        for ev in pygame.event.get():
+            if ev.type == pygame.QUIT:
+                return
+            if ev.type == pygame.MOUSEBUTTONDOWN or (ev.type == pygame.KEYDOWN and ev.key in (pygame.K_ESCAPE, pygame.K_RETURN)):
+                return
+        screen.blit(bg, (0, 0))
+        GLASSUI.panel(screen, p, (48, 44, 120), 236, 44, 0, glow=(196, 182, 255), sh=False)
+        im = _hero(arch, 420)
+        if im is not None:
+            screen.blit(im, im.get_rect(center=(p.x + 230, p.centery + 20)))
+        else:
+            o = GLASSUI.orb(220, (130, 110, 255))
+            screen.blit(o, o.get_rect(center=(p.x + 230, p.centery)))
+            ui.text(screen, name[:1], (p.x + 230, p.centery - 70), 110, (255, 255, 255), center=True)
+        x = p.x + 460
+        ui.text(screen, name, (x, p.y + 46), 56, (255, 255, 255))
+        ui.text(screen, "%s · 체력 %d" % (role, hp) if hp else role, (x + 2, p.y + 128), 28, (206, 200, 246), bold=False)
+        for i, (slot, nm, kind, cd) in enumerate(rows):
+            r = pygame.Rect(x, p.y + 196 + i * 138, p.right - x - 40, 118)
+            screen.blit(GLASSUI.slab(r.w, r.h, (38, 36, 100), 200, 26, 0), r.topleft)
+            col = {"Q": (90, 140, 255), "E": (190, 100, 250), "DASH": (240, 100, 150)}[slot]
+            o = GLASSUI.orb(74, col)
+            screen.blit(o, o.get_rect(center=(r.x + 62, r.centery)))
+            ui.text(screen, "이동" if slot == "DASH" else slot, (r.x + 62, r.centery - 18), 28, (255, 255, 255), center=True)
+            ui.text(screen, nm, (r.x + 126, r.y + 20), 34, (255, 255, 255))
+            ui.text(screen, kind + ("" if not cd else " · 쿨타임 %g초" % round(cd, 1)), (r.x + 128, r.y + 70), 25, (206, 200, 246), bold=False)
+        ui.text(screen, "아무 데나 누르면 닫혀요", (p.centerx, p.bottom - 44), 22, (170, 164, 214), center=True, bold=False)
+        pygame.display.flip()
+
+
+def _dex_screen(screen, font):
+    while True:
+        a = _bs_pick(screen, "도감", "브롤러를 누르면 무브셋을 볼 수 있어요")
+        if a is None:
+            return
+        _moveset_popup(screen, a)
 
 
 def _quit_dialog(screen):
@@ -47431,7 +47573,7 @@ def _nfx_draw(w):
                 pygame.draw.polygon(sc, (255, 60, 60), [(int(e.pos.x) - 30 + j * 15, int(e.pos.y) - 74), (int(e.pos.x) - 22 + j * 15, int(e.pos.y) - 74), (int(e.pos.x) - 26 + j * 15, int(e.pos.y) - 62)])
 
 
-_LB_SIDE = ["티어표", "리더보드", "패치노트", "설정"]
+_LB_SIDE = ["티어표", "도감", "리더보드", "패치노트", "설정"]
 _LB_BIG = {"랭킹전": (0, 250), "온라인 1대1": (274, 190), "경쟁전": (488, 170)}
 
 
@@ -47445,7 +47587,7 @@ def _menu_rects():
         if l == "내 전적":
             out.append(pygame.Rect(36, 30, 470, 150))
         elif l in _LB_SIDE:
-            out.append(pygame.Rect(36, 222 + _LB_SIDE.index(l) * 158, 156, 144))
+            out.append(pygame.Rect(36, 204 + _LB_SIDE.index(l) * 140, 156, 136))
         elif l in _LB_BIG:
             y, h = _LB_BIG[l]
             out.append(pygame.Rect(WIDTH - 576, 338 + y, 530, h))
@@ -47463,12 +47605,13 @@ def _draw_main_menu(screen, two_players):
     ui = _MENU_UI[0]
     if ui is None or ui.W != WIDTH:
         ui = _MENU_UI[0] = _dy.DynUI(WIDTH, HEIGHT)
+    _bs_music("menu")
     ui.update_mouse()
     ui.background(screen)
     now = _t.time()
     icons = {"온라인 1대1": "online", "랭킹전": "trophy", "경쟁전": "swords", "1대1 듀얼": "swords", "기본 3v3": "team", "연습 모드": "target",
              "1대1 연습장": "dumbbell", "3인용": "three", "훈련장": "sandbag", "리더보드": "chart", "2P 토글": "pad", "설정": "gear",
-             "패치노트": "doc", "티어표": "tier"}
+             "패치노트": "doc", "티어표": "tier", "도감": "card"}
     ui.text(screen, "유준스타즈", (WIDTH // 2, 36), 76, (255, 255, 255), center=True)
     # 가운데 캐릭터
     cx, fy = (192 + WIDTH - 576) // 2, HEIGHT - 260
@@ -47514,7 +47657,7 @@ def _draw_main_menu(screen, two_players):
             ui.text(screen, lab, (r.x + 180, r.centery - size // 2 - 24), size, (255, 255, 255))
             ui.text(screen, sub, (r.x + 182, r.centery + size // 2 - 8), 24, (246, 236, 255), bold=False)
         else:
-            d = 92 if lab in _LB_SIDE else 100
+            d = 80 if lab in _LB_SIDE else 100
             c = (r.centerx, r.y + d // 2 + 6)
             if k == pygame.K_3:
                 col = (60, 190, 120) if two_players else col
@@ -47527,6 +47670,52 @@ def _draw_main_menu(screen, two_players):
             ui.text(screen, lab, (r.centerx, r.y + d + 16), 28, (255, 255, 255), center=True)
     _draw_update_popup(screen, ui)
     ui.draw_toasts(screen)
+
+
+_P_draw_flat = Player.draw
+
+
+def _bs_draw_3d(self, surf):
+    if getattr(self, "_portrait", False):
+        big = _hero(self.archetype, 320)
+        if big is not None:
+            surf.blit(big, big.get_rect(center=(int(self.pos.x), int(self.pos.y))))
+            return
+    _P_draw_flat(self, surf)
+    try:
+        now = self.world.time
+        if not self.alive or now < getattr(self, "bs_stealth_until", 0.0):
+            return
+        d = getattr(self, "_aim_d", None) or self.vel
+        if d.x < -0.2:
+            self._face_l = True
+        elif d.x > 0.2:
+            self._face_l = False
+        im = _hero(self.archetype, max(24, int(self.radius * 3.6)), getattr(self, "_face_l", self.team == 1))
+        if im is not None:
+            surf.blit(im, im.get_rect(midbottom=(int(self.pos.x), int(self.pos.y + self.radius * 1.5))))
+    except Exception:
+        pass
+
+
+Player.draw = _bs_draw_3d
+
+
+_CP_SEL = [None]
+
+
+def _cp_strip(screen):
+    if _CP_SEL[0] is None:
+        return
+    name, role, hp, rows = _move_info(_CP_SEL[0])
+    r = pygame.Rect(60, HEIGHT - 66, WIDTH - 120, 60)
+    screen.blit(GLASSUI.slab(r.w, r.h, (48, 44, 120), 232, 30, 0), r.topleft)
+    s = "%s (%s%s)    " % (name, role, " · 체력 %d" % hp if hp else "") + "    ".join(
+        "%s %s%s" % ("이동" if a == "DASH" else a, n, "" if not cd else " %g초" % round(cd, 1)) for a, n, k, cd in rows)
+    t = _ui_font_big(26).render(s, True, (255, 255, 255))
+    if t.get_width() > r.w - 40:
+        t = pygame.transform.smoothscale(t, (r.w - 40, t.get_height() * (r.w - 40) // t.get_width()))
+    screen.blit(t, t.get_rect(center=r.center))
 
 
 def main():
@@ -47563,7 +47752,23 @@ def main():
         for _s in (15, 18, 19, 20, 24, 26, 28, 30, 32, 34, 38, 40, 44, 60, 84):
             _lobby_font(_s)
 
+    def _warm_media():
+        try:
+            for _n in _SFX_DEF:
+                for _v in ((0, 1, 2) if _n.startswith(("shot", "hit")) else (1,)):
+                    _sfx_get(_n, _v)
+            import rating as _rw
+            _tmp = pygame.Surface((300, 300), pygame.SRCALPHA)
+            for _i in range(-1, 12):
+                _rw.draw_emblem(_tmp, 150, 150, 46, _i, 0.0)
+            for _a in BRAWLER_TYPES:
+                _hero(_a, 96)
+            GLASSUI.backdrop(WIDTH, HEIGHT)
+        except Exception as _e:
+            print("warm fail", _e)
+
     def _warm_ui():
+        _warm_media()
         _u = _ui_for_screen()
         _u.update_mouse()
 
@@ -47673,6 +47878,8 @@ def main():
                         _RANK[0] = True
                         solo_mode = None
                         mode = "duel"; selecting = False
+                    elif event.key == pygame.K_b:
+                        _dex_screen(screen, font)
                     elif event.key == pygame.K_3:
                         pass
                     elif event.key == pygame.K_5:
@@ -47903,6 +48110,7 @@ def main():
                 import gc as _gc
                 _gc.collect()
                 _gc.freeze()
+                _bs_music("battle")
             except Exception:
                 pass
             while running:
@@ -50102,7 +50310,6 @@ def _sfx_get(name, var=0):
 
 def _sfx(name, vol=1.0, pos=None, world=None, gap=0.045):
     """효과음 재생. pos 가 있으면 내 캐릭터(또는 화면 중앙)와의 거리로 작아짐."""
-    return                                   # 효과음 완전 제거 (요청)
     try:
         sv = _BS_SET["sfx"]
         if sv <= 0.001:
@@ -50778,15 +50985,6 @@ def _bs_aim(h, tg, speed):
         return tg.pos - h.pos
 
 
-# ======================= 소리 완전 제거 (효과음 + 배경음) =======================
-try:
-    pygame.mixer.music.play = lambda *a, **k: None
-    pygame.mixer.music.load = lambda *a, **k: None
-    pygame.mixer.music.fadeout = lambda *a, **k: None
-    if pygame.mixer.get_init():
-        pygame.mixer.music.stop()
-except Exception:
-    pass
 
 
 # ======================= 킬로그 + 모드별 상단 HUD =======================
@@ -53408,6 +53606,10 @@ _SET_ROWS = [
 ]
 
 
+_SOUND_OPTS = [(0.0, "끔"), (0.35, "작게"), (0.7, "보통"), (1.0, "크게")]
+_SET_ROWS = [("sfx", "효과음", _SOUND_OPTS), ("bgm", "배경음", _SOUND_OPTS)] + list(_SET_ROWS)
+
+
 def _bs_settings_screen(screen, font):
     ui = _ui_for_screen()
     ui.enter()
@@ -53436,7 +53638,9 @@ def _bs_settings_screen(screen, font):
         vals = [ov for ov, _t in opts]
         i = vals.index(v) if v in vals else -1
         _BS_SET[key] = vals[(i + 1) % len(vals)]
-        if key == "fps":
+        if key == "bgm":
+            _bs_music(_MUSIC[0] or "menu")
+        elif key == "fps":
             _bs_apply_fps()
         elif key in ("joy_size", "joy_alpha", "joy_pos", "left"):
             _bs_apply_touch()

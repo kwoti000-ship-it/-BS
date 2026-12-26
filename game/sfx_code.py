@@ -151,7 +151,6 @@ def _sfx_get(name, var=0):
 
 def _sfx(name, vol=1.0, pos=None, world=None, gap=0.045):
     """효과음 재생. pos 가 있으면 내 캐릭터(또는 화면 중앙)와의 거리로 작아짐."""
-    return                                   # 효과음 완전 제거 (요청)
     try:
         sv = _BS_SET["sfx"]
         if sv <= 0.001:
@@ -827,15 +826,6 @@ def _bs_aim(h, tg, speed):
         return tg.pos - h.pos
 
 
-# ======================= 소리 완전 제거 (효과음 + 배경음) =======================
-try:
-    pygame.mixer.music.play = lambda *a, **k: None
-    pygame.mixer.music.load = lambda *a, **k: None
-    pygame.mixer.music.fadeout = lambda *a, **k: None
-    if pygame.mixer.get_init():
-        pygame.mixer.music.stop()
-except Exception:
-    pass
 
 
 # ======================= 킬로그 + 모드별 상단 HUD =======================
