@@ -57622,6 +57622,27 @@ def _yb_ai_act(w, p):
                 d = vec2(math.cos(base + a), math.sin(base + a))
                 if _yb_trace(w, p, d, 1.0 / 30.0)[1] == "goal":
                     return _yb_shoot(w, p, d)
+    mk = float(_ai3_k(p, '_ai6_yk') or 0.0)
+    if mk and held > 0.12 and t >= getattr(p, "_yb_kk", 0.0) and (eg.x - p.pos.x) * atk > reach * 0.8:      # 차 놓고 달리기: 공이 멈출 자리에 내가 먼저 가면 드리블보다 두 배 빠름
+        p._yb_kk = t + 0.2
+        base = math.atan2(eg.y - p.pos.y, eg.x - p.pos.x)
+        allf = [e for e in w.players if e.alive and e.team != p.team and _yb_can(e)]
+        bk, bs = None, 0.0
+        for a in (0.0, 0.35, -0.35, 0.7, -0.7):
+            d = vec2(math.cos(base + a), math.sin(base + a))
+            pts, res, who = _yb_trace(w, p, d, 1.0 / 30.0)
+            if res == "foe":
+                continue
+            q = pts[-1]
+            gain = (q.x - p.pos.x) * atk
+            tm = min(((q - m.pos).length() / max(80.0, m.speed) for m in w.players if m.alive and m.team == p.team and _yb_can(m)), default=9.0)
+            tf = min(((q - e.pos).length() / max(80.0, e.speed) for e in allf), default=9.0)
+            if gain > 190 and tm + 0.35 * mk < tf:
+                v = gain / 400.0 + min(1.0, tf - tm) * 0.3 - abs(q.y - eg.y) / 1200.0
+                if v > bs:
+                    bs, bk = v, d
+        if bk is not None:
+            return _yb_shoot(w, p, bk)
     near = min(((e.pos - p.pos).length() for e in foes), default=9999.0)
     danger = near < 135 or p.hp < p.max_hp * 0.3 and near < 300
     ahead = _ai3_k(p, '_ai6_yb') and held > 0.45 and abs(eg.x - p.pos.x) > reach      # 앞에 빈 아군이 있으면 쫓기기 전에 미리 패스
@@ -59328,7 +59349,7 @@ _SKD = {
 #   _ai6_fr : 사거리 값이 틀린 브롤러도 실제로 닿으면 평타를 쏨
 #   _ai6_sk : 실제로 잰 스킬 모양·사거리로 맞을 때만 쓰고, 마무리되면 아끼지 않음
 #   _ai6_p2 : 두 번 꺾는 회피까지 내다봄
-_AI3_DEF.update({'_ai6_ds': 0.0, '_ai6_od': 0.0, '_ai6_fr': 0, '_ai6_sk': 0, '_ai6_p2': 0, '_ai6_yb': 0, '_ai6_T': 3.0, '_ai6_la': 1.0})
+_AI3_DEF.update({'_ai6_ds': 0.0, '_ai6_od': 0.0, '_ai6_fr': 0, '_ai6_sk': 0, '_ai6_p2': 0, '_ai6_yb': 0, '_ai6_yk': 0.0, '_ai6_T': 3.0, '_ai6_la': 1.0})
 _A6_STEP, _A6_N = 25.0, 44
 _A6_C = {}
 
@@ -59883,6 +59904,40 @@ def _ai3_plan(self, iv):
     except Exception:
         pass
     return _a6_plan_prev3(self, iv)
+
+
+# ---- 스킬 회전: 준비되면 바로 돌림 (스킬에 딸린 가젯·강화·쿨타임 회전까지 치면 아끼는 것보다 이득) ----
+#   _ai6_sp : 이 거리(px) 안에 적이 있으면 준비되는 즉시. _ai6_sm : 이동기는 싸움에 도움이 되는 방향일 때만
+_AI3_DEF.update({'_ai6_sp': 0.0, '_ai6_sm': 0})
+_a6_sp_prev2 = _ai3_skill_policy
+
+
+def _ai3_skill_policy(self):
+    try:
+        S = float(_ai3_k(self, '_ai6_sp') or 0.0)
+        if S:
+            w = self.world
+            t = w.time
+            if t >= getattr(self, "frozen_until", 0.0) and t >= getattr(self, "skill_silence_until", 0.0):
+                foe = _ai3_foe(self)
+                if foe is not None:
+                    d = foe.pos - self.pos
+                    L = d.length()
+                    if 1 < L < S:
+                        for i, nm, cast in ((0, "skill_q", self.cast_skill_q), (1, "skill_e", self.cast_skill_e)):
+                            s = getattr(self, nm, None)
+                            if s is None or (i and s is getattr(self, "skill_q", None)) or not s.can_use(t):
+                                continue
+                            r = _a6_sk(self.archetype, i)
+                            if r is not None and r[2] >= self.max_hp * 0.1 and r[2] > r[1] and self.hp > self.max_hp * 0.93:
+                                continue                                   # 회복 전용은 다쳤을 때
+                            if _ai3_k(self, '_ai6_sm') and r is not None and r[3] > 150 and L > r[3] + float(self.range) * 0.9:
+                                continue
+                            if cast(t, d):
+                                return
+    except Exception:
+        pass
+    return _a6_sp_prev2(self)
 
 
 # ======================= V95: 2.5D 맵 그리기 =======================
