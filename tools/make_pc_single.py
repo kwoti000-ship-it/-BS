@@ -1,11 +1,14 @@
-import base64, zlib, sys
-G = "/home/claude/bsapk/game/"
-mods = {n: open(G + n + ".py", "rb").read() for n in ("touchui", "dynui", "tierart", "rating", "netplay", "brawl")}
-seed = open("/home/claude/bsapk/pc/assets/game_stats.seed.db", "rb").read()
+import base64, zlib, sys, os, re
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, "test", "yujun_stars_BS_test.py")   # 테스트 빌드 (공식 파일 아님)
+MODS = ("touchui", "glassui", "dynui", "tierart", "rating", "cheatclient", "netplay", "brawl")
+mods = {n: open(os.path.join(ROOT, "game", n + ".py"), "rb").read() for n in MODS}
+# 시드 DB는 기존 단일 파일에 들어 있는 것을 그대로 씀
+seed = zlib.decompress(base64.b85decode(re.search(r'^_SEED = "(.*)"$', open(OUT, encoding="utf-8").read(), re.M).group(1)))
 def enc(b): return base64.b85encode(zlib.compress(b, 9)).decode()
 out = ['# -*- coding: utf-8 -*-',
 '"""유준스타즈 BS (PC 단일 파일 버전).',
-'이 파일 하나만 있으면 됨:  pip install pygame==2.6.1 paho-mqtt  ->  python yujun_stars_BS.py',
+'이 파일 하나만 있으면 됨:  pip install pygame==2.6.1 paho-mqtt  ->  python yujun_stars_BS_test.py',
 '온라인: 첫 화면에서 O 키(또는 로비의 [O] 온라인) / 방화벽 허용 필요할 수 있음.',
 '"""',
 'import os, sys, types, zlib, base64',
@@ -33,11 +36,13 @@ if not os.path.exists(db):
         pass
 touchui = _load("touchui")
 touchui.install_early()
+_load("glassui")
 _load("dynui")
 _load("tierart")
 _load("rating")
+_load("cheatclient")
 _load("netplay")
 brawl = _load("brawl")
 brawl.main()
 ''')
-open("/mnt/user-data/outputs/yujun_stars_BS.py", "w", encoding="utf-8").write("\n".join(out))
+open(OUT, "w", encoding="utf-8").write("\n".join(out))
