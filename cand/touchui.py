@@ -255,7 +255,8 @@ def _atk_code():
 
 
 BALL = False            # 유준볼에서 내가 공을 들고 있음: 슛 버튼 하나만 보이고, 놓을 때 찬다
-_ball = {"stale": False, "mouse": False, "mpos": None}
+_ball = {"stale": False, "mouse": False, "drag": False, "shot": 0, "off": 0.0}
+SHOT = 0xFFFF           # E 자리에 이 값이 오면 "Q 자리 값은 슛 방향" 이라는 뜻 (평타와 섞이지 않는 별도 신호)
 
 
 def ball_mode(on):
@@ -271,6 +272,7 @@ def ball_mode(on):
     except Exception:
         held = _atk["id"] is not None
     _ball["stale"] = held
+    _ball["shot"], _ball["drag"], _ball["off"] = 0, False, time.time()
     _latch.update(touch=0, mouse=False, key=False)
     if on:
         _sk["id"] = None
@@ -313,18 +315,21 @@ def fire_code(pos=None):
             except Exception:
                 pass
         if _ball["stale"]:
-            if not down:
+            if not down or (not BALL and time.time() - _ball["off"] > 0.3):      # 공을 잃으면 누르고 있던 버튼도 곧 다시 평타가 됨
                 _ball["stale"] = False
             return 0
         if tl:
-            return tl
-        if m is not None and _ball["mouse"] and not down:
+            _ball["shot"] = tl
+        elif m is not None and _ball["mouse"] and not down:
             _ball["mouse"] = False
-            return m
-        if m is not None and (down or ml):
+            _ball["shot"] = m
+        elif m is not None and (down or ml):
             _ball["mouse"] = down
-            return 0 if down else m
-        return 1 if kl else 0
+            if not down:
+                _ball["shot"] = m
+        elif kl:
+            _ball["shot"] = 1
+        return 0                                      # 슛은 평타 신호가 아니라 cast_values 로 나감 (핑이 높아도 평타가 슛이 되지 않게)
     if _atk["id"] is not None:
         return _atk_code()
     if tl:
@@ -368,6 +373,9 @@ def _mouse_value(pos, reach):
 
 def cast_values(pos, reach):
     """이번에 발동할 (Q값, E값). reach = (Q 사거리, E 사거리)"""
+    s, _ball["shot"] = _ball["shot"], 0
+    if s and in_match:
+        return [s, SHOT]
     out = []
     for i, k in enumerate(("q", "e")):
         v, _cast[k] = _cast[k], 0
@@ -464,6 +472,8 @@ def _finger(e):
     elif e.type == pygame.FINGERMOTION:
         if fid == _atk["id"]:
             _atk["cur"] = (x, y)
+            if BALL and math.hypot(x - _atk["base"][0], y - _atk["base"][1]) > 42:
+                _ball["drag"] = True
         if fid == _sk["id"]:
             _sk["cur"] = (x, y)
             b = BUTTONS[_sk["slot"]]
@@ -487,7 +497,8 @@ def _finger(e):
             _joy["cur"] = JOY_HOME
         _btn_fingers.pop(fid, None)
         if fid == _atk["id"]:
-            _latch["touch"] = _atk_code()
+            _latch["touch"] = 0 if BALL and _ball["drag"] and _atk_code() == 1 else _atk_code()      # 슛: 끌었다가 가운데로 되돌리면 취소
+            _ball["drag"] = False
             _atk["id"] = None
         if fid == _sk["id"]:
             _cast[_sk["slot"]] = _sk_touch_value()
@@ -605,6 +616,8 @@ def _filter_events(evs):
                 _skill_key(e, t == pygame.KEYDOWN)
             elif t == pygame.MOUSEBUTTONDOWN and getattr(e, "button", 0) == 3:
                 _skey.clear()                         # 우클릭 = 조준 취소
+                if BALL and _ball["mouse"]:
+                    _ball["stale"], _ball["mouse"] = True, False
         else:
             _skey.clear()
         if t in (pygame.FINGERDOWN, pygame.FINGERMOTION, pygame.FINGERUP):

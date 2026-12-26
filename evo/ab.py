@@ -323,6 +323,12 @@ def _job_body(t):
         else:
             bans, picks = None, None
             knobs = {t["new_team"]: t["knobs"], 1 - t["new_team"]: t.get("base_knobs") or {}}
+            if t.get("unit") == "team3":                      # 3대3 동시 전투 (evo/team3.py)
+                import team3
+                la = t["pool"][:3]
+                rw, tt = team3.play(B, mode, la, la, t["seed"], knobs)
+                return dict(t, pool=None, bans=None, picks=None, lineups=[la, la], winner=rw, how="team3", t=round(tt, 1), rounds={},
+                            new_won=rw == t["new_team"], draw=rw == -1)
             if t.get("unit") == "round":
                 a = t["pool"][0]
                 b = a if t.get("mirror") else t["pool"][1]

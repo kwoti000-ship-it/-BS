@@ -11427,7 +11427,7 @@ class Skill:
                                 reduced = enemy.apply_iron_will(freeze_duration)
                                 enemy.frozen_until = max(getattr(enemy, "frozen_until", 0.0), world.time + reduced)
                                 fid = id(enemy)
-                                user.aizo_frozen_victims[fid] = {
+                                user.__dict__.setdefault('aizo_frozen_victims', {})[fid] = {
                                     "until": frozen_info_until,
                                     "damage_boost": False,
                                 }
@@ -11484,7 +11484,7 @@ class Skill:
                         enemy.knockback_speed = 320.0
                         enemy.knockback_until = world.time + 0.22
                         if getattr(enemy, "hp", 0.0) > 0.0:
-                            user.aizo_frozen_victims[fid] = {
+                            user.__dict__.setdefault('aizo_frozen_victims', {})[fid] = {
                                 "until": frozen_info_until,
                                 "damage_boost": True,
                             }
@@ -19378,7 +19378,7 @@ class Player:
         is_hyper = self.hyper_charge_active and self.world.time < self.hyper_charge_until
         hp_ratio = clamp(self.hp / max(1, self.max_hp), 0.0, 1.0)
         missing = 1.0 - hp_ratio
-        melee_range = self.radius + (35.0 if self.archetype == "mahoraga" else (48.0 if self.archetype == "toji" else (170.0 if self.archetype == "baldwin_iv" else (110.0 if self.archetype == "charger" else (95.0 if self.archetype == "yoin" else 30.0)))))
+        melee_range = self.radius + (35.0 if self.archetype == "mahoraga" else (48.0 if self.archetype == "toji" else (170.0 if self.archetype == "baldwin_iv" else (110.0 if self.archetype == "charger" else (95.0 if self.archetype == "yoin" else 48.0)))))
         if is_hyper and self.archetype == "baldwin_iv":
             melee_range *= 3.2  # 하이퍼: 화면 전체급 거대 범위
             dmg *= 2.1
@@ -25488,9 +25488,9 @@ class Player:
                             if hasattr(p, "apply_iron_will"):
                                 try:
                                     dummy_stun = now_t + 0.1
-                                    resist_stun = p.apply_iron_will(dummy_stun, 0, 0)
-                                    if resist_stun < dummy_stun:
-                                        red_pct = max(0.0, (dummy_stun - resist_stun) / 0.1)
+                                    resist_stun = p.apply_iron_will(0.1)
+                                    if resist_stun < 0.1:
+                                        red_pct = max(0.0, (0.1 - resist_stun) / 0.1)
                                         reduced = slow_amt * (1.0 - 0.40 * red_pct)
                                 except Exception:
                                     pass
@@ -28018,21 +28018,21 @@ class Player:
                 return
             x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)
             tm = self.world.time
-            for j in range(11):
-                a = j * 0.571 + math.sin(tm * 1.7 + j) * 0.5
-                _wm_worm(surf, _wm_strand(x, y, a, r + 30 + 8 * math.sin(tm * 6 + j * 2), tm, j), 9, tm, j)
-            pygame.draw.circle(surf, (120, 40, 54), (x, y), r)
-            for j in range(3):
-                ex, ey = x + (j - 1) * 13, y - 6 + abs(j - 1) * 5
-                pygame.draw.circle(surf, (255, 240, 120), (ex, ey), 6)
-                pygame.draw.circle(surf, (20, 0, 0), (ex, ey), 2)
+            pass
+
+
+            pass
+            pass
+
+
+
         if self.alive and self.archetype == "hunter":
             x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)
             tm = self.world.time
-            pygame.draw.circle(surf, (30, 24, 20), (x, y), r + 9)
-            pygame.draw.circle(surf, (255, 170, 40), (x, y), r + 9, 3)
-            for sx in (-1, 1):
-                _he_eye(surf, x + sx * int(r * 0.62), y - 2, int(r * 1.2), tm)
+            pass
+            pass
+            pass
+
         if self.alive and self.archetype == "kimoi":
             x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)
             tm = self.world.time
@@ -28045,53 +28045,53 @@ class Player:
                 _km_face(surf, x, y, r + 7, tm)
         if self.alive and self.archetype == "dragunov":
             x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)
-            pygame.draw.circle(surf, (60, 70, 45), (x, y), r + 4)
-            pygame.draw.circle(surf, (225, 200, 175), (x, y), r)
-            pygame.draw.ellipse(surf, (90, 70, 50), (x - r - 6, y - r - 8, 2 * r + 12, r + 6))
-            pygame.draw.rect(surf, (90, 70, 50), (x - r - 6, y - r * 0.3, 8, r))
-            pygame.draw.rect(surf, (90, 70, 50), (x + r - 2, y - r * 0.3, 8, r))
-            pygame.draw.circle(surf, (200, 30, 30), (x, y - r + 2), 5)
-            pygame.draw.circle(surf, (20, 20, 20), (x - 6, y + 2), 3)
-            pygame.draw.circle(surf, (20, 20, 20), (x + 6, y + 2), 3)
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
             _ad = getattr(self, "_aim_d", None) or vec2(1, 0)
             _pv = vec2(-_ad.y, _ad.x)
             _g0 = (x + int(_ad.x * (r - 4)), y + int(_ad.y * (r - 4)))
             _g1 = (x + int(_ad.x * (r + 46)), y + int(_ad.y * (r + 46)))
-            pygame.draw.line(surf, (110, 80, 50), _g0, (x + int(_ad.x * (r + 14)), y + int(_ad.y * (r + 14))), 8)
-            pygame.draw.line(surf, (40, 40, 45), (x + int(_ad.x * (r + 10)), y + int(_ad.y * (r + 10))), _g1, 4)
-            pygame.draw.line(surf, (30, 30, 35), (x + int(_ad.x * (r + 6) + _pv.x * 7), y + int(_ad.y * (r + 6) + _pv.y * 7)), (x + int(_ad.x * (r + 24) + _pv.x * 7), y + int(_ad.y * (r + 24) + _pv.y * 7)), 5)
+            pass
+            pass
+            pass
         if self.alive and self.archetype == "death_deal":
             x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)
-            pygame.draw.circle(surf, (40, 25, 15), (x, y), r + 4)
-            pygame.draw.circle(surf, (230, 228, 215), (x, y), r)
-            pygame.draw.circle(surf, (20, 10, 10), (x - int(r * 0.38), y - 2), 5)
-            pygame.draw.circle(surf, (20, 10, 10), (x + int(r * 0.38), y - 2), 5)
-            pygame.draw.circle(surf, (255, 40, 40), (x - int(r * 0.38), y - 2), 2)
-            pygame.draw.circle(surf, (255, 40, 40), (x + int(r * 0.38), y - 2), 2)
-            pygame.draw.polygon(surf, (170, 20, 30), [(x - r + 2, y + 6), (x + r - 2, y + 6), (x, y + r + 4)])
-            pygame.draw.ellipse(surf, (25, 18, 12), (x - r - 14, y - r + 2, 2 * r + 28, 12))
-            pygame.draw.rect(surf, (25, 18, 12), (x - int(r * 0.65), y - r - 14, int(r * 1.3), 18), border_radius=5)
-            pygame.draw.rect(surf, (170, 20, 30), (x - int(r * 0.65), y - r - 1, int(r * 1.3), 4))
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
             _ad = getattr(self, "_aim_d", None) or vec2(1, 0)
             _g0 = (x + int(_ad.x * r), y + int(_ad.y * r))
             _g1 = (x + int(_ad.x * (r + 26)), y + int(_ad.y * (r + 26)))
-            pygame.draw.line(surf, (70, 70, 80), _g0, _g1, 7)
-            pygame.draw.circle(surf, (110, 110, 120), (x + int(_ad.x * (r + 6)), y + int(_ad.y * (r + 6))), 7)
+            pass
+            pass
         if self.alive and self.archetype == "chaos_rand":
             x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)
             _now = self.world.time
             _cols = ((255, 80, 80), (80, 220, 120), (80, 160, 255), (255, 120, 255), (255, 215, 60))
-            for _k in range(5):
-                pygame.draw.arc(surf, _cols[(_k + int(_now * 6)) % 5], (x - r - 5, y - r - 5, 2 * r + 10, 2 * r + 10), _k * 1.256, _k * 1.256 + 1.256, 6)
-            pygame.draw.circle(surf, (250, 240, 230), (x, y), r - 1)
+            pass
+
+            pass
             _ex = int(math.sin(_now * 7) * 3)
-            pygame.draw.circle(surf, (255, 255, 255), (x - 7, y - 3), 7)
-            pygame.draw.circle(surf, (255, 255, 255), (x + 8, y - 4), 5)
-            pygame.draw.circle(surf, (0, 0, 0), (x - 7 + _ex, y - 3), 3)
-            pygame.draw.circle(surf, (0, 0, 0), (x + 8 - _ex, y - 4), 2)
-            pygame.draw.arc(surf, (200, 40, 60), (x - 9, y + 2, 18, 12), 3.3, 6.1, 3)
-            pygame.draw.polygon(surf, (255, 80, 200), [(x - 10, y - r + 2), (x + 10, y - r + 2), (x + 4, y - r - 22)])
-            pygame.draw.circle(surf, (255, 215, 60), (x + 4, y - r - 24), 5)
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
             _t9 = _ui_font_big(22).render("?!#@%&*"[int(_now * 4) % 7], True, _cols[int(_now * 3) % 5])
             surf.blit(_t9, (x + r, y - r - 18))
         if self.alive and self.archetype == "bad_idol":
@@ -28099,37 +28099,37 @@ class Player:
             _now = self.world.time
             _kl = _now < getattr(self, "bd_kill_until", 0.0)
             _sp = _now * 14 if _kl else 0
-            pygame.draw.circle(surf, (15, 15, 20), (x, y), r + 5)
-            pygame.draw.circle(surf, (235, 210, 195), (x, y), r)
-            pygame.draw.ellipse(surf, (20, 20, 25), (x - r - 2, y - r - 6, 2 * r + 4, r + 2))
+            pass
+            pass
+            pass
             for _k in range(5):
                 _aa = 3.4 + _k * 0.28 + _sp
                 pygame.draw.line(surf, (20, 20, 25), (x, y - r + 2), (x + int(math.cos(_aa) * (r + 8)), y + int(math.sin(_aa) * (r + 8))), 4)
-            pygame.draw.rect(surf, (200, 20, 40), (x - r + 2, y - 6, 2 * r - 4, 6))
-            pygame.draw.circle(surf, (40, 20, 20), (x - int(r * 0.35), y + 4), 3)
-            pygame.draw.circle(surf, (40, 20, 20), (x + int(r * 0.35), y + 4), 3)
-            pygame.draw.line(surf, (120, 30, 40), (x - 5, y + 12), (x + 5, y + 11), 2)
-            pygame.draw.circle(surf, (200, 200, 210), (x + r - 4, y + 6), 3)
-            pygame.draw.line(surf, (180, 180, 190), (x + r - 4, y + 6), (x + 4, y + 13), 1)
-            pygame.draw.circle(surf, (40, 40, 45), (x + 4, y + 13), 3)
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
         if self.alive and self.archetype == "obsidian":
             x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)
             _now = self.world.time
             _ht = getattr(self, "ob_heat", 0.0)
             _ov = getattr(self, "ob_over", False)
             _pts = []
-            for _k in range(8):
-                _aa = _k * 0.785 + 0.39
-                _rr = r + 6 + (6 if _k % 2 else 0)
-                _pts.append((x + int(math.cos(_aa) * _rr), y + int(math.sin(_aa) * _rr)))
-            pygame.draw.polygon(surf, (22, 14, 34), _pts)
-            pygame.draw.polygon(surf, (150, 120, 230), _pts, 3)
+            pass
+
+
+
+            pass
+            pass
             _glow = min(255, int(80 + _ht * 1.7))
             _lc = (255, int(60 + _ht), 20) if _ht >= 60 else (_glow, int(_glow * 0.4), 10)
             for _a0, _a1 in ((0.3, 2.2), (2.6, 4.0), (4.4, 5.9)):
                 pygame.draw.line(surf, _lc, (x + int(math.cos(_a0) * r * 0.2), y + int(math.sin(_a0) * r * 0.2)), (x + int(math.cos(_a1) * r * 0.9), y + int(math.sin(_a1) * r * 0.9)), 3 if _ht < 60 else 5)
-            pygame.draw.polygon(surf, (90, 70, 150), [(x - 10, y - r + 2), (x - 2, y - r - 14), (x + 4, y - r + 2)])
-            pygame.draw.polygon(surf, (90, 70, 150), [(x + 4, y - r + 2), (x + 12, y - r - 10), (x + 16, y - r + 4)])
+            pass
+            pass
             for _sx in (-1, 1):
                 pygame.draw.circle(surf, (255, 150, 40) if _ht >= 60 else (200, 180, 255), (x + _sx * int(r * 0.35), y - 2), 4)
             if _ht >= 60:
@@ -28145,9 +28145,9 @@ class Player:
                     _sp.append((x + int(math.cos(_aa) * _rr), y + int(math.sin(_aa) * _rr)))
                 pygame.draw.polygon(surf, (170, 140, 255), _sp, 4)
             _bw = 54
-            pygame.draw.rect(surf, (20, 20, 20), (x - _bw // 2, y + r + 12, _bw, 8))
+            pass
             pygame.draw.rect(surf, (255, 60, 20) if _ov else ((255, 140, 30) if _ht >= 60 else (150, 120, 230)), (x - _bw // 2 + 1, y + r + 13, int((_bw - 2) * min(100.0, _ht) / 100.0), 6))
-            pygame.draw.line(surf, (255, 255, 255), (x - _bw // 2 + int(_bw * 0.6), y + r + 11), (x - _bw // 2 + int(_bw * 0.6), y + r + 21), 1)
+            pass
         if self.alive and self.archetype == "greek_gifter":
             x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)
             _now = self.world.time
@@ -28188,16 +28188,16 @@ class Player:
             _now = self.world.time
             _ac = (255, 50, 50) if _bu else (80, 170, 255)
             pygame.draw.circle(surf, _ac, (x, y), r + 8 + int(abs(math.sin(_now * 6)) * 4), 3)
-            pygame.draw.circle(surf, (20, 10, 20), (x, y), r + 4)
-            pygame.draw.rect(surf, (60, 120, 230), (x - r, y - r, r, 2 * r), border_top_left_radius=r, border_bottom_left_radius=r)
-            pygame.draw.rect(surf, (220, 40, 40), (x, y - r, r, 2 * r), border_top_right_radius=r, border_bottom_right_radius=r)
-            pygame.draw.line(surf, (20, 10, 20), (x, y - r), (x, y + r), 3)
-            pygame.draw.polygon(surf, (30, 60, 140), [(x - r + 2, y - r + 8), (x - r - 10, y - r - 18), (x - 4, y - r + 2)])
-            pygame.draw.polygon(surf, (150, 0, 0), [(x + r - 2, y - r + 8), (x + r + 10, y - r - 18), (x + 4, y - r + 2)])
-            pygame.draw.circle(surf, (200, 240, 255), (x - int(r * 0.45), y - 3), 4)
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
             pygame.draw.circle(surf, (255, 230, 80), (x + int(r * 0.45), y - 3), 5 if _bu else 3)
-            pygame.draw.line(surf, (255, 255, 255), (x - 10, y + 9), (x, y + 6), 2)
-            pygame.draw.polygon(surf, (255, 255, 255), [(x, y + 5), (x + 12, y + 5), (x + 6, y + 13)])
+            pass
+            pass
             if _bu:
                 _ad = getattr(self, "_aim_d", None) or vec2(1, 0)
                 _pv = vec2(-_ad.y, _ad.x)
@@ -28239,17 +28239,17 @@ class Player:
         if self.alive and self.archetype == "excusemesir":
             x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)
             _now = self.world.time
-            pygame.draw.circle(surf, (25, 25, 35), (x, y), r + 5)
-            pygame.draw.circle(surf, (225, 195, 165), (x, y), r)
-            pygame.draw.rect(surf, (15, 15, 20), (x - r - 6, y - r - 2, 2 * r + 12, 6))
-            pygame.draw.rect(surf, (15, 15, 20), (x - int(r * 0.65), y - r - 26, int(r * 1.3), 26))
-            pygame.draw.rect(surf, (150, 30, 40), (x - int(r * 0.65), y - r - 8, int(r * 1.3), 5))
-            pygame.draw.circle(surf, (40, 30, 25), (x - int(r * 0.35), y - 2), 3)
-            pygame.draw.circle(surf, (230, 200, 80), (x + int(r * 0.35), y - 2), 7, 2)
-            pygame.draw.circle(surf, (40, 30, 25), (x + int(r * 0.35), y - 2), 3)
-            pygame.draw.line(surf, (230, 200, 80), (x + int(r * 0.35) + 5, y + 3), (x + int(r * 0.35) + 9, y + 14), 1)
-            pygame.draw.arc(surf, (60, 40, 25), (x - 14, y + 2, 14, 10), 0.2, 3.0, 4)
-            pygame.draw.arc(surf, (60, 40, 25), (x, y + 2, 14, 10), 0.2, 3.0, 4)
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
             _ad = getattr(self, "_aim_d", None) or vec2(1, 0)
             if _now < getattr(self, "em_umb_until", 0.0):
                 _c = (x + int(_ad.x * (r + 22)), y + int(_ad.y * (r + 22)))
@@ -28282,7 +28282,7 @@ class Player:
                     pygame.draw.polygon(surf, (210, 215, 225), [(_gx - 36, _by), (_gx + 36, _by - 18), (_gx + 36, _by + 10), (_gx - 36, _by + 10)])
                     pygame.draw.polygon(surf, (90, 90, 100), [(_gx - 36, _by), (_gx + 36, _by - 18), (_gx + 36, _by + 10), (_gx - 36, _by + 10)], 2)
             _rv = getattr(self, "mc_rev", 0.0)
-            pygame.draw.rect(surf, (30, 30, 30), (x - 26, y + r + 8, 52, 7))
+            pass
             pygame.draw.rect(surf, (230, 50, 50) if _rv >= 100 else (255, 200, 60), (x - 25, y + r + 9, int(50 * _rv / 100.0), 5))
             for _bar in getattr(self.world, "mc_bars", []):
                 if _bar[2] is self and _now < _bar[1]:
@@ -28298,24 +28298,24 @@ class Player:
                         pygame.draw.rect(surf, _cc, (_fp[0] + _i * 8, _fp[1], 8, 14))
             if _now < getattr(self, "mc_lib_until", 0.0):
                 pygame.draw.circle(surf, (255, 210, 70), (x, y), r + 10, 3)
-            pygame.draw.line(surf, (60, 50, 40), (x + r - 2, y - r + 2), (x + r + 6, y - r - 26), 3)
-            for _i, _cc in enumerate(((30, 60, 170), (245, 245, 245), (210, 40, 50))):
-                pygame.draw.rect(surf, _cc, (x + r + 6 + _i * 7, y - r - 26, 7, 12))
-            pygame.draw.circle(surf, (20, 40, 120), (x, y), r + 6)
-            pygame.draw.circle(surf, (210, 40, 50), (x, y), r + 6, 3)
-            pygame.draw.circle(surf, (235, 205, 175), (x, y), r)
-            pygame.draw.polygon(surf, (20, 20, 30), [(x - r - 12, y - r + 4), (x + r + 12, y - r + 4), (x, y - r - 16)])
-            pygame.draw.circle(surf, (245, 245, 245), (x, y - r - 2), 5)
-            pygame.draw.circle(surf, (30, 60, 170), (x, y - r - 2), 3)
-            pygame.draw.circle(surf, (210, 40, 50), (x, y - r - 2), 1)
-            pygame.draw.line(surf, (200, 40, 50), (x - r + 4, y + 2), (x + r - 4, y + 2), 4)
-            for _sx in (-1, 1):
-                pygame.draw.circle(surf, (40, 30, 25), (x + _sx * int(r * 0.35), y - 1), 3)
+            pass
+            pass
+
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
+
             _ad = getattr(self, "_aim_d", None) or vec2(1, 0)
             _h0 = (x + int(_ad.x * (r - 2)), y + int(_ad.y * (r - 2)))
             _h1 = (x + int(_ad.x * (r + 16)), y + int(_ad.y * (r + 16)))
-            pygame.draw.line(surf, (60, 60, 70), _h0, _h1, 2)
-            pygame.draw.rect(surf, (245, 240, 220), (_h1[0] - 9, _h1[1] - 6, 18, 12))
+            pass
+            pass
         if self.alive and self.archetype == "saptipus":
             x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)
             _now = self.world.time
@@ -28326,43 +28326,43 @@ class Player:
                     pygame.draw.ellipse(surf, (60, 40, 25) if _rdy else (110, 80, 50), (_px - 80, _py - 40, 160, 80))
                     pygame.draw.ellipse(surf, (25, 15, 10), (_px - 60, _py - 28, 120, 56))
                     pygame.draw.ellipse(surf, (140, 100, 60), (_px - 80, _py - 40, 160, 80), 3)
-            pygame.draw.circle(surf, (120, 85, 50), (x, y), r + 3)
-            pygame.draw.circle(surf, (230, 200, 160), (x, y), r)
-            pygame.draw.ellipse(surf, (200, 170, 40), (x - r - 4, y - r - 6, 2 * r + 8, r))
-            pygame.draw.rect(surf, (200, 170, 40), (x - int(r * 0.55), y - r - 14, int(r * 1.1), 12), border_radius=4)
-            for _sx in (-1, 1):
-                pygame.draw.circle(surf, (40, 30, 20), (x + _sx * int(r * 0.35), y + 2), 3)
-            pygame.draw.arc(surf, (120, 60, 40), (x - 7, y + 5, 14, 9), 3.4, 6.0, 2)
+            pass
+            pass
+            pass
+            pass
+            pass
+
+            pass
             _ad = getattr(self, "_aim_d", None) or vec2(1, 0)
             _sw = math.sin(_now * 9) * 0.35
             _ca, _sa = math.cos(_sw), math.sin(_sw)
             _dv = vec2(_ad.x * _ca - _ad.y * _sa, _ad.x * _sa + _ad.y * _ca)
             _h0 = (x + int(_dv.x * (r - 4)), y + int(_dv.y * (r - 4)))
             _h1 = (x + int(_dv.x * (r + 30)), y + int(_dv.y * (r + 30)))
-            pygame.draw.line(surf, (130, 90, 50), _h0, _h1, 5)
+            pass
             _pv = vec2(-_dv.y, _dv.x)
-            pygame.draw.polygon(surf, (175, 180, 190), [(_h1[0] + int(_pv.x * 10), _h1[1] + int(_pv.y * 10)), (_h1[0] - int(_pv.x * 10), _h1[1] - int(_pv.y * 10)), (_h1[0] + int(_dv.x * 18), _h1[1] + int(_dv.y * 18))])
+            pass
         if self.alive and self.archetype == "memory_patcher":
             x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)
             _now = self.world.time
             _wd = self.world
-            pygame.draw.circle(surf, (24, 30, 40), (x, y), r + 5)
-            pygame.draw.circle(surf, (46, 54, 70), (x, y), r)
-            pygame.draw.arc(surf, (70, 230, 150), (x - r - 5, y - r - 5, 2 * r + 10, 2 * r + 10), 0.4, 2.74, 3)
-            pygame.draw.ellipse(surf, (14, 18, 26), (x - int(r * 0.72), y - int(r * 0.5), int(r * 1.44), int(r * 1.05)))
+            pass
+            pass
+            pass
+            pass
             _vh = max(5, int(r * 0.3))
-            pygame.draw.rect(surf, (40, 255, 150), (x - int(r * 0.64), y - int(r * 0.24), int(r * 1.28), _vh), border_radius=3)
+            pass
             _bits = "0110100111"
             _o = int(_now * 10) % 10
             _bt = _wd.get_cached_text((_bits[_o:] + _bits[:_o])[:5], (8, 70, 34), _wd.get_font(max(9, _vh), True))
             surf.blit(_bt, (x - _bt.get_width() // 2, y - int(r * 0.24) + _vh // 2 - _bt.get_height() // 2))
-            pygame.draw.rect(surf, (28, 36, 46), (x - int(r * 0.6), y + int(r * 0.42), int(r * 1.2), int(r * 0.38)), border_radius=3)
-            pygame.draw.line(surf, (70, 230, 150), (x - int(r * 0.48), y + int(r * 0.6)), (x + int(r * 0.48), y + int(r * 0.6)), 2)
+            pass
+            pass
             _gf = _wd.get_font(13, True)
-            for _k, _g in enumerate(("0x", "FF", "7F", "&p")):
-                _an = _now * 1.6 + _k * 1.5708
-                _gs = _wd.get_cached_text(_g, (90, 255, 170), _gf)
-                surf.blit(_gs, (int(x + math.cos(_an) * (r + 18)) - _gs.get_width() // 2, int(y + math.sin(_an) * (r + 14)) - _gs.get_height() // 2))
+            pass
+
+
+
         if self.alive and self.archetype == "rainbowking":
             x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)
             _now = self.world.time
@@ -28391,23 +28391,23 @@ class Player:
                     _a = k * 1.047 + _now * 1.5
                     pygame.draw.circle(surf, (225, 80, 45), (_zx + int(math.cos(_a) * 110), _zy + int(math.sin(_a) * 110)), 16)
                 pygame.draw.circle(surf, (235, 100, 55), (_zx, _zy), 40)
-            pygame.draw.circle(surf, (244, 242, 234), (x, y), r)
-            pygame.draw.circle(surf, (120, 120, 130), (x, y), r, 3)
-            pygame.draw.circle(surf, (215, 65, 40), (x, y), int(r * 0.75))
+            pass
+            pass
+            pass
             if self.hp < self.max_hp * 0.35:
                 pygame.draw.circle(surf, (255, 60, 30), (x, y), r + 5, 4)
-            for k in range(3):
-                _sx = x - 14 + k * 14
-                pygame.draw.lines(surf, (235, 235, 240), False, [(_sx + int(4 * math.sin(_now * 3 + k + j)), y - r - 4 - j * 6) for j in range(4)], 2)
-            for k in range(5):
-                _a = k * 1.26 + _now * 1.2
-                pygame.draw.arc(surf, (255, 200, 120), (x - int(r * 0.6) + k * 2, y - int(r * 0.6), int(r * 1.2), int(r * 1.2)), _a, _a + 1.6, 3)
-            pygame.draw.circle(surf, (255, 250, 230), (x - int(r * 0.25), y - int(r * 0.2)), int(r * 0.28))
-            pygame.draw.circle(surf, (255, 190, 40), (x - int(r * 0.25), y - int(r * 0.2)), int(r * 0.13))
-            pygame.draw.circle(surf, (110, 190, 90), (x + int(r * 0.3), y + int(r * 0.15)), int(r * 0.16))
-            pygame.draw.circle(surf, (110, 190, 90), (x + int(r * 0.12), y + int(r * 0.35)), int(r * 0.13))
-            pygame.draw.line(surf, (170, 120, 70), (x + int(r * 0.5), y - r - 6), (x + int(r * 0.1), y - int(r * 0.2)), 3)
-            pygame.draw.line(surf, (170, 120, 70), (x + int(r * 0.7), y - r - 3), (x + int(r * 0.3), y - int(r * 0.2)), 3)
+            pass
+
+
+            pass
+
+
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
             for rec in getattr(self, "bm_sp", {}).values():
                 _e = rec[0]
                 if _e.alive:
@@ -28427,13 +28427,13 @@ class Player:
                     _pts.append((_tx + sx * k * 3 + int(5 * math.sin(_now * 4 + k + sx)), y - int(r * 0.4) + k * int(r * 0.45)))
                 pygame.draw.lines(surf, (150, 120, 230) if not _suf else (110, 120, 190), False, _pts, 6)
             pygame.draw.circle(surf, (236, 238, 250) if not _suf else (170, 190, 235), (x, y), r)
-            pygame.draw.circle(surf, (110, 90, 190), (x, y), r, 3)
-            pygame.draw.arc(surf, (60, 60, 90), (x - r - 9, y - r - 9, 2 * r + 18, 2 * r + 18), 0, 6.283, 4)
+            pass
+            pass
             if _br > 0:
                 pygame.draw.arc(surf, (255, 235, 140) if (_hi or _br >= 60) else (140, 220, 255), (x - r - 9, y - r - 9, 2 * r + 18, 2 * r + 18), 1.5708, 1.5708 + 6.283 * _br / 100.0, 4)
-            pygame.draw.line(surf, (90, 80, 160), (x - r, y - int(r * 0.15)), (x + r, y - int(r * 0.15)), 4)
-            pygame.draw.circle(surf, (90, 80, 160), (x - r, y - int(r * 0.15)), 7)
-            pygame.draw.circle(surf, (90, 80, 160), (x + r, y - int(r * 0.15)), 7)
+            pass
+            pass
+            pass
             for sx in (-1, 1):
                 _cx, _cy = x + sx * int(r * 0.34), y + int(r * 0.1)
                 if _suf:
@@ -28470,33 +28470,33 @@ class Player:
                 _ey = y + math.sin(_ang) * (r + 14) - _v.y * 0.05
                 pygame.draw.line(surf, (200, 150, 120), (x, y), (int(_ex), int(_ey)), 7)
                 pygame.draw.circle(surf, (225, 175, 140), (int(_ex), int(_ey)), 6)
-            pygame.draw.circle(surf, (214, 170, 132), (x, y), r)
-            pygame.draw.circle(surf, (120, 80, 60), (x, y), r, 3)
-            pygame.draw.rect(surf, (200, 90, 110), (x - int(r * 0.7), y + int(r * 0.15), int(r * 0.55), int(r * 0.5)))
-            pygame.draw.line(surf, (90, 60, 50), (x, y - r), (x, y + r), 2)
-            for sx in (-1, 1):
-                _cx, _cy = x + sx * int(r * 0.34), y - int(r * 0.2)
-                pygame.draw.line(surf, (40, 30, 30), (_cx - 4, _cy - 4), (_cx + 4, _cy + 4), 3)
-                pygame.draw.line(surf, (40, 30, 30), (_cx - 4, _cy + 4), (_cx + 4, _cy - 4), 3)
+            pass
+            pass
+            pass
+            pass
+            pass
+
+
+
             _mp = [(x - int(r * 0.4) + i * int(r * 0.2), y + int(r * 0.32) + (3 if i % 2 else -3)) for i in range(5)]
-            pygame.draw.lines(surf, (60, 40, 40), False, _mp, 2)
+            pass
         if self.alive and self.archetype == "slasher":
             x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)
             _now = self.world.time
             a = getattr(self, "_aim_d", None) or (self.vel.normalize() if self.vel.length_squared() > 1 else vec2(1, 0))
             pp = vec2(-a.y, a.x)
-            pygame.draw.circle(surf, (26, 24, 30), (x, y), r)
-            pygame.draw.circle(surf, (110, 20, 28), (x, y), r, 3)
-            pygame.draw.circle(surf, (226, 226, 214), (x, y - 1), int(r * 0.62))
-            for sx in (-1, 1):
-                pygame.draw.circle(surf, (14, 12, 16), (x + sx * int(r * 0.24), y - int(r * 0.1)), max(2, int(r * 0.12)))
-            for k in range(3):
-                pygame.draw.line(surf, (190, 20, 30), (x - int(r * 0.4) + k * int(r * 0.2), y - int(r * 0.55)), (x - int(r * 0.2) + k * int(r * 0.2), y + int(r * 0.3)), 2)
+            pass
+            pass
+            pass
+            pass
+
+            pass
+
             _bx, _by = x + a.x * (r + 18), y + a.y * (r + 18)
-            pygame.draw.line(surf, (90, 60, 40), (x + a.x * r * 0.3, y + a.y * r * 0.3), (_bx, _by), 6)
+            pass
             _bl = [(_bx - pp.x * 7, _by - pp.y * 7), (_bx + pp.x * 7, _by + pp.y * 7), (_bx + a.x * 46 + pp.x * 14, _by + a.y * 46 + pp.y * 14), (_bx + a.x * 46 - pp.x * 7, _by + a.y * 46 - pp.y * 7)]
-            pygame.draw.polygon(surf, (190, 196, 204), _bl)
-            pygame.draw.polygon(surf, (120, 10, 20), _bl, 2)
+            pass
+            pass
             _fx = getattr(self, "_sl_fx", None)
             if _fx and _now - _fx[0] < 0.2:
                 _p = min(1.0, (_now - _fx[0]) / 0.14)
@@ -28515,9 +28515,9 @@ class Player:
                 pygame.draw.circle(surf, (230, 30, 40), (x, y), r + 10 + int(3 * math.sin(_now * 20)), 3)
         if self.alive and self.archetype == "eclipse":
             x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)
-            pygame.draw.circle(surf, (36, 28, 70), (x, y), r)
-            pygame.draw.circle(surf, (190, 160, 255), (x, y), r, 3)
-            pygame.draw.circle(surf, (14, 10, 30), (x + 5, y - 3), int(r * 0.78))
+            pass
+            pass
+            pass
             for k in range(5):
                 _c = (255, 235, 150) if k < getattr(self, "ec_g", 0) else (70, 60, 110)
                 pygame.draw.circle(surf, _c, (x - 20 + k * 10, y - r - 12), 4)
@@ -28560,22 +28560,22 @@ class Player:
                 pygame.draw.circle(surf, (255, 255, 255), (x, y), r + 20, 1)
         if self.alive and self.archetype == "avantgarde":
             x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)
-            for k, cl in enumerate(((255, 80, 120), (80, 200, 255), (255, 220, 60), (160, 255, 120))):
-                pygame.draw.arc(surf, cl, (x - r, y - r, 2 * r, 2 * r), k * 1.5708, (k + 1) * 1.5708, r)
-            pygame.draw.circle(surf, (30, 30, 30), (x, y), r, 2)
-            pygame.draw.ellipse(surf, (40, 40, 48), (x - r, y - r - 8, 2 * r, 14))
-            pygame.draw.circle(surf, (40, 40, 48), (x + r // 3, y - r - 8), 4)
+            pass
+
+            pass
+            pass
+            pass
         if self.alive and self.archetype == "hitman":
             x, y, r = int(self.pos.x), int(self.pos.y), int(self.radius)
-            pygame.draw.circle(surf, (30, 30, 36), (x, y), r)
-            pygame.draw.polygon(surf, (240, 240, 240), [(x - 5, y - 2), (x + 5, y - 2), (x, y + r - 3)])
-            pygame.draw.polygon(surf, (200, 30, 40), [(x - 2, y + 1), (x + 2, y + 1), (x + 3, y + r - 6), (x, y + r - 2), (x - 3, y + r - 6)])
-            pygame.draw.circle(surf, (14, 14, 18), (x, y), r, 2)
-            pygame.draw.ellipse(surf, (18, 18, 22), (x - r - 6, y - r - 2, 2 * r + 12, 10))
-            pygame.draw.rect(surf, (18, 18, 22), (x - r + 4, y - r - 14, 2 * r - 8, 14), border_radius=4)
-            pygame.draw.rect(surf, (170, 30, 40), (x - r + 4, y - r - 5, 2 * r - 8, 4))
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
+            pass
             a = getattr(self, "_aim_d", vec2(1, 0))
-            pygame.draw.line(surf, (60, 60, 70), (x, y), (x + int(a.x * (r + 12)), y + int(a.y * (r + 12))), 4)
+            pass
         if self.alive and getattr(self, "yoon_role", None):
             self._bs_draw_soldier(surf)
 
@@ -40950,8 +40950,12 @@ def _bs_pick(screen, title, sub="", exclude=(), random_token=False):
             pygame.draw.circle(screen, _rc if picked != a else (255, 255, 255), (rr.right - 26, rr.y + 26), 7)
             nm = _tl_name(a)
             ts = f_nm.render(nm, True, (255, 255, 255))
-            if ts.get_width() > rr.w - 24:
-                ts = pygame.transform.smoothscale(ts, (rr.w - 24, int(ts.get_height() * (rr.w - 24) / ts.get_width())))
+            _mw = rr.w - 36 - (128 if _hero(a, 96) is not None else 0)
+            if ts.get_width() > _mw:
+                _k = max(0.62, _mw / ts.get_width())
+                ts = pygame.transform.smoothscale(ts, (int(ts.get_width() * _k), int(ts.get_height() * _k)))
+                if ts.get_width() > _mw:
+                    ts = ts.subsurface((0, 0, _mw, ts.get_height()))
             screen.blit(ts, (rr.x + 18, rr.y + 22))
             rl = {"rng": "원거리", "mel": "근접", "sup": "탱/서폿"}[_PK_ROLE.get(ARCHETYPE_ROLE.get(a, ""), "rng")]
             screen.blit(f_rl.render(rl, True, (196, 188, 240)), (rr.x + 18, rr.y + 70))
@@ -41272,7 +41276,11 @@ def play_roulette_animation(screen, font):
             s.blit(ft, (32, r.h - 150))
             fd = pygame.font.SysFont("malgungothic", 24).render(descs[m], True, (255, 255, 255) if on else (139, 149, 161))
             s.blit(fd, (34, r.h - 80))
-            pygame.draw.circle(s, (255, 255, 255, 230 if on else 60), (56, 60), 22)
+            import dynui as _dyi
+            _ob = GLASSUI.orb(96, cols[m])
+            _ob.set_alpha(255 if on else 120)
+            s.blit(_ob, _ob.get_rect(center=(80, 84)))
+            _dyi._ic(s, 'm_' + m, pygame.Rect(43, 47, 74, 74), t)
             s.set_alpha(fade)
             screen.blit(s, r.topleft)
         pygame.display.flip()
@@ -46453,7 +46461,10 @@ def _patchnotes_screen(screen, font):
                             else:
                                 pygame.draw.polygon(screen, col, [(_ax - 12, _ay - 8 - _bb), (_ax + 12, _ay - 8 - _bb), (_ax, _ay + 12 - _bb)])
                             _tx += 40
-                        ui.text(screen, txt, (_tx, y + (ROW - 14 - 32) // 2), 30, (235, 240, 255), shadow=False)
+                        _sz = 30                                       # 칸을 넘치면 글자를 줄여서 끝까지 보이게
+                        while _sz > 19 and ui._lab(txt, _sz, (235, 240, 255)).get_width() > panel.right - 26 - _tx:
+                            _sz -= 1
+                        ui.text(screen, txt, (_tx, y + (ROW - 14 - _sz) // 2), _sz, (235, 240, 255), shadow=False)
                 y += ROW
             y += GAP
         screen.set_clip(None)
@@ -47624,8 +47635,10 @@ def _menu_hero(screen, cx, fy, now):
     screen.blit(im, (x, int(fy + 4 - foot + 40 * rise * rise)))
     f = _ui_font_big(28)
     t = f.render(_tl_name(a), True, (255, 255, 255))
-    r = pygame.Rect(0, 0, t.get_width() + 44, 46)
-    r.center = (cx, fy + 78)
+    if t.get_width() > 420:
+        t = pygame.transform.smoothscale(t, (420, t.get_height() * 420 // t.get_width()))
+    r = pygame.Rect(0, 0, t.get_width() + 44, 42)
+    r.center = (cx, fy + 34)
     pygame.draw.rect(screen, (34, 28, 84), r, border_radius=23)
     pygame.draw.rect(screen, _HERO_FX[a], r, 2, border_radius=23)
     screen.blit(t, (r.x + 22, r.centery - t.get_height() // 2))
@@ -47813,7 +47826,8 @@ def _anim_load(arch, h):
                     bb = src.get_bounding_rect(min_alpha=20)
                     sc = h / float(bb.h)
                     foot = int(bb.bottom * sc)
-                frames[p] = pygame.transform.smoothscale(src, (max(1, int(src.get_width() * sc)), max(1, int(src.get_height() * sc))))
+                    size = (max(1, int(src.get_width() * sc)), max(1, int(src.get_height() * sc)))      # 움직임 그림은 용량 때문에 작게 저장돼 있음 → 기본 그림 크기에 맞춤
+                frames[p] = pygame.transform.smoothscale(src, size)
         except Exception as e:
             print("anim load fail", arch, e)
         _ANIM_BASE[k] = (frames, foot)
@@ -48051,6 +48065,7 @@ _SHOT_KIND = {"ranger": "bullet", "tank": "wave", "assassin": "dagger", "medic":
 _HERO_FX.update({"grabber": (255, 170, 60), "nebulloid": (200, 120, 255), "psyker": (225, 110, 255), "rewinder": (255, 90, 70), "bunnyhop": (255, 150, 190), "sacrifice": (255, 60, 90), "shockworld": (90, 220, 255), "nytrom": (255, 110, 50), "despair": (130, 110, 240), "chunram": (110, 190, 255), "reguard": (80, 230, 255), "okinawa": (80, 220, 235), "perfect_face": (235, 225, 255), "infinity_detector": (90, 255, 220), "mogger": (255, 200, 70), "oblivion": (170, 110, 255), "red_dragon_apocalypse": (255, 90, 40), "cheater": (80, 255, 130), "nebula": (255, 160, 235), "warigari": (255, 80, 180), "marionettist": (220, 60, 120), "sheep_eat_human": (245, 240, 250), "corrupted_toxic": (200, 100, 255), "coco": (190, 120, 80), "inferno": (255, 130, 30), "charger": (230, 150, 90), "yoin": (200, 205, 225), "full_rage": (255, 60, 120), "tokyo_madness": (255, 80, 170), "villain": (255, 50, 80), "alphamale": (255, 190, 140), "shield_counter": (255, 140, 60), "death_creator": (120, 255, 160), "hitman": (220, 220, 235), "avantgarde": (255, 90, 130), "eclipse": (255, 200, 80), "slasher": (230, 80, 70), "ragdoller": (240, 190, 110), "nonbreath": (255, 220, 110), "bibimmyeon": (255, 110, 60), "memory_patcher": (90, 255, 170), "saptipus": (200, 160, 100), "marcus": (235, 225, 200), "excusemesir": (100, 150, 240), "void_worm": (130, 255, 205), "lane_devil": (255, 80, 110), "greek_gifter": (240, 205, 120), "obsidian": (255, 140, 60), "bad_idol": (255, 60, 100), "chaos_rand": (255, 210, 60), "death_deal": (255, 190, 90), "dragunov": (200, 210, 150), "kimoi": (250, 235, 90), "hunter": (190, 230, 90), "worms": (255, 150, 150), "owl": (230, 190, 120)})
 _ATK_LEAN.update({'grabber': (-0.3, 0.35, 0.25), 'nebulloid': (-0.2, 0.33, 0.1), 'psyker': (-0.21, 0.36, 0.11), 'rewinder': (-0.37, 0.43, 0.31), 'bunnyhop': (-0.39, 0.46, 0.34), 'sacrifice': (-0.31, 0.46, 0.27), 'shockworld': (-0.25, 0.51, 0.26), 'nytrom': (0.11, -0.24, -0.09), 'despair': (-0.23, 0.39, 0.12), 'chunram': (-0.41, 0.62, 0.36), 'reguard': (-0.23, 0.47, 0.24), 'okinawa': (-0.33, 0.5, 0.29), 'perfect_face': (-0.21, 0.36, 0.11), 'infinity_detector': (0.12, -0.26, -0.1), 'mogger': (-0.31, 0.62, 0.32), 'oblivion': (-0.18, 0.31, 0.09), 'red_dragon_apocalypse': (-0.25, 0.51, 0.26), 'cheater': (0.11, -0.24, -0.09), 'nebula': (-0.23, 0.39, 0.12), 'warigari': (0.13, -0.28, -0.1), 'marionettist': (-0.18, 0.31, 0.09), 'sheep_eat_human': (-0.25, 0.51, 0.26), 'corrupted_toxic': (-0.35, 0.4, 0.29), 'coco': (-0.37, 0.43, 0.31), 'inferno': (-0.24, 0.41, 0.12), 'charger': (-0.23, 0.47, 0.24), 'yoin': (0.11, -0.23, -0.08), 'full_rage': (0.11, -0.24, -0.09), 'tokyo_madness': (-0.22, 0.31, 0.09), 'villain': (-0.24, 0.41, 0.12), 'alphamale': (-0.23, 0.47, 0.24), 'shield_counter': (-0.33, 0.5, 0.29), 'death_creator': (-0.21, 0.36, 0.11), 'hitman': (0.12, -0.26, -0.1), 'avantgarde': (-0.41, 0.62, 0.36), 'eclipse': (-0.31, 0.46, 0.27), 'slasher': (-0.32, 0.38, 0.27), 'ragdoller': (-0.35, 0.4, 0.29), 'nonbreath': (-0.22, 0.31, 0.09), 'bibimmyeon': (-0.41, 0.62, 0.36), 'memory_patcher': (0.1, -0.21, -0.08), 'saptipus': (-0.33, 0.5, 0.29), 'marcus': (-0.35, 0.4, 0.29), 'excusemesir': (-0.38, 0.58, 0.34), 'void_worm': (-0.24, 0.41, 0.12), 'lane_devil': (-0.31, 0.46, 0.27), 'greek_gifter': (-0.32, 0.38, 0.27), 'obsidian': (-0.27, 0.55, 0.28), 'bad_idol': (-0.22, 0.31, 0.09), 'chaos_rand': (-0.39, 0.46, 0.34), 'death_deal': (0.1, -0.21, -0.08), 'dragunov': (0.11, -0.23, -0.08), 'kimoi': (-0.21, 0.36, 0.11), 'hunter': (0.12, -0.26, -0.1), 'worms': (-0.39, 0.46, 0.34), 'owl': (-0.23, 0.47, 0.24)})
 _SHOT_KIND.update({"grabber": "gear", "nebulloid": "shard", "psyker": "shard", "rewinder": "bomb", "bunnyhop": "bomb", "sacrifice": "dagger", "shockworld": "glove", "nytrom": "bolt", "despair": "flask", "chunram": "wave", "reguard": "gear", "okinawa": "wave", "perfect_face": "shard", "infinity_detector": "bolt", "mogger": "gear", "oblivion": "flask", "red_dragon_apocalypse": "flame", "cheater": "bullet", "nebula": "shard", "warigari": "bolt", "marionettist": "dagger", "sheep_eat_human": "glove", "corrupted_toxic": "flask", "coco": "gear", "inferno": "flame", "charger": "wave", "yoin": "bullet", "full_rage": "bullet", "tokyo_madness": "wave", "villain": "bolt", "alphamale": "glove", "shield_counter": "axe", "death_creator": "dagger", "hitman": "shell", "avantgarde": "flask", "eclipse": "wave", "slasher": "axe", "ragdoller": "bomb", "nonbreath": "wave", "bibimmyeon": "flask", "memory_patcher": "bolt", "saptipus": "shell", "marcus": "dagger", "excusemesir": "shard", "void_worm": "claw", "lane_devil": "claw", "greek_gifter": "bomb", "obsidian": "shard", "bad_idol": "wave", "chaos_rand": "gear", "death_deal": "bullet", "dragunov": "shell", "kimoi": "flask", "hunter": "dagger", "worms": "claw", "owl": "claw"})
+_SHOT_KIND.pop("death_creator", None); _HERO_FX.pop("death_creator", None)          # 머리·몸통·꼬리가 따로 맞는 캐릭터라 부위가 보이는 원래 그림을 씀
 _SHOT_IMG = {}
 
 
@@ -48230,9 +48245,11 @@ def _manual_fire(world, h, auto_aim):
     code = _fire_code(world, h)
     if getattr(world, "yb", None) is not None and world.yb["own"] is h and _yb_on(world):
         h._fire_req = None
-        if code:
+        if code and getattr(h, "control", None) != "wasd" and not getattr(h, "_yb_kp", 1):      # 같은 자리 2P·3P 키보드: 새로 눌렀을 때만 슛
             _yb_human_shot(world, h, code)
+        h._yb_kp = code
         return
+    h._yb_kp = code
     if code:
         h._fire_req = (code, t + 0.22)
     req = getattr(h, "_fire_req", None)
@@ -56348,7 +56365,7 @@ def _ow_pdraw(self, *a, **k):
     if self.archetype == 'owl' and self.alive and getattr(self, 'ow_grab', None):
         return None
     r = _ow_pdraw_prev(self, *a, **k)
-    if self.archetype == 'owl' and self.alive and a and isinstance(a[0], pygame.Surface):
+    if self.archetype == 'owl' and self.alive and a and isinstance(a[0], pygame.Surface) and 'owl' not in globals().get('_HERO_FX', ()):
         _ow_owl(a[0], self.pos.x, self.pos.y, int(self.radius), False, self.world.time)
     return r
 
@@ -57197,7 +57214,7 @@ def _yb_auto_dir(w, p):
 def _yb_human_shot(w, p, code):
     """수동 슛. 코드 1 = 자동, 2~255 = 조준한 방향 그대로 (보정 없음 → 보이는 길 그대로 날아감)"""
     yb = w.yb
-    if yb["phase"] != "play" or w.time - yb["pick"] < 0.22:          # 공을 잡기 직전에 쏘던 평타가 슛이 되지 않게
+    if yb["phase"] != "play" or w.time - yb["pick"] < 0.05:
         return
     if code == 1:
         d = _yb_auto_dir(w, p)
@@ -57867,7 +57884,7 @@ def _yb_aim_guide(w):
     if txt:
         ts = _ui_font_big(30).render(txt, True, col)
         bx = max(4, min(WIDTH - ts.get_width() - 24, int(e.x) - ts.get_width() // 2 - 10))
-        by = max(4, int(e.y) - 66)
+        by = int(e.y) - 66 if e.y > 200 else int(e.y) + 30
         pygame.draw.rect(sc, (20, 18, 44), (bx, by, ts.get_width() + 20, ts.get_height() + 6), border_radius=12)
         sc.blit(ts, (bx + 10, by + 3))
 
@@ -58137,7 +58154,7 @@ def select_play_mode(screen, title, sub, keys):
         ui.button(screen, back, "뒤로", "pm_back", (52, 58, 88), size=34)
         for i, (k, r) in enumerate(zip(keys, R)):
             nm, ds, col = _MODE_CARD[k]
-            ui.card(screen, r, nm, "pm_" + k, col, sub=ds, idx=i)
+            ui.card(screen, r, nm, "pm_" + k, col, sub=ds, idx=i, icon="m_" + k)
         ui.draw_toasts(screen)
         pygame.display.flip()
 
@@ -58503,7 +58520,12 @@ def _real_key(k):
 
 def _manual_cast(world, h, auto_dir):
     """버튼을 놓았을 때 한 번 발동. 코드 1 = 자동 조준, 그 밖에는 끌어 놓은 방향·거리"""
-    for i, v in enumerate(_cast_values(world, h)):
+    vals = _cast_values(world, h)
+    if vals[1] == 0xFFFF:                             # 슛 신호: 지금 공을 들고 있을 때만
+        if getattr(world, "yb", None) is not None and world.yb["own"] is h:
+            _yb_human_shot(world, h, vals[0] & 255)
+        return
+    for i, v in enumerate(vals):
         if not v:
             continue
         code, dist = v & 255, v >> 8
@@ -58543,8 +58565,8 @@ def _clip(world, a, d, R):
 
 # 탄이 없는 근접 평타: (거리, 반각도). 반각 180 = 가까운 적을 알아서 때림
 _ATK_MELEE = {'baldwin_iv': (180, 75), 'charger': (140, 75), 'saber': (220, 60), 'slasher': (220, 60),
-              'death_deal': (460, 75), 'toji': (80, 180), 'yoin': (125, 180), 'leesin': (60, 180),
-              'leesin_corrupted': (60, 180), 'naoya': (60, 180)}
+              'death_deal': (460, 75), 'toji': (80, 180), 'yoin': (125, 180), 'leesin': (80, 180),
+              'leesin_corrupted': (80, 180), 'naoya': (60, 180)}
 
 
 def _atk_guide(w, me, d, foes, hit, lay, dirty, disc):
@@ -59059,246 +59081,246 @@ Player.cast_skill_e = _w5_cast(Player.cast_skill_e, 1)
 # tools/measure_dps.py 가 잰 값: 좌우로 움직이는 상대에게 넣은 초당 평타 피해 (거리 _DPS_D 마다)
 _DPS_D = (36, 55, 90, 130, 180, 240, 310, 390, 480, 580, 700, 840, 1000)
 _DPS_T = {
-    'ranger': (420, 287, 286, 296, 276, 338, 275, 180, 202, 149, 235, 154, 25),
-    'tank': (258, 152, 124, 120, 109, 138, 88, 22, 52, 0, 0, 0, 0),
-    'assassin': (620, 366, 327, 293, 297, 300, 216, 128, 97, 70, 0, 0, 0),
-    'toji': (135, 63, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
-    'medic': (555, 348, 319, 292, 185, 181, 202, 146, 53, 36, 0, 0, 0),
-    'grenadier': (185, 112, 103, 61, 96, 102, 63, 43, 12, 0, 0, 0, 0),
-    'guardian': (388, 184, 169, 138, 109, 82, 41, 42, 0, 0, 0, 0, 0),
-    'artillery': (368, 192, 197, 192, 186, 192, 88, 105, 83, 44, 34, 11, 0),
-    'vanguard': (516, 320, 243, 183, 122, 99, 79, 68, 25, 0, 0, 0, 0),
-    'trapper': (330, 215, 150, 169, 140, 120, 86, 77, 31, 0, 0, 0, 0),
-    'storm': (982, 259, 266, 239, 260, 478, 229, 225, 202, 0, 0, 0, 0),
-    'scout': (857, 610, 371, 367, 244, 256, 183, 148, 46, 30, 0, 0, 0),
-    'bruiser': (363, 264, 164, 169, 128, 130, 94, 49, 0, 0, 0, 0, 0),
-    'toxic': (390, 229, 215, 122, 177, 165, 73, 73, 26, 13, 0, 0, 0),
-    'frost': (6572, 161, 132, 129, 92, 1943, 53, 16, 14, 1, 0, 0, 0),
-    'warden': (271, 132, 173, 118, 115, 101, 51, 12, 0, 0, 0, 0, 0),
-    'ember': (3699, 404, 422, 297, 209, 2551, 146, 112, 103, 66, 0, 0, 0),
-    'zeropang': (508, 316, 262, 279, 207, 291, 106, 136, 80, 0, 0, 0, 0),
-    'voltrix': (282, 173, 121, 127, 124, 81, 69, 57, 25, 0, 0, 0, 0),
-    'spiderman': (321, 197, 215, 169, 159, 220, 170, 93, 119, 51, 37, 0, 0),
-    'mocobomb': (232, 150, 130, 96, 78, 85, 74, 39, 40, 0, 0, 0, 0),
-    'crashno': (306, 220, 130, 179, 122, 107, 75, 62, 27, 14, 0, 0, 0),
-    'nebulloid': (388, 238, 206, 175, 147, 163, 129, 68, 30, 30, 0, 0, 0),
-    'gojo': (412, 193, 179, 152, 159, 157, 91, 57, 88, 13, 0, 0, 0),
-    'sukuna': (473, 267, 250, 141, 130, 110, 85, 56, 12, 0, 0, 0, 0),
-    'reaper': (477, 281, 244, 241, 201, 125, 134, 95, 26, 13, 0, 0, 0),
-    'leesin': (143, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
-    'psyker': (824, 585, 509, 503, 418, 325, 280, 216, 54, 0, 0, 0, 0),
-    'higuruma': (473, 224, 159, 89, 66, 64, 64, 49, 0, 0, 0, 0, 0),
-    'hakari': (398, 254, 245, 201, 167, 156, 146, 96, 31, 0, 0, 0, 0),
-    'grabber': (456, 361, 398, 278, 236, 255, 203, 194, 26, 0, 0, 0, 0),
-    'rewinder': (240, 180, 156, 102, 63, 128, 62, 46, 16, 0, 0, 0, 0),
-    'bunnyhop': (588, 450, 388, 403, 291, 304, 171, 155, 55, 114, 0, 0, 0),
-    'sacrifice': (182, 93, 86, 51, 72, 81, 38, 37, 10, 0, 0, 0, 0),
-    'shockworld': (712, 348, 320, 285, 285, 179, 133, 114, 58, 94, 20, 0, 0),
-    'reze': (3088, 350, 313, 229, 251, 2433, 209, 137, 21, 0, 0, 0, 0),
-    'nytrom': (1127, 692, 724, 597, 530, 634, 247, 176, 85, 158, 23, 0, 0),
-    'magma': (17786, 334, 426, 376, 272, 7973, 168, 224, 163, 115, 2120, 12, 0),
-    'despair': (601, 337, 345, 304, 280, 356, 214, 169, 160, 32, 56, 62, 0),
-    'chunram': (514, 213, 186, 209, 162, 338, 110, 118, 122, 18, 142, 17, 9),
-    'mahoraga': (267, 98, 19, 60, 46, 50, 46, 18, 0, 0, 0, 0, 0),
-    'jogo': (253, 187, 168, 141, 108, 171, 88, 46, 47, 22, 69, 0, 46),
-    'makima': (295, 164, 179, 151, 172, 185, 116, 94, 64, 20, 99, 29, 0),
-    'naoya': (82, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
-    'yuta': (260, 157, 161, 137, 122, 181, 118, 99, 82, 0, 0, 0, 0),
-    'erceus': (2230, 300, 273, 282, 230, 1135, 130, 129, 149, 44, 322, 10, 11),
-    'denji': (1062, 656, 459, 551, 347, 0, 0, 0, 0, 0, 0, 0, 0),
-    'reinhard': (843, 351, 398, 336, 347, 349, 0, 0, 0, 0, 0, 0, 0),
-    'shadow': (460, 277, 282, 278, 266, 243, 198, 129, 0, 0, 0, 0, 0),
-    'aizen': (299, 136, 147, 136, 127, 242, 117, 0, 0, 0, 0, 0, 0),
-    'gundevil': (2229, 837, 931, 866, 718, 1193, 495, 397, 350, 292, 545, 271, 210),
-    'yokai': (672, 342, 337, 327, 257, 256, 146, 108, 90, 80, 21, 49, 0),
-    'reguard': (273, 124, 125, 129, 120, 235, 107, 101, 120, 103, 160, 89, 59),
-    'okinawa': (451, 244, 295, 295, 258, 436, 271, 225, 167, 109, 99, 0, 0),
-    'perfect_face': (298, 123, 156, 144, 138, 234, 114, 85, 50, 0, 0, 0, 0),
-    'subaru': (283, 164, 177, 197, 126, 199, 84, 0, 0, 0, 0, 0, 0),
-    'infinity_detector': (356, 210, 222, 252, 168, 317, 192, 182, 173, 102, 155, 0, 0),
-    'mogger': (342, 225, 202, 222, 209, 536, 151, 107, 36, 0, 0, 0, 0),
-    'oblivion': (560, 314, 369, 379, 280, 442, 311, 251, 263, 161, 167, 66, 0),
-    'red_dragon_apocalypse': (543, 340, 309, 349, 211, 322, 229, 123, 173, 20, 0, 0, 0),
-    'trickster': (474, 290, 306, 283, 278, 380, 228, 212, 202, 129, 139, 0, 0),
-    'cheater': (375, 240, 257, 293, 212, 331, 209, 167, 223, 181, 169, 126, 0),
-    'aizo': (502, 277, 325, 334, 247, 370, 266, 216, 216, 84, 139, 0, 0),
-    'nebula': (1126, 364, 455, 437, 347, 933, 257, 179, 212, 102, 355, 7, 0),
-    'soul_master': (274, 158, 190, 181, 131, 219, 146, 85, 119, 56, 0, 0, 0),
-    'warigari': (951, 379, 461, 432, 359, 615, 287, 293, 276, 206, 333, 8, 0),
-    'alea': (627, 292, 380, 349, 242, 351, 198, 189, 170, 61, 130, 0, 0),
-    'aoni': (3617, 394, 478, 461, 345, 2789, 176, 160, 0, 0, 0, 0, 0),
-    'akani': (762, 495, 514, 486, 432, 474, 262, 77, 0, 0, 0, 0, 0),
-    'midorini': (3796, 283, 275, 186, 119, 2501, 95, 86, 76, 61, 1697, 0, 0),
-    'shironi': (957, 474, 533, 533, 436, 685, 301, 155, 218, 22, 0, 0, 0),
-    'marionettist': (1156, 566, 644, 583, 433, 536, 311, 258, 310, 120, 0, 0, 0),
-    'sheep_eat_human': (3143, 323, 289, 301, 153, 2411, 81, 36, 0, 0, 0, 0, 0),
-    'baldwin_iv': (239, 137, 178, 135, 135, 0, 0, 0, 0, 0, 0, 0, 0),
-    'corrupted_toxic': (449, 296, 208, 202, 187, 187, 91, 32, 64, 16, 0, 0, 0),
-    'leesin_corrupted': (87, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
-    'gojo_shibuya': (849, 600, 416, 332, 363, 286, 119, 0, 40, 0, 0, 0, 0),
-    'saitama': (647, 476, 451, 428, 316, 322, 230, 192, 0, 0, 0, 0, 0),
-    'coco': (709, 599, 314, 231, 131, 163, 145, 0, 0, 0, 0, 0, 0),
-    'inferno': (2993, 194, 203, 180, 143, 2458, 123, 37, 34, 45, 0, 0, 0),
-    'charger': (694, 731, 495, 409, 0, 0, 0, 0, 0, 0, 0, 0, 0),
-    'yoin': (291, 199, 161, 86, 0, 0, 0, 0, 0, 0, 0, 0, 0),
-    'sans': (3104, 242, 253, 214, 176, 2576, 122, 84, 19, 13, 0, 0, 0),
-    'full_rage': (1336, 873, 693, 473, 282, 429, 306, 173, 179, 98, 106, 71, 68),
-    'tokyo_madness': (596, 309, 297, 144, 166, 129, 75, 67, 15, 0, 0, 0, 0),
-    'yoru': (361, 230, 179, 161, 97, 185, 94, 73, 72, 26, 0, 0, 0),
-    'yoon_suk_yeol': (330, 197, 185, 117, 134, 117, 85, 39, 39, 40, 0, 0, 0),
-    'villain': (423, 241, 262, 232, 141, 246, 103, 133, 103, 52, 14, 0, 0),
-    'alphamale': (1933, 1544, 1558, 1541, 1517, 1706, 1374, 1166, 1206, 588, 0, 0, 0),
-    'shield_counter': (280, 270, 225, 225, 226, 191, 128, 141, 73, 87, 15, 0, 0),
-    'death_creator': (330, 226, 221, 210, 164, 227, 129, 69, 116, 36, 0, 0, 0),
-    'hitman': (120, 105, 120, 120, 120, 120, 120, 120, 120, 120, 120, 120, 0),
-    'avantgarde': (8705, 299, 300, 254, 185, 2569, 165, 123, 106, 98, 0, 0, 0),
-    'indominus': (439, 363, 329, 357, 267, 193, 0, 0, 0, 0, 0, 0, 0),
-    'saber': (804, 591, 543, 563, 531, 326, 170, 41, 14, 0, 0, 0, 0),
-    'claude': (453, 317, 291, 289, 256, 392, 216, 156, 159, 30, 30, 0, 0),
-    'eclipse': (586, 323, 337, 263, 304, 417, 212, 210, 176, 13, 0, 0, 0),
-    'slasher': (432, 281, 320, 285, 320, 268, 0, 0, 0, 0, 0, 0, 0),
-    'ragdoller': (508, 388, 348, 404, 333, 396, 299, 211, 185, 0, 0, 0, 0),
-    'nonbreath': (480, 298, 262, 271, 241, 330, 224, 195, 91, 0, 0, 0, 0),
-    'bibimmyeon': (459, 299, 273, 300, 255, 177, 205, 156, 0, 0, 0, 0, 0),
-    'rainbowking': (580, 327, 281, 301, 238, 360, 214, 178, 0, 0, 0, 0, 0),
-    'memory_patcher': (820, 357, 380, 332, 320, 457, 192, 155, 133, 0, 0, 0, 0),
-    'saptipus': (592, 261, 239, 218, 203, 251, 119, 63, 0, 0, 0, 0, 0),
-    'marcus': (484, 341, 322, 314, 257, 330, 253, 206, 70, 0, 0, 0, 0),
-    'excusemesir': (397, 228, 240, 222, 240, 337, 187, 149, 112, 0, 0, 0, 0),
-    'void_worm': (385, 270, 248, 272, 221, 258, 148, 116, 0, 0, 0, 0, 0),
-    'lane_devil': (330, 167, 182, 168, 163, 191, 137, 131, 123, 53, 0, 0, 0),
-    'greek_gifter': (337, 197, 208, 164, 194, 305, 152, 127, 102, 0, 0, 0, 0),
-    'obsidian': (1140, 631, 654, 599, 577, 694, 303, 257, 111, 0, 0, 0, 0),
-    'bad_idol': (1354, 1077, 890, 995, 725, 800, 544, 431, 0, 0, 0, 0, 0),
-    'chaos_rand': (613, 419, 450, 329, 299, 365, 183, 222, 85, 100, 26, 0, 0),
-    'death_deal': (338, 261, 269, 272, 269, 213, 197, 16, 54, 97, 0, 0, 0),
-    'dragunov': (312, 229, 232, 240, 202, 276, 231, 202, 181, 108, 174, 0, 0),
-    'kimoi': (745, 367, 435, 328, 298, 283, 170, 170, 107, 0, 0, 0, 0),
-    'hunter': (660, 427, 396, 357, 399, 482, 319, 261, 192, 81, 0, 0, 0),
-    'worms': (451, 244, 247, 187, 143, 152, 95, 88, 62, 0, 0, 0, 0),
-    'owl': (543, 398, 398, 353, 320, 414, 339, 306, 223, 127, 0, 0, 0),
+    'ranger': (436, 507, 483, 614, 536, 517, 357, 219, 219, 259, 146, 98, 0),
+    'tank': (126, 72, 62, 136, 101, 64, 24, 62, 0, 0, 0, 0, 0),
+    'assassin': (389, 529, 454, 383, 447, 211, 123, 181, 48, 56, 0, 0, 0),
+    'toji': (122, 82, 27, 27, 27, 27, 0, 0, 0, 0, 0, 0, 0),
+    'medic': (273, 233, 243, 169, 169, 70, 0, 36, 0, 37, 0, 0, 0),
+    'grenadier': (295, 323, 210, 204, 187, 72, 0, 22, 1, 0, 0, 0, 0),
+    'guardian': (123, 78, 59, 122, 44, 28, 0, 28, 0, 0, 0, 0, 0),
+    'artillery': (833, 704, 552, 676, 293, 171, 450, 447, 23, 50, 46, 0, 0),
+    'vanguard': (421, 649, 367, 280, 307, 268, 133, 135, 49, 0, 0, 0, 0),
+    'trapper': (169, 137, 148, 258, 222, 252, 138, 93, 0, 0, 0, 0, 0),
+    'storm': (647, 537, 367, 379, 458, 453, 326, 291, 112, 0, 0, 0, 0),
+    'scout': (974, 790, 1003, 798, 663, 123, 34, 76, 80, 34, 0, 0, 0),
+    'bruiser': (1807, 1741, 1541, 1477, 1315, 713, 772, 404, 488, 0, 0, 0, 0),
+    'toxic': (285, 159, 680, 376, 248, 439, 505, 278, 128, 0, 0, 0, 0),
+    'frost': (131, 73, 56, 157, 129, 19, 0, 72, 0, 0, 0, 0, 0),
+    'warden': (123, 68, 62, 83, 43, 0, 0, 40, 0, 0, 0, 0, 0),
+    'ember': (344, 433, 412, 385, 508, 1076, 165, 176, 109, 2120, 13, 0, 0),
+    'zeropang': (314, 242, 316, 314, 235, 93, 66, 44, 0, 0, 0, 0, 0),
+    'voltrix': (1025, 423, 1037, 1202, 1357, 0, 469, 1551, 1081, 0, 0, 0, 0),
+    'spiderman': (300, 198, 205, 248, 223, 157, 33, 112, 0, 49, 51, 0, 0),
+    'mocobomb': (153, 211, 220, 289, 158, 141, 149, 183, 78, 0, 0, 0, 0),
+    'crashno': (383, 357, 367, 381, 378, 144, 0, 30, 66, 0, 0, 0, 0),
+    'nebulloid': (293, 297, 257, 324, 249, 122, 84, 137, 84, 56, 0, 0, 0),
+    'gojo': (336, 352, 315, 364, 377, 248, 80, 4, 0, 34, 0, 0, 0),
+    'sukuna': (721, 475, 464, 421, 419, 300, 48, 49, 314, 0, 0, 0, 0),
+    'reaper': (396, 261, 275, 257, 171, 482, 31, 93, 4, 0, 0, 0, 0),
+    'leesin': (336, 247, 105, 112, 100, 112, 100, 0, 0, 0, 0, 0, 0),
+    'psyker': (566, 539, 749, 874, 604, 485, 308, 234, 9, 0, 0, 0, 0),
+    'higuruma': (338, 338, 254, 152, 64, 64, 30, 30, 0, 0, 0, 0, 0),
+    'hakari': (408, 237, 208, 229, 208, 201, 97, 31, 0, 0, 0, 0, 0),
+    'grabber': (404, 404, 381, 440, 417, 325, 274, 268, 138, 0, 0, 0, 0),
+    'rewinder': (131, 78, 78, 92, 32, 0, 0, 0, 0, 0, 0, 0, 0),
+    'bunnyhop': (965, 1032, 904, 796, 1024, 366, 89, 159, 102, 76, 0, 0, 0),
+    'sacrifice': (127, 101, 76, 129, 53, 35, 43, 35, 39, 0, 0, 0, 0),
+    'shockworld': (535, 560, 421, 475, 460, 298, 196, 242, 198, 61, 39, 0, 0),
+    'reze': (470, 495, 441, 531, 368, 247, 67, 143, 0, 0, 0, 0, 0),
+    'nytrom': (840, 666, 824, 794, 906, 842, 166, 67, 43, 164, 108, 0, 0),
+    'magma': (421, 493, 437, 427, 542, 355, 78, 307, 42, 2117, 52, 4, 0),
+    'despair': (569, 605, 653, 685, 789, 434, 73, 178, 44, 44, 63, 22, 0),
+    'chunram': (175, 164, 135, 280, 273, 224, 59, 112, 28, 109, 56, 53, 46),
+    'mahoraga': (137, 91, 42, 60, 59, 42, 0, 0, 19, 0, 0, 0, 0),
+    'jogo': (464, 501, 460, 546, 473, 378, 361, 399, 301, 45, 0, 0, 48),
+    'makima': (369, 247, 387, 459, 518, 442, 362, 387, 386, 39, 76, 0, 0),
+    'naoya': (79, 41, 41, 41, 41, 41, 0, 0, 0, 0, 0, 0, 0),
+    'yuta': (171, 154, 122, 213, 210, 148, 76, 57, 55, 0, 0, 0, 0),
+    'erceus': (737, 763, 693, 647, 442, 191, 49, 160, 8, 249, 79, 30, 9),
+    'denji': (692, 745, 700, 497, 736, 36, 0, 0, 0, 0, 0, 0, 0),
+    'reinhard': (349, 425, 458, 483, 564, 587, 402, 0, 0, 0, 0, 0, 0),
+    'shadow': (332, 297, 229, 484, 456, 321, 294, 315, 105, 0, 0, 0, 0),
+    'aizen': (133, 101, 66, 167, 138, 162, 56, 0, 0, 0, 0, 0, 0),
+    'gundevil': (878, 798, 882, 918, 900, 993, 652, 513, 379, 795, 259, 277, 218),
+    'yokai': (384, 405, 342, 474, 472, 409, 256, 130, 77, 56, 65, 107, 0),
+    'reguard': (119, 36, 42, 140, 67, 57, 45, 108, 54, 203, 78, 77, 71),
+    'okinawa': (232, 180, 193, 234, 338, 436, 305, 307, 186, 85, 116, 0, 0),
+    'perfect_face': (175, 84, 76, 90, 200, 104, 46, 46, 15, 0, 0, 0, 0),
+    'subaru': (255, 232, 238, 235, 376, 430, 222, 250, 0, 0, 0, 0, 0),
+    'infinity_detector': (234, 202, 202, 202, 310, 284, 148, 258, 138, 150, 127, 0, 0),
+    'mogger': (369, 384, 373, 487, 540, 559, 302, 109, 44, 0, 0, 0, 0),
+    'oblivion': (270, 243, 262, 366, 471, 737, 218, 434, 161, 231, 42, 84, 0),
+    'red_dragon_apocalypse': (840, 956, 676, 649, 834, 693, 297, 23, 0, 16, 0, 0, 0),
+    'trickster': (218, 175, 182, 329, 379, 312, 129, 183, 85, 200, 28, 0, 0),
+    'cheater': (150, 164, 145, 145, 234, 199, 96, 124, 87, 185, 31, 90, 0),
+    'aizo': (250, 201, 334, 303, 388, 285, 225, 103, 98, 186, 38, 0, 0),
+    'nebula': (277, 375, 451, 435, 515, 402, 262, 230, 197, 435, 101, 10, 0),
+    'soul_master': (164, 112, 105, 70, 137, 66, 34, 70, 24, 110, 0, 0, 0),
+    'warigari': (401, 384, 454, 481, 566, 605, 420, 310, 312, 465, 183, 16, 0),
+    'alea': (334, 614, 552, 541, 441, 194, 283, 48, 69, 255, 82, 0, 0),
+    'aoni': (497, 539, 598, 480, 565, 379, 175, 298, 0, 0, 0, 0, 0),
+    'akani': (656, 522, 742, 670, 700, 276, 119, 57, 0, 0, 0, 0, 0),
+    'midorini': (377, 296, 228, 276, 247, 322, 178, 189, 122, 3194, 27, 0, 0),
+    'shironi': (633, 630, 617, 574, 696, 620, 432, 195, 240, 44, 0, 0, 0),
+    'marionettist': (940, 878, 814, 726, 872, 1037, 258, 326, 158, 188, 0, 0, 0),
+    'sheep_eat_human': (280, 229, 237, 227, 298, 200, 54, 0, 0, 0, 0, 0, 0),
+    'baldwin_iv': (126, 88, 88, 77, 172, 46, 0, 0, 0, 0, 0, 0, 0),
+    'corrupted_toxic': (361, 347, 332, 322, 243, 65, 51, 200, 0, 0, 0, 0, 0),
+    'leesin_corrupted': (487, 234, 234, 359, 315, 183, 78, 0, 0, 0, 0, 0, 0),
+    'gojo_shibuya': (552, 563, 307, 311, 291, 107, 0, 148, 0, 0, 0, 0, 0),
+    'saitama': (454, 435, 475, 401, 256, 242, 84, 129, 0, 0, 0, 0, 0),
+    'coco': (664, 562, 219, 231, 202, 49, 2, 0, 0, 0, 0, 0, 0),
+    'inferno': (405, 335, 264, 327, 349, 418, 3, 379, 55, 1566, 0, 0, 0),
+    'charger': (703, 447, 527, 300, 0, 0, 0, 184, 0, 0, 0, 0, 0),
+    'yoin': (107, 199, 84, 89, 44, 49, 49, 44, 0, 0, 0, 0, 0),
+    'sans': (417, 225, 272, 253, 192, 45, 48, 88, 3, 3345, 0, 0, 0),
+    'full_rage': (1489, 1242, 388, 612, 268, 503, 194, 246, 92, 153, 56, 56, 53),
+    'tokyo_madness': (383, 283, 204, 224, 197, 6, 6, 45, 6, 0, 0, 0, 0),
+    'yoru': (315, 414, 344, 155, 462, 198, 8, 29, 38, 0, 0, 0, 0),
+    'yoon_suk_yeol': (617, 633, 549, 566, 459, 353, 141, 123, 152, 27, 0, 0, 0),
+    'villain': (568, 415, 599, 504, 502, 359, 249, 272, 117, 21, 21, 0, 0),
+    'alphamale': (1793, 1751, 1706, 1694, 1842, 1715, 1500, 1207, 828, 930, 0, 0, 0),
+    'shield_counter': (656, 640, 543, 455, 482, 526, 358, 129, 173, 59, 30, 0, 0),
+    'death_creator': (267, 267, 288, 233, 340, 212, 121, 229, 111, 36, 0, 0, 0),
+    'hitman': (93, 42, 38, 134, 120, 38, 38, 120, 38, 120, 120, 120, 0),
+    'avantgarde': (234, 272, 230, 218, 242, 147, 37, 135, 68, 470, 0, 0, 0),
+    'indominus': (351, 313, 313, 383, 321, 183, 32, 0, 0, 0, 0, 0, 0),
+    'saber': (400, 389, 390, 422, 341, 145, 98, 78, 0, 0, 0, 0, 0),
+    'claude': (320, 344, 317, 404, 480, 326, 293, 127, 121, 129, 0, 0, 0),
+    'eclipse': (278, 265, 252, 391, 429, 247, 240, 282, 82, 135, 0, 0, 0),
+    'slasher': (430, 452, 410, 542, 353, 173, 22, 0, 0, 0, 0, 0, 0),
+    'ragdoller': (330, 323, 289, 359, 579, 269, 145, 138, 44, 0, 0, 0, 0),
+    'nonbreath': (533, 588, 457, 491, 528, 383, 307, 242, 55, 0, 0, 0, 0),
+    'bibimmyeon': (311, 299, 340, 398, 302, 214, 188, 104, 39, 0, 0, 0, 0),
+    'rainbowking': (287, 239, 357, 348, 446, 264, 175, 213, 0, 0, 0, 0, 0),
+    'memory_patcher': (311, 320, 292, 297, 434, 308, 215, 188, 138, 0, 0, 0, 0),
+    'saptipus': (219, 165, 219, 209, 287, 223, 140, 34, 0, 0, 0, 0, 0),
+    'marcus': (341, 275, 291, 338, 343, 114, 102, 217, 93, 0, 0, 0, 0),
+    'excusemesir': (174, 138, 128, 246, 247, 175, 86, 102, 68, 0, 0, 0, 0),
+    'void_worm': (228, 188, 174, 234, 210, 44, 90, 41, 0, 0, 0, 0, 0),
+    'lane_devil': (220, 207, 193, 284, 263, 19, 19, 40, 19, 161, 0, 0, 0),
+    'greek_gifter': (154, 81, 75, 145, 160, 84, 33, 136, 21, 0, 0, 0, 0),
+    'obsidian': (545, 562, 541, 616, 791, 406, 280, 326, 155, 0, 0, 0, 0),
+    'bad_idol': (1133, 1324, 1157, 1081, 1308, 975, 536, 438, 0, 0, 0, 0, 0),
+    'chaos_rand': (310, 347, 344, 420, 313, 129, 70, 167, 123, 94, 52, 0, 0),
+    'death_deal': (63, 66, 63, 110, 75, 32, 0, 0, 80, 66, 0, 0, 0),
+    'dragunov': (253, 242, 242, 349, 290, 237, 243, 257, 190, 232, 191, 0, 0),
+    'kimoi': (332, 272, 228, 345, 212, 135, 144, 131, 49, 0, 0, 0, 0),
+    'hunter': (363, 345, 315, 428, 346, 250, 250, 259, 141, 103, 0, 0, 0),
+    'worms': (145, 157, 158, 177, 190, 137, 72, 58, 0, 0, 0, 0, 0),
+    'owl': (265, 289, 266, 284, 284, 144, 153, 273, 127, 0, 0, 0, 0),
 }
 # tools/measure_skill_dmg.py 가 잰 값: 거리(_SKD_D)마다 (피해, 행동불가 초), 회복, 이동 거리, 쿨타임, 발동 횟수
 _SKD_D = (45, 90, 140, 200, 270, 350, 440, 540, 660, 800, 960)
 _SKD = {
-    'ranger': (((1059, 1095, 1179, 1139, 413, 475, 0, 579, 0, 579, 517), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 28, 0, 7.3, 33), ((584, 395, 162, 267, 148, 443, 341, 346, 128, 0, 0), (0.14, 0.19, 0.18, 0.06, 0.06, 0.18, 0.03, 0.1, 0.12, 0.0, 0.0), 0, 70, 9.5, 33)),
-    'tank': (((0, 0, 0, 121, 110, 125, 121, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 6, 320, 13.8, 33), ((90, 90, 99, 99, 90, 0, 0, 0, 0, 0, 0), (0.36, 0.36, 0.36, 0.36, 0.36, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 185, 0, 19.0, 33)),
-    'assassin': (((917, 5389, 4794, 412, 296, 4446, 214, 177, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 18, 0, 5.3, 33), ((0, 0, 0, 0, 247, 279, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 14, 421, 6.5, 33)),
-    'toji': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 4.0, 33), ((122, 126, 138, 133, 122, 138, 133, 111, 133, 133, 133), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 7, 1022, 6.5, 33)),
-    'medic': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 420, 0, 4.5, 33), ((229, 375, 422, 230, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 385, 0, 5.5, 33)),
-    'grenadier': (((1660, 1426, 742, 490, 450, 261, 326, 210, 168, 84, 84), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 419, 0, 5.3, 33), ((812, 1237, 925, 408, 638, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 60, 8.0, 33)),
-    'guardian': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 200, 0, 13.8, 33), ((671, 480, 226, 115, 105, 118, 115, 28, 76, 0, 0), (0.45, 0.46, 0.45, 0.45, 0.45, 0.45, 0.45, 0.15, 0.3, 0.0, 0.0), 13, 0, 19.0, 33)),
-    'artillery': (((2268, 2231, 1969, 1637, 965, 839, 345, 97, 110, 75, 128), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 7.3, 33), ((0, 0, 10, 56, 36, 26, 84, 64, 104, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 70, 11.0, 33)),
-    'vanguard': (((426, 485, 513, 696, 572, 541, 166, 0, 83, 29, 0), (1.53, 1.52, 1.52, 1.5, 1.5, 1.55, 1.54, 0.0, 1.01, 0.5, 0.0), 32, 260, 4.5, 33), ((748, 376, 244, 205, 114, 129, 125, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 676, 0, 6.0, 33)),
-    'trapper': (((36, 320, 818, 1090, 732, 469, 202, 0, 0, 0, 0), (0.0, 0.12, 0.23, 0.23, 0.35, 0.35, 0.23, 0.0, 0.0, 0.0, 0.0), 20, 0, 4.5, 0), ((106, 549, 1307, 1043, 1182, 0, 0, 0, 0, 0, 0), (0.0, 0.3, 0.6, 0.6, 0.9, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 16, 0, 8.5, 0)),
-    'storm': (((551, 382, 214, 124, 99, 90, 64, 53, 0, 0, 0), (0.47, 0.48, 0.48, 0.45, 0.48, 0.45, 0.45, 0.45, 0.0, 0.0, 0.0), 8, 0, 5.7, 33), ((1840, 1109, 587, 451, 389, 307, 125, 62, 0, 0, 0), (0.58, 0.57, 0.57, 0.57, 0.56, 0.56, 0.55, 0.18, 0.0, 0.0, 0.0), 32, 70, 9.0, 33)),
-    'scout': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 4.1, 33), ((165, 168, 185, 179, 177, 192, 179, 150, 179, 179, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 10, 70, 9.5, 33)),
-    'bruiser': (((9771, 7033, 5185, 3497, 2414, 2663, 1853, 1277, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 7.7, 33), ((241, 248, 272, 0, 0, 0, 0, 0, 0, 0, 0), (0.65, 0.65, 0.65, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 7, 0, 7.5, 33)),
-    'toxic': (((1262, 2577, 8569, 983, 1216, 6208, 1371, 156, 542, 615, 1116), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 113, 0, 5.3, 33), ((1326, 9387, 9260, 1175, 974, 5977, 681, 0, 0, 0, 0), (0.12, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 86, 0, 8.0, 33)),
-    'frost': (((85, 88, 96, 93, 0, 0, 0, 0, 0, 0, 0), (2.5, 2.5, 2.5, 2.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 2, 0, 11.7, 33), ((939, 11615, 35649, 2020, 816, 7615, 156, 130, 118, 0, 0), (2.84, 2.74, 2.67, 2.67, 2.79, 2.65, 2.49, 2.21, 1.51, 0.0, 0.0), 37, 0, 8.5, 33)),
+    'ranger': (((1607, 1698, 1577, 1409, 605, 728, 149, 579, 0, 579, 517), (0.15, 0.18, 0.18, 0.18, 0.12, 0.06, 0.06, 0.0, 0.0, 0.0, 0.0), 28, 70, 7.3, 33), ((877, 742, 334, 267, 336, 335, 785, 346, 128, 0, 0), (0.14, 0.19, 0.18, 0.06, 0.06, 0.0, 0.14, 0.1, 0.12, 0.0, 0.0), 0, 70, 9.5, 33)),
+    'tank': (((90, 90, 99, 213, 196, 221, 210, 82, 0, 0, 0), (0.36, 0.36, 0.36, 0.36, 0.36, 0.36, 0.36, 0.36, 0.0, 0.0, 0.0), 191, 320, 13.8, 33), ((90, 90, 99, 212, 195, 121, 0, 0, 0, 0, 0), (0.36, 0.36, 0.36, 0.36, 0.36, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 191, 320, 19.0, 33)),
+    'assassin': (((802, 1822, 1620, 1047, 203, 918, 0, 177, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 14, 421, 5.3, 33), ((430, 1405, 914, 278, 506, 1716, 414, 255, 447, 904, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 28, 421, 6.5, 33)),
+    'toji': (((122, 126, 138, 133, 122, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 7, 393, 4.0, 33), ((122, 126, 138, 133, 122, 138, 133, 111, 133, 133, 133), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 7, 1022, 6.5, 33)),
+    'medic': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 420, 0, 4.5, 33), ((67, 68, 76, 74, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 390, 0, 5.5, 33)),
+    'grenadier': (((1660, 1426, 742, 490, 0, 0, 0, 210, 253, 84, 253), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 419, 0, 5.3, 33), ((129, 129, 114, 111, 111, 27, 21, 15, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 60, 8.0, 33)),
+    'guardian': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 200, 0, 13.8, 33), ((671, 480, 226, 115, 105, 115, 115, 28, 76, 0, 0), (0.45, 0.46, 0.45, 0.45, 0.45, 0.45, 0.45, 0.15, 0.3, 0.0, 0.0), 213, 0, 19.0, 33)),
+    'artillery': (((115, 105, 72, 48, 48, 50, 49, 97, 110, 75, 128), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 70, 7.3, 33), ((0, 0, 4, 15, 36, 19, 21, 64, 104, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 70, 11.0, 33)),
+    'vanguard': (((603, 870, 1012, 3399, 4395, 1110, 463, 225, 564, 29, 0), (1.53, 1.52, 1.52, 1.86, 1.5, 1.55, 1.54, 1.0, 0.0, 0.5, 0.0), 2361, 281, 4.5, 33), ((1315, 810, 767, 807, 723, 578, 355, 0, 0, 0, 0), (1.53, 1.51, 1.53, 1.85, 1.5, 1.52, 1.54, 0.0, 0.0, 0.0, 0.0), 809, 337, 6.0, 33)),
+    'trapper': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.35, 0.12, 0.0, 0.0, 0.0, 0.0), 11, 0, 4.5, 0), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.12, 0.23, 0.35, 0.0, 0.0, 0.0, 0.3, 0.0, 0.0, 0.0, 0.0), 0, 0, 8.5, 0)),
+    'storm': (((2425, 1408, 946, 653, 449, 2500, 767, 53, 0, 0, 0), (1.4, 0.85, 0.88, 0.89, 0.89, 0.55, 0.78, 0.45, 0.0, 0.0, 0.0), 35, 70, 5.7, 33), ((2328, 1459, 788, 591, 468, 1761, 707, 62, 0, 0, 0), (0.76, 0.75, 0.77, 0.72, 0.62, 0.45, 0.8, 0.18, 0.0, 0.0, 0.0), 41, 70, 9.0, 33)),
+    'scout': (((165, 168, 185, 179, 177, 192, 179, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 5, 70, 4.1, 33), ((165, 168, 185, 179, 177, 192, 179, 150, 179, 179, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 10, 70, 9.5, 33)),
+    'bruiser': (((9771, 7033, 5185, 3497, 2414, 655, 1246, 1277, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 7.7, 33), ((1427, 419, 1359, 3688, 1099, 1147, 1227, 0, 0, 0, 0), (0.65, 0.65, 0.65, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 7, 0, 7.5, 33)),
+    'toxic': (((159, 224, 1196, 177, 282, 904, 343, 156, 542, 615, 1116), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 89, 0, 5.3, 33), ((340, 886, 1366, 316, 273, 899, 288, 0, 0, 0, 0), (0.12, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 73, 0, 8.0, 33)),
+    'frost': (((85, 88, 96, 93, 0, 0, 0, 0, 0, 0, 0), (2.5, 2.5, 2.5, 2.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 2, 0, 11.7, 33), ((702, 3827, 9655, 1602, 586, 2299, 114, 130, 118, 0, 0), (2.8, 2.77, 2.77, 3.0, 2.73, 2.63, 2.49, 2.21, 1.51, 0.0, 0.0), 31, 0, 8.5, 33)),
     'warden': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 220, 0, 6.5, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 0.0, 0)),
-    'ember': (((69, 5166, 4867, 699, 677, 5316, 79, 30, 13, 11, 13), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 30, 0, 5.3, 33), ((439, 4493, 4076, 225, 14, 56, 62, 13, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 9, 70, 8.5, 33)),
-    'zeropang': (((96, 96, 297, 192, 264, 297, 0, 0, 0, 0, 0), (0.21, 0.41, 1.12, 0.82, 1.23, 1.23, 0.0, 0.0, 0.0, 0.0, 0.0), 15, 0, 4.5, 0), ((222, 375, 314, 210, 216, 144, 176, 199, 162, 143, 98), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 9.8, 33)),
-    'voltrix': (((2500, 4935, 5324, 4266, 4184, 5753, 4027, 3665, 4115, 1100, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 235, 0, 4.5, 33), ((221, 228, 224, 245, 263, 288, 193, 207, 245, 269, 220), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 348, 70, 7.5, 33)),
-    'spiderman': (((717, 456, 286, 160, 127, 122, 71, 59, 71, 47, 0), (1.36, 1.29, 1.28, 1.21, 1.21, 1.21, 1.2, 1.2, 1.2, 0.8, 0.0), 13, 0, 7.3, 33), ((131, 126, 140, 131, 107, 3940, 131, 39, 130, 131, 126), (2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 0.46, 1.89, 1.64, 1.34), 6, 85, 8.0, 33)),
-    'mocobomb': (((192, 328, 202, 312, 248, 247, 271, 103, 211, 294, 251), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 5.0, 33), ((0, 577, 524, 418, 673, 247, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 60, 9.0, 33)),
-    'crashno': (((663, 576, 602, 0, 51, 215, 273, 0, 183, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 19, 0, 4.7, 33), ((0, 0, 0, 202, 185, 272, 0, 275, 418, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.4, 0.4, 0.4, 0.4, 0.0), 12, 681, 9.2, 33)),
-    'nebulloid': (((734, 729, 747, 701, 385, 434, 420, 350, 420, 420, 420), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 36, 960, 5.0, 33), ((453, 5229, 4840, 478, 399, 5271, 461, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 585, 0, 10.7, 33)),
-    'gojo': (((395, 403, 443, 0, 0, 0, 0, 0, 0, 0, 138), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 12, 0, 6.5, 33), ((333, 342, 376, 364, 333, 0, 0, 0, 0, 0, 0), (1.5, 1.5, 1.5, 1.5, 1.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 19, 320, 12.0, 33)),
-    'sukuna': (((2500, 2350, 2420, 1291, 1260, 890, 1291, 1083, 416, 416, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 173, 0, 7.3, 33), ((778, 3478, 3232, 763, 771, 3491, 716, 773, 737, 725, 0), (0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.29, 0.0), 106, 70, 14.0, 33)),
-    'reaper': (((622, 4754, 4309, 299, 185, 4434, 426, 311, 368, 327, 0), (2.98, 2.97, 2.87, 0.0, 0.0, 0.86, 1.75, 1.22, 1.52, 1.15, 0.0), 149, 0, 5.3, 33), ((444, 9437, 8640, 467, 370, 5551, 0, 0, 0, 0, 0), (0.4, 0.4, 0.4, 0.4, 0.4, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 21, 85, 10.0, 33)),
-    'leesin': (((559, 574, 630, 610, 0, 223, 203, 0, 203, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 18, 0, 3.1, 33), ((825, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 231, 85, 7.5, 33)),
-    'psyker': (((59, 1420, 1704, 1819, 1981, 550, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 4.5, 33), ((107, 768, 2877, 834, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 260, 0, 9.0, 33)),
-    'higuruma': (((137, 141, 155, 150, 137, 155, 150, 0, 0, 0, 0), (0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.0, 0.0, 0.0, 0.0), 7, 396, 6.5, 21), ((137, 141, 155, 150, 137, 155, 0, 0, 0, 0, 0), (0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.0, 0.0, 0.0, 0.0, 0.0), 7, 306, 16.0, 33)),
-    'hakari': (((312, 400, 352, 0, 113, 125, 113, 113, 0, 113, 0), (1.8, 1.8, 1.8, 0.0, 0.6, 0.6, 0.6, 0.6, 0.0, 0.6, 0.0), 13, 0, 3.9, 33), ((172, 570, 143, 125, 78, 0, 121, 91, 0, 0, 0), (0.0, 0.68, 0.0, 0.0, 0.0, 0.0, 0.67, 0.67, 0.0, 0.0, 0.0), 539, 0, 9.5, 27)),
-    'grabber': (((452, 465, 510, 494, 0, 0, 0, 0, 0, 0, 0), (0.48, 0.48, 0.48, 0.48, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 14, 0, 3.1, 33), ((25, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.12, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 7.0, 33)),
-    'rewinder': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 156, 0, 6.5, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 92, 0, 12.0, 33)),
-    'bunnyhop': (((376, 386, 410, 0, 0, 0, 130, 0, 296, 197, 0), (1.6, 1.6, 1.6, 0.0, 0.0, 0.0, 0.53, 0.0, 1.41, 0.94, 0.0), 12, 0, 3.6, 33), ((2158, 1854, 1297, 805, 575, 433, 405, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 50, 0, 6.5, 33)),
-    'sacrifice': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 7.3, 33), ((401, 419, 385, 267, 236, 274, 312, 222, 171, 0, 0), (0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.2, 0.0, 0.0), 105, 60, 14.0, 33)),
-    'shockworld': (((351, 359, 378, 374, 0, 149, 0, 0, 126, 0, 123), (0.39, 0.39, 0.39, 0.39, 0.0, 0.13, 0.0, 0.0, 0.13, 0.0, 0.13), 11, 0, 5.0, 33), ((603, 794, 590, 625, 533, 461, 234, 164, 220, 0, 0), (0.62, 0.66, 0.58, 0.61, 0.49, 0.35, 0.27, 0.16, 0.15, 0.0, 0.0), 35, 70, 12.0, 33)),
-    'reze': (((506, 201, 197, 163, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 51, 0, 5.3, 32), ((1384, 996, 966, 605, 388, 0, 0, 0, 0, 0, 0), (0.54, 0.54, 0.54, 0.54, 0.54, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 246, 60, 11.5, 33)),
-    'nytrom': (((94, 97, 106, 103, 94, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 5, 190, 4.5, 33), ((137, 140, 154, 149, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 4, 70, 11.2, 33)),
-    'magma': (((247, 254, 279, 0, 90, 99, 0, 0, 180, 90, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 8, 0, 5.8, 33), ((830, 797, 802, 671, 771, 670, 665, 733, 649, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 17, 520, 11.5, 33)),
-    'despair': (((82, 84, 93, 0, 0, 33, 30, 0, 30, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 1, 0, 8.1, 33), ((170, 204, 126, 126, 130, 0, 0, 0, 0, 0, 0), (0.12, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 16.0, 33)),
-    'chunram': (((90, 0, 0, 0, 17, 19, 16, 17, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 6.5, 33), ((169, 253, 133, 116, 116, 120, 112, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 70, 12.0, 33)),
-    'mahoraga': (((192, 197, 217, 210, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 240, 0, 8.1, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 1260, 0, 15.0, 33)),
-    'jogo': (((277, 256, 285, 286, 278, 275, 274, 234, 216, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 11, 0, 8.9, 33), ((1506, 6217, 5851, 1513, 1357, 6260, 1559, 562, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 72, 60, 30.0, 33)),
-    'makima': (((585, 605, 662, 640, 550, 640, 640, 530, 640, 640, 640), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 31, 0, 10.5, 33), ((146, 151, 165, 160, 137, 160, 160, 132, 160, 160, 160), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 7, 0, 20.0, 33)),
-    'naoya': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 4.9, 33), ((187, 192, 210, 204, 187, 210, 204, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 10, 420, 5.0, 33)),
-    'yuta': (((0, 0, 0, 137, 126, 142, 137, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 82, 320, 8.1, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 396, 0, 25.0, 33)),
-    'erceus': (((92, 252, 125, 22, 22, 16, 9, 9, 7, 7, 7), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 1, 0, 9.7, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 70, 18.0, 33)),
-    'denji': (((165, 169, 186, 180, 165, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 9, 220, 6.5, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 1.0, 33)),
-    'reinhard': (((110, 113, 124, 120, 110, 124, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 6, 0, 8.1, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 700, 0, 25.0, 33)),
-    'shadow': (((0, 0, 114, 110, 101, 114, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 5, 250, 3.6, 33), ((862, 882, 1004, 935, 822, 1929, 1004, 776, 935, 901, 968), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 209, 85, 30.0, 33)),
-    'aizen': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 880, 17.8, 33), ((178, 133, 181, 197, 212, 0, 0, 0, 0, 0, 0), (0.25, 0.17, 0.25, 0.25, 0.25, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 12, 70, 45.0, 33)),
-    'gundevil': (((49, 50, 56, 54, 53, 58, 54, 45, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 3, 600, 12.2, 33), ((212, 154, 165, 160, 146, 136, 196, 150, 142, 184, 223), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 10, 70, 90.0, 33)),
-    'yokai': (((330, 551, 545, 371, 255, 284, 76, 72, 62, 15, 9), (2.0, 1.67, 2.0, 2.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 14, 0, 6.5, 33), ((0, 0, 0, 213, 160, 172, 369, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.7, 0.7, 0.7, 1.03, 0.0, 0.0, 0.0, 0.0), 13, 320, 8.0, 33)),
-    'reguard': (((31, 31, 34, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 8.1, 33), ((84, 83, 92, 53, 72, 76, 53, 64, 68, 65, 53), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 4, 70, 12.0, 33)),
-    'okinawa': (((255, 240, 264, 255, 234, 264, 0, 0, 85, 85, 85), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 13, 0, 8.9, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 110, 8.0, 33)),
-    'perfect_face': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 10.5, 33), ((819, 1867, 64, 102, 78, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.23, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 16, 220, 8.5, 33)),
+    'ember': (((65, 2830, 1799, 1227, 542, 2133, 73, 30, 13, 11, 13), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 25, 0, 5.3, 33), ((609, 2652, 2423, 915, 483, 2220, 336, 13, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 22, 70, 8.5, 33)),
+    'zeropang': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.82, 0.0, 0.0, 0.0, 0.0), 0, 0, 4.5, 0), ((52, 89, 68, 215, 21, 21, 212, 66, 146, 133, 60), (0.0, 0.32, 0.0, 0.32, 0.0, 0.23, 0.97, 0.67, 0.07, 0.0, 0.0), 7, 0, 9.8, 33)),
+    'voltrix': (((2654, 6072, 6489, 8066, 6518, 295, 2626, 3665, 4115, 1100, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 483, 70, 4.5, 33), ((5587, 6410, 6409, 6324, 6492, 7118, 3953, 207, 245, 269, 220), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 483, 70, 7.5, 33)),
+    'spiderman': (((808, 724, 634, 462, 875, 2457, 398, 59, 71, 47, 0), (2.25, 2.27, 2.27, 2.0, 2.28, 2.27, 2.08, 1.2, 1.2, 0.8, 0.0), 16, 85, 7.3, 33), ((883, 1361, 706, 455, 395, 2240, 341, 177, 130, 131, 126), (2.0, 2.0, 2.0, 2.0, 1.51, 2.19, 2.0, 1.33, 1.89, 1.64, 1.34), 45, 85, 8.0, 33)),
+    'mocobomb': (((56, 101, 88, 95, 111, 120, 194, 103, 211, 294, 251), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 59, 5.0, 33), ((10, 64, 60, 72, 72, 85, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 60, 9.0, 33)),
+    'crashno': (((663, 576, 602, 202, 51, 215, 273, 0, 183, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 19, 681, 4.7, 33), ((0, 0, 0, 705, 663, 1083, 537, 866, 1076, 722, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.4, 0.4, 0.4, 0.4, 0.0), 31, 681, 9.2, 33)),
+    'nebulloid': (((734, 729, 747, 701, 385, 434, 420, 350, 420, 420, 420), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 36, 960, 5.0, 33), ((561, 1149, 1094, 537, 311, 916, 326, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 585, 443, 10.7, 33)),
+    'gojo': (((730, 745, 795, 376, 367, 0, 0, 0, 0, 0, 138), (1.5, 1.5, 1.5, 1.5, 1.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 23, 319, 6.5, 33), ((809, 834, 825, 873, 884, 639, 429, 357, 544, 598, 0), (1.5, 1.5, 1.5, 1.5, 1.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 208, 320, 12.0, 33)),
+    'sukuna': (((2500, 2350, 2420, 1291, 1260, 890, 1291, 1083, 416, 416, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 173, 0, 7.3, 33), ((3454, 2950, 1469, 2141, 1755, 3318, 1655, 773, 737, 725, 0), (0.3, 0.3, 0.3, 0.3, 0.3, 0.0, 0.3, 0.3, 0.3, 0.29, 0.0), 200, 70, 14.0, 33)),
+    'reaper': (((557, 1763, 1540, 457, 124, 819, 260, 311, 368, 327, 0), (2.98, 2.97, 2.87, 0.71, 0.0, 0.86, 1.75, 1.22, 1.52, 1.15, 0.0), 147, 0, 5.3, 33), ((597, 2852, 3063, 780, 331, 3336, 312, 146, 0, 0, 0), (2.79, 1.19, 1.96, 2.6, 1.9, 0.81, 2.65, 1.76, 0.0, 0.0, 0.0), 210, 85, 10.0, 33)),
+    'leesin': (((1359, 574, 630, 610, 0, 223, 227, 0, 203, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 224, 85, 3.1, 33), ((1358, 600, 683, 635, 355, 871, 683, 356, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 231, 85, 7.5, 33)),
+    'psyker': (((55, 153, 154, 222, 225, 92, 28, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 4.5, 33), ((23, 57, 0, 105, 0, 0, 28, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 260, 0, 9.0, 33)),
+    'higuruma': (((137, 141, 155, 150, 137, 155, 150, 0, 0, 0, 0), (0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.0, 0.0, 0.0, 0.0), 7, 396, 6.5, 21), ((137, 141, 155, 150, 137, 351, 330, 0, 0, 0, 0), (0.55, 0.55, 0.55, 0.55, 0.55, 0.54, 0.54, 0.0, 0.0, 0.0, 0.0), 7, 232, 16.0, 33)),
+    'hakari': (((312, 400, 352, 0, 113, 125, 113, 113, 0, 113, 0), (1.8, 1.8, 1.8, 0.0, 0.6, 0.6, 0.6, 0.6, 0.0, 0.6, 0.0), 13, 0, 3.9, 33), ((481, 866, 552, 338, 380, 353, 420, 91, 0, 0, 0), (1.8, 1.88, 1.8, 1.2, 1.8, 1.8, 1.87, 0.67, 0.0, 0.0, 0.0), 545, 0, 9.5, 27)),
+    'grabber': (((452, 465, 510, 494, 0, 0, 0, 0, 0, 0, 0), (0.48, 0.48, 0.48, 0.48, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 14, 0, 3.1, 33), ((473, 491, 510, 329, 2, 525, 494, 0, 0, 0, 0), (0.57, 0.57, 0.48, 0.32, 0.0, 0.48, 0.48, 0.0, 0.0, 0.0, 0.0), 14, 0, 7.0, 33)),
+    'rewinder': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 210, 0, 6.5, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 210, 0, 12.0, 33)),
+    'bunnyhop': (((2433, 2312, 1691, 747, 428, 433, 381, 0, 296, 197, 0), (1.6, 1.6, 1.6, 0.0, 0.0, 0.0, 0.53, 0.0, 1.41, 0.94, 0.0), 63, 0, 3.6, 33), ((2435, 2210, 1692, 1046, 804, 628, 274, 0, 0, 0, 0), (1.6, 1.6, 1.6, 1.07, 1.07, 0.53, 0.0, 0.0, 0.0, 0.0, 0.0), 59, 0, 6.5, 33)),
+    'sacrifice': (((327, 364, 364, 267, 236, 279, 312, 0, 0, 0, 0), (0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.0, 0.0, 0.0, 0.0), 250, 59, 7.3, 33), ((341, 378, 371, 267, 236, 279, 312, 222, 171, 0, 0), (0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.2, 0.0, 0.0), 250, 60, 14.0, 33)),
+    'shockworld': (((351, 359, 378, 374, 0, 208, 196, 0, 126, 0, 123), (0.64, 0.73, 0.72, 0.72, 0.38, 0.58, 0.34, 0.0, 0.13, 0.0, 0.13), 11, 70, 5.0, 33), ((485, 531, 390, 453, 701, 615, 332, 323, 220, 0, 0), (0.63, 0.79, 0.52, 0.46, 0.84, 0.74, 0.77, 0.2, 0.15, 0.0, 0.0), 35, 70, 12.0, 33)),
+    'reze': (((780, 747, 714, 645, 1202, 603, 144, 0, 0, 0, 0), (0.54, 0.54, 0.54, 0.54, 0.54, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 216, 59, 5.3, 32), ((576, 556, 557, 613, 1156, 799, 217, 0, 0, 0, 0), (0.54, 0.54, 0.54, 0.54, 0.54, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 246, 60, 11.5, 33)),
+    'nytrom': (((232, 238, 251, 248, 237, 164, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 13, 220, 4.5, 33), ((255, 263, 266, 276, 145, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 8, 190, 11.2, 33)),
+    'magma': (((627, 660, 694, 430, 101, 110, 108, 0, 180, 90, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 18, 60, 5.8, 33), ((566, 679, 690, 603, 673, 754, 465, 431, 707, 11, 344), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 31, 520, 11.5, 33)),
+    'despair': (((108, 102, 112, 23, 26, 38, 32, 0, 30, 0, 0), (0.12, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 4, 0, 8.1, 33), ((131, 131, 114, 120, 15, 101, 99, 0, 0, 0, 0), (0.12, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 10, 0, 16.0, 33)),
+    'chunram': (((116, 39, 30, 19, 10, 4, 86, 17, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 70, 6.5, 33), ((144, 101, 111, 275, 355, 84, 93, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.4, 0.6, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 70, 12.0, 33)),
+    'mahoraga': (((192, 197, 217, 210, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 1410, 0, 8.1, 33), ((192, 193, 211, 210, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 1410, 0, 15.0, 33)),
+    'jogo': (((501, 581, 601, 535, 493, 635, 525, 234, 216, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 16, 60, 8.9, 33), ((513, 1127, 1101, 481, 352, 969, 388, 36, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 19, 60, 30.0, 33)),
+    'makima': (((867, 935, 994, 1011, 859, 1100, 988, 530, 640, 640, 640), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 36, 0, 10.5, 33), ((758, 782, 785, 872, 779, 960, 798, 132, 160, 160, 160), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 26, 0, 20.0, 33)),
+    'naoya': (((187, 192, 210, 204, 187, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 10, 339, 4.9, 33), ((187, 192, 210, 204, 187, 210, 204, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 10, 420, 5.0, 33)),
+    'yuta': (((0, 0, 0, 137, 126, 142, 137, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 314, 320, 8.1, 33), ((0, 0, 0, 137, 126, 138, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 374, 320, 25.0, 33)),
+    'erceus': (((92, 252, 125, 22, 22, 16, 19, 9, 7, 7, 7), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 1, 70, 9.7, 33), ((51, 170, 133, 24, 14, 180, 67, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 70, 18.0, 33)),
+    'denji': (((165, 169, 186, 180, 165, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 65, 220, 6.5, 33), ((165, 0, 186, 180, 165, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 9, 220, 1.0, 33)),
+    'reinhard': (((110, 113, 124, 120, 110, 124, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 650, 0, 8.1, 33), ((153, 153, 167, 167, 97, 167, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 700, 0, 25.0, 33)),
+    'shadow': (((0, 0, 114, 110, 101, 114, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 5, 333, 3.6, 33), ((0, 41, 86, 115, 101, 181, 0, 251, 935, 901, 968), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 192, 329, 30.0, 33)),
+    'aizen': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 880, 17.8, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 274, 45.0, 33)),
+    'gundevil': (((49, 208, 260, 264, 225, 187, 235, 188, 214, 155, 252), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 8, 668, 12.2, 33), ((270, 247, 238, 276, 225, 374, 444, 150, 142, 184, 223), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 13, 600, 90.0, 33)),
+    'yokai': (((305, 410, 491, 392, 453, 372, 115, 72, 62, 15, 9), (1.33, 1.0, 1.0, 2.37, 2.03, 1.03, 0.7, 0.0, 0.0, 0.0, 0.0), 26, 320, 6.5, 33), ((114, 548, 131, 401, 434, 765, 372, 232, 110, 99, 0), (0.67, 1.33, 1.0, 2.7, 2.7, 1.7, 2.7, 1.0, 1.33, 0.67, 0.0), 24, 320, 8.0, 33)),
+    'reguard': (((31, 31, 34, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 70, 8.1, 33), ((38, 38, 39, 0, 0, 0, 0, 64, 68, 65, 53), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 3, 70, 12.0, 33)),
+    'okinawa': (((255, 240, 264, 255, 234, 264, 0, 0, 85, 85, 85), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 13, 0, 8.9, 33), ((255, 240, 264, 255, 234, 264, 170, 149, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 13, 110, 8.0, 33)),
+    'perfect_face': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 10.5, 33), ((0, 0, 64, 68, 67, 0, 0, 1, 0, 0, 0), (0.0, 0.0, 0.23, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 3, 220, 8.5, 33)),
     'subaru': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 11.3, 33), ((107, 101, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 3, 0, 9.0, 33)),
-    'infinity_detector': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 9.7, 33), ((917, 1258, 623, 522, 238, 71, 0, 0, 0, 0, 0), (0.12, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 20, 0, 10.0, 33)),
-    'mogger': (((895, 1180, 1228, 1043, 972, 0, 0, 0, 0, 0, 0), (0.6, 0.6, 0.6, 0.6, 0.6, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 55, 0, 8.1, 33), ((191, 196, 215, 209, 191, 215, 209, 174, 0, 0, 0), (0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.0, 0.0, 0.0), 10, 450, 12.0, 33)),
-    'oblivion': (((135, 4671, 3462, 161, 143, 4680, 110, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 8, 0, 8.9, 33), ((0, 0, 172, 166, 153, 172, 166, 0, 0, 0, 0), (0.0, 0.0, 0.14, 0.14, 0.14, 0.14, 0.14, 0.0, 0.0, 0.0, 0.0), 8, 375, 9.0, 33)),
-    'red_dragon_apocalypse': (((1157, 1013, 734, 340, 306, 340, 223, 100, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 28, 0, 8.1, 33), ((379, 367, 376, 361, 325, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 9, 0, 16.0, 33)),
-    'trickster': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.0), 0, 180, 2.1, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 85, 4.0, 33)),
-    'cheater': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 5.7, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 70, 9.0, 33)),
-    'aizo': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 0.0, 0.0, 0.0, 0.0), 0, 0, 6.9, 33), ((0, 0, 0, 13, 65, 30, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 280, 6.5, 33)),
-    'nebula': (((365, 192, 95, 60, 39, 40, 23, 0, 26, 7, 7), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 5, 0, 7.3, 33), ((0, 0, 0, 20, 89, 1, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 260, 8.0, 33)),
-    'soul_master': (((249, 441, 362, 187, 134, 88, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 12, 0, 4.9, 33), ((31, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.12, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 8.0, 33)),
-    'warigari': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 215, 4.1, 33), ((851, 582, 549, 402, 367, 4488, 485, 462, 431, 296, 437), (0.16, 0.18, 0.32, 0.33, 0.35, 0.81, 0.41, 0.41, 0.39, 0.25, 0.28), 23, 85, 10.0, 33)),
-    'alea': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 4.9, 33), ((387, 206, 128, 67, 48, 15, 55, 17, 0, 0, 0), (1.41, 0.9, 0.5, 0.44, 0.54, 0.33, 0.73, 0.09, 0.0, 0.0, 0.0), 6, 85, 12.0, 33)),
-    'aoni': (((169, 159, 174, 169, 154, 174, 169, 0, 0, 0, 0), (0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, 0.0), 8, 398, 4.9, 33), ((141, 119, 115, 0, 0, 0, 0, 0, 0, 0, 0), (1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 3, 85, 14.0, 33)),
-    'akani': (((135, 120, 122, 108, 0, 0, 0, 0, 0, 0, 0), (0.16, 0.16, 0.16, 0.16, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 3, 0, 10.5, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 16.0, 33)),
-    'midorini': (((0, 0, 4646, 196, 175, 4643, 191, 174, 0, 0, 0), (0.0, 0.0, 0.32, 0.32, 0.32, 0.32, 0.32, 0.26, 0.0, 0.0, 0.0), 9, 0, 5.7, 33), ((367, 5937, 5855, 287, 241, 5842, 274, 248, 0, 0, 0), (2.36, 2.36, 2.36, 2.36, 2.36, 2.36, 0.61, 0.57, 0.0, 0.0, 0.0), 13, 0, 10.0, 33)),
-    'shironi': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 7.3, 33), ((350, 329, 361, 350, 320, 361, 350, 0, 0, 0, 0), (1.13, 1.13, 1.13, 1.13, 1.13, 1.13, 1.13, 0.0, 0.0, 0.0, 0.0), 18, 396, 13.0, 33)),
-    'marionettist': (((218, 4667, 4695, 246, 198, 4672, 0, 0, 0, 0, 0), (0.06, 0.06, 0.06, 0.06, 0.06, 0.06, 0.0, 0.0, 0.0, 0.0, 0.0), 11, 0, 4.1, 33), ((86, 81, 89, 86, 74, 86, 86, 78, 86, 0, 0), (0.8, 0.8, 0.8, 0.8, 0.8, 0.8, 0.8, 0.64, 0.8, 0.0, 0.0), 4, 0, 12.0, 33)),
-    'sheep_eat_human': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (1.2, 1.2, 1.2, 1.2, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 12.2, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 904, 13.0, 33)),
-    'baldwin_iv': (((160, 150, 165, 160, 146, 0, 0, 0, 0, 0, 0), (0.3, 0.3, 0.3, 0.3, 0.3, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 8, 280, 9.7, 33), ((72, 68, 75, 72, 0, 0, 0, 0, 0, 0, 0), (0.6, 0.6, 0.6, 0.6, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 2, 0, 16.0, 33)),
-    'corrupted_toxic': (((621, 5235, 4552, 106, 166, 215, 281, 68, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 5, 0, 1.6, 33), ((1077, 742, 1235, 1058, 0, 0, 0, 0, 0, 0, 0), (0.24, 0.12, 0.25, 0.27, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 2.0, 33)),
-    'leesin_corrupted': (((522, 540, 593, 569, 0, 0, 0, 0, 189, 189, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 2.8, 33), ((1916, 1824, 1789, 1477, 1321, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 85, 9.5, 33)),
+    'infinity_detector': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 9.7, 33), ((1354, 1985, 1646, 841, 962, 337, 895, 223, 0, 0, 0), (0.12, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 57, 0, 10.0, 33)),
+    'mogger': (((836, 978, 772, 596, 794, 788, 521, 0, 0, 0, 0), (0.6, 0.6, 0.6, 0.6, 0.6, 0.52, 0.52, 0.0, 0.0, 0.0, 0.0), 27, 0, 8.1, 33), ((934, 1023, 929, 711, 895, 1064, 716, 783, 600, 600, 630), (0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.55, 0.55, 0.55), 47, 450, 12.0, 33)),
+    'oblivion': (((39, 459, 463, 43, 38, 461, 41, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 2, 0, 8.9, 33), ((0, 0, 172, 166, 153, 172, 166, 0, 0, 0, 0), (0.0, 0.0, 0.14, 0.14, 0.14, 0.14, 0.14, 0.0, 0.0, 0.0, 0.0), 8, 375, 9.0, 33)),
+    'red_dragon_apocalypse': (((1547, 1461, 1244, 754, 347, 340, 223, 100, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 40, 0, 8.1, 33), ((1810, 1385, 1259, 937, 724, 1488, 654, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 39, 0, 16.0, 33)),
+    'trickster': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (1.3, 1.13, 1.3, 1.3, 1.13, 1.13, 1.13, 1.13, 1.09, 1.0, 0.0), 0, 344, 2.1, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (1.11, 1.0, 1.11, 1.11, 1.0, 1.0, 1.0, 0.67, 0.0, 0.0, 0.0), 0, 289, 4.0, 33)),
+    'cheater': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 70, 5.7, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 70, 9.0, 33)),
+    'aizo': (((1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 0.0, 0.0, 0.0, 0.0), 0, 279, 6.9, 33), ((1, 0, 0, 6, 13, 12, 0, 1, 1, 0, 0), (1.5, 1.5, 1.5, 1.59, 1.5, 1.5, 1.5, 1.2, 0.5, 0.0, 0.0), 0, 280, 6.5, 33)),
+    'nebula': (((427, 337, 175, 43, 61, 45, 69, 0, 26, 7, 7), (0.0, 0.0, 0.23, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 8, 260, 7.3, 33), ((177, 69, 95, 289, 256, 154, 72, 433, 194, 0, 0), (0.0, 0.0, 0.0, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 12, 260, 8.0, 33)),
+    'soul_master': (((309, 265, 149, 0, 2, 2, 0, 0, 0, 0, 0), (0.29, 0.29, 0.13, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 10, 0, 4.9, 33), ((8, 0, 0, 0, 2, 2, 0, 0, 0, 0, 0), (0.12, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 8.0, 33)),
+    'warigari': (((472, 589, 532, 216, 453, 1234, 476, 201, 173, 0, 0), (0.26, 0.25, 0.18, 0.22, 0.22, 0.26, 0.27, 0.12, 0.13, 0.0, 0.0), 16, 236, 4.1, 33), ((836, 574, 446, 390, 366, 3469, 529, 399, 431, 296, 437), (0.16, 0.18, 0.25, 0.26, 0.27, 0.39, 0.3, 0.39, 0.39, 0.25, 0.28), 25, 219, 10.0, 33)),
+    'alea': (((205, 100, 121, 59, 53, 2198, 123, 0, 0, 0, 0), (0.74, 1.1, 0.79, 0.5, 0.54, 1.38, 1.14, 0.0, 0.0, 0.0, 0.0), 2, 85, 4.9, 33), ((374, 197, 119, 58, 42, 15, 16, 50, 0, 0, 0), (1.41, 0.9, 0.5, 0.44, 0.76, 0.33, 0.09, 0.22, 0.0, 0.0, 0.0), 5, 85, 12.0, 33)),
+    'aoni': (((293, 284, 312, 307, 277, 307, 302, 0, 0, 0, 0), (1.27, 1.27, 1.27, 1.27, 1.27, 1.27, 1.27, 0.0, 0.0, 0.0, 0.0), 15, 398, 4.9, 33), ((295, 275, 291, 176, 154, 234, 189, 98, 0, 0, 0), (1.0, 1.0, 1.0, 0.5, 0.5, 0.5, 0.5, 0.23, 0.0, 0.0, 0.0), 8, 402, 14.0, 33)),
+    'akani': (((135, 120, 122, 108, 0, 0, 0, 0, 0, 0, 0), (0.16, 0.16, 0.16, 0.16, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 3, 0, 10.5, 33), ((132, 117, 120, 106, 0, 0, 0, 0, 0, 0, 0), (0.16, 0.16, 0.16, 0.16, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 3, 0, 16.0, 33)),
+    'midorini': (((145, 215, 734, 166, 145, 730, 162, 174, 0, 0, 0), (2.31, 2.31, 2.36, 2.36, 2.36, 2.36, 2.36, 0.26, 0.0, 0.0, 0.0), 5, 0, 5.7, 33), ((167, 824, 915, 208, 178, 907, 201, 248, 0, 0, 0), (2.36, 2.36, 2.36, 2.36, 2.36, 2.36, 0.61, 0.57, 0.0, 0.0, 0.0), 8, 0, 10.0, 33)),
+    'shironi': (((350, 329, 361, 350, 320, 361, 350, 0, 0, 0, 0), (1.12, 1.12, 1.12, 1.12, 1.12, 1.12, 1.12, 0.0, 0.0, 0.0, 0.0), 18, 400, 7.3, 33), ((350, 329, 361, 350, 320, 361, 350, 0, 0, 0, 0), (1.13, 1.13, 1.13, 1.13, 1.13, 1.13, 1.13, 0.0, 0.0, 0.0, 0.0), 18, 396, 13.0, 33)),
+    'marionettist': (((199, 739, 767, 225, 181, 735, 86, 0, 0, 0, 0), (0.85, 0.85, 0.85, 0.85, 0.85, 0.85, 0.8, 0.0, 0.0, 0.0, 0.0), 7, 0, 4.1, 33), ((215, 308, 329, 242, 201, 86, 86, 78, 86, 0, 0), (0.8, 0.8, 0.8, 0.8, 0.8, 0.8, 0.8, 0.64, 0.8, 0.0, 0.0), 7, 0, 12.0, 33)),
+    'sheep_eat_human': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (1.2, 1.2, 1.2, 1.2, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 387, 12.2, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (1.2, 1.2, 1.2, 1.2, 1.2, 1.2, 1.2, 0.96, 1.2, 0.96, 1.2), 0, 904, 13.0, 33)),
+    'baldwin_iv': (((223, 214, 235, 230, 209, 75, 72, 0, 0, 0, 0), (0.84, 0.84, 0.84, 0.84, 0.84, 0.55, 0.55, 0.0, 0.0, 0.0, 0.0), 11, 280, 9.7, 33), ((212, 209, 229, 228, 0, 0, 0, 0, 0, 0, 0), (0.84, 0.84, 0.84, 0.84, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 6, 280, 16.0, 33)),
+    'corrupted_toxic': (((517, 1634, 1329, 71, 129, 141, 0, 68, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 2, 0, 1.6, 33), ((752, 1589, 1383, 885, 13, 779, 754, 0, 0, 0, 0), (0.18, 0.19, 0.13, 0.26, 0.16, 0.12, 0.12, 0.0, 0.0, 0.0, 0.0), 0, 0, 2.0, 33)),
+    'leesin_corrupted': (((745, 771, 843, 860, 388, 33, 31, 0, 189, 189, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 85, 2.8, 33), ((957, 993, 1030, 1037, 975, 1072, 845, 505, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 85, 9.5, 33)),
     'gojo_shibuya': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 5.7, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 20.0, 33)),
     'saitama': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 7.3, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 22.0, 33)),
-    'coco': (((51, 51, 48, 49, 49, 51, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 8.1, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 26.0, 33)),
-    'inferno': (((267, 337, 322, 282, 283, 300, 134, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 6.5, 33), ((85, 85, 79, 82, 82, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 70, 18.0, 33)),
-    'charger': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 5.7, 0), ((83, 83, 77, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 8.0, 33)),
-    'yoin': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 7.3, 0), ((714, 533, 513, 238, 201, 4387, 246, 136, 0, 0, 0), (0.4, 0.46, 0.2, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 20, 480, 11.0, 33)),
-    'sans': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 8.1, 0), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (1.2, 1.2, 1.2, 1.2, 1.2, 1.2, 0.8, 0.0, 0.0, 0.0, 0.0), 0, 85, 14.0, 0)),
-    'full_rage': (((796, 700, 421, 212, 203, 110, 184, 68, 153, 44, 46), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 9, 0, 6.5, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 0.0, 0)),
-    'tokyo_madness': (((29, 30, 33, 32, 27, 32, 32, 26, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 1, 0, 9.7, 33), ((69, 25, 22, 0, 0, 0, 0, 0, 0, 0, 0), (0.5, 0.43, 0.33, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 8.0, 33)),
-    'yoru': (((797, 988, 744, 72, 437, 250, 280, 165, 19, 283, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 21, 0, 8.1, 33), ((0, 4677, 4310, 296, 78, 156, 132, 0, 198, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 8, 0, 9.0, 33)),
-    'yoon_suk_yeol': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 9.7, 33), ((1503, 1508, 1543, 1611, 1449, 443, 303, 305, 310, 123, 54), (2.98, 2.98, 2.98, 2.98, 2.98, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 131, 0, 15.0, 33)),
-    'villain': (((2500, 2265, 1920, 1140, 1243, 1178, 722, 614, 765, 177, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 71, 0, 5.7, 33), ((62, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 510, 11.0, 33)),
-    'alphamale': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 7.3, 33), ((341, 352, 386, 0, 0, 0, 0, 0, 0, 0, 0), (0.8, 0.8, 0.8, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 11, 0, 12.0, 33)),
-    'shield_counter': (((210, 210, 210, 0, 0, 0, 70, 0, 0, 70, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 6, 0, 3.2, 33), ((225, 225, 225, 225, 225, 0, 0, 0, 0, 0, 0), (1.2, 1.2, 1.2, 1.2, 1.2, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 13, 0, 13.0, 33)),
-    'death_creator': (((497, 589, 848, 523, 285, 233, 89, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 12, 0, 10.5, 33), ((0, 0, 0, 251, 372, 504, 224, 356, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 20, 0, 18.0, 33)),
-    'hitman': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 6.1, 33), ((213, 187, 62, 0, 0, 0, 0, 0, 0, 0, 0), (0.37, 0.3, 0.1, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 220, 85, 12.0, 33)),
-    'avantgarde': (((208, 214, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.15, 0.15, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 6, 0, 6.5, 33), ((15, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.12, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 12.0, 33)),
-    'indominus': (((148, 152, 167, 162, 148, 0, 0, 0, 0, 0, 0), (0.94, 0.94, 0.94, 0.94, 0.94, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 8, 0, 8.1, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 7.0, 33)),
-    'saber': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 5.7, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 6.0, 33)),
-    'claude': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 322, 0, 5.8, 33), ((215, 219, 241, 234, 231, 251, 234, 196, 234, 0, 0), (0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.0, 0.0), 13, 70, 4.8, 33)),
-    'eclipse': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 8.9, 33), ((190, 195, 214, 208, 190, 214, 208, 0, 0, 0, 0), (0.24, 0.24, 0.24, 0.24, 0.24, 0.24, 0.24, 0.0, 0.0, 0.0, 0.0), 10, 484, 6.0, 21)),
-    'slasher': (((102, 105, 115, 112, 102, 115, 112, 93, 0, 0, 0), (0.45, 0.45, 0.45, 0.45, 0.45, 0.45, 0.45, 0.45, 0.0, 0.0, 0.0), 5, 0, 6.5, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 85, 9.0, 33)),
+    'coco': (((51, 51, 48, 49, 49, 51, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 8.1, 33), ((0, 0, 0, 0, 0, 11, 10, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 26.0, 33)),
+    'inferno': (((104, 126, 105, 92, 85, 83, 49, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 70, 6.5, 33), ((69, 69, 65, 67, 67, 19, 26, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 70, 18.0, 33)),
+    'charger': (((1857, 1511, 1045, 1122, 876, 508, 2260, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 49, 0, 5.7, 0), ((65, 65, 61, 12, 12, 13, 12, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 8.0, 33)),
+    'yoin': (((156, 217, 247, 230, 653, 1401, 0, 0, 0, 0, 0), (0.0, 0.0, 0.08, 0.02, 0.4, 0.4, 0.02, 0.0, 0.0, 0.0, 0.0), 203, 279, 7.3, 0), ((699, 463, 248, 230, 201, 795, 246, 129, 0, 0, 0), (0.4, 0.46, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 40, 480, 11.0, 33)),
+    'sans': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.52, 0.78, 0.78, 0.52, 0.78, 0.52, 0.52, 0.0, 0.0, 0.0, 0.0), 0, 85, 8.1, 0), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (1.2, 1.2, 1.2, 1.2, 1.2, 1.2, 1.2, 0.0, 0.0, 0.0, 0.0), 0, 85, 14.0, 0)),
+    'full_rage': (((702, 604, 242, 0, 355, 362, 200, 68, 153, 44, 46), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 2, 156, 6.5, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 0.0, 0)),
+    'tokyo_madness': (((29, 30, 33, 32, 27, 32, 32, 26, 0, 0, 0), (0.23, 0.43, 0.43, 0.45, 0.45, 0.45, 0.45, 0.0, 0.0, 0.0, 0.0), 1, 0, 9.7, 33), ((31, 32, 34, 34, 30, 35, 32, 0, 0, 0, 0), (0.2, 0.0, 0.13, 0.5, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 1, 0, 8.0, 33)),
+    'yoru': (((428, 1129, 1152, 94, 100, 0, 434, 165, 19, 283, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 18, 0, 8.1, 33), ((0, 0, 0, 0, 0, 0, 136, 0, 198, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 8, 0, 9.0, 33)),
+    'yoon_suk_yeol': (((1379, 1408, 1417, 1520, 569, 119, 1202, 0, 0, 0, 0), (2.73, 2.73, 2.73, 2.73, 2.73, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 92, 0, 9.7, 33), ((1503, 1508, 1543, 1611, 1449, 499, 362, 305, 299, 144, 21), (2.98, 2.98, 2.98, 2.98, 2.98, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 131, 0, 15.0, 33)),
+    'villain': (((2516, 2265, 1920, 1140, 1243, 1287, 749, 614, 765, 177, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 71, 510, 5.7, 33), ((816, 950, 1250, 825, 1025, 2158, 2620, 2753, 1750, 1551, 697), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 84, 510, 11.0, 33)),
+    'alphamale': (((341, 352, 386, 0, 0, 0, 0, 0, 0, 0, 0), (0.8, 0.8, 0.8, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 11, 0, 7.3, 33), ((341, 352, 386, 0, 0, 0, 0, 0, 0, 0, 0), (0.8, 0.8, 0.8, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 11, 0, 12.0, 33)),
+    'shield_counter': (((559, 559, 559, 225, 225, 0, 0, 0, 0, 70, 0), (1.2, 1.2, 1.2, 1.2, 1.2, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 16, 0, 3.2, 33), ((428, 428, 225, 225, 225, 210, 210, 0, 0, 0, 0), (1.2, 1.2, 1.2, 1.2, 1.2, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 13, 0, 13.0, 33)),
+    'death_creator': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 10.5, 33), ((0, 0, 0, 0, 0, 0, 0, 356, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 9, 0, 18.0, 33)),
+    'hitman': (((0, 0, 0, 0, 0, 191, 0, 0, 0, 0, 0), (0.11, 0.0, 0.0, 0.0, 0.0, 0.52, 0.0, 0.0, 0.0, 0.0, 0.0), 88, 85, 6.1, 33), ((146, 92, 51, 0, 0, 191, 0, 0, 0, 0, 0), (0.3, 0.2, 0.1, 0.0, 0.0, 0.38, 0.0, 0.0, 0.0, 0.0, 0.0), 220, 85, 12.0, 33)),
+    'avantgarde': (((208, 214, 0, 0, 2, 2, 0, 0, 0, 0, 0), (0.27, 0.27, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 6, 0, 6.5, 33), ((217, 223, 0, 0, 2, 2, 0, 0, 0, 0, 0), (0.24, 0.24, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 6, 0, 12.0, 33)),
+    'indominus': (((148, 152, 167, 162, 148, 0, 0, 0, 0, 0, 0), (0.94, 0.94, 0.94, 0.94, 0.94, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 8, 0, 8.1, 33), ((148, 152, 167, 162, 148, 0, 0, 0, 0, 0, 0), (0.94, 0.94, 0.94, 0.94, 0.94, 0.0, 0.93, 0.0, 0.0, 0.0, 0.0), 8, 0, 7.0, 33)),
+    'saber': (((0, 0, 0, 460, 421, 475, 460, 0, 0, 0, 0), (0.55, 0.55, 0.55, 0.55, 0.55, 0.55, 0.55, 0.0, 0.0, 0.0, 0.0), 24, 0, 5.7, 33), ((0, 0, 0, 460, 421, 475, 0, 0, 0, 0, 0), (0.55, 0.55, 0.55, 0.55, 0.55, 0.55, 0.0, 0.0, 0.0, 0.0, 0.0), 24, 0, 6.0, 33)),
+    'claude': (((215, 214, 235, 234, 231, 0, 0, 0, 0, 0, 0), (0.3, 0.3, 0.3, 0.3, 0.3, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 322, 70, 5.8, 33), ((215, 219, 241, 234, 231, 251, 234, 196, 234, 0, 0), (0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.0, 0.0), 310, 70, 4.8, 33)),
+    'eclipse': (((190, 195, 214, 208, 190, 214, 208, 0, 0, 0, 0), (0.24, 0.24, 0.24, 0.24, 0.24, 0.24, 0.24, 0.0, 0.0, 0.0, 0.0), 10, 487, 8.9, 33), ((190, 195, 214, 208, 190, 214, 208, 9, 0, 0, 0), (0.24, 0.24, 0.24, 0.24, 0.24, 0.24, 0.24, 0.16, 0.0, 0.0, 0.0), 10, 484, 6.0, 21)),
+    'slasher': (((102, 105, 115, 112, 102, 115, 112, 93, 0, 0, 0), (0.45, 0.45, 0.45, 0.45, 0.45, 0.45, 0.45, 0.45, 0.0, 0.0, 0.0), 5, 84, 6.5, 33), ((107, 110, 125, 116, 102, 182, 0, 0, 0, 0, 0), (0.45, 0.45, 0.45, 0.45, 0.45, 0.45, 0.45, 0.3, 0.0, 0.0, 0.0), 32, 85, 9.0, 33)),
     'ragdoller': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 7.3, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 7.0, 33)),
-    'nonbreath': (((675, 744, 779, 737, 675, 779, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 8.1, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 7.0, 33)),
-    'bibimmyeon': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 7.3, 33), ((178, 183, 201, 195, 178, 201, 195, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 155, 0, 6.5, 33)),
-    'rainbowking': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 7.3, 33), ((176, 180, 198, 192, 176, 198, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 140, 0, 7.0, 33)),
-    'memory_patcher': (((166, 171, 188, 182, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 5, 0, 7.3, 33), ((15, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.12, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 12.0, 0)),
+    'nonbreath': (((675, 744, 779, 737, 675, 779, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 8.1, 33), ((675, 744, 779, 737, 675, 779, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 7.0, 33)),
+    'bibimmyeon': (((178, 183, 201, 195, 178, 201, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 155, 0, 7.3, 33), ((178, 183, 201, 195, 178, 201, 195, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 155, 0, 6.5, 33)),
+    'rainbowking': (((176, 180, 198, 192, 176, 198, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 135, 0, 7.3, 33), ((176, 180, 198, 192, 176, 198, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 140, 0, 7.0, 33)),
+    'memory_patcher': (((170, 171, 188, 182, 2, 2, 0, 0, 0, 0, 0), (0.12, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 5, 0, 7.3, 33), ((179, 178, 188, 182, 2, 193, 182, 0, 0, 0, 0), (0.12, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 5, 0, 12.0, 33)),
     'saptipus': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 6.5, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 11.0, 33)),
     'marcus': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 6.5, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 10.0, 33)),
-    'excusemesir': (((74, 76, 83, 81, 68, 0, 0, 0, 0, 0, 0), (1.1, 1.1, 1.1, 1.1, 1.1, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 3, 0, 7.3, 15), ((15, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.12, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 10.0, 33)),
+    'excusemesir': (((74, 76, 83, 81, 71, 0, 0, 0, 0, 0, 0), (1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 0.0, 0.0, 0.0, 0.0), 3, 0, 7.3, 15), ((83, 76, 83, 81, 71, 2, 0, 0, 0, 0, 0), (1.19, 1.19, 1.1, 1.1, 1.1, 1.1, 1.1, 0.0, 0.0, 0.0, 0.0), 2, 0, 10.0, 33)),
     'void_worm': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 7.3, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 11.0, 33)),
-    'lane_devil': (((96, 98, 108, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 3, 0, 2.4, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 85, 9.0, 33)),
-    'greek_gifter': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 4.1, 33), ((15, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.12, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 13.0, 33)),
-    'obsidian': (((123, 127, 139, 0, 0, 0, 0, 0, 0, 0, 0), (0.3, 0.3, 0.3, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 4, 0, 5.7, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 9.0, 33)),
-    'bad_idol': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 7.3, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.48, 0.48, 0.48, 0.48, 0.48, 0.48, 0.48, 0.48, 0.0, 0.0, 0.0), 0, 0, 11.0, 33)),
-    'chaos_rand': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 6.5, 33), ((177, 235, 81, 163, 81, 113, 163, 64, 81, 111, 0), (0.0, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 7, 827, 9.0, 33)),
-    'death_deal': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 4.9, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 70, 12.0, 27)),
-    'dragunov': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 6.5, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 70, 10.0, 33)),
-    'kimoi': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 8.1, 15), ((60, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.12, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 11.0, 33)),
-    'hunter': (((248, 253, 279, 270, 266, 290, 0, 0, 0, 0, 0), (0.81, 0.81, 0.81, 0.81, 0.81, 0.81, 0.0, 0.0, 0.0, 0.0, 0.0), 15, 0, 8.1, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 70, 9.0, 33)),
-    'worms': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 8.1, 21), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 85, 11.0, 24)),
-    'owl': (((634, 683, 715, 677, 623, 748, 664, 573, 0, 0, 0), (1.21, 1.24, 1.21, 1.21, 1.21, 1.21, 1.21, 1.37, 0.0, 0.0, 0.0), 35, 544, 8.1, 21), ((631, 681, 706, 671, 618, 744, 655, 573, 0, 0, 0), (1.37, 1.37, 1.37, 1.37, 1.37, 1.37, 1.37, 1.37, 0.0, 0.0, 0.0), 35, 543, 12.0, 24)),
+    'lane_devil': (((96, 98, 108, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 3, 85, 2.4, 33), ((100, 103, 117, 70, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 3, 85, 9.0, 33)),
+    'greek_gifter': (((0, 0, 0, 0, 2, 2, 0, 0, 0, 0, 0), (0.12, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 4.1, 33), ((9, 0, 0, 0, 2, 2, 0, 0, 0, 0, 0), (0.12, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 13.0, 33)),
+    'obsidian': (((123, 127, 139, 0, 0, 0, 0, 0, 0, 0, 0), (0.3, 0.3, 0.3, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 4, 0, 5.7, 33), ((123, 127, 139, 0, 0, 0, 0, 0, 0, 0, 0), (0.3, 0.3, 0.3, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 4, 0, 9.0, 33)),
+    'bad_idol': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.48, 0.48, 0.48, 0.48, 0.48, 0.48, 0.48, 0.0, 0.0, 0.0, 0.0), 0, 0, 7.3, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.48, 0.48, 0.48, 0.48, 0.48, 0.48, 0.48, 0.48, 0.0, 0.0, 0.0), 0, 0, 11.0, 33)),
+    'chaos_rand': (((82, 82, 0, 164, 142, 172, 245, 0, 0, 0, 0), (0.0, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 7, 466, 6.5, 33), ((164, 231, 82, 164, 82, 82, 163, 61, 82, 82, 0), (0.0, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 7, 827, 9.0, 33)),
+    'death_deal': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 70, 4.9, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 70, 12.0, 27)),
+    'dragunov': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 70, 6.5, 33), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 70, 10.0, 33)),
+    'kimoi': (((0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0), (0.12, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 8.1, 15), ((9, 0, 0, 0, 2, 2, 0, 0, 0, 0, 0), (0.12, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 11.0, 33)),
+    'hunter': (((248, 253, 279, 270, 266, 290, 0, 0, 0, 0, 0), (0.81, 0.81, 0.81, 0.81, 0.81, 0.81, 0.0, 0.0, 0.0, 0.0, 0.0), 15, 70, 8.1, 33), ((311, 309, 402, 326, 266, 0, 0, 0, 0, 0, 0), (0.81, 0.81, 0.81, 0.81, 0.81, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 15, 70, 9.0, 33)),
+    'worms': (((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 85, 8.1, 21), ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 85, 11.0, 24)),
+    'owl': (((252, 75, 284, 275, 252, 284, 275, 0, 0, 0, 0), (1.24, 1.22, 1.22, 1.22, 1.23, 1.23, 1.22, 0.0, 0.0, 0.0, 0.0), 14, 200, 8.1, 21), ((171, 176, 193, 187, 171, 193, 187, 156, 0, 0, 0), (1.34, 1.34, 1.34, 1.34, 1.34, 1.34, 1.34, 1.35, 0.0, 0.0, 0.0), 9, 543, 12.0, 24)),
 }
 # ======================= V99: AI6 — 실제로 닿는 거리를 알고, 이길 수 있는 거리에서 싸움 =======================
 # 거리별 실제 초당 피해표(dps_table.py, 전 브롤러 실측)로 "지금 체력에서 어느 거리가 나한테 제일 유리한가"를 계산한다.
@@ -59721,6 +59743,148 @@ def _ai3_plan(self, iv):
     return out
 
 
+# ---- 팀 싸움 판단 (3대3): 같이 때리기 · 여럿에게 노출되는 자리 피하기 · 같이 움직이기 ----
+_AI3_DEF.update({'_ai6_foc': 0, '_ai6_tm': 0.0, '_ai6_ta': 4.0, '_ai6_tb': 4.0, '_ai6_tc': 0.12, '_ai6_td': 0.35})
+
+
+def _a6_side(w, team, me=None):
+    return [p for p in w.players if p.alive and p.team == team and p is not me and p.archetype not in ("heist_safe", "sandbag", "bruiser_turret") and not getattr(p, "is_boss", False)]
+
+
+def _a6_at(c, d):
+    return c[min(_A6_N - 1, int(d / _A6_STEP + 0.5))]
+
+
+def _a6_focus(self, target, enemies):
+    """빨리 잡을 수 있는 적 + 아군이 이미 때리는 적 + 젬·공을 든 적을 먼저"""
+    A = _a6_tab(self.archetype)
+    if A is None or target is None or getattr(target, "is_boss", False):
+        return target
+    w = self.world
+    mates = _a6_side(w, self.team, self)
+    m = max(A)
+    yb = getattr(w, "yb", None)
+    best, bs = None, 1e18
+    for e in enemies:
+        if e.archetype in ("heist_safe", "sandbag") or getattr(e, "is_boss", False):
+            continue
+        d = (e.pos - self.pos).length()
+        if d > 900:
+            continue
+        rt = _a6_at(A, d)
+        s = max(60.0, e.hp) / max(rt, 0.15 * m, 1.0)
+        if rt < 0.3 * m:
+            s += d / 260.0
+        if not w.grid.los((self.pos.x, self.pos.y), (e.pos.x, e.pos.y)):
+            s = s * 1.5 + 1.5
+        if w.time < getattr(e, "invulnerable_until", 0.0) - 0.2:
+            s += 3.0
+        for q in mates:
+            if getattr(q, "_a6_tg", None) is e:
+                s *= 0.78
+        gc = getattr(e, "gems_count", 0)
+        if gc >= 3:
+            s *= max(0.45, 1.0 - 0.07 * gc)
+        if yb is not None and yb["own"] is e:
+            s *= 0.4
+        if e is getattr(self, "_a6_tg", None):
+            s *= 0.85
+        if s < bs:
+            bs, best = s, e
+    if best is None:
+        return target
+    self._a6_tg = best
+    return best
+
+
+_a6_tgt_prev = _bs_pro_target
+
+
+def _bs_pro_target(self, target, enemies):
+    try:
+        if _ai3_k(self, '_ai6_foc') and target is not None and target.archetype != "heist_safe" and len(_a6_side(self.world, self.team)) + len(enemies) > 2:
+            return _a6_focus(self, target, enemies)
+    except Exception:
+        pass
+    return _a6_tgt_prev(self, target, enemies)
+
+
+def _a6_field(self, iv, k):
+    """아홉 자리(제자리+8방향)를 '때릴 수 있는 양 - 맞을 양 + 아군과의 거리 + 가려던 방향' 으로 비교해 이동을 섞음"""
+    w = self.world
+    t = w.time
+    c = getattr(self, "_a6_fc", None)
+    if c is None or t >= c[0]:
+        foes = _a6_side(w, 1 - self.team if self.team in (0, 1) else -1)
+        mates = _a6_side(w, self.team, self)
+        if not foes or (not mates and len(foes) < 2):
+            c = self._a6_fc = (t + 0.3, None)
+        else:
+            A = _a6_tab(self.archetype)
+            a_, b_, c_, d_ = (float(_ai3_k(self, n)) for n in ('_ai6_ta', '_ai6_tb', '_ai6_tc', '_ai6_td'))
+            tg = getattr(self, "target", None)
+            F = []
+            for e in foes:
+                B = _a6_tab(e.archetype)
+                if B is None or A is None:
+                    continue
+                de = (e.pos - self.pos).length()
+                if de > 1100:
+                    continue
+                near = sum(1 for q in mates if (q.pos - e.pos).length() < de - 15)          # 나보다 가까운 아군이 있으면 덜 노려짐
+                fz = t < getattr(e, "frozen_until", 0.0)
+                F.append((e.pos.x + e.vel.x * 0.25, e.pos.y + e.vel.y * 0.25, B, 0.0 if fz else (1.0, 0.45, 0.25)[min(2, near)], max(80.0, e.hp), 1.3 if e is tg else 1.0))
+            dr = None
+            if F and A is not None:
+                hp = max(80.0, self.hp)
+                sp = _ai3_speed(self)
+                L = iv.length() if iv is not None else 0.0
+                ix, iy = (iv.x / L, iv.y / L) if L > 1e-6 else (0.0, 0.0)
+                px, py = self.pos.x, self.pos.y
+                g = w.grid
+                best, bs = None, -1e18
+                for i in range(9):
+                    ux, uy = (0.0, 0.0) if i == 8 else (math.cos(i * 0.7854), math.sin(i * 0.7854))
+                    qx, qy = px + ux * sp * 0.55, py + uy * sp * 0.55
+                    if i < 8 and (qx < 40 or qy < 40 or qx > WIDTH - 40 or qy > HEIGHT - 40 or g.blocked(int(qx // TILE), int(qy // TILE))):
+                        continue
+                    off = inc = 0.0
+                    for ex, ey, B, pr, eh, fw in F:
+                        dd = math.hypot(ex - qx, ey - qy)
+                        off = max(off, _a6_at(A, dd) / eh * fw)
+                        inc += _a6_at(B, dd) * pr / hp
+                    s = a_ * min(off, 0.6) - b_ * min(inc, 1.2) + d_ * (ux * ix + uy * iy)
+                    if mates:
+                        dn = min(math.hypot(q.pos.x - qx, q.pos.y - qy) for q in mates)
+                        s -= c_ * (max(0.0, dn - 330.0) / 200.0 + max(0.0, 90.0 - dn) / 60.0)
+                    if s > bs:
+                        bs, best = s, (ux, uy)
+                dr = best
+            c = self._a6_fc = (t + 0.12, dr)
+    if c[1] is None:
+        return iv
+    v = vec2(c[1][0], c[1][1])
+    if iv is None or iv.length_squared() < 1e-9:
+        return v * k
+    L = iv.length()
+    return iv * (1.0 - k) + v * (k * L)
+
+
+_a6_plan_prev3 = _ai3_plan
+
+
+def _ai3_plan(self, iv):
+    try:
+        k = float(_ai3_k(self, '_ai6_tm') or 0.0)
+        if k:
+            yb = getattr(self.world, "yb", None)
+            if yb is None or not _yb_on(self.world) or (yb["own"] is not self and _ai4_stake(self) < 0.9):
+                iv = _a6_field(self, iv, k)
+    except Exception:
+        pass
+    return _a6_plan_prev3(self, iv)
+
+
 # ======================= V95: 2.5D 맵 그리기 =======================
 _MAP_THEME = {                     # 모드별 색: 바닥 둘, 벽 윗면, 벽 앞면, 모서리 빛
     None: ((12, 17, 31), (16, 22, 40), (60, 76, 116), (29, 37, 62), (128, 156, 220)),
@@ -60095,7 +60259,7 @@ def _jc_cut(p, sec):
     ok = False
     for s in {id(x): x for x in (getattr(p, "skill_q", None), getattr(p, "skill_e", None)) if x is not None}.values():
         ra = getattr(s, "ready_at", 0.0)
-        if ra > t:
+        if t < ra <= t + float(getattr(s, "cooldown", 8.0) or 8.0) + 0.5:      # 상대가 건 봉인(쿨타임보다 긴 잠금)은 못 줄임
             s.ready_at = max(t, ra - sec)
             ok = True
     return ok
@@ -60122,7 +60286,8 @@ _jc_dmg_prev = _v74_dmg
 
 
 def _v74_dmg(b, p, dmg):
-    if getattr(b, "_ba", False):
+    o = b.owner
+    if getattr(b, "_ba", False) or (o is not None and (o.archetype == "sans" or (o.archetype == "hitman" and not getattr(b, "hm_headshot", False)))):      # 이 둘은 평타 탄이 나중에 나옴
         p._jc_b = (b.owner, p.world.time)
     return _jc_dmg_prev(b, p, dmg)
 
@@ -60132,20 +60297,21 @@ _jc_take_prev = Player.take_damage
 
 def _jc_take(self, dmg, attacker):
     hp0 = self.hp
+    if dmg and dmg > 0:
+        self._jc_ht = self.world.time                 # 보호막으로 막은 것도 맞은 것 (회피 아님)
     r = _jc_take_prev(self, dmg, attacker)
     try:
         lost = hp0 - self.hp
         if lost > 0:
             w = self.world
             t = w.time
-            self._jc_ht = t
             a = attacker
-            if _JC_ON[0] and a is not None and a is not self and getattr(a, "team", self.team) != self.team and self.archetype != "heist_safe" and a.alive:
+            if _JC_ON[0] and a is not None and a is not self and getattr(a, "team", self.team) != self.team and self.archetype not in ("heist_safe", "sandbag", "bruiser_turret") and not getattr(self, "is_minion", False) and a.alive:
                 lb = getattr(self, "_jc_b", None)
                 if getattr(a, "_jc_in", False) or (lb is not None and lb[0] is a and lb[1] == t):
                     b0 = getattr(a, "_jc_bk", (t, _JC_HIT_CAP))                  # 1초에 _JC_HIT_CAP 초까지만 차오르는 통
                     have = min(_JC_HIT_CAP, b0[1] + (t - b0[0]) * _JC_HIT_CAP)
-                    use = min(have, _JC_HIT * lost / max(1.0, self.max_hp))
+                    use = min(have, _JC_HIT * lost / max(1000.0, self.max_hp))
                     a._jc_bk = (t, have - use)
                     if use > 0.01 and _jc_cut(a, use):
                         a._jc_fl = t
@@ -60330,7 +60496,7 @@ def _tut_panel(screen, i, n, title, text, prog, need, done_k):
 
 def _tut_target(w, h, pos):
     """안 움직이는 연습 상대"""
-    e = w.create_player("tank", 1, vec2(pos), "연습 상대", is_human=False)
+    e = w.create_player("연습 상대", 1, vec2(pos), "tank", is_human=False)
     e.update_ai = lambda dt: None
     e.max_hp = e.hp = 4000.0
     return e
@@ -60509,7 +60675,8 @@ def _tut_offer(screen, font, key_config=None):
         screen.blit(GLASSUI.backdrop(WIDTH, HEIGHT), (0, 0))
         screen.blit(GLASSUI.slab(p.w, p.h, (52, 46, 128), 240, 40, 6), p.topleft)
         ui.text(screen, "처음 오셨나요?", (p.centerx, p.y + 44), 48, (255, 255, 255), center=True)
-        ui.text(screen, "조작을 1~2분 동안 하나씩 해 볼 수 있어요. 메뉴에서 언제든 다시 할 수 있어요.", (p.centerx, p.y + 124), 25, (214, 208, 250), center=True, bold=False)
+        ui.text(screen, "조작을 1~2분 동안 하나씩 해 볼 수 있어요.", (p.centerx, p.y + 112), 26, (214, 208, 250), center=True, bold=False)
+        ui.text(screen, "메뉴에서 언제든 다시 할 수 있어요.", (p.centerx, p.y + 148), 26, (214, 208, 250), center=True, bold=False)
         for r, col, lab in ((a, (70, 190, 120), "튜토리얼 시작"), (b, (92, 88, 150), "바로 시작")):
             GLASSUI.button(screen, r, col, lip=5)
             ui.text(screen, lab, (r.centerx, r.centery - 18), 32, (255, 255, 255), center=True)
