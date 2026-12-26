@@ -9,23 +9,41 @@ _HERO_FX = {"ranger": (120, 255, 170), "tank": (120, 170, 255), "assassin": (255
             "mocobomb": (255, 150, 200), "crashno": (190, 130, 255)}
 
 
+_ANIM_POSES = ("", "_i1", "_i2", "_i3", "_w0", "_w1", "_w2", "_w3", "_w4", "_w5", "_a0", "_a1", "_a2")
+_ANIM_BASE = {}          # (캐릭터, 키) → {동작: 줄인 그림}, 발끝 위치
+
+
+def _anim_load(arch, h):
+    """한 캐릭터의 동작 그림 전부를 한 번에 (크기는 서 있는 몸 높이 기준)"""
+    k = (arch, h)
+    if k not in _ANIM_BASE:
+        d = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "hero")
+        frames, foot = {}, 0
+        try:
+            sc = None
+            for p in _ANIM_POSES:
+                src = pygame.image.load(os.path.join(d, arch + p + ".png")).convert_alpha()
+                if sc is None:
+                    bb = src.get_bounding_rect(min_alpha=20)
+                    sc = h / float(bb.h)
+                    foot = int(bb.bottom * sc)
+                frames[p] = pygame.transform.smoothscale(src, (max(1, int(src.get_width() * sc)), max(1, int(src.get_height() * sc))))
+        except Exception as e:
+            print("anim load fail", arch, e)
+        _ANIM_BASE[k] = (frames, foot)
+    return _ANIM_BASE[k]
+
+
 def _anim(arch, h, flip=False, pose="", flash=False):
-    """동작 그림. 크기는 서 있는 그림 기준이라 동작이 바뀌어도 안 흔들림"""
     k = (arch, h, flip, pose, flash)
     if k not in _ANIM_IMG:
-        im = None
-        try:
-            p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "hero", arch + pose + ".png")
-            src = _ANIM_IMG.get((arch, pose))
-            if src is None:
-                src = _ANIM_IMG[(arch, pose)] = pygame.image.load(p).convert_alpha()
-            im = pygame.transform.smoothscale(src, (max(1, src.get_width() * h // src.get_height()), h))
+        im = _anim_load(arch, h)[0].get(pose)
+        if im is not None:
             if flip:
                 im = pygame.transform.flip(im, True, False)
             if flash:
+                im = im.copy()
                 im.fill((150, 150, 150), special_flags=pygame.BLEND_RGB_ADD)
-        except Exception:
-            im = None
         _ANIM_IMG[k] = im
     return _ANIM_IMG[k]
 
@@ -139,26 +157,28 @@ def _bs_draw_anim(self, surf):
         self._lp = (x, y)
         atk = now - getattr(self, "_atk_t", -9.0)
         rx = ry = 0.0
-        pose = ""
-        if 0 <= atk < 0.2:
-            pose = "_a"
+        if 0 <= atk < 0.34:                       # 준비 → 타격 → 마무리
+            pose = "_a0" if atk < 0.07 else ("_a1" if atk < 0.21 else "_a2")
             ax, ay = getattr(self, "_atk_d", (1.0, 0.0))
             self._face_l = ax < 0
-            kick = (1.0 - atk / 0.2) * rad * 0.35
-            rx, ry = -ax * kick, -ay * kick
+            if pose == "_a1":
+                rx, ry = ax * rad * 0.18, ay * rad * 0.18
         elif now < getattr(self, "_mv_until", 0.0):
-            pose = "_w%d" % (int(getattr(self, "_walk", 0.0) / 17) % 4)
+            pose = "_w%d" % (int(getattr(self, "_walk", 0.0) / 12) % 6)
+        else:                                      # 대기: 캐릭터마다 다른 버릇
+            i = int(now * 4.5 + (self.team * 3 + len(arch))) % 8
+            pose = ("", "_i1", "_i2", "_i3", "", "", "", "")[i]
         hp = self.hp
         if hp < getattr(self, "_lhp", hp) - 1:
             self._hurt = now + 0.09
         self._lhp = hp
         flip = getattr(self, "_face_l", self.team == 1)
-        im = _anim(arch, max(24, int(rad * 3.6)), flip, pose, now < getattr(self, "_hurt", 0.0))
+        hh = max(24, int(rad * 3.6))
+        im = _anim(arch, hh, flip, pose, now < getattr(self, "_hurt", 0.0))
         if im is not None:
             sh = _shadow(int(rad * 2.3))
             surf.blit(sh, (x - sh.get_width() // 2, y + rad * 1.5 - sh.get_height() * 0.75))
-            breathe = 0 if pose else int(math.sin(now * 3.0 + x * 0.01) * 1.5)
-            at = im.get_rect(midbottom=(int(x + rx), int(y + rad * 1.5 + ry + breathe)))
+            at = (int(x + rx - im.get_width() / 2), int(y + rad * 1.5 + ry - _anim_load(arch, hh)[1]))
             g = self.world.grid
             if self.is_human and g.world_to_grid(self.pos) in g.bushes:          # 덤불 속이면 반투명
                 im = im.copy()
@@ -259,4 +279,20 @@ def _bs_bupdate_anim(self, dt, grid, players):
 
 Bullet.update = _bs_bupdate_anim
 
+
+
+_P_create_anim = World.create_player
+
+
+def _bs_create_anim(self, *a, **k):
+    p = _P_create_anim(self, *a, **k)
+    try:
+        if p is not None and p.archetype in _HERO_FX:            # 경기 시작 때 미리 불러와서 싸우다 안 끊기게
+            _anim_load(p.archetype, max(24, int(p.radius * 3.6)))
+    except Exception:
+        pass
+    return p
+
+
+World.create_player = _bs_create_anim
 

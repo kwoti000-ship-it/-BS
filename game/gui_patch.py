@@ -352,9 +352,6 @@ rep("    def _warm_ui():\n", """    def _warm_media():
                 _rw.draw_emblem(_tmp, 150, 150, 46, _i, 0.0)
             for _a in BRAWLER_TYPES:
                 _hero(_a, 96)
-            for _a in _HERO_FX:
-                for _ps in ("", "_w0", "_w1", "_w2", "_w3", "_a"):
-                    _anim(_a, 93, False, _ps)
             GLASSUI.backdrop(WIDTH, HEIGHT)
         except Exception as _e:
             print("warm fail", _e)
