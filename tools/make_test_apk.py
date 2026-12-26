@@ -4,7 +4,8 @@ import sys, os, io, gzip, tarfile, zipfile, marshal, importlib.util, struct, sub
 assert sys.version_info[:2] == (3, 14), "APK의 파이썬 버전(3.14)으로 실행해야 함"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "apk", "yujun-stars-BS-latest.apk")
-OUT = os.path.join(ROOT, "test", "yujun-stars-BS-test.apk")
+RELEASE = os.environ.get("RELEASE") == "1"      # 공식 릴리스: 패키지 이름 그대로, apk/ 에 씀 (사용자가 말할 때만)
+OUT = SRC if RELEASE else os.path.join(ROOT, "test", "yujun-stars-BS-test.apk")
 MODS = ("brawl", "netplay", "rating", "tierart", "cheatclient", "glassui", "dynui", "touchui")
 ZIPALIGN, APKSIGNER, KEYSTORE = sys.argv[1:4]
 
@@ -54,14 +55,19 @@ with zipfile.ZipFile(SRC) as zin, zipfile.ZipFile(tmp, "w") as zout:
         data = zin.read(n)
         if n == "assets/private.tar":
             data = private_tar(data)
-        elif n in ("AndroidManifest.xml", "resources.arsc"):
+        elif n in ("AndroidManifest.xml", "resources.arsc") and not RELEASE:
             data = swap(data, "org.yujunstars.yujunbs", "org.yujunstars.yujunbt", "utf-16le")
             if n == "resources.arsc":
                 data = swap(data, "유준스타즈 BS", "유준스타즈 TS", "utf-8")
         zout.writestr(info, data, compress_type=info.compress_type)
+if "KS_PASSFILE" in os.environ:          # apksigner 는 file: 를 두 번 읽지 못해서 환경변수로 넘김
+    os.environ["KS_PW"] = open(os.environ["KS_PASSFILE"]).read().strip()
+    PASS = "env:KS_PW"
+else:
+    PASS = "pass:android"
 subprocess.run([ZIPALIGN, "-f", "-p", "4", tmp, OUT], check=True)
 os.remove(tmp)
-subprocess.run([APKSIGNER, "sign", "--ks", KEYSTORE, "--ks-pass", "pass:android", "--key-pass", "pass:android",
-                "--ks-key-alias", "androiddebugkey", "--v4-signing-enabled", "false", OUT], check=True)
+subprocess.run([APKSIGNER, "sign", "--ks", KEYSTORE, "--ks-pass", PASS, "--key-pass", PASS,
+                "--ks-key-alias", os.environ.get("KS_ALIAS", "androiddebugkey"), "--v4-signing-enabled", "false", OUT], check=True)
 subprocess.run([APKSIGNER, "verify", "--print-certs", OUT], check=True)
 print(OUT, os.path.getsize(OUT))

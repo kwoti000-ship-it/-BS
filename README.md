@@ -5,6 +5,8 @@ pygame 기반 브롤스타즈풍 게임. PC는 `.py` 한 개, 안드로이드는
 ## 다운로드
 **최신 APK 바로받기:** https://github.com/kwoti000-ship-it/-BS/raw/refs/heads/main/apk/yujun-stars-BS-latest.apk
 
+> **V98부터 서명 키가 바뀌었어요.** V96 이하를 설치했다면 삭제한 뒤 새로 설치하세요.
+
 (APK는 빌드할 때마다 `apk/yujun-stars-BS-latest.apk` 로 덮어써 올라와요)
 
 ## 구조
