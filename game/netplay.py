@@ -4168,7 +4168,7 @@ def lobby(screen, font, sess_in=None):
         elif state in ("title", "list", "join"):
             back_lab = "← 뒤로"
         ui.button(st, L["back"], back_lab, "back", (80, 40, 60), size=32)
-        ui.text(st, "ONLINE", (cx, 52), 76, (255, 220, 120), center=True)
+        ui.text(st, "ONLINE", (cx, 52), 76, (255, 255, 255), center=True)
 
         if state == "menu":
             ui.text(st, "폰끼리 직접연결(P2P) · 와이파이도 데이터도 OK", (cx, 170), 30, (150, 175, 225), center=True, bold=False)

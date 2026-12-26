@@ -741,7 +741,7 @@ def stats_screen(screen):
         now = time.time() - t0
         import glassui as _G
         screen.blit(_G.backdrop(W, H), (0, 0))
-        _txt(screen, "내 전적", 76, (255, 225, 120), (W // 2, 26))
+        _txt(screen, "내 전적", 76, (255, 255, 255), (W // 2, 26))
         r = d["rating"]
         ti = disp_ti(d)
         tcol = tier_color(ti, time.time()) if ti >= 0 else (150, 165, 205)

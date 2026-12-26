@@ -44164,9 +44164,7 @@ def select_competitive_lineups(screen, font, comp_mode=None, comp_map_name=None,
         if coin_phase:
             coin_timer += dt
             cx, cy = WIDTH // 2, HEIGHT // 2
-            overlay_bg = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
-            overlay_bg.fill((23, 23, 28, 245))
-            screen.blit(overlay_bg, (0, 0))
+            screen.blit(GLASSUI.backdrop(WIDTH, HEIGHT), (0, 0))
             try:
                 pygame.key.stop_text_input()
             except Exception:
@@ -45584,7 +45582,7 @@ def _draw_main_menu(screen, two_players):
     _e = 1 - (1 - _e) ** 3
     _x0 = _menu_rects()[0].x
     ui.text(screen, "유준스타즈", (_x0, 40 + int((1 - _e) * 20)), 76, (255, 255, 255), shadow=False)
-    ui.text(screen, "오늘은 뭐 하고 놀까요?", (_x0, 158), 30, (139, 149, 161), bold=False, shadow=False)
+    ui.text(screen, "오늘은 뭐 하고 놀까요?", (_x0, 158), 30, (196, 188, 240), bold=False, shadow=False)
     for (k, lab, sub, col), r in zip(_MENU_CARDS, _menu_rects()):
         if k == pygame.K_3:
             sub = "현재: " + ("ON" if two_players else "OFF")
@@ -45592,6 +45590,29 @@ def _draw_main_menu(screen, two_players):
         ui.card(screen, r, lab, str(k), col, sub=sub, idx=_MENU_CARDS.index((k, lab, sub, col)) if (k, lab, sub, col) in _MENU_CARDS else 0, icon={'온라인 1대1': 'online', '랭킹전': 'trophy', '경쟁전': 'trophy', '1대1 듀얼': 'swords', '기본 3v3': 'team', '연습 모드': 'target', '1대1 연습장': 'dumbbell', '3인용': 'three', '훈련장': 'sandbag', '리더보드': 'chart', '2P 토글': 'pad', '설정': 'gear', '패치노트': 'doc', '내 전적': 'card', '티어표': 'tier'}.get(lab))
     _draw_update_popup(screen, ui)
     ui.draw_toasts(screen)
+
+
+def _quit_dialog(screen):
+    """흰 라벤더 유리 카드 + 알약 버튼 둘. (종료, 취소) 사각형을 돌려준다"""
+    screen.blit(GLASSUI.backdrop(WIDTH, HEIGHT), (0, 0))
+    p = pygame.Rect(0, 0, 640, 300)
+    p.center = (WIDTH // 2, HEIGHT // 2)
+    screen.blit(GLASSUI.shadow(p.w, p.h, 40), (p.x - 22, p.y - 8))
+    m = GLASSUI.rounded_mask(p.w, p.h, 40)
+    card = GLASSUI._vgrad(p.w, p.h, (250, 247, 255, 250), (218, 208, 250, 250))
+    card.blit(m, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
+    screen.blit(card, p.topleft)
+    f1 = _ui_font_big(40)
+    t = f1.render("게임을 종료할까요?", True, (52, 40, 110))
+    screen.blit(t, (p.centerx - t.get_width() // 2, p.y + 62))
+    yr = pygame.Rect(p.x + 46, p.bottom - 116, 264, 76)
+    nr = pygame.Rect(p.right - 310, p.bottom - 116, 264, 76)
+    f2 = _ui_font_big(30)
+    for r, col, lab in ((yr, (236, 90, 150), "종료  (Enter)"), (nr, (70, 140, 250), "취소  (ESC)")):
+        GLASSUI.button(screen, r, col, lip=5)
+        t = f2.render(lab, True, (255, 255, 255))
+        screen.blit(t, (r.centerx - t.get_width() // 2, r.centery - t.get_height() // 2))
+    return yr, nr
 
 
 _REMATCH = [None]
@@ -47521,23 +47542,12 @@ def main():
                                 elif c_ev.key in (pygame.K_n, pygame.K_ESCAPE, pygame.K_BACKSPACE):
                                     yn_running = False
                                     yn_yes = False
-                            screen.fill((0, 0, 0))
-                            dim = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
-                            dim.fill((0, 0, 0, 200))
-                            screen.blit(dim, (0, 0))
-                            pw, ph = 560, 230
-                            px, py = (WIDTH - pw) // 2, (HEIGHT - ph) // 2
-                            pygame.draw.rect(screen, (30, 10, 20), pygame.Rect(px, py, pw, ph), border_radius=16)
-                            pygame.draw.rect(screen, (200, 90, 110), pygame.Rect(px, py, pw, ph), 3, border_radius=16)
-                            try:
-                                title_f = pygame.font.SysFont("malgungothic", 34, bold=True)
-                                sub_f = pygame.font.SysFont("malgungothic", 22, bold=True)
-                                t1 = title_f.render("게임을 종료하시겠습니까?", True, (255, 200, 200))
-                                t2 = sub_f.render("[Y / Enter] 종료     [N / ESC] 취소", True, (220, 220, 240))
-                                screen.blit(t1, (WIDTH // 2 - t1.get_width() // 2, py + 54))
-                                screen.blit(t2, (WIDTH // 2 - t2.get_width() // 2, py + 128))
-                            except Exception:
-                                pass
+                            _yr, _nr = _quit_dialog(screen)
+                            if c_ev.type == pygame.MOUSEBUTTONDOWN:
+                                if _yr.collidepoint(c_ev.pos):
+                                    yn_running, yn_yes = False, True
+                                elif _nr.collidepoint(c_ev.pos):
+                                    yn_running = False
                             pygame.display.flip()
                         if yn_yes:
                             pygame.quit()
@@ -53819,6 +53829,14 @@ def _tl_role(a):
         return "rng"
 
 
+def _tl_rect(surf, col, rc, width=0, border_radius=0):
+    """티어표의 판도 다른 화면과 같은 밤하늘 유리로"""
+    if not width:
+        return GLASSUI.rect(surf, col, rc, border_radius=border_radius)
+    if width >= 3:                                  # 고른 칸만 빛 테두리
+        return GLASSUI.outline(surf, (214, 204, 255), rc, 2, border_radius)
+
+
 def _tl_wr(a, mi):
     st = (globals().get("_TL_STATS") or {}).get(a)
     if not st or mi >= len(st):
@@ -53937,26 +53955,26 @@ def _tier_screen(screen, font):
         # 모드 탭
         for i, r in enumerate(mrects):
             on = (i == sel_m)
-            GLASSUI.rect(screen, (40, 110, 90) if on else (24, 44, 52), r, border_radius=16)
-            GLASSUI.rect(screen, (120, 255, 200) if on else (70, 120, 120), r, 3 if on else 2, border_radius=16)
+            _tl_rect(screen, (40, 110, 90) if on else (24, 44, 52), r, border_radius=16)
+            _tl_rect(screen, (120, 255, 200) if on else (70, 120, 120), r, 3 if on else 2, border_radius=16)
             ui.text(screen, modes[i][1], (r.centerx, r.y + 11), 30, (235, 255, 245) if on else (160, 200, 200), center=True, shadow=False)
         # 역할 필터
         for i, r in enumerate(rrects):
             on = (i == sel_r)
             rc = _TL_ROLE_TABS[i][2]
-            GLASSUI.rect(screen, (rc[0] // 3 + 20, rc[1] // 3 + 20, rc[2] // 3 + 30) if on else (26, 30, 52), r, border_radius=14)
-            GLASSUI.rect(screen, rc if on else (70, 80, 120), r, 3 if on else 2, border_radius=14)
+            _tl_rect(screen, (rc[0] // 3 + 20, rc[1] // 3 + 20, rc[2] // 3 + 30) if on else (26, 30, 52), r, border_radius=14)
+            _tl_rect(screen, rc if on else (70, 80, 120), r, 3 if on else 2, border_radius=14)
             if i > 0:
                 pygame.draw.circle(screen, rc, (r.x + 24, r.centery), 8)
             ui.text(screen, _TL_ROLE_TABS[i][1], (r.centerx + (10 if i > 0 else 0), r.y + 10), 25, (240, 245, 255) if on else (165, 175, 210), center=True, shadow=False)
         # 버전 (전체 탭에서만)
         if sel_m == 0:
             for r, s, ok in ((vprev, "◀", sel_v + 1 < len(snaps)), (vnext, "▶", sel_v > 0)):
-                GLASSUI.rect(screen, (50, 62, 120) if ok else (28, 32, 56), r, border_radius=14)
-                GLASSUI.rect(screen, (150, 170, 255) if ok else (60, 66, 100), r, 2, border_radius=14)
+                _tl_rect(screen, (50, 62, 120) if ok else (28, 32, 56), r, border_radius=14)
+                _tl_rect(screen, (150, 170, 255) if ok else (60, 66, 100), r, 2, border_radius=14)
                 ui.text(screen, s, (r.centerx, r.y + 9), 28, (240, 240, 255) if ok else (90, 95, 130), center=True, shadow=False)
-            GLASSUI.rect(screen, (34, 40, 80), vlab, border_radius=14)
-            GLASSUI.rect(screen, (255, 220, 120), vlab, 2, border_radius=14)
+            _tl_rect(screen, (34, 40, 80), vlab, border_radius=14)
+            _tl_rect(screen, (255, 220, 120), vlab, 2, border_radius=14)
             lab = ("v%d · 현재" % snaps[0][0]) if sel_v == 0 else ("v%d (%d단계 전)" % (snaps[sel_v][0], sel_v))
             ui.text(screen, lab, (vlab.centerx, vlab.y + 10), 26, (255, 240, 200), center=True, shadow=False)
         else:
@@ -54006,7 +54024,7 @@ def _tier_screen(screen, font):
             if y + rh > panel.y and y < panel.bottom and fade > 0:
                 col = _TL_COL[tier]
                 lab = pygame.Rect(panel.x + 14, y, lab_w, rh - 10)
-                GLASSUI.rect(screen, col, lab, border_radius=18)
+                _tl_rect(screen, col, lab, border_radius=18)
                 ts = f_tier.render(tier, True, (20, 20, 30))
                 ds = f_desc.render("%s · %d명" % (_TL_DESC[tier], len(members)), True, (40, 40, 55))
                 th = ts.get_height() - 8 + ds.get_height()
@@ -54024,9 +54042,9 @@ def _tier_screen(screen, font):
                         if op is not None and op != tier:
                             mv = 1 if order_idx[tier] < order_idx[op] else -1
                         sel = a == sel_b
-                        GLASSUI.rect(screen, (84, 96, 176) if sel else (40, 48, 92), r, border_radius=12)
+                        _tl_rect(screen, (84, 96, 176) if sel else (40, 48, 92), r, border_radius=12)
                         edge = (255, 255, 255) if sel else ((90, 230, 140) if mv > 0 else ((255, 110, 110) if mv < 0 else (66, 78, 140)))
-                        GLASSUI.rect(screen, edge, r, 3 if sel else 2, border_radius=12)
+                        _tl_rect(screen, edge, r, 3 if sel else 2, border_radius=12)
                         rc = dict((k, c) for k, _l, c in _TL_ROLE_TABS).get(_tl_role(a), (170, 180, 220))
                         pygame.draw.circle(screen, rc, (r.x + 13, r.centery), 6)
                         txt = f_chip.render(_tl_name(a), True, (242, 246, 255))
@@ -54036,12 +54054,12 @@ def _tier_screen(screen, font):
                             wc = (120, 240, 160) if wr >= 60 else ((255, 225, 120) if wr >= 45 else (255, 140, 140))
                             ws = f_wr.render("%d%%" % wr, True, wc)
                             wb = pygame.Rect(xr, r.centery - 15, ws.get_width() + 12, 30)
-                            GLASSUI.rect(screen, (24, 28, 58), wb, border_radius=9)
+                            _tl_rect(screen, (24, 28, 58), wb, border_radius=9)
                             screen.blit(ws, (wb.x + 6, wb.centery - ws.get_height() // 2))
                             xr = wb.right + 6
                         if isnew:
                             nr = pygame.Rect(r.right - 54, r.y + 9, 46, r.h - 18)
-                            GLASSUI.rect(screen, (255, 196, 0), nr, border_radius=8)
+                            _tl_rect(screen, (255, 196, 0), nr, border_radius=8)
                             ns = f_cnt.render("NEW", True, (40, 20, 0))
                             screen.blit(ns, (nr.centerx - ns.get_width() // 2, nr.centery - ns.get_height() // 2))
                         elif mv:
@@ -54060,11 +54078,11 @@ def _tier_screen(screen, font):
             view_h = panel.h - 20
             bh = max(50, int(view_h * view_h / max(1, total_h)))
             by2 = panel.y + 10 + int((view_h - bh) * (cur / maxs))
-            GLASSUI.rect(screen, (60, 72, 130), (panel.right - 12, panel.y + 10, 6, view_h), border_radius=3)
-            GLASSUI.rect(screen, (150, 175, 255), (panel.right - 12, by2, 6, bh), border_radius=3)
+            _tl_rect(screen, (60, 72, 130), (panel.right - 12, panel.y + 10, 6, view_h), border_radius=3)
+            _tl_rect(screen, (150, 175, 255), (panel.right - 12, by2, 6, bh), border_radius=3)
         # ---- 선택한 브롤러 카드 ----
-        GLASSUI.rect(screen, (24, 30, 62), info, border_radius=18)
-        GLASSUI.rect(screen, (110, 130, 210), info, 2, border_radius=18)
+        _tl_rect(screen, (24, 30, 62), info, border_radius=18)
+        _tl_rect(screen, (110, 130, 210), info, 2, border_radius=18)
         if sel_b is None:
             s = f_box.render("브롤러를 누르면 모드별 티어 · 예상 승률 · 티어 변동 기록이 여기 나와요", True, (150, 170, 220))
             screen.blit(s, (info.centerx - s.get_width() // 2, info.centery - s.get_height() // 2))
@@ -54076,7 +54094,7 @@ def _tier_screen(screen, font):
             ot = snaps[0][2].get(sel_b, "B")
             owr = _tl_wr(sel_b, 0)
             badge = pygame.Rect(info.x + 24, info.y + 70, 120, 46)
-            GLASSUI.rect(screen, _TL_COL.get(ot, (200, 200, 200)), badge, border_radius=12)
+            _tl_rect(screen, _TL_COL.get(ot, (200, 200, 200)), badge, border_radius=12)
             bs = f_box.render("전체 %s" % ot, True, (20, 20, 30))
             screen.blit(bs, (badge.centerx - bs.get_width() // 2, badge.centery - bs.get_height() // 2))
             if owr is not None:
@@ -54088,8 +54106,8 @@ def _tier_screen(screen, font):
             for k, (mk, mn) in enumerate(_TL_MODE_TABS[1:]):
                 r = pygame.Rect(bx0 + k * (bw + 10), info.y + 12, bw, 74)
                 mt = mode_snaps.get(mk, {}).get(sel_b)
-                GLASSUI.rect(screen, (34, 40, 80), r, border_radius=12)
-                GLASSUI.rect(screen, _TL_COL.get(mt, (90, 100, 150)), r, 2, border_radius=12)
+                _tl_rect(screen, (34, 40, 80), r, border_radius=12)
+                _tl_rect(screen, _TL_COL.get(mt, (90, 100, 150)), r, 2, border_radius=12)
                 ms = f_cnt.render(mn, True, (170, 185, 230))
                 screen.blit(ms, (r.centerx - ms.get_width() // 2, r.y + 4))
                 tt = f_boxt.render(mt or "-", True, _TL_COL.get(mt, (150, 150, 170)))
