@@ -65,7 +65,7 @@ if __name__ == "__main__":
         return X, off, y
     X, off, y = design(R)
     best = None
-    te = rng.random(len(R)) < 0.2
+    te = np.array([hash((r['seed'], r['mode'])) % 5 == 0 for r in R])      # 같은 시드(자리만 바꾼 판)는 한쪽에만
     print("old ll %.4f" % ll(X[te, 0], y[te]))
     for l1 in (1.5, 4, 10):
         for l2 in (4, 12, 40):
@@ -112,7 +112,7 @@ if __name__ == "__main__":
                 for x, sg in ((A[i], 1), (C[i], -1)):
                     X[k, 36 + ix[x]] += sg; X[k, 36 + n * (q + 1) + ix[x]] += sg
             y[k] = r["winner"] == 0
-        te = rng.random(len(D)) < 0.2; best = None
+        te = np.array([hash((r['seed'], r['mode'])) % 5 == 0 for r in D]); best = None
         print("old v ll %.4f acc %.3f" % (ll(off[te], y[te]), np.mean((off[te] > 0) == y[te])))
         for lw in (8, 30):
             for l1 in (3, 8, 20):
