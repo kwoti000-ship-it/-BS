@@ -31,9 +31,14 @@ out.append('_ASSETS = {%s}' % ",".join('"%s/%s": "%s"' % (d, f, base64.b85encode
 out.append('''
 for _n, _v in _ASSETS.items():
     _p = os.path.join(HERE, "assets", *_n.split("/"))
-    if not os.path.exists(_p):
+    _b = base64.b85decode(_v)
+    try:
+        _old = open(_p, "rb").read()
+    except OSError:
+        _old = None
+    if _old != _b:          # 예전 버전의 그림·소리가 남아 있으면 새것으로 바꿈
         os.makedirs(os.path.dirname(_p), exist_ok=True)
-        open(_p, "wb").write(base64.b85decode(_v))
+        open(_p, "wb").write(_b)
 ''')
 out.append('''
 def _load(name):
