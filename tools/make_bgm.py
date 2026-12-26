@@ -53,7 +53,9 @@ def save(name, buf):                        # 반복 이음새를 지키는 원�
         st[:, ch] = buf
         for k, d in enumerate(ds):
             st[:, ch] += np.roll(soft, int(d * SR)) * 0.3 * 0.72 ** k
-    st = np.tanh(st * 1.15); st *= 0.85 / max(1e-6, np.abs(st).max())
+    st = np.tanh(st * 1.15)
+    st *= 10 ** ({"menu": -16.0, "battle": -19.0}[name] / 20.0) / (np.sqrt((st ** 2).mean()) + 1e-9)    # 전투곡은 효과음 밑에 깔리게
+    st = np.clip(st, -0.95, 0.95)
     os.makedirs(OUT, exist_ok=True)
     w = os.path.join(OUT, name + ".wav")
     with wave.open(w, "wb") as fh:

@@ -47727,7 +47727,10 @@ _ANIM_IMG = {}
 _GLOW = {}
 _HERO_FX = {"ranger": (120, 255, 170), "tank": (120, 170, 255), "assassin": (255, 70, 150), "medic": (110, 255, 210),
             "grenadier": (255, 160, 60), "guardian": (255, 220, 90), "artillery": (255, 120, 60), "vanguard": (255, 90, 70),
-            "trapper": (190, 230, 90), "storm": (110, 190, 255)}
+            "trapper": (190, 230, 90), "storm": (110, 190, 255),
+            "scout": (255, 190, 80), "bruiser": (255, 80, 60), "toxic": (130, 255, 80), "frost": (150, 225, 255),
+            "warden": (190, 205, 240), "ember": (255, 110, 30), "zeropang": (60, 255, 230), "voltrix": (255, 235, 70),
+            "mocobomb": (255, 150, 200), "crashno": (190, 130, 255)}
 
 
 def _anim(arch, h, flip=False, pose="", flash=False):
@@ -50592,6 +50595,8 @@ def _sfx(name, vol=1.0, pos=None, world=None, gap=0.045):
         if now - _SFX_LAST.get(name, 0.0) < gap:
             return
         _SFX_N[0] += 1
+        if name in ("win", "lose", "go") and pygame.mixer.get_init():
+            pygame.mixer.music.set_volume(max(0.0, min(1.0, _BS_SET["bgm"] * (0.8 if name == "go" else 0.25))))
         snd = _sfx_get(name, (_SFX_N[0] % 3) if (name.startswith(('shot', 'hit', 'h_', 'step'))) else 1)
         if snd is None:
             return
@@ -50725,7 +50730,7 @@ def _bs_fire_sfx(self, t, aim_dir):
     try:
         if self.next_fire != nf and self.alive and self.archetype not in ("sandbag", "heist_safe", "bruiser_turret"):
             own = getattr(self.world, "human", None) is self
-            _sfx("h_" + self.archetype if self.archetype in ("ranger", "tank", "assassin", "medic", "grenadier", "guardian", "artillery", "vanguard", "trapper", "storm") else "shot%d" % _sfx_timbre(self.archetype), 0.7 if own else 0.4, self.pos, self.world, 0.05)
+            _sfx("h_" + self.archetype if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "sfx", "h_%s_0.ogg" % self.archetype)) else "shot%d" % _sfx_timbre(self.archetype), 0.7 if own else 0.4, self.pos, self.world, 0.05)
     except Exception:
         pass
 

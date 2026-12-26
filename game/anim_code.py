@@ -3,7 +3,10 @@ _ANIM_IMG = {}
 _GLOW = {}
 _HERO_FX = {"ranger": (120, 255, 170), "tank": (120, 170, 255), "assassin": (255, 70, 150), "medic": (110, 255, 210),
             "grenadier": (255, 160, 60), "guardian": (255, 220, 90), "artillery": (255, 120, 60), "vanguard": (255, 90, 70),
-            "trapper": (190, 230, 90), "storm": (110, 190, 255)}
+            "trapper": (190, 230, 90), "storm": (110, 190, 255),
+            "scout": (255, 190, 80), "bruiser": (255, 80, 60), "toxic": (130, 255, 80), "frost": (150, 225, 255),
+            "warden": (190, 205, 240), "ember": (255, 110, 30), "zeropang": (60, 255, 230), "voltrix": (255, 235, 70),
+            "mocobomb": (255, 150, 200), "crashno": (190, 130, 255)}
 
 
 def _anim(arch, h, flip=False, pose="", flash=False):
