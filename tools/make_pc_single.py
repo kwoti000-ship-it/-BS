@@ -19,6 +19,12 @@ for n, b in mods.items():
     out.append('    %r: "%s",' % (n, enc(b)))
 out.append('}')
 out.append('_SEED = "%s"' % enc(seed))
+for name, sub in (("_EMB", "tier"), ("_BG", "card")):
+    art = os.path.join(ROOT, "game", "assets", sub)
+    out.append('%s = {' % name)
+    for f in sorted(os.listdir(art)):
+        out.append('    %d: "%s",' % (int(f[1:-4]), base64.b85encode(open(os.path.join(art, f), "rb").read()).decode()))
+    out.append('}')
 out.append('''
 def _load(name):
     src = zlib.decompress(base64.b85decode(_P[name])).decode("utf-8")
@@ -38,7 +44,8 @@ touchui = _load("touchui")
 touchui.install_early()
 _load("glassui")
 _load("dynui")
-_load("tierart")
+_load("tierart").EM_BYTES.update({k: base64.b85decode(v) for k, v in _EMB.items()})
+sys.modules["tierart"].CARD_BYTES.update({k: base64.b85decode(v) for k, v in _BG.items()})
 _load("rating")
 _load("cheatclient")
 _load("netplay")

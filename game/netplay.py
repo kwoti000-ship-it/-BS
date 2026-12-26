@@ -2943,16 +2943,13 @@ def _tier_deco(screen, rect, ti, tt):
         pygame.draw.polygon(band, (255, 255, 255, 38 + ti * 4), [(bx, 0), (bx + w * 0.12, 0), (bx - w * 0.1, h), (bx - w * 0.22, h)])
         band.blit(mk, (0, 0), special_flags=pygame.BLEND_RGBA_MIN)
         screen.blit(band, rect.topleft)
-    for q in range(0 if ti < 2 else min(24, ti * 2)):
+    for q in range(0 if ti < 2 else min(24, ti * 2)):          # 피어오르는 불티
         sp = 0.4 + (q * 37 % 100) / 100.0
-        x = rect.x + w * 0.06 + (q * 131 + 17) % max(1, int(w * 0.88))
-        rise = (tt * 46 * sp + q * 53) % (h * 0.8)
-        r = (3 + q % 4) * math.sin(tierart.PI * rise / (h * 0.8))
-        tierart.sparkle(screen, x, rect.y + h * 0.8 - rise, r * 1.6, tierart.lite(col, 0.6))
-    if ti >= 7:
-        for q in range(2 if ti < 11 else 4):
-            a = tt * 1.1 + q * math.pi * (1 if ti < 11 else 0.5)
-            tierart.sparkle(screen, rect.centerx + math.cos(a) * w * 0.5, rect.centery + math.sin(a) * h * 0.5, 8 + ti)
+        x = rect.x + w * 0.06 + (q * 131 + 17) % max(1, int(w * 0.88)) + math.sin(tt * 2 + q) * 6
+        rise = (tt * 52 * sp + q * 53) % (h * 0.8)
+        k = 1.0 - rise / (h * 0.8)
+        g = tierart.glow(tierart.lite(col, 0.3), (5 + q % 4 * 2) * (0.5 + k * 0.5), 250 * k)
+        screen.blit(g, g.get_rect(center=(x, rect.y + h * 0.8 - rise)))
     if ti >= 5 and 0.3 < tt < 0.65:
         fl = mk.copy()
         fl.set_alpha(int(170 * (1.0 - (tt - 0.3) / 0.35)))
@@ -3101,14 +3098,14 @@ def draw_matchup(sess, world, screen, t, total):
     per = max(len(v) for v in teams.values())
     gap = 34
     ch = int(H * (0.375 if two else (0.33 if rows > 2 else 0.56)))
-    cw = int(min(ch * 0.8, (W - 200) / max(1, per) - gap))
+    cw = int(min(ch * 1.2, (W - 200) / max(1, per) - gap))
     if rows > 2:                                          # 3팀 난전: 세 팀을 옆으로
         ch = int(H * 0.46)
         cw = int(min(ch * 0.74, (W - 120) / max(1, sum(len(v) for v in teams.values())) - gap))
     duel = two and per == 1                                # 1대1: 좌우로 마주 보게 크게
     if duel:
-        ch = int(H * 0.69)
-        cw = int(min(ch * 0.73, W * 0.5 - 200))
+        ch = int(H * 0.62)
+        cw = int(min(ch * 1.2, W * 0.5 - 180))
     order = [p for tm in keys for p in teams[tm]]
     for ri, tm in enumerate(keys):
         ps = teams[tm]
@@ -3133,8 +3130,8 @@ def draw_matchup(sess, world, screen, t, total):
                 x = int(x + slide_dir * (1.0 - min(a, 1.0)) * W * 0.7)
             y = y0
             if duel:
-                x = W // 2 + (-1 if ri == 0 else 1) * (cw // 2 + 120) - cw // 2
-                y = int(H * 0.13)
+                x = W // 2 + (-1 if ri == 0 else 1) * (cw // 2 + 108) - cw // 2
+                y = int(H * 0.17)
                 x = int(x + slide_dir * (1.0 - min(a, 1.0)) * W * 0.7)
             card = pygame.Rect(x, y, cw, ch)
             is_me = (p is mine) or (mine is None and ci == 0 and p.team == 0 and my_pid == 0)
@@ -3155,30 +3152,33 @@ def draw_matchup(sess, world, screen, t, total):
             if a < 0.62:                                  # 들어오는 동안만 반투명
                 base = base.copy()
                 base.set_alpha(int(255 * a * 1.6))
-            layer.blit(base, (card.x - 10, card.y - 10))
+            layer.blit(base, (card.x - tierart.CARD_PAD, card.y - tierart.CARD_PAD))
             _tier_deco(screen, card, ti, max(0.0, t - delay))
-            pim = _portrait(p, int(cw * 0.82), int(ch * 0.62))
+            pim = _portrait(p, int(cw * 0.56), int(ch * 0.58))
             bob = math.sin(t * 2.6 + ci + ri) * ch * 0.008
-            screen.blit(pim, pim.get_rect(midbottom=(card.centerx, int(card.y + ch * 0.79 + bob))))
+            screen.blit(pim, pim.get_rect(midbottom=(card.centerx, int(card.y + ch * 0.75 + bob))))
             # 아래 띠: 나/상대 · 티어 · 점수
             col = tierart.TIER_COLS[ti]
             lab = plab or (_rt.tier_label(rt_) if rt_ is not None else "티어 확인 중")
-            f1 = _pin_font(max(18, int(ch * 0.062)))
+            f1 = _pin_font(max(18, int(ch * 0.068)))
             f2 = _pin_font(max(14, int(ch * 0.042)))
+            who = nm
+            if rt_ is not None and plab is None:
+                who = "%s · %d점" % (nm, rt_)
             t1 = f1.render(lab, True, tierart.lite(col, 0.35))
             if t1.get_width() > cw * 0.86:
                 t1 = pygame.transform.smoothscale(t1, (int(cw * 0.86), int(t1.get_height() * cw * 0.86 / t1.get_width())))
-            t2 = f2.render(("%s · %d점" % (nm, rt_)) if (rt_ is not None and plab is None) else nm, True, (255, 255, 255) if is_me else (190, 196, 228))
-            screen.blit(t1, t1.get_rect(center=(card.centerx, int(card.y + ch * 0.858))))
-            screen.blit(t2, t2.get_rect(center=(card.centerx, int(card.y + ch * 0.922))))
+            t2 = f2.render(who, True, (255, 255, 255) if is_me else (190, 196, 228))
+            screen.blit(t1, t1.get_rect(midleft=(card.x + int(cw * 0.07), int(card.y + ch * 0.842))))
+            screen.blit(t2, t2.get_rect(midleft=(card.x + int(cw * 0.07), int(card.y + ch * 0.918))))
             if is_me:
                 pts = tierart.card_pts(cw, ch, ti)
                 pygame.draw.polygon(screen, (255, 255, 255), [(card.x + px, card.y + py) for px, py in pts], 3)
             # 티어 엠블럼 (카드 윗변에 걸침)
             ek = _spring((t - delay - 0.25) / 0.5)
             if ek > 0.02 and rt_ is not None and out <= 0:
-                er = int(ch * 0.064 * min(1.15, ek))
-                _rt.draw_emblem(screen, card.centerx, card.y + int(ch * 0.055), er, eti, t)
+                er = int(ch * 0.092 * min(1.15, ek))
+                _rt.draw_emblem(screen, card.right - int(ch * 0.15), card.y + int(ch * 0.15), er, eti, t)
     # VS
     vk = _spring((t - 0.55) / 0.5)
     if two and vk > 0.02 and out <= 0:

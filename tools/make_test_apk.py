@@ -20,11 +20,20 @@ def private_tar(data):
     out = io.BytesIO()
     new = tarfile.open(fileobj=out, mode="w:gz", format=old.format)
     todo = {m + ".pyc": pyc(m) for m in MODS}
+    for sub in ("tier", "card"):
+        art = os.path.join(ROOT, "game", "assets", sub)
+        for f in sorted(os.listdir(art)):
+            todo["assets/%s/%s" % (sub, f)] = open(os.path.join(art, f), "rb").read()
+    names = {i.name.rstrip("/") for i in old.getmembers()}
     for info in old.getmembers():
         body = old.extractfile(info).read() if info.isfile() else None
         if info.name in todo:
             body = todo.pop(info.name); info.size = len(body)
         new.addfile(info, io.BytesIO(body) if body is not None else None)
+    for sub in ("assets/tier", "assets/card"):
+        if sub not in names:
+            d = tarfile.TarInfo(sub); d.type = tarfile.DIRTYPE; d.mode = 0o755
+            new.addfile(d)
     for name, body in todo.items():
         info = tarfile.TarInfo(name); info.size = len(body); info.mode = 0o644
         new.addfile(info, io.BytesIO(body))

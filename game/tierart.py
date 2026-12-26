@@ -4,7 +4,9 @@
 크게(2~4배) 한 번 그려 두고 줄여 쓰는 방식이라 가장자리가 매끄럽고, 매 프레임엔 캐시한 그림을 붙이고
 가벼운 움직임(빛 · 반짝임 · 흔들림)만 얹는다. 난수를 쓰지 않아 온라인 동기화에 영향이 없다.
 """
+import io
 import math
+import os
 import pygame
 
 PI = math.pi
@@ -126,215 +128,26 @@ _EM_U = 110                       # 원본에서 r=1 의 픽셀 수
 _EM_HALF = 2.05                   # 원본 반폭 (r 단위)
 _EM_SRC = {}
 _EM_SIZED = {}
-TIER_COLS = [(196, 122, 74), (186, 200, 224), (255, 196, 48), (52, 214, 196), (72, 156, 255), (178, 84, 255),
+TIER_COLS = [(196, 122, 74), (186, 200, 224), (240, 180, 40), (52, 214, 196), (72, 156, 255), (178, 84, 255),
              (240, 52, 92), (255, 122, 30), (255, 70, 168), (60, 232, 178), (176, 150, 255), (255, 214, 64)]
 
 
-def _em_build(ti, col):
-    """티어마다 다른 마스코트 (ti = -1 은 배치 전). 2배로 그려 줄여서 가장자리를 매끄럽게."""
-    U = _EM_U * 2
-    S = int(U * _EM_HALF * 2)
-    c = pygame.Surface((S, S), pygame.SRCALPHA)
-    m = S / 2.0
-    ow = int(0.055 * U)
+EM_BYTES = {}          # 단일 파일(PC) 빌드가 PNG 바이트를 넣어 줌
 
-    def P(x, y):
-        return (m + x * U, m + y * U)
 
-    def poly(pts, fill, edge=INK):
-        q = [P(*p) for p in pts]
-        stops = fill if isinstance(fill, list) else [(0.0, lite(fill, 0.28)), (0.55, fill), (1.0, dark(fill, 0.28))]
-        gpoly(c, q, stops)
-        if edge:
-            pygame.draw.polygon(c, edge, q, ow)
-            for p in q:
-                pygame.draw.circle(c, edge, (int(p[0]), int(p[1])), ow // 2)
-
-    def ell(x, y, rx, ry, fill, edge=INK, n=44):
-        poly([(x + math.cos(k * TAU / n) * rx, y + math.sin(k * TAU / n) * ry) for k in range(n)], fill, edge)
-
-    def line(pts, col_, w):
-        q = [P(*p) for p in pts]
-        pygame.draw.lines(c, col_, False, q, max(1, int(w * U)))
-        for p in q:
-            pygame.draw.circle(c, col_, (int(p[0]), int(p[1])), max(1, int(w * U / 2)))
-
-    def mirror(pts, fill, edge=INK):
-        for sg in (-1, 1):
-            poly([(sg * x, y) for x, y in pts], fill, edge)
-
-    def eyes(y, dx, r, iris=INK, angry=False, brow=None):
-        for sg in (-1, 1):
-            ell(sg * dx, y, r, r * 1.12, [(0, WHITE), (1, (220, 228, 245))])
-            ell(sg * dx * 0.95, y + r * 0.14, r * 0.66, r * 0.76, iris, None)
-            ell(sg * dx * 0.95 - r * 0.22, y - r * 0.18, r * 0.24, r * 0.24, [(0, WHITE), (1, WHITE)], None)
-            if angry:
-                line([(sg * (dx + r * 1.15), y - r * 1.5), (sg * (dx - r * 0.85), y - r * 0.8)], brow or INK, 0.11)
-
-    def blush(y, dx):
-        for sg in (-1, 1):
-            ell(sg * dx, y, 0.13, 0.075, [(0, (255, 120, 140)), (1, (255, 120, 140))], None)
-
-    def star(x, y, ro, ri, fill, n=5):
-        poly([(x + math.cos(-PI / 2 + k * PI / n) * (ro if k % 2 == 0 else ri),
-               y + math.sin(-PI / 2 + k * PI / n) * (ro if k % 2 == 0 else ri)) for k in range(n * 2)], fill)
-
-    gold = [(0.0, (255, 248, 190)), (0.5, (255, 200, 60)), (1.0, (190, 116, 20))]
-    white = [(0.0, WHITE), (1.0, (214, 220, 240))]
-
-    if ti < 0:                                            # 배치 전: 물음표 방패
-        poly([(-1.05, -1.0), (1.05, -1.0), (1.0, 0.35), (0, 1.25), (-1.0, 0.35)], (120, 130, 165))
-        line([(-0.42, -0.45), (-0.2, -0.72), (0.22, -0.72), (0.44, -0.45), (0.38, -0.15), (0.02, 0.08), (0.0, 0.34)], WHITE, 0.2)
-        ell(0.0, 0.72, 0.13, 0.13, white)
-    elif ti == 0:                                         # 브론즈: 새끼 멧돼지
-        mirror([(0.45, -0.75), (1.15, -1.25), (1.05, -0.35)], col)
-        ell(0, 0.05, 1.15, 1.08, col)
-        for x in (-0.22, 0.0, 0.22):
-            poly([(x - 0.14, -0.95), (x, -1.38), (x + 0.14, -0.95)], dark(col, 0.35))
-        ell(0, 0.48, 0.56, 0.4, lite(col, 0.45))
-        for sg in (-1, 1):
-            ell(sg * 0.2, 0.46, 0.09, 0.14, dark(col, 0.6), None)
-            poly([(sg * 0.5, 0.62), (sg * 0.82, 0.22), (sg * 0.74, 0.8)], white)
-        eyes(-0.2, 0.46, 0.22)
-    elif ti == 1:                                         # 실버: 늑대
-        mirror([(0.3, -0.7), (1.05, -1.55), (1.12, -0.25)], col)
-        mirror([(0.56, -0.8), (0.94, -1.22), (0.96, -0.55)], (255, 170, 190), None)
-        poly([(-1.0, -0.65), (0, -1.0), (1.0, -0.65), (1.12, 0.1), (1.48, 0.5), (0.86, 0.52), (0.55, 0.98), (0, 1.22),
-              (-0.55, 0.98), (-0.86, 0.52), (-1.48, 0.5), (-1.12, 0.1)], col)
-        poly([(-0.78, 0.4), (-0.3, 0.05), (0, -0.45), (0.3, 0.05), (0.78, 0.4), (0.4, 0.95), (0, 1.12), (-0.4, 0.95)], white, None)
-        eyes(-0.12, 0.46, 0.21, (40, 90, 190), True)
-        ell(0, 0.45, 0.19, 0.13, INK, None)
-        line([(-0.25, 0.78), (0, 0.66), (0.25, 0.78)], INK, 0.07)
-    elif ti == 2:                                         # 골드: 사자
-        n = 15
-        poly([(math.cos(k * PI / n - PI / 2) * (1.62 if k % 2 == 0 else 1.25),
-               math.sin(k * PI / n - PI / 2) * (1.62 if k % 2 == 0 else 1.25)) for k in range(n * 2)],
-             [(0, (255, 176, 50)), (1, (190, 90, 20))])
-        mirror([(0.45, -0.75), (0.75, -1.18), (1.05, -0.95), (1.0, -0.55)], col)
-        ell(0, 0.05, 1.0, 0.98, col)
-        ell(-0.22, 0.45, 0.32, 0.27, white, None)
-        ell(0.22, 0.45, 0.32, 0.27, white, None)
-        poly([(-0.2, 0.2), (0.2, 0.2), (0, 0.42)], (130, 62, 40))
-        line([(0, 0.42), (0, 0.6)], INK, 0.06)
-        eyes(-0.18, 0.4, 0.21)
-        blush(0.28, 0.7)
-    elif ti == 3:                                         # 플래티넘: 펭귄 (헤드폰)
-        line([(math.cos(a) * 1.16, math.sin(a) * 1.16 - 0.02) for a in [PI + k * PI / 16 for k in range(17)]], INK, 0.3)
-        ell(0, 0.08, 1.08, 1.14, dark(col, 0.35))
-        ell(-0.36, -0.05, 0.55, 0.6, white, None)
-        ell(0.36, -0.05, 0.55, 0.6, white, None)
-        ell(0, 0.5, 0.78, 0.6, white, None)
-        eyes(-0.1, 0.38, 0.22)
-        poly([(-0.3, 0.24), (0.3, 0.24), (0, 0.66)], (255, 170, 40))
-        blush(0.36, 0.66)
-        for sg in (-1, 1):
-            ell(sg * 1.14, 0.05, 0.3, 0.46, col)
-            ell(sg * 1.18, 0.05, 0.13, 0.24, lite(col, 0.6), None)
-    elif ti == 4:                                         # 다이아: 상어
-        poly([(-0.25, -0.85), (0.35, -1.75), (0.55, -0.75)], col)
-        mirror([(0.85, 0.05), (1.72, 0.55), (0.8, 0.7)], col)
-        ell(0, 0.08, 1.18, 1.08, col)
-        poly([(-0.96, 0.3), (-0.5, 0.2), (0.5, 0.2), (0.96, 0.3), (0.6, 0.95), (0, 1.1), (-0.6, 0.95)], white, None)
-        poly([(-0.68, 0.4), (0.68, 0.4), (0.38, 0.86), (-0.38, 0.86)], (120, 30, 60))
-        for k in range(5):
-            x = -0.62 + k * 0.25
-            poly([(x, 0.41), (x + 0.24, 0.41), (x + 0.12, 0.62)], white, None)
-        eyes(-0.22, 0.52, 0.2, (20, 60, 130), True)
-        star(0.72, -0.62, 0.22, 0.08, white, 4)
-    elif ti == 5:                                         # 마스터: 마법사 부엉이
-        mirror([(0.35, -0.6), (1.3, -1.35), (1.14, -0.15)], col)
-        ell(0, 0.12, 1.14, 1.1, col)
-        for sg in (-1, 1):
-            ell(sg * 0.46, -0.08, 0.52, 0.52, lite(col, 0.55))
-        eyes(-0.08, 0.46, 0.33, (110, 40, 190))
-        poly([(-0.2, 0.28), (0.2, 0.28), (0, 0.66)], (255, 186, 50))
-        for x, y in ((-0.3, 0.8), (0.0, 0.92), (0.3, 0.8)):
-            line([(x - 0.12, y - 0.07), (x, y + 0.03), (x + 0.12, y - 0.07)], lite(col, 0.55), 0.06)
-        poly([(0, -1.62), (0.26, -1.2), (0, -0.8), (-0.26, -1.2)], gold)
-    elif ti == 6:                                         # 그랜드마스터: 붉은 용
-        mirror([(0.6, -0.1), (1.95, -1.05), (1.72, -0.3), (1.92, 0.15), (1.5, 0.15), (1.55, 0.62), (0.7, 0.55)], dark(col, 0.25))
-        mirror([(0.3, -0.75), (0.85, -1.75), (0.82, -1.15), (0.9, -0.55)], gold)
-        poly([(-0.95, -0.55), (-0.35, -1.0), (0, -0.82), (0.35, -1.0), (0.95, -0.55), (1.08, 0.2), (0.68, 0.55), (0.62, 0.98),
-              (0, 1.2), (-0.62, 0.98), (-0.68, 0.55), (-1.08, 0.2)], col)
-        ell(0, 0.6, 0.6, 0.42, lite(col, 0.3))
-        for sg in (-1, 1):
-            ell(sg * 0.2, 0.46, 0.08, 0.1, INK, None)
-            poly([(sg * 0.42, 0.82), (sg * 0.24, 0.86), (sg * 0.33, 1.1)], white, None)
-        line([(-0.42, 0.82), (0.42, 0.82)], INK, 0.07)
-        eyes(-0.14, 0.46, 0.22, (200, 110, 0), True, dark(col, 0.65))
-        poly([(0, -0.8), (0.16, -0.55), (0, -0.3), (-0.16, -0.55)], gold)
-    elif ti == 7:                                         # 챌린저: 호랑이 + 교차 검
-        for sg in (-1, 1):
-            poly([(sg * 1.62, -1.6), (sg * 1.75, -1.28), (-sg * 0.9, 1.25), (-sg * 1.12, 1.05)], white)
-            line([(-sg * 1.22, 0.78), (-sg * 0.68, 1.32)], (255, 196, 48), 0.16)
-        mirror([(0.45, -0.75), (0.8, -1.3), (1.15, -1.0), (1.05, -0.5)], col)
-        poly([(-0.9, -0.75), (0, -1.02), (0.9, -0.75), (1.1, 0.05), (1.45, 0.3), (1.0, 0.5), (1.15, 0.75), (0.55, 0.85),
-              (0, 1.15), (-0.55, 0.85), (-1.15, 0.75), (-1.0, 0.5), (-1.45, 0.3), (-1.1, 0.05)], col)
-        poly([(-0.14, -0.98), (0.14, -0.98), (0, -0.45)], INK, None)
-        mirror([(0.34, -0.9), (0.56, -0.86), (0.36, -0.54)], INK, None)
-        mirror([(1.08, -0.02), (0.68, 0.14), (1.1, 0.2)], INK, None)
-        ell(0, 0.52, 0.55, 0.4, white, None)
-        poly([(-0.18, 0.28), (0.18, 0.28), (0, 0.48)], INK)
-        line([(-0.24, 0.72), (0, 0.6), (0.24, 0.72)], INK, 0.07)
-        poly([(0.08, 0.69), (0.22, 0.73), (0.15, 0.93)], white, None)
-        eyes(-0.14, 0.45, 0.21, (40, 130, 60), True)
-    elif ti == 8:                                         # 레전드: 불사조
-        flame = [(0, (255, 240, 120)), (0.5, (255, 130, 60)), (1, col)]
-        mirror([(0.55, 0.0), (1.25, -0.55), (1.35, -1.2), (1.6, -0.75), (1.9, -1.05), (1.85, -0.4), (1.98, -0.2),
-                (1.6, 0.1), (1.82, 0.4), (1.35, 0.5), (1.4, 0.85), (0.6, 0.65)], flame)
-        poly([(-0.55, -0.65), (-0.62, -1.35), (-0.25, -1.05), (0.02, -1.8), (0.24, -1.1), (0.66, -1.45), (0.55, -0.65)], flame)
-        ell(0, 0.1, 0.96, 0.98, col)
-        ell(0, 0.55, 0.62, 0.42, lite(col, 0.45), None)
-        eyes(-0.12, 0.4, 0.23, (150, 20, 90), True)
-        poly([(-0.26, 0.22), (0.26, 0.22), (0.12, 0.55), (-0.04, 0.78), (-0.1, 0.5)], gold)
-    elif ti == 9:                                         # 신화: 구미호
-        for k in range(9):
-            a = -PI / 2 + (k - 4) * 0.5
-            ux, uy = math.cos(a), math.sin(a)
-            vx, vy = -uy, ux
-            def T(d, w, ux=ux, uy=uy, vx=vx, vy=vy):
-                return (ux * d + vx * w, uy * d + vy * w + 0.15)
-            poly([T(0.5, -0.14), T(1.35, -0.3), T(1.95, 0.02), T(1.35, 0.24), T(0.5, 0.14)], col)
-            poly([T(1.55, -0.2), T(1.95, 0.02), T(1.55, 0.18)], white, None)
-        mirror([(0.3, -0.45), (0.98, -1.2), (1.02, -0.1)], white)
-        mirror([(0.52, -0.55), (0.88, -0.93), (0.88, -0.38)], (255, 120, 170), None)
-        poly([(-0.85, -0.4), (0, -0.68), (0.85, -0.4), (0.98, 0.25), (1.28, 0.55), (0.6, 0.68), (0, 1.2), (-0.6, 0.68),
-              (-1.28, 0.55), (-0.98, 0.25)], white)
-        poly([(0, -0.55), (0.12, -0.34), (0, -0.12), (-0.12, -0.34)], (255, 70, 120))
-        eyes(0.12, 0.4, 0.2, (10, 130, 120))
-        for sg in (-1, 1):
-            line([(sg * 0.6, 0.06), (sg * 0.86, -0.1)], (255, 70, 120), 0.09)
-        ell(0, 0.62, 0.13, 0.09, INK, None)
-        line([(-0.2, 0.86), (0, 0.76), (0.2, 0.86)], INK, 0.06)
-    elif ti == 10:                                        # 초월: 천사 고양이
-        for k, (ln, y) in enumerate(((1.98, -0.85), (1.9, -0.35), (1.7, 0.15), (1.42, 0.6))):
-            mirror([(0.55, y * 0.4 - 0.05), (ln * 0.75, y - 0.22), (ln, y - 0.12), (ln * 0.82, y + 0.22), (0.6, y * 0.4 + 0.35)],
-                   [(0, WHITE), (1, mix((150, 190, 255), (240, 160, 240), k / 3.0))])
-        ell(0, -1.45, 0.72, 0.22, gold)
-        ell(0, -1.45, 0.42, 0.08, (90, 60, 130))
-        mirror([(0.25, -0.65), (0.9, -1.12), (0.98, -0.15)], col)
-        mirror([(0.45, -0.66), (0.8, -0.9), (0.84, -0.42)], (255, 160, 200), None)
-        ell(0, 0.15, 1.05, 0.95, col)
-        for sg in (-1, 1):
-            line([(sg * 0.66, -0.02), (sg * 0.46, -0.16), (sg * 0.24, -0.02)], INK, 0.09)
-            line([(sg * 0.6, 0.34), (sg * 1.2, 0.26)], INK, 0.045)
-            line([(sg * 0.6, 0.48), (sg * 1.18, 0.54)], INK, 0.045)
-        poly([(-0.1, 0.24), (0.1, 0.24), (0, 0.36)], (255, 110, 150), None)
-        line([(-0.26, 0.48), (-0.12, 0.57), (0, 0.43), (0.12, 0.57), (0.26, 0.48)], INK, 0.065)
-        blush(0.26, 0.6)
-    else:                                                 # 유준스타: 왕관 쓴 별
-        for k in range(14):
-            a = k * TAU / 14
-            poly([(math.cos(a - 0.09), math.sin(a - 0.09)), (math.cos(a) * (1.98 if k % 2 else 1.7), math.sin(a) * (1.98 if k % 2 else 1.7)),
-                  (math.cos(a + 0.09), math.sin(a + 0.09))], [(0, WHITE), (1, (255, 190, 90))], None)
-        star(0, 0.12, 1.66, 0.9, gold)
-        eyes(0.06, 0.34, 0.22, (90, 40, 140))
-        line([(-0.26, 0.42), (-0.12, 0.54), (0.12, 0.54), (0.26, 0.42)], INK, 0.08)
-        blush(0.34, 0.6)
-        poly([(-0.66, -0.9), (-0.82, -1.72), (-0.34, -1.36), (0, -1.95), (0.34, -1.36), (0.82, -1.72), (0.66, -0.9)], gold)
-        for x, y, cc in ((-0.36, -1.1, (90, 190, 255)), (0, -1.18, (255, 70, 130)), (0.36, -1.1, (110, 230, 150))):
-            ell(x, y, 0.11, 0.13, cc)
-    return pygame.transform.smoothscale(c, (S // 2, S // 2))
+def _em_load(ti):
+    """tools/render_emblems.py 로 3D 렌더한 문장 (±_EM_HALF·r 범위)"""
+    try:
+        data = EM_BYTES.get(ti)
+        if data is not None:
+            return pygame.image.load(io.BytesIO(data), "t.png")
+        here = os.path.dirname(os.path.abspath(__file__))
+        return pygame.image.load(os.path.join(here, "assets", "tier", "t%d.png" % ti))
+    except Exception as e:
+        print("emblem load fail", ti, e)
+        c = pygame.Surface((256, 256), pygame.SRCALPHA)
+        pygame.draw.circle(c, TIER_COLS[ti] if ti >= 0 else (120, 130, 165), (128, 128), 80)
+        return c
 
 
 def emblem_base(ti, r):
@@ -345,7 +158,7 @@ def emblem_base(ti, r):
     if s is None:
         src = _EM_SRC.get(ti)
         if src is None:
-            src = _EM_SRC[ti] = _em_build(ti, TIER_COLS[ti] if ti >= 0 else (120, 130, 165))
+            src = _EM_SRC[ti] = _em_load(ti)
         d = max(4, int(r * _EM_HALF * 2))
         if len(_EM_SIZED) > 90:
             _EM_SIZED.clear()
@@ -376,23 +189,19 @@ def draw_emblem(screen, cx, cy, r, ti, t=0.0):
     col = TIER_COLS[ti]
     base = emblem_base(ti, r)
     r = max(6, int(r))
-    if ti >= 2:                                                    # 은은한 후광 (높을수록 넓고 진하게)
-        g = glow(col, r * (1.5 + ti * 0.05), 46 + ti * 8 + 14 * math.sin(t * 3))
+    if ti >= 2:                                                    # 불길한 기운 (높을수록 넓고 진하게)
+        g = glow(col, r * (1.55 + ti * 0.05), 34 + ti * 7 + 12 * math.sin(t * 2.4))
         screen.blit(g, g.get_rect(center=(cx, cy)))
-    bob = math.sin(t * 2.2) * r * 0.035 if ti >= 8 else 0.0
+    bob = math.sin(t * 1.6) * r * 0.022 if ti >= 8 else 0.0
     screen.blit(base, base.get_rect(center=(cx, cy + bob)))
-    if ti >= 4:                                                    # 반짝임
-        for k in range(1 + min(4, (ti - 3) // 2)):
-            ph = (t * 0.7 + k * 0.37) % 1.0
-            a = k * 2.4 + ti + int(t * 0.7 + k * 0.37) * 1.7
-            sz = r * 0.3 * math.sin(ph * PI)
-            sparkle(screen, cx + math.cos(a) * r * 1.05, cy + math.sin(a) * r * 0.95 + bob, sz)
-    if ti >= 10:                                                   # 공전하는 빛 구슬
-        for k in range(4 if ti == 10 else 6):
-            a = t * 1.3 + k * TAU / (4 if ti == 10 else 6)
-            x, y = cx + math.cos(a) * r * 1.75, cy + math.sin(a) * r * 0.55 + r * 0.25
-            pygame.draw.circle(screen, lite(col, 0.4), (int(x), int(y)), max(2, int(r * 0.085)))
-            pygame.draw.circle(screen, WHITE, (int(x), int(y)), max(1, int(r * 0.045)))
+    if ti >= 6 and r >= 20:                                        # 피어오르는 불티
+        for k in range(min(14, ti * 2 - 6)):
+            ph = (t * (0.28 + (k % 4) * 0.06) + k * 0.618) % 1.0
+            x = cx + math.sin(k * 2.39 + ti) * r * 1.45 + math.sin(t * 2 + k) * r * 0.1
+            y = cy + r * (1.45 - ph * 3.0)
+            rad = r * (0.028 + (k % 3) * 0.012) * (1 - ph)
+            e = glow(lite(col, 0.25), rad * 4.5, 230 * (1 - ph))
+            screen.blit(e, e.get_rect(center=(x, y)))
 
 
 # ================================================================== 핀 (스티커)
@@ -746,15 +555,13 @@ def _build_pin(i):
 def _build_tier_pin(ti):
     c = pygame.Surface((_PS, _PS), pygame.SRCALPHA)
     col = TIER_COLS[ti]
-    _C(c, INK, 0, 0, 55)
-    _G(c, -52, -52, 104, 104, [(0, lite(col, 0.25)), (1, dark(col, 0.45))])
-    for k in range(12):
-        a = k * TAU / 12
-        _POLY(c, lite(col, 0.18), [(0, 0), (math.cos(a - 0.11) * 50, math.sin(a - 0.11) * 50), (math.cos(a + 0.11) * 50, math.sin(a + 0.11) * 50)])
-    _C(c, lite(col, 0.6), 0, 0, 52, 3)
-    r = 25 * _PU
-    em = emblem_base(ti, r)
-    c.blit(em, em.get_rect(center=_P(0, 2 if ti < 6 else 6)))
+    _C(c, (8, 6, 12), 0, 0, 62)
+    _C(c, dark(col, 0.35), 0, 0, 59)
+    _C(c, (14, 11, 20), 0, 0, 55)
+    g = glow(col, 50 * _PU, 150)
+    c.blit(g, g.get_rect(center=_P(0, 0)))
+    em = emblem_base(ti, 30 * _PU)
+    c.blit(em, em.get_rect(center=_P(0, 0)))
     return c
 
 
@@ -770,7 +577,7 @@ def pin_base(i, s):
             fit = pygame.Surface((_PS, _PS), pygame.SRCALPHA)
             sm = pygame.transform.smoothscale(art, (int(_PS * 0.87), int(_PS * 0.87)))
             fit.blit(sm, sm.get_rect(center=(_PS // 2, _PS // 2)))
-            st = outlined(fit, [(8 * _PU, INK), (6 * _PU, WHITE)])
+            st = fit if i >= 23 else outlined(fit, [(8 * _PU, INK), (6 * _PU, WHITE)])
             src = _PIN_SRC[i] = pygame.transform.smoothscale(st, (_PS // 2, _PS // 2))
         if len(_PIN_SIZED) > 120:
             _PIN_SIZED.clear()
@@ -804,8 +611,8 @@ def render_pin(i, s, t):
     out = pygame.Surface((pad, pad), pygame.SRCALPHA)
     im = pygame.transform.rotozoom(base, ang, sc) if (abs(ang) > 0.05 or abs(sc - 1) > 0.002) else base
     out.blit(im, im.get_rect(center=(pad / 2 + dx, pad / 2 + dy)))
-    if i in (2, 6, 12, 17, 19, 21) or i >= 23 + 4:                      # 반짝임
-        for k in range(2 if i < 23 else 3):
+    if i in (2, 6, 12, 17, 19, 21):                      # 반짝임
+        for k in range(2):
             ph = (t * 1.2 + k * 0.43) % 1.0
             a = k * 2.6 + 0.7 + int(t * 1.2 + k * 0.43) * 2.1
             sparkle(out, pad / 2 + math.cos(a) * s * 0.4, pad / 2 + math.sin(a) * s * 0.4, s * 0.11 * math.sin(ph * PI), (255, 255, 220, 255))
@@ -814,96 +621,148 @@ def render_pin(i, s, t):
 
 # ================================================================== 티어 카드
 _CARD = {}
+CARD_PAD = 36
+PLATE = 0.775                    # 이름판이 시작하는 높이
 
 
 def card_pts(w, h, ti):
-    """티어가 오를수록 모서리 · 윗부분 모양이 화려해지는 카드 테두리"""
-    c = int(min(w, h) * 0.09)
-    top = int(h * (0.0 if ti < 5 else (0.035 if ti < 9 else 0.06)))
-    if ti < 2:
-        return [(c, 0), (w - c, 0), (w, c), (w, h - c), (w - c, h), (c, h), (0, h - c), (0, c)]
-    if ti < 5:
-        return [(c, 0), (w - c, 0), (w, c), (w, h - c * 2), (w / 2 + c, h - c * 0.2), (w / 2, h), (w / 2 - c, h - c * 0.2), (0, h - c * 2), (0, c)]
-    return [(0, c), (c, top), (w * 0.3, top), (w * 0.38, 0), (w * 0.62, 0), (w * 0.7, top), (w - c, top), (w, c), (w, h - c * 2),
-            (w - c, h - c), (w / 2 + c * 1.4, h - c * 0.4), (w / 2, h), (w / 2 - c * 1.4, h - c * 0.4), (c, h - c), (0, h - c * 2)]
+    c = int(min(w, h) * 0.045)
+    return [(c, 0), (w - c, 0), (w, c), (w, h - c), (w - c, h), (c, h), (0, h - c), (0, c)]
+
+
+def _rnd(i, k=0):
+    """고정 난수 (게임 난수를 건드리지 않음)"""
+    return (math.sin(i * 127.1 + k * 311.7) * 43758.5453) % 1.0
+
+
+CARD_BYTES = {}          # 단일 파일(PC) 빌드가 JPG 바이트를 넣어 줌
+_BG_SRC = {}
+
+
+def _bg_load(ti):
+    """tools/render_cards.py 로 3D 렌더한 배경"""
+    s = _BG_SRC.get(ti)
+    if s is None:
+        try:
+            data = CARD_BYTES.get(ti)
+            if data is not None:
+                s = pygame.image.load(io.BytesIO(data), "c.jpg")
+            else:
+                here = os.path.dirname(os.path.abspath(__file__))
+                s = pygame.image.load(os.path.join(here, "assets", "card", "c%d.jpg" % ti))
+        except Exception as e:
+            print("card load fail", ti, e)
+            s = pygame.Surface((60, 50))
+            s.fill(dark(TIER_COLS[ti], 0.7))
+        _BG_SRC[ti] = s
+    return s
+
+
+def _scene(ti, W, H):
+    """배경을 비율 유지해 꽉 채우고(이름판 위쪽 기준) 가장자리를 어둡게"""
+    src = _bg_load(ti)
+    hz = int(H * PLATE) + 2
+    k = max(W / src.get_width(), hz / src.get_height())
+    sw, sh = int(src.get_width() * k) + 1, int(src.get_height() * k) + 1
+    big = pygame.Surface((sw, sh))
+    pygame.transform.smoothscale(src.convert(big), (sw, sh), big)
+    s = pygame.Surface((W, H), pygame.SRCALPHA)
+    s.blit(big, ((W - sw) // 2, int((hz - sh) * 0.6)), None)
+    v = pygame.Surface((24, 24), pygame.SRCALPHA)          # 가장자리를 어둡게
+    for y in range(24):
+        for x in range(24):
+            d = math.hypot((x - 11.5) / 12.0, (y - 9.5) / 13.0)
+            v.set_at((x, y), (0, 0, 0, int(max(0.0, min(1.0, (d - 0.55) * 1.5)) * 200)))
+    s.blit(pygame.transform.smoothscale(v, (W, H)), (0, 0))
+    return s
+
+
+def _grunge(size):
+    """쇠에 낀 때 · 긁힘 (곱하기용)"""
+    w, h = size
+    out = pygame.Surface(size)
+    out.fill((255, 255, 255))
+    for cell, lo, seed in ((46, 150, 3), (13, 185, 5), (4, 200, 9)):
+        sw, sh = max(2, w // cell), max(2, h // cell)
+        n = pygame.Surface((sw, sh))
+        for y in range(sh):
+            for x in range(sw):
+                v = int(lo + (255 - lo) * min(1.0, _rnd(x * 7 + y * 131, seed) * 1.5))
+                n.set_at((x, y), (v, v, v))
+        out.blit(pygame.transform.smoothscale(n, size), (0, 0), special_flags=pygame.BLEND_RGB_MULT)
+    for i in range(90):
+        x, y = _rnd(i, 11) * w, _rnd(i, 12) * h
+        a, ln = _rnd(i, 13) * PI, 8 + _rnd(i, 14) * 40
+        pygame.draw.line(out, (120, 120, 120), (x, y), (x + math.cos(a) * ln, y + math.sin(a) * ln), 1)
+    return out
 
 
 def card_base(w, h, ti, team_col, ss=2):
-    """티어 카드 바탕 (캐시). team_col 은 아래쪽 팀 색 띠."""
+    """티어 카드 (캐시). 카드보다 사방 CARD_PAD 만큼 크게 돌려준다."""
     k = (w, h, ti, team_col)
     s = _CARD.get(k)
     if s is not None:
         return s
     col = TIER_COLS[ti]
-    W, H = w * ss, h * ss
-    pts = card_pts(W, H, ti)
-    big = pygame.Surface((W, H), pygame.SRCALPHA)
-    gpoly(big, pts, [(0, lite(col, 0.55)), (0.3, col), (0.62, dark(col, 0.35)), (1, lite(col, 0.1))])     # 금속 테두리
-    bw = int(min(W, H) * (0.028 + ti * 0.0018))
+    W, H, D = w * ss, h * ss, CARD_PAD * ss
+    big = pygame.Surface((W + D * 2, H + D * 2), pygame.SRCALPHA)
+    pts = [(x + D, y + D) for x, y in card_pts(W, H, ti)]
+    sh = pygame.Surface(big.get_size(), pygame.SRCALPHA)
+    pygame.draw.polygon(sh, (0, 0, 0, 170), [(x + 14, y + 20) for x, y in pts])
+    big.blit(sh, (0, 0))
+    bw = int(min(W, H) * (0.034 + ti * 0.0012))
+    metal = [(0, lite(col, 0.55)), (0.18, col), (0.45, dark(col, 0.6)), (0.62, dark(col, 0.05)), (0.82, dark(col, 0.55)), (1, col)]
+    gpoly(big, pts, metal)
+    pygame.draw.polygon(big, (6, 3, 10), pts, max(3, bw // 5))
+    ix, iy, iw, ih = D + bw, D + bw, W - bw * 2, H - bw * 2
+    scene = _scene(ti, iw, ih)
+    plate = pygame.Surface((iw, ih), pygame.SRCALPHA)
+    gpoly(plate, [(0, ih * PLATE), (iw, ih * PLATE), (iw, ih), (0, ih)], [(0, (22, 16, 26)), (1, (3, 2, 6))])
+    scene.blit(plate, (0, 0))
+    pygame.draw.line(scene, team_col, (0, ih * PLATE), (iw, ih * PLATE), max(3, H // 90))
+    pygame.draw.line(scene, dark(col, 0.2), (0, ih * PLATE - H // 80), (iw, ih * PLATE - H // 80), max(2, H // 200))
+    big.blit(scene, (ix, iy))
+    pygame.draw.rect(big, (6, 3, 10), (ix - 3, iy - 3, iw + 6, ih + 6), max(3, bw // 5))
+    pygame.draw.rect(big, lite(col, 0.35), (ix - bw // 3, iy - bw // 3, iw + bw // 3 * 2, ih + bw // 3 * 2), max(1, bw // 12))
 
-    def inset(d):
-        fx, fy = (W - 2 * d) / W, (H - 2 * d) / H
-        return [(d + x * fx, d + y * fy) for x, y in pts]
+    def spike(x, y, ang, ln, half, stops=None):
+        ux, uy = math.cos(ang), math.sin(ang)
+        q = [(x - uy * half, y + ux * half), (x + ux * ln, y + uy * ln), (x + uy * half, y - ux * half), (x - ux * half, y - uy * half)]
+        gpoly(big, q, stops or metal)
+        pygame.draw.polygon(big, (6, 3, 10), q, max(2, ss * 2))
 
-    pygame.draw.polygon(big, (14, 10, 30), inset(bw), max(2, bw // 3))
-    inner = inset(bw)
-    bg = pygame.Surface((W, H), pygame.SRCALPHA)
-    gpoly(bg, inner, [(0, dark(col, 0.72)), (0.55, dark(col, 0.3)), (1, dark(col, 0.78))])
-    fx = pygame.Surface((W, H), pygame.SRCALPHA)
-    cx, cy = W / 2, H * 0.46
-    R = max(W, H)
-    rays = 0 if ti < 2 else (10 + ti)
-    for q in range(rays):                                     # 캐릭터 뒤 빛살
-        a = q * TAU / rays - PI / 2
-        d = PI / rays * 0.45
-        pygame.draw.polygon(fx, (*lite(col, 0.35), 26 + ti * 3), [(cx, cy), (cx + math.cos(a - d) * R, cy + math.sin(a - d) * R), (cx + math.cos(a + d) * R, cy + math.sin(a + d) * R)])
-    if ti < 2:                                                # 낮은 티어: 사선 무늬
-        for x in range(-H, W, int(W * 0.14)):
-            pygame.draw.polygon(fx, (255, 255, 255, 14), [(x, H), (x + W * 0.05, H), (x + W * 0.05 + H, 0), (x + H, 0)])
-    if ti >= 7:                                               # 별 먼지
-        for q in range(30 + ti * 3):
-            x, y = (q * 137.5 + 31) % W, (q * 89.3 + 17) % (H * 0.8)
-            sparkle(fx, x, y, (3 + q % 4 * 2) * ss * (1.6 if q % 7 == 0 else 1), (255, 255, 255, 90 + q % 5 * 24))
-    g = glow(lite(col, 0.45), int(min(W, H) * 0.52), 180)
-    fx.blit(g, g.get_rect(center=(cx, cy)))
-    fl = glow(lite(col, 0.3), int(W * 0.36), 210)              # 발밑 받침 빛
-    fl = pygame.transform.smoothscale(fl, (int(W * 0.8), int(H * 0.13)))
-    fx.blit(fl, fl.get_rect(center=(cx, H * 0.775)))
-    bg.blit(fx, (0, 0))
-    m = pygame.Surface((W, H), pygame.SRCALPHA)
-    pygame.draw.polygon(m, (255, 255, 255, 255), inner)
-    bg.blit(m, (0, 0), special_flags=pygame.BLEND_RGBA_MIN)
-    big.blit(bg, (0, 0))
-    ribbon = pygame.Surface((W, H), pygame.SRCALPHA)
-    gpoly(ribbon, [(0, H * 0.805), (W, H * 0.805), (W, H), (0, H)], [(0, (30, 24, 54)), (1, (8, 6, 20))])
-    pygame.draw.line(ribbon, team_col, (0, H * 0.805), (W, H * 0.805), int(H * 0.018))
-    ribbon.blit(m, (0, 0), special_flags=pygame.BLEND_RGBA_MIN)
-    big.blit(ribbon, (0, 0))
-    pygame.draw.polygon(big, lite(col, 0.6), inner, max(1, ss * 2))
-    if ti >= 4:                                               # 모서리 보석
-        gs = W * (0.028 + ti * 0.0017)
-        for x, y in ((W * 0.085, H * 0.115), (W * 0.915, H * 0.115), (W * 0.085, H * 0.755), (W * 0.915, H * 0.755)):
-            for f, cc in ((1.35, (14, 10, 30)), (1.0, lite(col, 0.2)), (0.5, WHITE)):
-                pygame.draw.polygon(big, cc, [(x, y - gs * f * 1.3), (x + gs * f, y), (x, y + gs * f * 1.3), (x - gs * f, y)])
-    s = pygame.transform.smoothscale(big, (w, h))
-    s = _grow(s, 10)
+    u = min(W, H)
+    corners = ((D, D, -0.75 * PI), (D + W, D, -0.25 * PI), (D + W, D + H, 0.25 * PI), (D, D + H, 0.75 * PI))
+    for x, y, a in corners:                                # 모서리: 티어가 높을수록 긴 가시가 늘어남
+        spike(x, y, a, u * (0.055 + ti * 0.004), u * 0.035)
+        if ti >= 2:
+            for da in (-0.62, 0.62):
+                spike(x, y, a + da, u * (0.04 + ti * 0.0035), u * 0.022)
+        if ti >= 5:
+            for da in (-1.25, 1.25):
+                spike(x - math.cos(a) * u * 0.02, y - math.sin(a) * u * 0.02, a + da, u * (0.05 + ti * 0.004), u * 0.016)
+        r = u * (0.028 + ti * 0.0008)
+        for k, c_ in ((1.0, (6, 3, 10)), (0.74, dark(col, 0.25)), (0.4, dark(col, 0.55))):
+            pygame.draw.polygon(big, c_, [(x, y - r * k), (x + r * k, y), (x, y + r * k), (x - r * k, y)])
+        pygame.draw.polygon(big, lite(col, 0.35), [(x, y - r * 0.4), (x, y), (x - r * 0.4, y)])
+    if ti >= 4:                                            # 윗변·옆변 톱날
+        n = 7 + ti // 2
+        for i in range(1, n):
+            f = i / n
+            if abs(f - 0.82) > 0.14:                       # 문장 자리는 비움
+                spike(D + W * f, D + 2, -PI / 2, u * (0.022 + 0.014 * (i % 2) + ti * 0.0014), u * 0.014)
+    if ti >= 6:
+        for f in (0.3, 0.5, 0.68):
+            spike(D + 2, D + H * f, PI, u * (0.03 + ti * 0.002), u * 0.022)
+            spike(D + W - 2, D + H * f, 0, u * (0.03 + ti * 0.002), u * 0.022)
+    gr = _grunge(big.get_size())                           # 테두리에만 질감 (그림 안쪽은 제외)
+    gr.fill((255, 255, 255), (ix, iy, iw, ih))
+    big.blit(gr, (0, 0), special_flags=pygame.BLEND_RGB_MULT)
+    s = pygame.transform.smoothscale(big, (w + CARD_PAD * 2, h + CARD_PAD * 2))
     if len(_CARD) > 24:
         _CARD.clear()
     _CARD[k] = s
     return s
-
-
-def _grow(s, pad):
-    """외곽선과 그림자 자리를 두고 카드 둘레에 진한 테두리"""
-    w, h = s.get_size()
-    c = pygame.Surface((w + pad * 2, h + pad * 2), pygame.SRCALPHA)
-    sh = silhouette(s, (0, 0, 0))
-    sh.set_alpha(120)
-    c.blit(sh, (pad + 4, pad + 8))
-    base = pygame.Surface(c.get_size(), pygame.SRCALPHA)
-    base.blit(s, (pad, pad))
-    c.blit(outlined(base, [(3, (10, 8, 22))]), (0, 0))
-    return c
 
 
 # ------------------------------------------------------------------ 캐릭터 초상 (체력바 · 이름표 없이 크게)
