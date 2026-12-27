@@ -216,4 +216,7 @@ rep("                v = abs(int(float(e[1])))\n", "                v = abs(int(
 rep("_LBL_MEMO = {}\n", "_LBL_MEMO = {}\n\n\ndef _dt_n(s):\n    s = str(s)\n    return s[:-5] if s.endswith(' (감소)') else s\n")
 rep("        p.damage = 210; p.fire_rate = 0.3;", "        p.damage = 210 * _BAL101.get('lane_devil', 1.0); p.fire_rate = 0.3;")
 rep("        p.damage = 95; p.fire_rate = 0.4;", "        p.damage = 95 * _BAL101.get('lane_devil', 1.0); p.fire_rate = 0.4;")
-rep("            self.sans_dodge_chance = 0.90\n", "            self.sans_dodge_chance = 0.90\n")
+rep("            self.sans_dodge_chance = 0.90\n", "            self.sans_dodge_chance = 0.86\n")
+
+rep("        if self.world.time < getattr(self, 'bs_inv_until', 0.0):\n            return 0.0\n        if dmg > 0 and attacker is not None and attacker is not self and getattr(attacker, 'team', None) != self.team:\n",
+    "        if dmg > 0 and attacker is not None and attacker is not self:\n            dmg *= _OUT107.get(getattr(attacker, 'archetype', None), 1.0)\n        if self.world.time < getattr(self, 'bs_inv_until', 0.0):\n            return 0.0\n        if dmg > 0 and attacker is not None and attacker is not self and getattr(attacker, 'team', None) != self.team:\n")
