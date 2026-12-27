@@ -61301,7 +61301,7 @@ World._draw_skill_fx_fast = _v100_waves
 
 
 # ---- V101 상향평준화: 1대1 실측 승률이 낮은 브롤러의 체력·대미지를 올림 (맨 위 몇 명은 조금 내림) ----
-_BAL101 = {"aizen": 1.2, "assassin": 1.26, "bad_idol": 0.89, "baldwin_iv": 1.18, "cheater": 1.21, "chunram": 1.03, "corrupted_toxic": 1.07, "crashno": 1.24, "death_creator": 1.06, "denji": 1.03, "despair": 1.11, "dragunov": 1.18, "eclipse": 1.24, "erceus": 1.12, "grenadier": 1.14, "gundevil": 1.14, "higuruma": 1.12, "hitman": 1.07, "inferno": 1.05, "infinity_detector": 1.15, "magma": 1.03, "mahoraga": 1.1, "midorini": 0.94, "mocobomb": 1.3, "mogger": 0.96, "nebulloid": 0.92, "nonbreath": 1.03, "nytrom": 1.16, "okinawa": 1.15, "psyker": 0.92, "rainbowking": 1.17, "ranger": 1.38, "reaper": 0.89, "reguard": 1.2, "rewinder": 1.07, "sans": 0.94, "shadow": 1.27, "sheep_eat_human": 1.14, "soul_master": 1.12, "subaru": 1.16, "tank": 1.08, "villain": 1.15, "voltrix": 1.04, "yoin": 1.11, "yoon_suk_yeol": 0.96, "yoru": 1.24, "yuta": 1.18, "zeropang": 0.86}
+_BAL101 = {"aizen": 1.25, "aizo": 0.95, "assassin": 1.28, "bad_idol": 0.78, "baldwin_iv": 1.18, "bunnyhop": 0.93, "chaos_rand": 0.97, "cheater": 1.27, "chunram": 1.03, "corrupted_toxic": 1.11, "crashno": 1.29, "death_creator": 1.14, "denji": 1.03, "despair": 1.15, "dragunov": 1.26, "eclipse": 1.24, "erceus": 1.12, "frost": 0.92, "full_rage": 0.95, "greek_gifter": 0.97, "grenadier": 1.14, "gundevil": 1.16, "hakari": 0.91, "higuruma": 1.12, "hitman": 1.07, "inferno": 1.05, "infinity_detector": 1.17, "jogo": 1.02, "kimoi": 0.98, "lane_devil": 0.96, "magma": 1.05, "mahoraga": 1.12, "marionettist": 0.95, "medic": 1.02, "midorini": 0.84, "mocobomb": 1.36, "mogger": 0.84, "naoya": 0.98, "nebulloid": 0.82, "nonbreath": 1.03, "nytrom": 1.18, "obsidian": 0.93, "okinawa": 1.15, "perfect_face": 0.98, "psyker": 0.82, "rainbowking": 1.23, "ranger": 1.5, "reaper": 0.78, "reguard": 1.24, "rewinder": 1.07, "saber": 0.94, "sans": 0.82, "shadow": 1.31, "sheep_eat_human": 1.14, "shironi": 0.95, "shockworld": 0.94, "slasher": 0.96, "soul_master": 1.12, "spiderman": 0.98, "subaru": 1.16, "sukuna": 1.02, "tank": 1.1, "tokyo_madness": 0.98, "toxic": 0.94, "trickster": 0.96, "villain": 1.21, "voltrix": 1.04, "warden": 0.97, "warigari": 1.03, "yoin": 1.14, "yokai": 0.89, "yoon_suk_yeol": 0.86, "yoru": 1.29, "yuta": 1.18, "zeropang": 0.75}
 _SPD101 = {"ranger": 45, "shadow": 18, "mocobomb": 18, "baldwin_iv": 40, "yoru": 18, "yuta": 14, "dragunov": 10, "reguard": 35, "cheater": 8, "aizen": 14,
            "grenadier": 38, "higuruma": 35, "infinity_detector": 28, "gundevil": 35, "sheep_eat_human": 30, "erceus": 30, "subaru": 20, "villain": 10, "soul_master": 0,
            "eclipse": 10, "crashno": 0, "assassin": 12, "okinawa": 10, "nytrom": 10, "hitman": 15, "rewinder": 15, "tank": 10}
@@ -61356,6 +61356,38 @@ _v101_zt_prev = _bs_zero_txt
 
 def _bs_zero_txt(s):
     return _v101_zt_prev(s) or (isinstance(s, str) and s.rstrip().endswith((" -0", " +0")))
+
+
+# ---- V106: 역할마다 다른 전술 (클라우드 A/B 로 고른 값). _ai3_sty = 시험용 {캐릭터: {손잡이: 값}} ----
+_V106_ROLE = {}
+_v106_k_prev, _v106_kv_prev = _ai3_k, _bs_kv
+
+
+def _v106_sty(self, name):
+    st = getattr(self, "_ai3_sty", None)
+    if st:
+        d = st.get(self.archetype)
+        if d is not None and name in d:
+            return d[name]
+    d = _V106_ROLE.get(ARCHETYPE_ROLE.get(self.archetype))
+    return d.get(name) if d else None
+
+
+def _ai3_k(self, name):
+    try:
+        if _CN() is not None:
+            return 0.0
+    except Exception:
+        pass
+    v = _v106_sty(self, name)
+    return _v106_k_prev(self, name) if v is None else v
+
+
+def _bs_kv(self, name, default=0.0):
+    if _CN() is not None:
+        return default
+    v = _v106_sty(self, name)
+    return _v106_kv_prev(self, name, default) if v is None else v
 
 
 # ======================= 기록 백업: 앱을 지워도 코드로 되살림 =======================
