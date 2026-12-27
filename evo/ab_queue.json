@@ -1,1 +1,1 @@
-{"batch": "v107-bal", "experiments": [{"cand": "bal", "phase": "data", "knob": {}, "teams": [0], "modes": ["knockout", "gemgrab", "hotzone", "heist", "boss", "yujunball"], "seeds": 3500, "seed0": 107001, "unit": "round", "mirror": false}]}
+{"batch": "v107-draft", "experiments": [{"kind": "draft", "modes": ["knockout", "gemgrab", "hotzone", "heist", "boss", "yujunball"], "pool_n": 60, "unit": "match", "cand": "v107", "phase": "validate", "new": "v86@evo/data/ai_tables_v107.json", "base": "v86@evo/data/ai_tables_v99e.json", "seeds": 130, "seed0": 107501}]}
