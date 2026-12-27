@@ -45870,6 +45870,15 @@ def _draw_update_popup(screen, ui):
 
 
 PATCH_NOTES = [      # 최신이 맨 위. 새 빌드마다 맨 앞에 한 덩어리 추가
+    {"ver": 101, "date": "2026-12-27", "title": "상향평준화 밸런스 · 새 라운드 청소", "items": [
+        ("밸런스", "약한 40명 상향: 저격수 체력·대미지 +38%·속도 +45, 볼드윈·모코밤·섀도우·암살자 등"),
+        ("밸런스", "강한 8명 소폭 하향: 제로팡 -14%, 배드 아이돌·사신 -11% 등"),
+        ("버그", "지난 라운드의 병사·독웅덩이·함정·벽이 새 라운드에 남던 것 (추가 수정)"),
+        ("버그", "제로팡 소환수 능력치와 픽창에 나오는 체력이 틀리던 것"),
+        ("변경", "장판·충격파 그림을 더 가볍고 또렷하게"),
+        ("변경", "튜토리얼 회피 단계가 더 쉬워짐"),
+        ("변경", "아무 뜻 없던 '실드 -0' 글자 숨김"),
+    ]},
     {"ver": 100, "date": "2026-12-27", "title": "밴픽 AI · 스킬 바닥 그림 · 픽밴 화면", "items": [
         ("AI", "밴픽을 새 기록 5만 판으로 다시 배움. 이전 밴픽 상대 승률 56% (1800경기)"),
         ("신규", "독·불·얼음·번개·어둠·회복 장판과 충격파 그림을 전부 새로 그림"),
@@ -60434,6 +60443,7 @@ def _jc_dodges(w):
           if p.alive and p.archetype not in ("heist_safe", "sandbag", "bruiser_turret") and t >= getattr(p, "_jc_dt", 0.0) and t - getattr(p, "_jc_ht", -9.0) > 0.12]
     if not ps:
         return
+    mg = 200.0 if getattr(w, "_tut", False) else 30.0
     for b in w.bullets:
         if not b.alive or b.owner is None:
             continue
@@ -60446,9 +60456,9 @@ def _jc_dodges(w):
             if p.team == tm:
                 continue
             dx, dy = x - b.pos.x, y - b.pos.y
-            near = r + b.radius + 30.0
+            near = r + b.radius + mg                                     # 튜토리얼은 배우는 곳이라 넉넉하게
             d2 = dx * dx + dy * dy
-            if d2 > (near + 26.0) ** 2:
+            if d2 > (near + mg) ** 2:
                 continue
             al = dx * v.x + dy * v.y
             if al > 0:                                                   # 아직 다가오는 중
@@ -60688,7 +60698,8 @@ def run_tutorial(screen, font, key_config=None):
                     d = h.pos - e.pos
                     if d.length_squared() > 1:
                         d = d.normalize()
-                        b = Bullet(e, e.pos + d * 40, d * 430, 60, radius=11, max_dist=1400)
+                        b = Bullet(e, e.pos + d * 40, d * 430, 60, radius=11, life=4.0, max_dist=1600)
+                        b.bypass_terrain = True                               # 벽 옆에서 피해도 인정되게
                         w.bullets.append(b)
                 S["dodge"] = getattr(h, "_jc_n", 0) if i >= 5 else 0
                 if i < 5:
