@@ -83,6 +83,7 @@ def _jc_dodges(w):
           if p.alive and p.archetype not in ("heist_safe", "sandbag", "bruiser_turret") and t >= getattr(p, "_jc_dt", 0.0) and t - getattr(p, "_jc_ht", -9.0) > 0.12]
     if not ps:
         return
+    mg = 200.0 if getattr(w, "_tut", False) else 30.0
     for b in w.bullets:
         if not b.alive or b.owner is None:
             continue
@@ -95,9 +96,9 @@ def _jc_dodges(w):
             if p.team == tm:
                 continue
             dx, dy = x - b.pos.x, y - b.pos.y
-            near = r + b.radius + 30.0
+            near = r + b.radius + mg                                     # 튜토리얼은 배우는 곳이라 넉넉하게
             d2 = dx * dx + dy * dy
-            if d2 > (near + 26.0) ** 2:
+            if d2 > (near + mg) ** 2:
                 continue
             al = dx * v.x + dy * v.y
             if al > 0:                                                   # 아직 다가오는 중
@@ -337,7 +338,8 @@ def run_tutorial(screen, font, key_config=None):
                     d = h.pos - e.pos
                     if d.length_squared() > 1:
                         d = d.normalize()
-                        b = Bullet(e, e.pos + d * 40, d * 430, 60, radius=11, max_dist=1400)
+                        b = Bullet(e, e.pos + d * 40, d * 430, 60, radius=11, life=4.0, max_dist=1600)
+                        b.bypass_terrain = True                               # 벽 옆에서 피해도 인정되게
                         w.bullets.append(b)
                 S["dodge"] = getattr(h, "_jc_n", 0) if i >= 5 else 0
                 if i < 5:
