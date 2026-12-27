@@ -12,6 +12,7 @@ import os
 import sys
 import time
 import random
+import json
 import struct
 import threading
 import queue
@@ -28,7 +29,7 @@ BROKERS = [
     ("test.mosquitto.org", 1883),
 ]
 TOPIC_ROOT = "yjbs1"
-BUILD = 105                  # 새 빌드마다 올림: 빌드 번호가 다르면 같은 방에 못 들어간다 (구버전 차단)
+BUILD = 107                  # 새 빌드마다 올림: 빌드 번호가 다르면 같은 방에 못 들어간다 (구버전 차단)
 HOST_ID = "h00000000"       # 모든 id 는 9글자 고정 (UDP 패킷 헤더/ S 메시지 목록에서 사용)
 TICK_HZ = 60
 KEEP_TICKS = 900           # 입력 기록 보관(15초): 지연이 커도 재전송이 항상 진짜 입력을 담도록
@@ -2320,11 +2321,24 @@ class _RSUnpickler(_pickle.Unpickler):
         return None
 
     def find_class(self, module, name):
-        if module.split(".")[0] not in ("pygame", "builtins", "copyreg", "collections", "random", "math", "_codecs", "_collections_abc", "enum", "itertools", "functools"):
+        """상대가 보낸 자료이므로 게임 상태에 실제로 쓰이는 형식만 허용 (그 밖의 것은 코드 실행으로 이어질 수 있어 거부)"""
+        if (module, name) in _RS_OK:
+            return super().find_class(module, name)
+        if "." not in name and module.split(".")[0] not in _RS_SYS:
             m = self.mod.__dict__.get(name)
-            if m is not None:
+            if isinstance(m, type):
+                if m.__module__ == self.mod.__name__ and not issubclass(m, BaseException):
+                    return m
+            elif name.endswith("_hit") and getattr(m, "__module__", None) == self.mod.__name__:      # 탄이 맞았을 때 부르는 함수
                 return m
-        return super().find_class(module, name)
+        raise _pickle.UnpicklingError("허용되지 않은 형식 %s.%s" % (module, name))
+
+
+_RS_OK = {("pygame.math", "Vector2"), ("pygame.rect", "Rect"), ("pygame", "Rect"), ("pygame.color", "Color"), ("pygame", "Color"), ("random", "Random"),
+          ("collections", "deque"), ("collections", "OrderedDict"), ("collections", "defaultdict"), ("collections", "Counter"),
+          ("builtins", "set"), ("builtins", "frozenset"), ("builtins", "bytearray"), ("builtins", "complex"), ("builtins", "range"), ("builtins", "slice"),
+          ("builtins", "list"), ("builtins", "dict"), ("builtins", "tuple")}
+_RS_SYS = ("builtins", "os", "posix", "nt", "sys", "subprocess", "importlib", "shutil", "pygame", "collections", "random", "copyreg", "operator", "functools")
 
 
 def _rs_filter(world, d, skip, bad, good=None):
@@ -2377,12 +2391,43 @@ def rs_pack(world, extra, bad_w, bad_p):
             raise
         if pk.hit_x and fast:
             continue
-        return zlib.compress(bio.getvalue(), 6)
+        roster = json.dumps([(p.archetype, p.team) for p in world.players]).encode("utf-8")
+        return struct.pack("<H", len(roster)) + roster + zlib.compress(bio.getvalue(), 6)
     raise RuntimeError("pack")
 
 
+def _rs_align(world, roster):
+    """소환수 수가 방장과 다르면 맞춤: 남는 것은 빼고 모자란 것은 빈 자리로 (내용은 바로 뒤에 방장 것으로 채워짐)"""
+    pool, out = list(world.players), []
+    for arch, team in roster:
+        q = next((p for p in pool if p.archetype == arch and p.team == team), None)
+        if q is not None:
+            pool.remove(q)
+        else:
+            src = next((p for p in world.players if p.archetype == arch), None) or world.players[0]
+            q = type(src).__new__(type(src))
+            q.__dict__.update(src.__dict__)
+            q.archetype, q.team = arch, team
+        out.append(q)
+    return out
+
+
 def rs_unpack(world, blob):
-    return _RSUnpickler(_io.BytesIO(zlib.decompress(blob)), world).load()
+    n = struct.unpack("<H", blob[:2])[0]
+    roster = json.loads(blob[2:2 + n].decode("utf-8"))
+    if not isinstance(roster, list) or not 0 < len(roster) <= 80:
+        raise ValueError("roster")
+    z = zlib.decompressobj()
+    raw = z.decompress(blob[2 + n:], 16000000)
+    if z.unconsumed_tail:
+        raise ValueError("too big")
+    old = world.players
+    world.players = _rs_align(world, roster)
+    try:
+        return _RSUnpickler(_io.BytesIO(raw), world).load()
+    except Exception:
+        world.players = old
+        raise
 
 
 def state_hash(world):
