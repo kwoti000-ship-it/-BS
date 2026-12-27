@@ -1,6 +1,6 @@
 """공식 APK를 바탕으로 '테스트 APK'(별도 패키지, 따로 설치됨)를 만든다. 공식 파일은 건드리지 않음.
 사용: python3.14 tools/make_test_apk.py <zipalign> <apksigner> <keystore>   (암호 android, 별칭 androiddebugkey)"""
-import sys, os, io, gzip, tarfile, zipfile, marshal, importlib.util, struct, subprocess, time
+import sys, os, io, re, hashlib, gzip, tarfile, zipfile, marshal, importlib.util, struct, subprocess, time
 assert sys.version_info[:2] == (3, 14), "APK의 파이썬 버전(3.14)으로 실행해야 함"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "apk", "yujun-stars-BS-latest.apk")
@@ -46,7 +46,35 @@ def swap(data, old, new, enc):
     assert len(a) == len(b) and data.count(a) == 1, (old, data.count(a))
     return data.replace(a, b)
 
+BUILD = int(re.search(r"^BUILD = (\d+)", open(os.path.join(ROOT, "game", "netplay.py"), encoding="utf-8").read(), re.M).group(1))
+
+
+def set_marker(arsc, tar):
+    """앱은 private_version 이 바뀔 때만 새 게임 파일을 푼다. 내용이 바뀌면 표식도 반드시 바꾼다
+    (V96~V102 는 표식이 같아서, 덮어 설치해도 예전 버전이 계속 실행됐다)."""
+    i = arsc.index(b"private_version")
+    old = set(re.findall(rb"(?<![0-9a-f])[0-9a-f]{40}(?![0-9a-f])", arsc))
+    assert len(old) == 1, old
+    old = old.pop()
+    assert arsc.count(old) == 1
+    return arsc.replace(old, hashlib.sha1(tar).hexdigest().encode())
+
+
+def set_version(man):
+    """versionCode / versionName 도 빌드 번호를 따라간다 (이진 매니페스트를 길이 그대로 고침)."""
+    # versionCode 는 매니페스트 첫 태그의 정수 속성: 자료형 0x10 바로 뒤 4바이트
+    base = 1024000
+    m = [x for x in re.finditer(rb"\x08\x00\x00\x10(....)", man, re.S) if base <= struct.unpack("<I", x.group(1))[0] < base + 100000]
+    assert len(m) == 1, len(m)
+    man = man[:m[0].start(1)] + struct.pack("<I", base + 100 + BUILD) + man[m[0].end(1):]
+    m = [x for x in re.finditer(rb"\x03\x00((?:[0-9.]\x00){3})\x00\x00", man)]
+    assert len(m) == 1 and 100 <= BUILD <= 999, len(m)
+    return man[:m[0].start(1)] + str(BUILD).encode("utf-16le") + man[m[0].end(1):]
+
+
 tmp = OUT + ".unaligned"
+with zipfile.ZipFile(SRC) as z0:
+    TAR = private_tar(z0.read("assets/private.tar"))
 with zipfile.ZipFile(SRC) as zin, zipfile.ZipFile(tmp, "w") as zout:
     for info in zin.infolist():
         n = info.filename
@@ -54,8 +82,12 @@ with zipfile.ZipFile(SRC) as zin, zipfile.ZipFile(tmp, "w") as zout:
             continue
         data = zin.read(n)
         if n == "assets/private.tar":
-            data = private_tar(data)
-        elif n in ("AndroidManifest.xml", "resources.arsc") and not RELEASE:
+            data = TAR
+        if n == "AndroidManifest.xml":
+            data = set_version(data)
+        if n == "resources.arsc":
+            data = set_marker(data, TAR)
+        if n in ("AndroidManifest.xml", "resources.arsc") and not RELEASE:
             data = swap(data, "org.yujunstars.yujunbs", "org.yujunstars.yujunbt", "utf-16le")
             if n == "resources.arsc":
                 data = swap(data, "유준스타즈 BS", "유준스타즈 TS", "utf-8")
