@@ -39,7 +39,7 @@ def ll(z, y):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--table", default="game/ai_tables.json"); ap.add_argument("--duel", required=True); ap.add_argument("--draft", default="")
-    ap.add_argument("--out", required=True); ap.add_argument("--logs", default=os.path.join(common.DATA, "ab", "cloud"))
+    ap.add_argument("--sweep", default=""); ap.add_argument("--out", required=True); ap.add_argument("--logs", default=os.path.join(common.DATA, "ab", "cloud"))
     a = ap.parse_args()
     root = common.REPO
     tpath, outp = [os.path.join(root, p) if not os.path.isabs(p) else p for p in (a.table, a.out)]
@@ -52,11 +52,16 @@ if __name__ == "__main__":
         P[m] = np.array([[B._v86_p(T, mt, x, y) if x != y else 0.5 for y in ids] for x in ids]).clip(0.03, 0.97)
     lg = lambda p: np.log(p / (1 - p))
     R = [r for r in logs(a.logs, a.duel) if r["lineups"][0][0] != r["lineups"][1][0]]
+    for f in glob.glob(a.sweep) if a.sweep else []:
+        for l in open(f, encoding="utf-8"):
+            r = json.loads(l)
+            if r.get("w") in (0, 1) and r["a"] != r["b"] and r["a"] in ix and r["b"] in ix and r["m"] in MODES:
+                R.append({"mode": r["m"], "seed": r["k"], "lineups": [[r["a"]], [r["b"]]], "winner": r["w"]})
     print("duel rounds", len(R))
     rng = np.random.default_rng(1)
 
     def design(R):
-        X = np.zeros((len(R), 1 + n + n * len(MODES))); off = np.zeros(len(R)); y = np.zeros(len(R))
+        X = np.zeros((len(R), 1 + n + n * len(MODES)), dtype=np.float32); off = np.zeros(len(R)); y = np.zeros(len(R))
         for k, r in enumerate(R):
             i, j, m = ix[r["lineups"][0][0]], ix[r["lineups"][1][0]], MODES.index(r["mode"])
             off[k] = 0.0; X[k, 0] = lg(P[r["mode"]][i, j]); y[k] = r["winner"] == 0
@@ -67,14 +72,18 @@ if __name__ == "__main__":
     best = None
     te = np.array([hash((r['seed'], r['mode'])) % 5 == 0 for r in R])      # 같은 시드(자리만 바꾼 판)는 한쪽에만
     print("old ll %.4f" % ll(X[te, 0], y[te]))
-    for l1 in (1.5, 4, 10):
-        for l2 in (4, 12, 40):
+    for l1 in (0.7, 1.5, 4):
+        for l2 in (3, 7, 15, 40):
             lam = np.concatenate([[0.01], np.full(n, l1), np.full(n * len(MODES), l2)])
             v = ll(X[te] @ newton(X[~te], off[~te], y[~te], lam), y[te])
             if best is None or v > best[0]:
                 best = (v, l1, l2)
     print("new ll %.4f lam %s" % best[0:1] + str(best[1:]) if False else ("new ll", round(best[0], 4), best[1:]))
     lam = np.concatenate([[0.01], np.full(n, best[1]), np.full(n * len(MODES), best[2])])
+    wt = newton(X[~te], off[~te], y[~te], lam)
+    mi = np.array([MODES.index(r["mode"]) for r in R])
+    for q, m in enumerate(MODES):
+        k = te & (mi == q); print("  %-10s n=%d old %.4f new %.4f" % (m, k.sum(), ll(X[k, 0], y[k]), ll(X[k] @ wt, y[k])))
     w = newton(X, off, y, lam)
     print("alpha %.2f" % w[0])
     N = {}
@@ -96,7 +105,7 @@ if __name__ == "__main__":
     top = np.argsort(-w[1:1 + n])
     print("세짐:", [(ids[i], round(float(w[1 + i]), 2)) for i in top[:8]], "약해짐:", [(ids[i], round(float(w[1 + i]), 2)) for i in top[-8:]])
     if a.draft:
-        D = [r for r in logs(a.logs, a.draft) if len(r["lineups"][0]) == 3]
+        D = [r for r in logs(a.logs, a.draft) if len(r["lineups"][0]) == 3 and r["exp"].endswith(":data")]
         print("matches", len(D))
         IX = [(0, 0), (0, 1), (0, 2), (1, 1), (1, 2), (2, 2)]
         X = np.zeros((len(D), 6 * len(MODES) + n + n * len(MODES))); off = np.zeros(len(D)); y = np.zeros(len(D))
