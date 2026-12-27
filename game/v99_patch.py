@@ -24,3 +24,27 @@ src = src.replace("user.aizo_frozen_victims[fid] = {", "user.__dict__.setdefault
 
 # 3대3: 내 팀 AI 도 상대 AI 와 똑같이 제대로 싸움 (전에는 '상대편에 사람이 있을 때' 만 고급 판단을 써서 아군이 멍청했음)
 rep("        if p.alive and p.team != self.team and p.is_human and not getattr(p, \"net_ai\", False):\n            return True\n    return False\n\n\n\ndef _bs_pro_move", "        if p.is_human and not getattr(p, \"net_ai\", False):\n            return True\n    return False\n\n\n\ndef _bs_pro_move")
+
+# ======================= V100: 별도 검증에서 나온 오류 수정 =======================
+# 1) 온라인 어긋남: 사라진 탄의 메모리 번호를 새 탄이 물려받으면 남의 결과를 쓰던 것 (탄 자체를 같이 기억)
+rep("    if e is not None and t < e[0]:\n        return e[1]\n    r = False\n    v = b.vel\n    vs = v.length_squared()\n",
+    "    if e is not None and t < e[0] and e[2] is b:\n        return e[1]\n    r = False\n    v = b.vel\n    vs = v.length_squared()\n")
+rep("    c[id(b)] = (t + 0.1, r)\n", "    c[id(b)] = (t + 0.1, r, b)\n")
+# 3) 훈련장 R: 시계를 0 으로 되돌리면 평타·스킬이 훈련한 시간만큼 잠김 → 기록만 지움
+rep("                                world.training_total_damage = 0.0\n                                world.time = 0.0\n                                world.time_in_round = 0.0\n",
+    "                                world.training_total_damage = 0.0\n                                world.time_in_round = 0.0\n")
+# 6) 동전 글자가 동전 밖으로 밀리던 것
+rep("coin_surf.blit(clabel, (coin_size//2 - clabel.get_width()//2, coin_size//2 - clabel.get_height()//2))",
+    "coin_surf.blit(clabel, (coin_w//2 - clabel.get_width()//2, coin_size//2 - clabel.get_height()//2))")
+# 8) 수명 없는 장판이 섞이면 정렬이 실패해 엉뚱한 장판이 지워지던 것
+rep("key=lambda i: self.hazards[i][4])", "key=lambda i: 1e9 if self.hazards[i][4] is None else self.hazards[i][4])")
+# 7) 픽/밴 카드: 그림이 이름을 가리지 않게, 밴·픽된 카드도 누군지 보이게
+_c0 = src.index("                nm = BRAWLER_KO_NAME.get(arch_name, arch_name)\n                if is_banned:\n                    draw_x_icon(")
+_c1 = src.index('        _rf = pygame.font.SysFont("malgungothic", 14 if TOUCHUI.ANDROID else 11, bold=True)\n        for _oi, _cr in cell_rects:', _c0)
+src = src[:_c0] + '''                if is_temp:
+                    _CP_SEL[0] = arch_name
+                _cp_face(screen, card_rect, arch_name, "ban" if is_banned else (("p1" if arch_name in p1_picks else "p2") if is_picked else ("temp" if is_temp else ("hover" if is_hover else ""))))
+
+''' + src[_c1:]
+rep('if __name__ == "__main__":', open("v100_code.py", encoding="utf-8").read() + '\n\nif __name__ == "__main__":')
+rep("        LIST_BOTTOM = HEIGHT - 44\n", "        LIST_BOTTOM = HEIGHT - 78      # 맨 아래 설명 띠에 마지막 줄이 가려지지 않게\n")
