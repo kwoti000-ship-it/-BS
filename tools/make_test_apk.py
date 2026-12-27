@@ -5,7 +5,8 @@ assert sys.version_info[:2] == (3, 14), "APK의 파이썬 버전(3.14)으로 실
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "apk", "yujun-stars-BS-latest.apk")
 RELEASE = os.environ.get("RELEASE") == "1"      # 공식 릴리스: 패키지 이름 그대로, apk/ 에 씀 (사용자가 말할 때만)
-OUT = SRC if RELEASE else os.path.join(ROOT, "test", "yujun-stars-BS-test.apk")
+FINAL = SRC if RELEASE else os.path.join(ROOT, "test", "yujun-stars-BS-test.apk")
+OUT = FINAL + ".new"       # 서명 검사까지 끝난 뒤에만 원래 파일과 바꿈
 MODS = ("brawl", "netplay", "rating", "tierart", "cheatclient", "glassui", "dynui", "touchui")
 ZIPALIGN, APKSIGNER, KEYSTORE = sys.argv[1:4]
 
@@ -102,4 +103,5 @@ os.remove(tmp)
 subprocess.run([APKSIGNER, "sign", "--ks", KEYSTORE, "--ks-pass", PASS, "--key-pass", PASS,
                 "--ks-key-alias", os.environ.get("KS_ALIAS", "androiddebugkey"), "--v4-signing-enabled", "false", OUT], check=True)
 subprocess.run([APKSIGNER, "verify", "--print-certs", OUT], check=True)
-print(OUT, os.path.getsize(OUT))
+os.replace(OUT, FINAL)
+print(FINAL, os.path.getsize(FINAL))

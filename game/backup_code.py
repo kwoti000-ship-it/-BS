@@ -1,5 +1,5 @@
 # ======================= 기록 백업: 앱을 지워도 코드로 되살림 =======================
-_BK_FILES = ("rating.json", "pick_prefs.json", "sound_settings.json", "key_config.json", "tutorial.json")
+_BK_FILES = ("rating.json", "pick_prefs.json", "sound_settings.json", "tutorial.json")
 _BK_HEAD = "YJBS1-"
 
 
@@ -16,6 +16,60 @@ def _bk_make():
     raw = _sj.dumps(d, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     z = zlib.compress(raw, 9)
     return _BK_HEAD + base64.urlsafe_b64encode(struct.pack("<I", zlib.crc32(z)) + z).decode("ascii").rstrip("=")
+
+
+def _bk_int(v, lo, hi, df):
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or v != v or abs(v) > 1e12:
+        return df
+    return int(max(lo, min(hi, v)))
+
+
+def _bk_clean(d):
+    """코드 안의 값을 하나하나 확인해서 게임이 쓰는 모양으로 다시 만듦 (손으로 만든 코드가 저장 파일을 망가뜨리지 않게)"""
+    import rating as _r
+    out = {}
+    if not isinstance(d, dict):
+        return out
+    s = d.get("rating.json")
+    if isinstance(s, dict):
+        o = {"season": _bk_int(s.get("season"), 0, 99999, _r.SEASON), "rating": _bk_int(s.get("rating"), 100, 99999, None), "games": _bk_int(s.get("games"), 0, 10 ** 7, 0)}
+        if o["rating"] is None:
+            return {}
+        for k in ("w", "l", "d"):
+            o[k] = _bk_int(s.get(k), 0, 10 ** 7, 0)
+        o["streak"] = _bk_int(s.get("streak"), -10 ** 6, 10 ** 6, 0)
+        o["best_streak"] = _bk_int(s.get("best_streak"), 0, 10 ** 6, 0)
+        o["best_ti"] = _bk_int(s.get("best_ti"), 0, 99, 0)
+        o["protect"] = _bk_int(s.get("protect"), 0, 2, 0)
+        o["peak"] = _bk_int(s.get("peak"), 100, 99999, o["rating"])
+        h = s.get("hist") if isinstance(s.get("hist"), list) else []
+        o["hist"] = [x for x in (_bk_int(v, 100, 99999, None) for v in h[-30:]) if x is not None] or [o["rating"]]
+        o["log"] = []
+        for e in (s.get("log") if isinstance(s.get("log"), list) else [])[-30:]:
+            if isinstance(e, dict) and e.get("r") in (0, 1, 0.5):
+                o["log"].append({"r": e["r"], "d": _bk_int(e.get("d"), -9999, 9999, 0), "opp": _bk_int(e.get("opp"), 0, 99999, 0), "t": _bk_int(e.get("t"), 0, 10 ** 11, 0),
+                                 "m": "".join(c for c in str(e.get("m") or "")[:24] if c.isprintable()), "why": "".join(c for c in str(e.get("why") or "")[:24] if c.isprintable())})
+        for k in ("pins", "slots"):
+            if isinstance(s.get(k), list):
+                o[k] = [x for x in s[k][:200] if isinstance(x, int) and not isinstance(x, bool) and -1 <= x < 1000]
+        if len(o.get("slots", [])) != 7:
+            o.pop("slots", None)
+        p = s.get("pid")
+        if isinstance(p, str) and 1 <= len(p) <= 8 and p.isalnum() and p.isascii():
+            o["pid"] = p
+        out["rating.json"] = o
+    s = d.get("sound_settings.json")
+    if isinstance(s, dict):
+        opts = {r[0]: [v for v, _t in r[2]] for r in _SET_ROWS}
+        out["sound_settings.json"] = {k: v for k, v in s.items() if k in opts and any(v == x and type(v) in (type(x), int, float) for x in opts[k])}
+    s = d.get("pick_prefs.json")
+    if isinstance(s, dict):
+        f = s.get("favs") if isinstance(s.get("favs"), list) else []
+        out["pick_prefs.json"] = {"sort": _bk_int(s.get("sort"), 0, 1, 0), "favs": [x for x in f if isinstance(x, str) and x in BRAWLER_KO_NAME]}
+    s = d.get("tutorial.json")
+    if isinstance(s, dict):
+        out["tutorial.json"] = {k: bool(s.get(k)) for k in ("done", "seen")}
+    return out
 
 
 def _bk_read(text):
@@ -35,14 +89,7 @@ def _bk_read(text):
                 if dz.unconsumed_tail:
                     return None
                 d = _sj.loads(raw.decode("utf-8"))
-                d = {k: v for k, v in d.items() if k in _BK_FILES and isinstance(v, dict)}
-                rt = d.get("rating.json")
-                if rt is not None:
-                    for k in ("rating", "games", "w", "l"):
-                        if isinstance(rt.get(k, 0), bool) or not isinstance(rt.get(k, 0), (int, float)) or not abs(rt.get(k, 0)) < 1e7:
-                            return None
-                    if not all(isinstance(rt.get(k, []), list) for k in ("hist", "log", "pins")):
-                        return None
+                d = _bk_clean(d)
                 return d or None
             except Exception:
                 continue

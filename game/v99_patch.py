@@ -166,11 +166,54 @@ rep('''                txt, col, life = e[1], e[2], e[3]
                 num = self._is_damage_num(txt)
 ''', '''                txt, col, life = e[1], e[2], e[3]
                 opts = e[4] if len(e) >= 5 else {}
-                if txt.endswith(" (감소)"):
-                    txt = txt[:-5]
+                txt = _dt_n(txt)
                 num = self._is_damage_num(txt)
 ''')
 # 킬로그의 긴 이름이 젬 점수를 덮던 것
 rep('            an = BRAWLER_KO_NAME.get(att.archetype, att.archetype) if att is not None else ""\n            vn = BRAWLER_KO_NAME.get(vic.archetype, vic.archetype)\n',
     '            an = _bs_lbl(BRAWLER_KO_NAME.get(att.archetype, att.archetype), 9) if att is not None else ""\n            vn = _bs_lbl(BRAWLER_KO_NAME.get(vic.archetype, vic.archetype), 9)\n')
 rep("if p.is_human and p.control == getattr(self, 'cam_control', None)", "if p.is_human and getattr(p, 'control', None) == getattr(self, 'cam_control', None)")
+
+# ── V106: '다시 플레이' 로 이어 하면 끝난 판이 메모리에 쌓이던 것 (판마다 약 45MB) ──
+rep("                _gc.collect()\n                _gc.freeze()\n", "                _gc.unfreeze()\n                _gc.collect()\n                _gc.freeze()\n")
+rep("                                old_cheat = world.cheat\n", "                                old_cheat = world.cheat\n                                world.screen = world._real_screen = world._cam_buf = None\n                                world = None\n")
+rep("""                                world.cheat = old_cheat
+                                world.is_duel_mode = duel_mode is not None
+""", """                                world.cheat = old_cheat
+                                world.is_duel_mode = duel_mode is not None
+                                try:
+                                    import gc as _gc
+                                    _gc.unfreeze()
+                                    _gc.collect()
+                                    _gc.freeze()
+                                    clock.tick()
+                                except Exception:
+                                    pass
+""")
+
+# ── V106: 화면에 나오는 스킬 이름이 실제 동작과 다르던 것 ──
+for _a, _q, _e, _nq, _ne in (("medic", "치유 파동", "부활", "치유 파동", "치유 장판"), ("scout", "시야 확보", "빠른 타격", "전술 사격", "약점 조준"),
+                             ("bruiser", "지면 강타", "광전사", "포탑 설치", "광전사"), ("frost", "얼음 화살", "눈보라", "빙결 강타", "눈보라"),
+                             ("zeropang", "에너지 폭발", "시공간 균열", "에너지 함정", "부하 소환"), ("rewinder", "시간 역행", "시간 가속", "탄도 왜곡", "탄도 붕괴"),
+                             ("sacrifice", "생명력 전환", "혈사포", "통치자", "혈사포"), ("jogo", "화력구", "개관철위산", "화산 폭발", "개관철위산"),
+                             ("reze", "폭탄 투척", "자폭", "도약 폭발", "자폭"), ("gundevil", "탄환 소나기", "학살", "초고속 돌진", "학살"),
+                             ("mahoraga", "적응의 수레바퀴", "퇴마의 검", "퇴마의 검", "적응의 법진")):
+    rep('    "%s": {"Q": "%s", "E": "%s",' % (_a, _q, _e), '    "%s": {"Q": "%s", "E": "%s",' % (_a, _nq, _ne))
+rep('"rewinder": {"Q": "탄도 왜곡", "E": "탄도 붕괴", "DASH": "시간 도약"}', '"rewinder": {"Q": "탄도 왜곡", "E": "탄도 붕괴", "DASH": "폭발 도약"}')
+# 조건이 안 맞아 아무 일도 안 일어난 스킬은 쿨타임을 1초만 씀 (폭렬술사 E: 적 탄 없음, 덴지 E: 혈액 없음)
+rep("                if not centers:\n                    return\n", "                if not centers:\n                    self._fail = True\n                    if hasattr(world, \"damage_texts\"):\n                        world.damage_texts.append([user.pos.copy(), \"적 탄이 없음\", (190, 190, 200), 0.8])\n                    return\n")
+rep("                    # 혈액이 없으면 실패 메시지\n", "                    # 혈액이 없으면 실패 메시지\n                    self._fail = True\n")
+rep("""        if fixed:
+            try:
+                g._bake()
+            except Exception:
+                pass
+""", "")
+
+# 별도 검증 3차: 줄어든 피해 숫자는 '숫자'로 보고 합계에 넣어야 화면에 나옴 (V105 에서 아예 안 보이던 것)
+rep("        return text.lstrip('-').replace('.', '', 1).isdigit()\n", "        return _dt_n(text).lstrip('-').replace('.', '', 1).isdigit()\n")
+rep("                v = abs(int(float(e[1])))\n", "                v = abs(int(float(_dt_n(e[1]))))\n")
+rep("_LBL_MEMO = {}\n", "_LBL_MEMO = {}\n\n\ndef _dt_n(s):\n    s = str(s)\n    return s[:-5] if s.endswith(' (감소)') else s\n")
+rep("        p.damage = 210; p.fire_rate = 0.3;", "        p.damage = 210 * _BAL101.get('lane_devil', 1.0); p.fire_rate = 0.3;")
+rep("        p.damage = 95; p.fire_rate = 0.4;", "        p.damage = 95 * _BAL101.get('lane_devil', 1.0); p.fire_rate = 0.4;")
+rep("            self.sans_dodge_chance = 0.90\n", "            self.sans_dodge_chance = 0.90\n")

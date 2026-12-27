@@ -4,3 +4,9 @@ game/game_stats.db
 probe/bin/
 probe/.buildozer/
 probe/build.log
+game/reset.flag
+game/sound_settings.json
+game/rating.json
+game/tutorial.json
+game/pick_prefs.json
+game/key_config.json
