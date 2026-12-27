@@ -37980,9 +37980,14 @@ class World:
         else:
             c = c + (target - c) * 0.22
         self._cam_c = c
-        ml, mr = (300, 230) if TOUCHUI.LAYOUT.get("left") else (230, 300)
-        x = int(max(-ml, min(WIDTH - vw + mr, c.x - vw / 2)))
         y = int(max(-60, min(HEIGHT - vh + 130, c.y - vh / 2)))
+        _sy = (target.y - y) * Z                  # 캐릭터가 버튼·조이스틱과 같은 높이일 때만 맵 밖으로 더 밀어 줌 (평소엔 앞쪽 시야를 넓게)
+        _wb = 300.0 * max(0.0, min(1.0, (_sy - 400.0) / 130.0))
+        _wj = 230.0 * max(0.0, min(1.0, (_sy - 540.0) / 120.0))
+        _g = (_wb, _wj) if TOUCHUI.LAYOUT.get("left") else (_wj, _wb)
+        _m = getattr(self, "_cam_m", None) or _g
+        self._cam_m = _m = (_m[0] + (_g[0] - _m[0]) * 0.12, _m[1] + (_g[1] - _m[1]) * 0.12)
+        x = int(max(-_m[0], min(WIDTH - vw + _m[1], c.x - vw / 2)))
         self._cam_rect = pygame.Rect(x, y, vw, vh)
         self._cam_buf.set_clip(self._cam_rect.clip(self._cam_buf.get_rect()))
 
@@ -40325,7 +40330,7 @@ class World:
             cr = pygame.Rect(0, 0, WIDTH, HEIGHT)
         zoom = WIDTH / float(max(1, cr.w))
         cr = cr.clip((0, 0, WIDTH, HEIGHT))
-        _me = next((p for p in self.players if p.is_human and p.control == getattr(self, 'cam_control', None)), None) or getattr(self, 'human', None)
+        _me = next((p for p in self.players if p.is_human and getattr(p, 'control', None) == getattr(self, 'cam_control', None)), None) or getattr(self, 'human', None)
         _fp = _me.pos if _me is not None else None
         _far_on = _fp is not None and sum(1 for p in self.players if p.alive and p.archetype not in ('heist_safe', 'zeropang_summon', 'infinity_drone', 'bruiser_turret')) > 3
         # 1) 근처(반경 70) 같은 색의 숫자 대미지는 합산, 같은 대사는 ×N 으로 합침

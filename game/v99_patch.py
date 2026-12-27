@@ -89,9 +89,14 @@ rep("""        x = int(max(0, min(WIDTH - vw, c.x - vw / 2)))
         y = int(max(0, min(HEIGHT - vh, c.y - vh / 2)))
         self._cam_rect = pygame.Rect(x, y, vw, vh)
         self._cam_buf.set_clip(self._cam_rect)
-""", """        ml, mr = (300, 230) if TOUCHUI.LAYOUT.get("left") else (230, 300)
-        x = int(max(-ml, min(WIDTH - vw + mr, c.x - vw / 2)))
-        y = int(max(-60, min(HEIGHT - vh + 130, c.y - vh / 2)))
+""", """        y = int(max(-60, min(HEIGHT - vh + 130, c.y - vh / 2)))
+        _sy = (target.y - y) * Z                  # 캐릭터가 버튼·조이스틱과 같은 높이일 때만 맵 밖으로 더 밀어 줌 (평소엔 앞쪽 시야를 넓게)
+        _wb = 300.0 * max(0.0, min(1.0, (_sy - 400.0) / 130.0))
+        _wj = 230.0 * max(0.0, min(1.0, (_sy - 540.0) / 120.0))
+        _g = (_wb, _wj) if TOUCHUI.LAYOUT.get("left") else (_wj, _wb)
+        _m = getattr(self, "_cam_m", None) or _g
+        self._cam_m = _m = (_m[0] + (_g[0] - _m[0]) * 0.12, _m[1] + (_g[1] - _m[1]) * 0.12)
+        x = int(max(-_m[0], min(WIDTH - vw + _m[1], c.x - vw / 2)))
         self._cam_rect = pygame.Rect(x, y, vw, vh)
         self._cam_buf.set_clip(self._cam_rect.clip(self._cam_buf.get_rect()))
 """)
@@ -168,3 +173,4 @@ rep('''                txt, col, life = e[1], e[2], e[3]
 # 킬로그의 긴 이름이 젬 점수를 덮던 것
 rep('            an = BRAWLER_KO_NAME.get(att.archetype, att.archetype) if att is not None else ""\n            vn = BRAWLER_KO_NAME.get(vic.archetype, vic.archetype)\n',
     '            an = _bs_lbl(BRAWLER_KO_NAME.get(att.archetype, att.archetype), 9) if att is not None else ""\n            vn = _bs_lbl(BRAWLER_KO_NAME.get(vic.archetype, vic.archetype), 9)\n')
+rep("if p.is_human and p.control == getattr(self, 'cam_control', None)", "if p.is_human and getattr(p, 'control', None) == getattr(self, 'cam_control', None)")
