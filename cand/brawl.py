@@ -36360,7 +36360,7 @@ class World:
                     drop_haz = len(self.hazards) - cap_haz
                     if drop_haz > 0:
                         try:
-                            tmp_sorted = sorted(range(len(self.hazards)), key=lambda i: self.hazards[i][4])
+                            tmp_sorted = sorted(range(len(self.hazards)), key=lambda i: 1e9 if self.hazards[i][4] is None else self.hazards[i][4])
                             to_remove_indices = set(tmp_sorted[:drop_haz])
                             self.hazards = [h for idx, h in enumerate(self.hazards) if idx not in to_remove_indices]
                         except Exception:
@@ -44215,7 +44215,7 @@ def select_competitive_lineups(screen, font, comp_mode=None, comp_map_name=None,
                 txt = "P1" if side == 0 else "P2"
                 cfont = pygame.font.SysFont("malgungothic", 36, bold=True)
                 clabel = cfont.render(txt, True, (255, 255, 255))
-                coin_surf.blit(clabel, (coin_size//2 - clabel.get_width()//2, coin_size//2 - clabel.get_height()//2))
+                coin_surf.blit(clabel, (coin_w//2 - clabel.get_width()//2, coin_size//2 - clabel.get_height()//2))
                 screen.blit(coin_surf, cr.topleft)
 
                 title = _ui_font_big(56).render("누가 먼저 고를까요?", True, (255, 255, 255))
@@ -44359,7 +44359,7 @@ def select_competitive_lineups(screen, font, comp_mode=None, comp_map_name=None,
         draw_team_bar(p2_bar_x, bar_y, p2_bar_w, False, p2_bans, p2_picks, (255, 150, 150))
 
         LIST_TOP = HEADER_H + 18
-        LIST_BOTTOM = HEIGHT - 44
+        LIST_BOTTOM = HEIGHT - 78      # 맨 아래 설명 띠에 마지막 줄이 가려지지 않게
         LIST_LEFT = 36
         LIST_RIGHT = WIDTH - 36 - _DR_PANEL_W - 20
         LIST_W = LIST_RIGHT - LIST_LEFT
@@ -44468,46 +44468,9 @@ def select_competitive_lineups(screen, font, comp_mode=None, comp_map_name=None,
                     base_col = (52, 55, 66)
                 GLASSUI.rect(screen, base_col, card_rect, border_radius=18)
 
-                nm = BRAWLER_KO_NAME.get(arch_name, arch_name)
-                if is_banned:
-                    draw_x_icon(screen, card_rect.centerx, card_rect.centery - 6, min(26, cell_h - 22), (255, 80, 90), 3)
-                    tf = pygame.font.SysFont("malgungothic", 26)
-                    tdisp = _cp_name(nm, tf, cell_w - 16, (130, 130, 140))
-                    screen.blit(tdisp, (card_rect.centerx - tdisp.get_width()//2, card_rect.bottom - 16 - tdisp.get_height()//2))
-                elif is_picked:
-                    pt = 0 if arch_name in p1_picks else 1
-                    pc = (120, 220, 255) if pt == 0 else (255, 210, 120)
-                    draw_check_icon(screen, card_rect.centerx, card_rect.centery - 6, min(22, cell_h - 24), pc, 3)
-                    tf = pygame.font.SysFont("malgungothic", 26)
-                    tdisp = _cp_name(nm, tf, cell_w - 16, pc)
-                    screen.blit(tdisp, (card_rect.centerx - tdisp.get_width()//2, card_rect.bottom - 16 - tdisp.get_height()//2))
-                else:
-                    name_col = (255, 255, 255) if (is_hover or is_temp) else (215, 215, 225)
-                    _ch = _hero(arch_name, min(120, int(cell_h * 0.42)))
-                    if _ch is not None:
-                        screen.blit(_ch, _ch.get_rect(midtop=(card_rect.centerx + cell_w // 6, card_rect.y + 6)))
-                    if is_temp:
-                        _CP_SEL[0] = arch_name
-                        tf = pygame.font.SysFont("malgungothic", 34, bold=True)
-                        tdisp = _cp_name(nm, tf, cell_w - 14, (255, 240, 150))
-                        screen.blit(tdisp, (card_rect.centerx - tdisp.get_width()//2, card_rect.centery - tdisp.get_height()//2 - 4))
-                        hint_f = pygame.font.SysFont("malgungothic", 20)
-                        hint = hint_f.render("한 번 더 누르면 확정", True, (255, 255, 255))
-                        if hint.get_width() > cell_w - 10:
-                            hint = hint_f.render("한 번 더!", True, (255, 255, 255))
-                        screen.blit(hint, (card_rect.centerx - hint.get_width()//2, card_rect.bottom - hint.get_height() - 14))
-                    else:
-                        tf = pygame.font.SysFont("malgungothic", 34, bold=True)
-                        tdisp = _cp_name(nm, tf, cell_w - 28, name_col)
-                        screen.blit(tdisp, (card_rect.x + 20, card_rect.centery - tdisp.get_height() + 4))
-                        _rl0 = _PK_ROLE.get(ARCHETYPE_ROLE.get(arch_name, ""), "rng")
-                        _rs0 = pygame.font.SysFont("malgungothic", 22).render({"rng": "원거리", "mel": "근접", "sup": "탱/서폿"}[_rl0], True, (139, 149, 161))
-                        screen.blit(_rs0, (card_rect.x + 20, card_rect.centery + 10))
-                        pygame.draw.circle(screen, {"rng": (49, 130, 246), "mel": (240, 82, 82), "sup": (0, 196, 113)}[_rl0], (card_rect.right - 22, card_rect.y + 22), 7)
-                        if is_hover:
-                            hint_f = pygame.font.SysFont("malgungothic", 20)
-                            hint = hint_f.render("한 번 더 누르면 선택", True, (176, 184, 193))
-                            screen.blit(hint, (card_rect.x + 20, card_rect.bottom - hint.get_height() - 14))
+                if is_temp:
+                    _CP_SEL[0] = arch_name
+                _cp_face(screen, card_rect, arch_name, "ban" if is_banned else (("p1" if arch_name in p1_picks else "p2") if is_picked else ("temp" if is_temp else ("hover" if is_hover else ""))))
 
         _rf = pygame.font.SysFont("malgungothic", 14 if TOUCHUI.ANDROID else 11, bold=True)
         for _oi, _cr in cell_rects:
@@ -47745,7 +47708,7 @@ def _draw_main_menu(screen, two_players):
             ui.text(screen, lab, (r.x + 180, r.centery - size // 2 - 24), size, (255, 255, 255))
             ui.text(screen, sub, (r.x + 182, r.centery + size // 2 - 8), 24, (246, 236, 255), bold=False)
         else:
-            d = 80 if lab in _LB_SIDE else 100
+            d = 72 if lab in _LB_SIDE else 100
             c = (r.centerx, r.y + d // 2 + 6)
             if k == pygame.K_3:
                 col = (60, 190, 120) if two_players else col
@@ -48720,7 +48683,6 @@ def main():
                             if getattr(world, "is_training", False):
                                 world.training_damage_log = []
                                 world.training_total_damage = 0.0
-                                world.time = 0.0
                                 world.time_in_round = 0.0
                                 # 샌드백 HP 리셋 + 위치 리셋
                                 sb = getattr(world, "training_sandbag", None)
@@ -59017,7 +58979,7 @@ def _w5_blocked(self, b):
     c = self.__dict__.setdefault("_w5_cache", {})
     t = w.time
     e = c.get(id(b))
-    if e is not None and t < e[0]:
+    if e is not None and t < e[0] and e[2] is b:
         return e[1]
     r = False
     v = b.vel
@@ -59035,7 +58997,7 @@ def _w5_blocked(self, b):
                 break
     if len(c) > 160:
         c.clear()
-    c[id(b)] = (t + 0.1, r)
+    c[id(b)] = (t + 0.1, r, b)
     return r
 
 
@@ -60813,6 +60775,133 @@ def _tut_offer(screen, font, key_config=None):
             if go:
                 run_tutorial(screen, font, key_config)
             return
+
+
+# ======================= V100: 라운드 청소 · 소환수 상한 · 픽/밴 카드 =======================
+_V100_WIPE = ("bl_skels", "dc_skels", "dc_zones", "toxic_mushrooms", "warden_inks", "infinity_drones", "perfect_face_zones", "perfect_face_clones",
+              "charger_barriers", "madness_speakers", "bs_zones", "ob_trail", "dg_smoke", "ld_lines", "mc_bars", "bd_spots", "km_husk", "hazards")
+_V100_SUM = ("zeropang_summon", "infinity_drone")
+_v100_rr_prev = World.reset_round_state
+
+
+def _v100_bury(w, dead):
+    """죽은 소환수를 목록에서 뺌. 객체는 들고 있어서 메모리 번호가 다시 쓰이지 않음 (번호를 키로 쓰는 효과가 온라인에서 어긋나지 않게)"""
+    w.__dict__.setdefault("_v100_grave", []).extend(dead)
+    ids = {id(p) for p in dead}
+    w.players = [p for p in w.players if id(p) not in ids]
+
+
+def _v100_reset(self, *a, **k):
+    r = _v100_rr_prev(self, *a, **k)
+    for n in _V100_WIPE:                # 지난 라운드의 장판·함정·소환물이 새 라운드에 남아 때리던 것
+        v = self.__dict__.get(n)
+        if isinstance(v, (list, dict, set)):
+            setattr(self, n, type(v)())
+    s = [p for p in self.__dict__.get("players", ()) if p.archetype in _V100_SUM]
+    if s:
+        _v100_bury(self, s)
+    return r
+
+
+World.reset_round_state = _v100_reset
+_v100_up_prev = World.update
+
+
+def _v100_update(self, *a, **k):
+    r = _v100_up_prev(self, *a, **k)
+    t = self.time
+    dead, live = [], {}
+    for p in self.players:
+        if p.archetype not in _V100_SUM:
+            continue
+        if not p.alive:
+            dead.append(p)
+        elif p.archetype == "zeropang_summon" and getattr(p, "yoon_owner", None) is None:
+            b = p.__dict__.setdefault("_v100_born", t)
+            if t - b > 18.0:            # 제로팡 소환수: 18초, 한 팀에 5마리까지 (전에는 끝없이 쌓여 하이스트에서 40마리)
+                p.alive = False
+                p.hp = 0
+                dead.append(p)
+            else:
+                live.setdefault(p.team, []).append(p)
+    for l in live.values():
+        for p in l[:-5]:
+            p.alive = False
+            p.hp = 0
+            dead.append(p)
+    if dead:
+        _v100_bury(self, dead)
+    return r
+
+
+World.update = _v100_update
+
+_V100_F = {}
+
+
+def _v100_face(arch, sz, dim):
+    """카드 그림: 3D 그림이 있으면 그것, 없으면 역할 색 구슬에 첫 글자"""
+    k = (arch, sz, dim)
+    s = _V100_F.get(k)
+    if s is None:
+        if len(_V100_F) > 500:
+            _V100_F.clear()
+        s = _hero(arch, sz)
+        if s is None:
+            rl = _PK_ROLE.get(ARCHETYPE_ROLE.get(arch, ""), "rng")
+            d = int(sz * 0.8)
+            s = pygame.Surface((sz, sz), pygame.SRCALPHA)
+            o = GLASSUI.orb(d, {"rng": (62, 112, 200), "mel": (196, 74, 86), "sup": (30, 150, 108)}[rl])
+            s.blit(o, o.get_rect(center=(sz // 2, sz // 2)))
+            f = pygame.font.SysFont("malgungothic", int(d * 0.5), bold=True).render((BRAWLER_KO_NAME.get(arch, arch) or "?")[0], True, (255, 255, 255))
+            s.blit(f, f.get_rect(center=(sz // 2, sz // 2)))
+        if dim:
+            s = s.copy()
+            s.fill((255, 255, 255, 105), special_flags=pygame.BLEND_RGBA_MULT)
+        _V100_F[k] = s
+    return s
+
+
+def _v100_mark(screen, x, y, r, col, cross):
+    for c, w in (((14, 12, 26), 11), (col, 6)):
+        for a, b in ((((-1, -1), (1, 1)), ((-1, 1), (1, -1))) if cross else (((-1, 0), (-0.25, 0.8)), ((-0.25, 0.8), (1, -0.8)))):
+            p, q = (x + a[0] * r, y + a[1] * r), (x + b[0] * r, y + b[1] * r)
+            pygame.draw.line(screen, c, p, q, w)
+            pygame.draw.circle(screen, c, p, w // 2)
+            pygame.draw.circle(screen, c, q, w // 2)
+
+
+def _cp_face(screen, r, arch, st):
+    nm = BRAWLER_KO_NAME.get(arch, arch)
+    big = r.h >= 130
+    fs = 30 if big else 26
+    tf = pygame.font.SysFont("malgungothic", fs, bold=True)
+    nh = tf.get_height()
+    sz = max(24, min(170, r.h - nh - (14 if big else 8)))
+    s = _v100_face(arch, sz, st in ("ban", "p1", "p2"))
+    cx, cy = r.centerx, r.y + 6 + sz // 2
+    screen.blit(s, s.get_rect(center=(cx, cy)))
+    col = {"ban": (165, 140, 148), "p1": (150, 228, 255), "p2": (255, 218, 140), "temp": (255, 240, 150), "hover": (255, 255, 255)}.get(st, (222, 222, 232))
+    if st == "ban":
+        _v100_mark(screen, cx, cy, min(30, sz // 3), (255, 80, 90), True)
+    elif st in ("p1", "p2"):
+        _v100_mark(screen, cx, cy, min(28, sz // 3), col, False)
+    t = _cp_name(nm, tf, r.w - 16, col)
+    screen.blit(t, (cx - t.get_width() // 2, r.bottom - nh // 2 - (8 if big else 3) - t.get_height() // 2))
+    if st in ("", "temp", "hover"):
+        rl = _PK_ROLE.get(ARCHETYPE_ROLE.get(arch, ""), "rng")
+        rc = {"rng": (90, 160, 255), "mel": (255, 112, 112), "sup": (60, 214, 150)}[rl]
+        pygame.draw.circle(screen, rc, (r.right - 20, r.y + 20) if big else (r.right - 14, r.y + 14), 8 if big else 6)
+    if st in ("temp", "hover"):
+        f = pygame.font.SysFont("malgungothic", 19, bold=True)
+        h = f.render("한 번 더 누르면 확정" if st == "temp" else "한 번 더 누르면 선택", True, (255, 255, 255))
+        if h.get_width() > r.w - 12:
+            h = f.render("한 번 더!", True, (255, 255, 255))
+        y = r.bottom - nh - (12 if big else 5) - h.get_height()
+        b = pygame.Surface((h.get_width() + 16, h.get_height() + 4), pygame.SRCALPHA)
+        pygame.draw.rect(b, (12, 12, 26, 190), b.get_rect(), border_radius=9)
+        screen.blit(b, (cx - b.get_width() // 2, y - 2))
+        screen.blit(h, (cx - h.get_width() // 2, y))
 
 
 if __name__ == "__main__":
