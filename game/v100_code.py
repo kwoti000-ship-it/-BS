@@ -167,3 +167,219 @@ def _bm_zone_art(surf, x, y, now):
         c = (104, 176, 74) if k % 2 else (214, 44, 34)
         pygame.draw.line(surf, (40, 20, 16), (px - dx, py - dy + 3), (px + dx, py + dy + 3), 8)
         pygame.draw.line(surf, c, (px - dx, py - dy), (px + dx, py + dy), 6)
+
+
+# ---- 장판·충격파 그림: 밋밋한 반투명 원 → 성질(독·불·얼음·번개·어둠·회복)이 보이는 바닥 그림 ----
+_FXA_B, _FXA_S, _FXA_N = {}, {}, [0]
+
+
+def _fxa_elem(c, kind=0):
+    r, g, b = c[0], c[1], c[2]
+    m, n = max(r, g, b), min(r, g, b)
+    if m - n < 38:
+        return "dust"
+    if m == g and g > r + 14:
+        return "heal" if (kind == 1 or b > r + 25) else "poison"
+    if m == r and g < b - 10:
+        return "void"
+    if m == r:
+        return "spark" if g > 190 else "fire"
+    if m == b and r > g + 8:
+        return "void"
+    return "ice"
+
+
+def _fxa_mix(c, k, d=(255, 255, 255)):
+    return tuple(int(c[i] + (d[i] - c[i]) * k) for i in range(3))
+
+
+def _fxa_floor(c, el):
+    """바닥 그림 원본 (지름 320, 반지름 158 = 실제 판정 크기)"""
+    import random as _r
+    R = _r.Random(hash_el(el) + c[0] * 7 + c[1] * 13 + c[2] * 17)
+    S, C, Q = 320, 160, 158
+    s = pygame.Surface((S, S), pygame.SRCALPHA)
+    dk, lt = _fxa_mix(c, 0.55, (8, 6, 16)), _fxa_mix(c, 0.45)
+    for k in range(Q, 0, -2):                                   # 가장자리가 진하고 가운데가 옅음
+        u = k / Q
+        pygame.draw.circle(s, (*_fxa_mix(dk, u * u * 0.55, c), int(70 + 95 * u ** 3)), (C, C), k)
+
+    def spot(rad):
+        q, a = rad * math.sqrt(R.random()), R.uniform(0, math.tau)
+        return C + math.cos(a) * q, C + math.sin(a) * q
+
+    if el == "poison":
+        for _ in range(16):
+            x, y = spot(136); q = R.uniform(4, 17)
+            pygame.draw.circle(s, (*dk, 190), (x, y + 2), q + 2)
+            pygame.draw.circle(s, (*c, 165), (x, y), q)
+            pygame.draw.circle(s, (*lt, 210), (x - q * 0.3, y - q * 0.35), max(1.5, q * 0.28))
+    elif el == "fire":
+        for _ in range(9):                                      # 갈라진 바닥 사이로 불빛
+            x, y = spot(60); a = R.uniform(0, math.tau); l = [(x, y)]
+            for _k in range(7):
+                a += R.uniform(-0.6, 0.6); x += math.cos(a) * 17; y += math.sin(a) * 17
+                if (x - C) ** 2 + (y - C) ** 2 > 146 ** 2:
+                    break
+                l.append((x, y))
+            if len(l) > 1:
+                pygame.draw.lines(s, (40, 12, 8, 190), False, l, 9)
+                pygame.draw.lines(s, (*c, 220), False, l, 5)
+                pygame.draw.lines(s, (255, 226, 150, 230), False, l, 2)
+        for k in range(26):
+            a = math.tau * k / 26 + R.uniform(-0.08, 0.08); h = R.uniform(14, 36); w = 0.075
+            p = [(C + math.cos(a - w) * 154, C + math.sin(a - w) * 154), (C + math.cos(a + 0.05) * (154 - h), C + math.sin(a + 0.05) * (154 - h)), (C + math.cos(a + w) * 154, C + math.sin(a + w) * 154)]
+            pygame.draw.polygon(s, (*_fxa_mix(c, 0.25, (255, 210, 90)), 170), p)
+    elif el == "ice":
+        for k in range(9):
+            a = math.tau * k / 9 + R.uniform(-0.2, 0.2); x, y = C, C; l = [(x, y)]
+            for _k in range(6):
+                a += R.uniform(-0.28, 0.28); x += math.cos(a) * 25; y += math.sin(a) * 25
+                l.append((x, y))
+                if R.random() < 0.55:
+                    b = a + R.choice((-0.8, 0.8)); pygame.draw.line(s, (*lt, 150), (x, y), (x + math.cos(b) * 20, y + math.sin(b) * 20), 2)
+            pygame.draw.lines(s, (*_fxa_mix(c, 0.7), 190), False, l, 3)
+        for _ in range(13):
+            x, y = spot(138); h = R.uniform(7, 17)
+            pygame.draw.polygon(s, (*_fxa_mix(c, 0.35), 200), [(x, y - h), (x + h * 0.42, y), (x, y + h * 0.5), (x - h * 0.42, y)])
+            pygame.draw.polygon(s, (240, 250, 255, 210), [(x, y - h), (x, y + h * 0.5), (x - h * 0.42, y)])
+    elif el == "void":
+        for k in range(5):                                      # 안으로 빨려드는 소용돌이
+            l = []
+            for t in range(34):
+                q = 150 * (1 - t / 36.0); a = math.tau * k / 5 + t * 0.105
+                l.append((C + math.cos(a) * q, C + math.sin(a) * q))
+            pygame.draw.lines(s, (*dk, 170), False, l, 13)
+            pygame.draw.lines(s, (*lt, 150), False, l, 4)
+        for k in range(30, 0, -2):
+            pygame.draw.circle(s, (8, 4, 16, min(230, 250 - k * 6)), (C, C), k)
+    elif el == "spark":
+        for _ in range(11):
+            x, y = spot(110); a = R.uniform(0, math.tau); l = [(x, y)]
+            for _k in range(5):
+                a += R.choice((-1, 1)) * R.uniform(0.5, 1.1); x += math.cos(a) * 15; y += math.sin(a) * 15
+                l.append((x, y))
+            pygame.draw.lines(s, (*c, 180), False, l, 6)
+            pygame.draw.lines(s, (255, 255, 240, 230), False, l, 2)
+    elif el == "heal":
+        for _ in range(12):
+            x, y = spot(128); q = R.uniform(5, 12)
+            for cc, e in ((dk, 2), (_fxa_mix(c, 0.6), 0)):
+                pygame.draw.rect(s, (*cc, 200), (x - q - e, y - q * 0.36 - e, q * 2 + e * 2, q * 0.72 + e * 2), border_radius=2)
+                pygame.draw.rect(s, (*cc, 200), (x - q * 0.36 - e, y - q - e, q * 0.72 + e * 2, q * 2 + e * 2), border_radius=2)
+        pygame.draw.circle(s, (*lt, 130), (C, C), 108, 3)
+    else:
+        for k in range(8):
+            a0 = math.tau * k / 8 + R.uniform(-0.2, 0.2); q = R.uniform(60, 146)
+            l = [(C + math.cos(a0 + t * 0.09) * (q - t), C + math.sin(a0 + t * 0.09) * (q - t)) for t in range(9)]
+            pygame.draw.lines(s, (*lt, 105), False, l, 6)
+            pygame.draw.lines(s, (255, 255, 255, 100), False, l, 2)
+    pygame.draw.circle(s, (*lt, 200), (C, C), Q, 3)
+    return s
+
+
+def hash_el(el):
+    return sum(ord(x) * (i + 3) for i, x in enumerate(el))
+
+
+def _fxa_wave(c):
+    """충격파 원본: 가장자리만 진한 물결 + 바깥으로 뻗는 갈기 (가운데는 비어서 캐릭터가 잘 보임)"""
+    import random as _r
+    R = _r.Random(c[0] + c[1] * 3 + c[2] * 5)
+    S, C, Q = 320, 160, 158
+    s = pygame.Surface((S, S), pygame.SRCALPHA)
+    m = max(1, max(c))
+    c = tuple(min(255, int(v * min(2.2, 235.0 / m))) for v in c)      # 어두운 색도 물결은 또렷하게
+    lt = _fxa_mix(c, 0.22)
+    for k in range(Q, 0, -2):
+        u = k / Q
+        pygame.draw.circle(s, (*c, int(26 + 150 * max(0.0, (u - 0.5) / 0.5) ** 2.0)), (C, C), k)
+    n = 22
+    for k in range(n):
+        a = math.tau * k / n + R.uniform(-0.1, 0.1); w = R.uniform(0.02, 0.05); q = R.uniform(0.6, 0.82) * Q
+        pygame.draw.polygon(s, (*lt, 150), [(C + math.cos(a) * q, C + math.sin(a) * q), (C + math.cos(a - w) * 155, C + math.sin(a - w) * 155), (C + math.cos(a + w) * 155, C + math.sin(a + w) * 155)])
+    pygame.draw.circle(s, (*_fxa_mix(c, 0.4), 245), (C, C), Q, 5)
+    pygame.draw.circle(s, (*lt, 110), (C, C), int(Q * 0.86), 2)
+    return s
+
+
+def _fxa_get(c, el, r):
+    """el=None 이면 충격파. 크기는 몇 단계로 나눠 저장 (전체 40MB 넘으면 비움)"""
+    c = tuple(max(0, min(255, int(v) // 16 * 16 + 8)) for v in c[:3])
+    q = r if r < 24 else (r // 6 * 6 if el is None else r)
+    k = (c, el, q)
+    s = _FXA_S.get(k)
+    if s is None:
+        b = _FXA_B.get((c, el))
+        if b is None:
+            if len(_FXA_B) > 60:
+                _FXA_B.clear()
+            b = _FXA_B[(c, el)] = _fxa_wave(c) if el is None else _fxa_floor(c, el)
+        d = max(4, int(q * 320 / 158))
+        if _FXA_N[0] > 40e6:
+            _FXA_S.clear()
+            _FXA_N[0] = 0
+        s = _FXA_S[k] = (pygame.transform.smoothscale if d < 700 else pygame.transform.scale)(b, (d, d))
+        _FXA_N[0] += d * d * 4
+    return s
+
+
+def _v100_hazards(self):
+    scr = self.screen
+    cl = scr.get_clip()
+    now = self.time
+    for h in self.hazards:
+        pos, radius, value, team, remaining, color, kind = h[:7]
+        a = max(0.0, min(1.0, remaining if remaining is not None else 1.0))
+        r = int(radius)
+        if a <= 0.03 or r <= 0:
+            continue
+        x, y = int(pos.x), int(pos.y)
+        if x + r + 3 < cl.left or x - r - 3 > cl.right or y + r + 3 < cl.top or y - r - 3 > cl.bottom:
+            continue
+        el = _fxa_elem(color, 1 if value is not None and value < 0 else 0)
+        s = _fxa_get(color, el, r)
+        s.set_alpha(int(225 * min(1.0, a * 1.6)))
+        w = s.get_width() // 2
+        scr.blit(s, (x - w, y - w))
+        if r >= 50:                             # 살아 움직이는 알갱이 몇 개 (독 거품·불티·눈송이)
+            c1 = _fxa_mix(color, 0.55)
+            for k in range(6):
+                u = (now * (0.55 + 0.09 * k) + k * 0.37 + x * 0.013) % 1.0
+                an = k * 2.4 + y * 0.01
+                if el == "void":
+                    q = r * 0.9 * (1 - u); px, py = x + math.cos(an + u * 2.2) * q, y + math.sin(an + u * 2.2) * q
+                else:
+                    q = r * (0.25 + 0.1 * k); px, py = x + math.cos(an) * q, y + math.sin(an) * q - (0 if el == "ice" else u * 34)
+                pygame.draw.circle(scr, c1, (int(px), int(py)), max(1, int((1 - u) * (6 if el == "poison" else 4) + 1)), 2 if el == "poison" else 0)
+        pygame.draw.circle(scr, (80, 180, 255) if team == 0 else (255, 80, 120), (x, y), r, 3)
+        if kind == 3:
+            for p in self.players:
+                if p.alive and p.team != team and (p.pos - pos).length() <= radius:
+                    pygame.draw.line(scr, (255, 220, 220), (x, y), (int(p.pos.x), int(p.pos.y)), 3)
+
+
+World.draw_hazards = _v100_hazards
+
+
+def _v100_waves(self):
+    scr = self.screen
+    cl = scr.get_clip()
+    for fx in self.skill_fx[-26:]:
+        pos, radius, max_r, color, life = fx
+        r = int(radius)
+        if r <= 2:
+            continue
+        a = max(0.0, min(1.0, life)) * ((max(0, min(255, color[3])) / 255.0 * 0.5 + 0.5) if len(color) == 4 else 1.0)
+        if a <= 0.03:
+            continue
+        x, y = int(pos.x), int(pos.y)
+        if x + r + 4 < cl.left or x - r - 4 > cl.right or y + r + 4 < cl.top or y - r - 4 > cl.bottom:
+            continue
+        s = _fxa_get(color, None, r)
+        s.set_alpha(int(235 * min(1.0, a * 1.25)))
+        w = s.get_width() // 2
+        scr.blit(s, (x - w, y - w))
+
+
+World._draw_skill_fx_fast = _v100_waves
