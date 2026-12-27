@@ -64,3 +64,107 @@ src = src[:_z0] + "                _bm_zone_art(surf, _zx, _zy, _now)\n" + src[_
 rep('                    base_dmg = minion.damage\n', '                    base_dmg = minion.damage / _BAL101.get("assassin", 1.0)\n                    minion.speed -= _SPD101.get("assassin", 0)\n')
 rep("self.speed = 215 * (1.3 if w.time < getattr(self, 'ec_boost_until', 0.0) else 1.0)", "self.speed = 225 * (1.3 if w.time < getattr(self, 'ec_boost_until', 0.0) else 1.0)")
 rep('            names = BRAWLER_SKILL_NAMES.get(arch, {})\n            kinds = dict(zip((', '            _v74_stats(p)\n            names = BRAWLER_SKILL_NAMES.get(arch, {})\n            kinds = dict(zip((')
+
+# ── V105: 도감·픽 카드 ──
+rep("            _mw = rr.w - 36 - (128 if _hero(a, 96) is not None else 0)\n", "            _mw = rr.w - 36 - 116\n")
+rep("""            screen.blit(ts, (rr.x + 18, rr.y + 22))
+            rl = {"rng\"""", """            if _k2:                                     # 아주 긴 이름은 두 줄로
+                _ws = nm.split()
+                for _li, _lt in enumerate((" ".join(_ws[:-1]), _ws[-1])):
+                    _ls = f_rl.render(_lt, True, (255, 255, 255))
+                    if _ls.get_width() > _mw:
+                        _ls = pygame.transform.smoothscale(_ls, (_mw, _ls.get_height() * _mw // _ls.get_width()))
+                    screen.blit(_ls, (rr.x + 18, rr.y + 12 + _li * 28))
+            else:
+                screen.blit(ts, (rr.x + 18, rr.y + 22))
+            rl = {"rng\"""")
+rep("            if ts.get_width() > _mw:\n                _k = max(0.62, _mw / ts.get_width())\n", "            _k2 = ts.get_width() * 0.62 > _mw and ' ' in nm\n            if ts.get_width() > _mw:\n                _k = max(0.62, _mw / ts.get_width())\n")
+rep("            _pim = _hero(a, 96)\n            if _pim is not None:\n                screen.blit(_pim, _pim.get_rect(midright=(rr.right - 46, rr.centery)))",
+    "            _pim = _v100_face(a, 96, False)\n            screen.blit(_pim, _pim.get_rect(midright=(rr.right - 46, rr.centery)))")
+# 모드 룰렛: 설명이 카드 테두리에 닿던 것
+rep("            s.blit(fd, (34, r.h - 80))\n            import dynui as _dyi\n", "            if fd.get_width() > r.w - 60:\n                fd = pygame.transform.smoothscale(fd, (r.w - 60, fd.get_height() * (r.w - 60) // fd.get_width()))\n            s.blit(fd, (34, r.h - 80))\n            import dynui as _dyi\n")
+
+# ── V105: 폰 카메라가 맵 밖으로 조금 더 따라감 → 맵 끝에서 캐릭터가 버튼·조이스틱 밑에 깔리지 않음 (화면 표시만 바뀜) ──
+rep("""        x = int(max(0, min(WIDTH - vw, c.x - vw / 2)))
+        y = int(max(0, min(HEIGHT - vh, c.y - vh / 2)))
+        self._cam_rect = pygame.Rect(x, y, vw, vh)
+        self._cam_buf.set_clip(self._cam_rect)
+""", """        ml, mr = (300, 230) if TOUCHUI.LAYOUT.get("left") else (230, 300)
+        x = int(max(-ml, min(WIDTH - vw + mr, c.x - vw / 2)))
+        y = int(max(-60, min(HEIGHT - vh + 130, c.y - vh / 2)))
+        self._cam_rect = pygame.Rect(x, y, vw, vh)
+        self._cam_buf.set_clip(self._cam_rect.clip(self._cam_buf.get_rect()))
+""")
+rep(".clamp(self._cam_buf.get_rect())\n", "\n")
+rep("        _sdl = _bs_zoom(self._cam_buf, r, self._real_screen, _hq)\n", """        _in = r.clip(self._cam_buf.get_rect())
+        _dst = self._real_screen
+        if _in.size != r.size:                    # 맵 밖: 어두운 바탕을 칠하고 맵 부분만 확대
+            _dw, _dh = _dst.get_size()
+            _zx, _zy = _dw / float(r.w), _dh / float(r.h)
+            _x0, _y0 = int(round((_in.x - r.x) * _zx)), int(round((_in.y - r.y) * _zy))
+            _x1, _y1 = int(round((_in.right - r.x) * _zx)), int(round((_in.bottom - r.y) * _zy))
+            for _q in ((0, 0, _dw, _y0), (0, _y1, _dw, _dh - _y1), (0, _y0, _x0, _y1 - _y0), (_x1, _y0, _dw - _x1, _y1 - _y0)):
+                if _q[2] > 0 and _q[3] > 0:
+                    _dst.fill((9, 10, 18), _q)
+            _sdl = _bs_zoom(self._cam_buf, _in, _dst, _hq, (_x0, _y0, _x1 - _x0, _y1 - _y0))
+        else:
+            _sdl = _bs_zoom(self._cam_buf, r, _dst, _hq)
+""")
+rep("def _bs_zoom(src, rect, dst, linear):", "def _bs_zoom(src, rect, dst, linear, to=None):")
+rep("pd, br(R(0, 0, dst.get_width(), dst.get_height())))", "pd, br(R(*(to or (0, 0, dst.get_width(), dst.get_height())))))")
+rep("""    sub = src.subsurface(rect)
+    if dst.get_size() == sub.get_size():
+        dst.blit(sub, (0, 0))
+""", """    sub = src.subsurface(rect)
+    if to is not None:
+        dst = dst.subsurface(to)
+    if dst.get_size() == sub.get_size():
+        dst.blit(sub, (0, 0))
+""")
+# 보스 사냥 설명이 라운드 점수와 겹치던 것
+rep("self.screen.blit(_bt, (WIDTH // 2 - _bt.get_width() // 2, 100))", "self.screen.blit(_bt, (WIDTH // 2 - _bt.get_width() // 2, 126))")
+# 매 프레임 나오는 효과 글자의 ×71 같은 횟수는 뜻이 없어서 9번까지만 표시
+rep('            label = txt if v["n"] <= 1 else "%s  ×%d" % (txt, v["n"])\n', '            label = txt if not 1 < v["n"] < 10 else "%s  ×%d" % (txt, v["n"])\n')
+rep('text = m["txt"] if m["n"] == 1 else "%s ×%d" % (m["txt"], m["n"])', 'text = m["txt"] if not 1 < m["n"] < 10 else "%s ×%d" % (m["txt"], m["n"])')
+# 긴 이름: 점처럼 작아지지 않게, 괄호 설명은 빼고 말줄임 (도감·픽창에는 원래 이름 그대로)
+rep("def fit_text_to_width(font, text, max_width):\n", '''_LBL_MEMO = {}
+
+
+def _bs_lbl(nm, n=10):
+    r = _LBL_MEMO.get((nm, n))
+    if r is None:
+        s, tail = nm, ""
+        if len(s) > 4 and s[-1] == ")" and s[-4:-1] in ("(P1", "(P2", "(P3"):
+            s, tail = s[:-4].rstrip(), " " + s[-4:]
+        for c in "([":
+            if len(s) > n and c in s[2:]:
+                s = s[:s.index(c, 2)].rstrip()
+        if len(s) > n:
+            s = s[:n - 1].rstrip() + "…"
+        if len(_LBL_MEMO) > 1000:
+            _LBL_MEMO.clear()
+        r = _LBL_MEMO[(nm, n)] = s + tail
+    return r
+
+
+def fit_text_to_width(font, text, max_width):
+''')
+rep("self.world.get_cached_text(self.name,", "self.world.get_cached_text(_bs_lbl(self.name),", src.count("self.world.get_cached_text(self.name,"))
+rep("                        _nm = BRAWLER_KO_NAME.get(arch, arch)\n                        _nt =", "                        _nm = _bs_lbl(BRAWLER_KO_NAME.get(arch, arch))\n                        _nt =")
+# 글자 뒤가 검은 네모로 칠해지던 것 (외곽선을 MIN 합성으로 그려 배경까지 검어짐)
+rep("surf.blit(o_scaled, (tx + odx, ty + ody), special_flags=pygame.BLEND_RGBA_MIN)", "surf.blit(o_scaled, (tx + odx, ty + ody))")
+# 맵 끝에서 큰 효과 글자가 잘리던 것: 맵 안쪽으로 밀어 넣음
+rep("            cr = pygame.Rect(0, 0, WIDTH, HEIGHT)\n        zoom = WIDTH / float(max(1, cr.w))\n", "            cr = pygame.Rect(0, 0, WIDTH, HEIGHT)\n        zoom = WIDTH / float(max(1, cr.w))\n        cr = cr.clip((0, 0, WIDTH, HEIGHT))\n")
+# 줄어든 피해 숫자('-203 (감소)')가 캐릭터 위 숫자가 아니라 화면 위 자막으로 빠지던 것
+rep('''                txt, col, life = e[1], e[2], e[3]
+                opts = e[4] if len(e) >= 5 else {}
+                num = self._is_damage_num(txt)
+''', '''                txt, col, life = e[1], e[2], e[3]
+                opts = e[4] if len(e) >= 5 else {}
+                if txt.endswith(" (감소)"):
+                    txt = txt[:-5]
+                num = self._is_damage_num(txt)
+''')
+# 킬로그의 긴 이름이 젬 점수를 덮던 것
+rep('            an = BRAWLER_KO_NAME.get(att.archetype, att.archetype) if att is not None else ""\n            vn = BRAWLER_KO_NAME.get(vic.archetype, vic.archetype)\n',
+    '            an = _bs_lbl(BRAWLER_KO_NAME.get(att.archetype, att.archetype), 9) if att is not None else ""\n            vn = _bs_lbl(BRAWLER_KO_NAME.get(vic.archetype, vic.archetype), 9)\n')

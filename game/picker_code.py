@@ -21,7 +21,7 @@ def _bs_pick(screen, title, sub="", exclude=(), random_token=False):
     picked = None
     pick_t = 0.0
     back = pygame.Rect(60, 40, 170, 70)
-    rnd = pygame.Rect(WIDTH - 230, 40, 170, 70)
+    rnd = pygame.Rect(WIDTH - (320 if TOUCHUI.ANDROID else 230), 40, 170, 70)
     trect = [pygame.Rect(WIDTH // 2 - 2 * 210 + i * 210 + 5, 160, 200, 62) for i in range(len(_PK_TABS))]
     f_nm = _ui_font_big(30)
     f_rl = _ui_font_big(20)
