@@ -105,7 +105,7 @@ if __name__ == "__main__":
     top = np.argsort(-w[1:1 + n])
     print("세짐:", [(ids[i], round(float(w[1 + i]), 2)) for i in top[:8]], "약해짐:", [(ids[i], round(float(w[1 + i]), 2)) for i in top[-8:]])
     if a.draft:
-        D = [r for r in logs(a.logs, a.draft) if len(r["lineups"][0]) == 3 and r["exp"].endswith(":data")]
+        D = [r for r in logs(a.logs, a.draft) if len(r["lineups"][0]) == 3]
         print("matches", len(D))
         IX = [(0, 0), (0, 1), (0, 2), (1, 1), (1, 2), (2, 2)]
         X = np.zeros((len(D), 6 * len(MODES) + n + n * len(MODES))); off = np.zeros(len(D)); y = np.zeros(len(D))
