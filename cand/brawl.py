@@ -8807,7 +8807,8 @@ class Skill:
                 gx, gy = world.grid.world_to_grid(spawn)
                 if not world.grid.blocked(gx, gy):
                     minion = Player(world, "소환수", user.team, spawn, "assassin", is_human=False)
-                    base_dmg = minion.damage
+                    base_dmg = minion.damage / _BAL101.get("assassin", 1.0)
+                    minion.speed -= _SPD101.get("assassin", 0)
                     minion.max_hp = 340
                     minion.hp = 340
                     minion.damage = base_dmg * 0.38
@@ -13782,7 +13783,7 @@ class Player:
         elif self.archetype == 'slasher':
             self._sl_tick(dt)
         elif self.archetype == 'eclipse':
-            self.speed = 215 * (1.3 if w.time < getattr(self, 'ec_boost_until', 0.0) else 1.0)
+            self.speed = 225 * (1.3 if w.time < getattr(self, 'ec_boost_until', 0.0) else 1.0)
         elif self.archetype == 'claude':
             if w.time - getattr(self, 'cl_t', 0.0) > 4.0:
                 self.cl_ctx = 0
@@ -45647,6 +45648,7 @@ def _move_info(arch):
             if w is None:
                 w = _INFO["_w"] = World(pygame.display.get_surface(), pygame.font.Font(None, 20), mode="knockout", two_players=True)
             p = w.create_player(arch, 0, vec2(300, 500), arch, is_human=True)
+            _v74_stats(p)
             names = BRAWLER_SKILL_NAMES.get(arch, {})
             kinds = dict(zip(("Q", "E"), _BS_MAN.get(arch, ())))
             ko = {"shot": "사격", "move": "이동", "shield": "방어", "attack": "공격", "invis": "은신", "buff": "강화", "heal": "회복",
@@ -60792,7 +60794,9 @@ def _tut_offer(screen, font, key_config=None):
 
 # ======================= V100: 라운드 청소 · 소환수 상한 · 픽/밴 카드 =======================
 _V100_WIPE = ("bl_skels", "dc_skels", "dc_zones", "toxic_mushrooms", "warden_inks", "infinity_drones", "perfect_face_zones", "perfect_face_clones",
-              "charger_barriers", "madness_speakers", "bs_zones", "ob_trail", "dg_smoke", "ld_lines", "mc_bars", "bd_spots", "km_husk", "hazards")
+              "charger_barriers", "madness_speakers", "bs_zones", "ob_trail", "dg_smoke", "ld_lines", "mc_bars", "bd_spots", "km_husk", "hazards",
+              "gg_sold", "reguard_traps", "cheater_walls", "mc_guil", "dc_knives", "dc_p")
+_V100_PWIPE = ("bm_zones", "midorini_poison_pools", "rw_traps", "rg_dolls", "shironi_barriers", "naoya_trail", "wm_trail", "wm_swarm")
 _V100_SUM = ("zeropang_summon", "infinity_drone")
 _v100_rr_prev = World.reset_round_state
 
@@ -60811,8 +60815,12 @@ def _v100_reset(self, *a, **k):
         if isinstance(v, (list, dict, set)):
             setattr(self, n, type(v)())
     for p in self.__dict__.get("players", ()):
-        if p.__dict__.get("bm_zones"):
-            p.bm_zones = []
+        for n in _V100_PWIPE:
+            v = p.__dict__.get(n)
+            if v and isinstance(v, (list, dict, set)):
+                setattr(p, n, type(v)())
+        if p.__dict__.get("wm_mode"):
+            p.wm_mode = None
     s = [p for p in self.__dict__.get("players", ()) if p.archetype in _V100_SUM]
     if s:
         _v100_bury(self, s)
@@ -61074,52 +61082,49 @@ def hash_el(el):
     return sum(ord(x) * (i + 3) for i, x in enumerate(el))
 
 
-def _fxa_wave(c):
-    """충격파 원본: 가장자리만 진한 물결 + 바깥으로 뻗는 갈기 (가운데는 비어서 캐릭터가 잘 보임)"""
-    import random as _r
-    R = _r.Random(c[0] + c[1] * 3 + c[2] * 5)
-    S, C, Q = 320, 160, 158
-    s = pygame.Surface((S, S), pygame.SRCALPHA)
-    m = max(1, max(c))
-    c = tuple(min(255, int(v * min(2.2, 235.0 / m))) for v in c)      # 어두운 색도 물결은 또렷하게
-    lt = _fxa_mix(c, 0.22)
-    for k in range(Q, 0, -2):
-        u = k / Q
-        pygame.draw.circle(s, (*c, int(26 + 150 * max(0.0, (u - 0.5) / 0.5) ** 2.0)), (C, C), k)
-    n = 22
-    for k in range(n):
-        a = math.tau * k / n + R.uniform(-0.1, 0.1); w = R.uniform(0.02, 0.05); q = R.uniform(0.6, 0.82) * Q
-        pygame.draw.polygon(s, (*lt, 150), [(C + math.cos(a) * q, C + math.sin(a) * q), (C + math.cos(a - w) * 155, C + math.sin(a - w) * 155), (C + math.cos(a + w) * 155, C + math.sin(a + w) * 155)])
-    pygame.draw.circle(s, (*_fxa_mix(c, 0.4), 245), (C, C), Q, 5)
-    pygame.draw.circle(s, (*lt, 110), (C, C), int(Q * 0.86), 2)
-    return s
-
-
-def _fxa_get(c, el, r):
-    """el=None 이면 충격파. 크기는 몇 단계로 나눠 저장 (전체 40MB 넘으면 비움)"""
+def _fxa_get(c, el, r, a):
+    """a = 투명도 0~255 (8단계). 투명도까지 구워 둬야 빨리 그려짐. 40MB 넘으면 오래된 것부터 버림"""
     c = tuple(max(0, min(255, int(v) // 16 * 16 + 8)) for v in c[:3])
-    q = r if r < 24 else (r // 6 * 6 if el is None else r)
-    k = (c, el, q)
-    s = _FXA_S.get(k)
+    q = r
+    a = max(1, min(8, (int(a) + 16) // 32))
+    k = (c, el, q, a)
+    s = _FXA_S.pop(k, None)
     if s is None:
-        b = _FXA_B.get((c, el))
-        if b is None:
-            if len(_FXA_B) > 60:
-                _FXA_B.clear()
-            b = _FXA_B[(c, el)] = _fxa_wave(c) if el is None else _fxa_floor(c, el)
-        d = max(4, int(q * 320 / 158))
-        if _FXA_N[0] > 40e6:
-            _FXA_S.clear()
-            _FXA_N[0] = 0
-        s = _FXA_S[k] = (pygame.transform.smoothscale if d < 700 else pygame.transform.scale)(b, (d, d))
-        _FXA_N[0] += d * d * 4
+        s = _FXA_S.pop((c, el, q, 8), None)
+        if s is not None:
+            _FXA_S[(c, el, q, 8)] = s
+        else:
+            b = _FXA_B.get((c, el))
+            if b is None:
+                if len(_FXA_B) > 60:
+                    _FXA_B.clear()
+                b = _FXA_B[(c, el)] = _fxa_floor(c, el)
+            d = max(4, int(q * 320 / 158))
+            s = (pygame.transform.smoothscale if d < 500 else pygame.transform.scale)(b, (d, d)).convert_alpha()
+            _FXA_N[0] += d * d * 4
+            if a != 8:
+                _FXA_S[(c, el, q, 8)] = s
+        if a != 8:
+            s = s.copy()
+            s.fill((255, 255, 255, a * 32 - 1), special_flags=pygame.BLEND_RGBA_MULT)
+            _FXA_N[0] += s.get_width() ** 2 * 4
+        while _FXA_N[0] > 40e6 and _FXA_S:
+            o = _FXA_S.pop(next(iter(_FXA_S)))
+            _FXA_N[0] -= o.get_width() ** 2 * 4
+    _FXA_S[k] = s
     return s
+
+
+_v100_hz_prev = World.draw_hazards
 
 
 def _v100_hazards(self):
+    if len(self.hazards) > 45:                 # 너무 많으면 가벼운 옛 그림으로
+        return _v100_hz_prev(self)
     scr = self.screen
     cl = scr.get_clip()
     now = self.time
+    few = len(self.hazards) < 14
     for h in self.hazards:
         pos, radius, value, team, remaining, color, kind = h[:7]
         a = max(0.0, min(1.0, remaining if remaining is not None else 1.0))
@@ -61130,11 +61135,10 @@ def _v100_hazards(self):
         if x + r + 3 < cl.left or x - r - 3 > cl.right or y + r + 3 < cl.top or y - r - 3 > cl.bottom:
             continue
         el = _fxa_elem(color, 1 if value is not None and value < 0 else 0)
-        s = _fxa_get(color, el, r)
-        s.set_alpha(int(225 * min(1.0, a * 1.6)))
+        s = _fxa_get(color, el, r, int(250 * min(1.0, a * 1.6)))
         w = s.get_width() // 2
         scr.blit(s, (x - w, y - w))
-        if r >= 50:                             # 살아 움직이는 알갱이 몇 개 (독 거품·불티·눈송이)
+        if r >= 50 and few:                     # 살아 움직이는 알갱이 몇 개 (독 거품·불티·눈송이)
             c1 = _fxa_mix(color, 0.55)
             for k in range(6):
                 u = (now * (0.55 + 0.09 * k) + k * 0.37 + x * 0.013) % 1.0
@@ -61154,24 +61158,46 @@ def _v100_hazards(self):
 World.draw_hazards = _v100_hazards
 
 
+_FXA_SPK = [(math.tau * k / 16 + 0.13 * math.sin(k * 5.1), 0.62 + 0.13 * math.sin(k * 2.7)) for k in range(16)]
+
+
 def _v100_waves(self):
+    """충격파: 가운데는 옅고 가장자리가 진한 물결 + 바깥으로 뻗는 갈기 (직접 그림: 크기가 계속 바뀌어 저장해 두면 더 느림)"""
     scr = self.screen
     cl = scr.get_clip()
-    for fx in self.skill_fx[-26:]:
+    G = _GFX
+    fxs = self.skill_fx[-26:]
+    busy = len(fxs) > 12
+    for fx in fxs:
         pos, radius, max_r, color, life = fx
         r = int(radius)
         if r <= 2:
             continue
-        a = max(0.0, min(1.0, life)) * ((max(0, min(255, color[3])) / 255.0 * 0.5 + 0.5) if len(color) == 4 else 1.0)
+        a = min(1.0, max(0.0, life) * 1.25) * ((max(0, min(255, color[3])) / 255.0 * 0.5 + 0.5) if len(color) == 4 else 1.0)
         if a <= 0.03:
             continue
         x, y = int(pos.x), int(pos.y)
         if x + r + 4 < cl.left or x - r - 4 > cl.right or y + r + 4 < cl.top or y - r - 4 > cl.bottom:
             continue
-        s = _fxa_get(color, None, r)
-        s.set_alpha(int(235 * min(1.0, a * 1.25)))
-        w = s.get_width() // 2
-        scr.blit(s, (x - w, y - w))
+        m = 235.0 / max(1, max(color[:3]))
+        k = min(2.2, m)
+        c0 = (min(255, int(color[0] * k)), min(255, int(color[1] * k)), min(255, int(color[2] * k)))
+        c1 = _fxa_mix(c0, 0.35)
+        if r < 330:
+            G.filled_circle(scr, x, y, r, (*c0, int(30 * a)))
+        w = max(3, min(16, r // 9))                        # 안쪽으로 옅어지는 테
+        st = 2 if busy or r > 200 else 1
+        for i in range(0, w, st):
+            al = int(200 * a * (1.0 - i / w) ** 1.6)
+            G.aacircle(scr, x, y, r - i, (*(c1 if i < 2 else c0), al))
+            if st == 2 and r - i - 1 > 0:
+                G.circle(scr, x, y, r - i - 1, (*c0, al))
+        if r >= 26:
+            sa = (*c1, int(105 * a))
+            for an, q in (_FXA_SPK[::2] if busy or r < 60 else _FXA_SPK):
+                ca, sn = math.cos(an), math.sin(an)
+                h = min(9.0, r * 0.05)
+                G.filled_trigon(scr, int(x + ca * r * q), int(y + sn * r * q), int(x + ca * r - sn * h), int(y + sn * r + ca * h), int(x + ca * r + sn * h), int(y + sn * r - ca * h), sa)
 
 
 World._draw_skill_fx_fast = _v100_waves
@@ -61204,6 +61230,16 @@ def _v101_init(self, *a, **k):
             v = getattr(self, n, None)
             if v:
                 setattr(self, n, v + sp)
+
+
+Player.DC_HP = tuple(round(v * _BAL101.get("death_creator", 1.0) / 10.0) * 10.0 for v in Player.DC_HP)      # 죽음의 창시자는 몸 셋의 체력 합
+_v101_i2 = _v101_init
+
+
+def _v101_init(self, *a, **k):
+    _v101_i2(self, *a, **k)
+    if self.archetype == "death_creator":
+        self.max_hp = self.base_max_hp = self.hp = sum(self.DC_HP)
 
 
 Player.__init__ = _v101_init
