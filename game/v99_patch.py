@@ -48,3 +48,12 @@ src = src[:_c0] + '''                if is_temp:
 ''' + src[_c1:]
 rep('if __name__ == "__main__":', open("v100_code.py", encoding="utf-8").read() + '\n\nif __name__ == "__main__":')
 rep("        LIST_BOTTOM = HEIGHT - 44\n", "        LIST_BOTTOM = HEIGHT - 78      # 맨 아래 설명 띠에 마지막 줄이 가려지지 않게\n")
+# 3대3: 효과 글자가 화면을 덮던 것 → 내 캐릭터 근처 것만, 한 자리에 두 줄까지 (숫자 대미지는 그대로)
+rep("            items = items[:5]                  # 한 자리에서 최대 5줄\n",
+    "            if _far_on:\n                items = [m for m in items if m['opts'].get('border') or (m['pos'] - _fp).length_squared() < 78400]\n            items = items[:2]                  # 한 자리에서 최대 2줄\n")
+rep("        # 1) 근처(반경 70) 같은 색의 숫자 대미지는 합산, 같은 대사는 ×N 으로 합침\n",
+    "        _me = next((p for p in self.players if p.is_human and p.control == getattr(self, 'cam_control', None)), None) or getattr(self, 'human', None)\n        _fp = _me.pos if _me is not None else None\n        _far_on = _fp is not None and sum(1 for p in self.players if p.alive and p.archetype not in ('heist_safe', 'zeropang_summon', 'infinity_drone', 'bruiser_turret')) > 3\n        # 1) 근처(반경 70) 같은 색의 숫자 대미지는 합산, 같은 대사는 ×N 으로 합침\n")
+
+_z0 = src.index("                pygame.draw.circle(surf, (200, 50, 30), (_zx, _zy), 190, 3)\n")
+_z1 = src.index("(_zx, _zy), 40)\n", _z0) + len("(_zx, _zy), 40)\n")
+src = src[:_z0] + "                _bm_zone_art(surf, _zx, _zy, _now)\n" + src[_z1:]

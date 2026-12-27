@@ -18,6 +18,9 @@ def _v100_reset(self, *a, **k):
         v = self.__dict__.get(n)
         if isinstance(v, (list, dict, set)):
             setattr(self, n, type(v)())
+    for p in self.__dict__.get("players", ()):
+        if p.__dict__.get("bm_zones"):
+            p.bm_zones = []
     s = [p for p in self.__dict__.get("players", ()) if p.archetype in _V100_SUM]
     if s:
         _v100_bury(self, s)
@@ -123,3 +126,44 @@ def _cp_face(screen, r, arch, st):
         pygame.draw.rect(b, (12, 12, 26, 190), b.get_rect(), border_radius=9)
         screen.blit(b, (cx - b.get_width() // 2, y - 2))
         screen.blit(h, (cx - h.get_width() // 2, y))
+
+
+_V100_BM = [None]
+
+
+def _bm_zone_art(surf, x, y, now):
+    """비빔면 소스 장판: 매운 양념 웅덩이 + 면발 + 가운데 반숙 달걀 (한 번 그려 두고 고명만 천천히 돔)"""
+    s = _V100_BM[0]
+    if s is None:
+        import random as _r
+        R = _r.Random(7)
+        s = pygame.Surface((400, 400), pygame.SRCALPHA)
+        pts = []
+        for k in range(72):
+            an = math.tau * k / 72
+            q = 184 + 5 * math.sin(an * 5) + 4 * math.sin(an * 9 + 1)
+            pts.append((200 + math.cos(an) * q, 200 + math.sin(an) * q))
+        pygame.draw.polygon(s, (150, 30, 20, 120), pts)
+        for k in range(26):                     # 면발
+            cx, cy, r0 = 200 + R.uniform(-80, 80), 200 + R.uniform(-80, 80), R.uniform(30, 82)
+            a0 = R.uniform(0, math.tau)
+            l = [(cx + math.cos(a0 + t * 0.12) * r0, cy + math.sin(a0 + t * 0.12) * r0 * 0.8) for t in range(R.randrange(14, 26))]
+            l = [p for p in l if (p[0] - 200) ** 2 + (p[1] - 200) ** 2 < 168 ** 2]
+            if len(l) > 2:
+                pygame.draw.lines(s, (120, 40, 20, 170), False, [(p[0] + 1, p[1] + 3) for p in l], 6)
+                pygame.draw.lines(s, (226, 132, 74, 200), False, l, 5)
+                pygame.draw.lines(s, (246, 176, 116, 150), False, [(p[0], p[1] - 1) for p in l], 2)
+        pygame.draw.polygon(s, (214, 58, 34, 235), pts, 4)
+        pygame.draw.ellipse(s, (70, 16, 12, 120), (160, 172, 84, 66))      # 달걀
+        pygame.draw.ellipse(s, (246, 240, 226, 255), (158, 164, 84, 66))
+        pygame.draw.circle(s, (240, 150, 40), (200, 196), 20)
+        pygame.draw.circle(s, (255, 196, 92), (194, 190), 8)
+        _V100_BM[0] = s
+    surf.blit(s, (x - 200, y - 200))
+    for k in range(6):                          # 오이채·고추
+        an = k * 1.047 + now * 0.7
+        px, py = x + math.cos(an) * 118, y + math.sin(an) * 118
+        dx, dy = math.cos(an + 1.2) * 15, math.sin(an + 1.2) * 15
+        c = (104, 176, 74) if k % 2 else (214, 44, 34)
+        pygame.draw.line(surf, (40, 20, 16), (px - dx, py - dy + 3), (px + dx, py + dy + 3), 8)
+        pygame.draw.line(surf, c, (px - dx, py - dy), (px + dx, py + dy), 6)
