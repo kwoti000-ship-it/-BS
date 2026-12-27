@@ -380,8 +380,9 @@ def _v100_waves(self):
     cl = scr.get_clip()
     G = _GFX
     fxs = self.skill_fx[-26:]
-    busy = len(fxs) > 12
-    for fx in fxs:
+    busy = len(fxs) > 10
+    near = {}
+    for fx in reversed(fxs):
         pos, radius, max_r, color, life = fx
         r = int(radius)
         if r <= 2:
@@ -392,20 +393,25 @@ def _v100_waves(self):
         x, y = int(pos.x), int(pos.y)
         if x + r + 4 < cl.left or x - r - 4 > cl.right or y + r + 4 < cl.top or y - r - 4 > cl.bottom:
             continue
+        if busy:                                           # 한자리에 같은 색이 겹쳐 쌓이면 둘까지만
+            q = (x // 14, y // 14, color[0] >> 4, color[1] >> 4, color[2] >> 4)
+            near[q] = near.get(q, 0) + 1
+            if near[q] > 2:
+                continue
         m = 235.0 / max(1, max(color[:3]))
         k = min(2.2, m)
         c0 = (min(255, int(color[0] * k)), min(255, int(color[1] * k)), min(255, int(color[2] * k)))
         c1 = _fxa_mix(c0, 0.35)
-        if r < 330:
+        if r < (170 if busy else 330):
             G.filled_circle(scr, x, y, r, (*c0, int(30 * a)))
-        w = max(3, min(16, r // 9))                        # 안쪽으로 옅어지는 테
+        w = max(3, min(8 if busy else 16, r // 9))         # 안쪽으로 옅어지는 테
         st = 2 if busy or r > 200 else 1
         for i in range(0, w, st):
             al = int(200 * a * (1.0 - i / w) ** 1.6)
-            G.aacircle(scr, x, y, r - i, (*(c1 if i < 2 else c0), al))
+            (G.aacircle if i < 2 else G.circle)(scr, x, y, r - i, (*(c1 if i < 2 else c0), al))
             if st == 2 and r - i - 1 > 0:
                 G.circle(scr, x, y, r - i - 1, (*c0, al))
-        if r >= 26:
+        if r >= (70 if busy else 26):
             sa = (*c1, int(105 * a))
             for an, q in (_FXA_SPK[::2] if busy or r < 60 else _FXA_SPK):
                 ca, sn = math.cos(an), math.sin(an)
