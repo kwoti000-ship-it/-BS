@@ -4,12 +4,19 @@ _V100_WIPE = ("bl_skels", "dc_skels", "dc_zones", "toxic_mushrooms", "warden_ink
               "gg_sold", "reguard_traps", "cheater_walls", "mc_guil", "dc_knives", "dc_p")
 _V100_PWIPE = ("bm_zones", "midorini_poison_pools", "rw_traps", "rg_dolls", "shironi_barriers", "naoya_trail", "wm_trail", "wm_swarm")
 _V100_SUM = ("zeropang_summon", "infinity_drone")
+_V100_DROP = ("_bs_tg", "_bs_last_attacker", "_bs_ld", "_jc_b", "_damage_assistors", "assassin_bleed_source", "_ai3_tr")
 _v100_rr_prev = World.reset_round_state
 
 
 def _v100_bury(w, dead):
     """죽은 소환수를 목록에서 뺌. 객체는 들고 있어서 메모리 번호가 다시 쓰이지 않음 (번호를 키로 쓰는 효과가 온라인에서 어긋나지 않게)"""
     w.__dict__.setdefault("_v100_grave", []).extend(dead)
+    for p in dead:                      # 죽은 소환수가 물고 있던 다른 캐릭터 정보는 버림 (온라인 재동기 자료가 계속 커지던 것)
+        d = p.__dict__
+        for k in _V100_DROP:
+            v = d.get(k)
+            if v is not None:
+                d[k] = type(v)() if isinstance(v, (dict, list, set)) else None
     ids = {id(p) for p in dead}
     w.players = [p for p in w.players if id(p) not in ids]
 

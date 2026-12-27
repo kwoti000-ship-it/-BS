@@ -234,7 +234,8 @@ def _bs_settings_screen(screen, font):
     for i, row in enumerate(_SET_ROWS):
         c, rr = i % cols, i // cols
         rects.append((row, pygame.Rect(x0 + c * (bw + gx), y0 + rr * (bh + gy), bw, bh)))
-    tst = pygame.Rect(cx - 220, y0 + ((len(_SET_ROWS) + 1) // 2) * (bh + gy) + 10, 440, 80)
+    tst = pygame.Rect(cx - 460, y0 + ((len(_SET_ROWS) + 1) // 2) * (bh + gy) + 10, 440, 80)
+    bkr = tst.move(480, 0)
 
     def _label(row):
         key, lab, opts = row
@@ -276,6 +277,10 @@ def _bs_settings_screen(screen, font):
                         _next(row)
                 if tst.collidepoint(p):
                     _vib(300, True)
+                if bkr.collidepoint(p):
+                    _bs_set_save()
+                    _bk_screen(screen, font)
+                    ui.enter()
         ui.update_mouse()
         ui.background(screen)
         ui.text(screen, "설정", (cx, 48), 52, (255, 255, 255), center=True, shadow=False)
@@ -288,5 +293,6 @@ def _bs_settings_screen(screen, font):
             col = (49, 130, 246) if on else (52, 54, 66)
             ui.button(screen, rc, _label(row), "st_" + key, col, size=32)
         ui.button(screen, tst, "진동 테스트", "st_test", (0, 150, 100), size=30)
+        ui.button(screen, bkr, "기록 백업", "st_bk", (150, 96, 40), size=30)
         ui.draw_toasts(screen)
         pygame.display.flip()

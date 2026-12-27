@@ -46,7 +46,7 @@ src = src[:_c0] + '''                if is_temp:
                 _cp_face(screen, card_rect, arch_name, "ban" if is_banned else (("p1" if arch_name in p1_picks else "p2") if is_picked else ("temp" if is_temp else ("hover" if is_hover else ""))))
 
 ''' + src[_c1:]
-rep('if __name__ == "__main__":', open("v100_code.py", encoding="utf-8").read() + '\n\nif __name__ == "__main__":')
+rep('if __name__ == "__main__":', open("v100_code.py", encoding="utf-8").read() + "\n\n" + open("backup_code.py", encoding="utf-8").read() + '\n\nif __name__ == "__main__":')
 rep("        LIST_BOTTOM = HEIGHT - 44\n", "        LIST_BOTTOM = HEIGHT - 78      # 맨 아래 설명 띠에 마지막 줄이 가려지지 않게\n")
 # 3대3: 효과 글자가 화면을 덮던 것 → 내 캐릭터 근처 것만, 한 자리에 두 줄까지 (숫자 대미지는 그대로)
 rep("            items = items[:5]                  # 한 자리에서 최대 5줄\n",

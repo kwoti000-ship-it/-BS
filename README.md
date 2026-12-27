@@ -5,7 +5,9 @@ pygame 기반 브롤스타즈풍 게임. PC는 `.py` 한 개, 안드로이드는
 ## 다운로드
 **최신 APK 바로받기:** https://github.com/kwoti000-ship-it/-BS/raw/refs/heads/main/apk/yujun-stars-BS-latest.apk
 
-> **V98부터 서명 키가 바뀌었어요.** V96 이하를 설치했다면 삭제한 뒤 새로 설치하세요.
+> **V98 이상은 지우지 말고 덮어 설치하세요.** 티어·전적·설정이 그대로 남아요. V96 이하는 서명 키가 달라서 삭제한 뒤 새로 설치해야 해요.
+>
+> 폰을 바꾸거나 앱을 지워야 하면 먼저 `설정 → 기록 백업`에서 코드를 복사해 두세요 (V104부터).
 
 (APK는 빌드할 때마다 `apk/yujun-stars-BS-latest.apk` 로 덮어써 올라와요)
 
@@ -17,6 +19,8 @@ pygame 기반 브롤스타즈풍 게임. PC는 `.py` 한 개, 안드로이드는
 - `tools/make_pc_single.py` — PC용 단일 `.py` 생성
 - `tools/buildloop.sh`, `tools/seedgh.py` — buildozer APK 빌드 (github 403 우회)
 - `probe/` — buildozer 설정 (`buildozer.spec`, `main.py`, 아이콘)
+- `tools/make_test_apk.py` — 공식 APK의 게임 파일만 바꿔 새 APK 생성 (버전 표식·버전 번호 자동 갱신)
+- `tools/check_update.py` — 덮어 설치했을 때 새 게임이 실행되는지 검사. **통과하지 못하면 릴리스하지 말 것**
 - `latest.json` — 게임이 시작할 때 읽는 최신 빌드 번호 (구버전 업데이트 팝업)
 
 ## 빌드
