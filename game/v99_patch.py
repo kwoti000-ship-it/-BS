@@ -59,3 +59,8 @@ _z1 = src.index("(_zx, _zy), 40)\n", _z0) + len("(_zx, _zy), 40)\n")
 src = src[:_z0] + "                _bm_zone_art(surf, _zx, _zy, _now)\n" + src[_z1:]
 
 # ── V101 상향평준화: 1대1 실측 승률이 낮은 브롤러의 체력·대미지를 올림 (맨 위 몇 명은 조금 내림) ──
+
+# 별도 검증 2차: 소환수가 암살자 배율을 받던 것 · 이클립스 속도 · 픽창 체력 표시
+rep('                    base_dmg = minion.damage\n', '                    base_dmg = minion.damage / _BAL101.get("assassin", 1.0)\n                    minion.speed -= _SPD101.get("assassin", 0)\n')
+rep("self.speed = 215 * (1.3 if w.time < getattr(self, 'ec_boost_until', 0.0) else 1.0)", "self.speed = 225 * (1.3 if w.time < getattr(self, 'ec_boost_until', 0.0) else 1.0)")
+rep('            names = BRAWLER_SKILL_NAMES.get(arch, {})\n            kinds = dict(zip((', '            _v74_stats(p)\n            names = BRAWLER_SKILL_NAMES.get(arch, {})\n            kinds = dict(zip((')
