@@ -1,1 +1,1 @@
-{"batch": "v106-bal", "experiments": [{"cand": "bal", "phase": "data", "knob": {}, "teams": [0], "modes": ["knockout", "gemgrab", "hotzone", "heist", "boss", "yujunball"], "seeds": 3500, "seed0": 106001, "unit": "round", "mirror": false}]}
+{"batch": "v107-bal", "experiments": [{"cand": "bal", "phase": "data", "knob": {}, "teams": [0], "modes": ["knockout", "gemgrab", "hotzone", "heist", "boss", "yujunball"], "seeds": 3500, "seed0": 107001, "unit": "round", "mirror": false}]}

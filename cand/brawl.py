@@ -570,20 +570,20 @@ BRAWLER_SKILL_NAMES = {
     "tank": {"Q": "도발", "E": "철벽 방어", "DASH": "돌진"},
     "assassin": {"Q": "암살", "E": "은신", "DASH": "그림자 이동"},
     "toji": {"Q": "주구 전환", "E": "천여주박", "DASH": "순보"},
-    "medic": {"Q": "치유 파동", "E": "부활", "DASH": "긴급 회피"},
+    "medic": {"Q": "치유 파동", "E": "치유 장판", "DASH": "긴급 회피"},
     "grenadier": {"Q": "수류탄 투척", "E": "지뢰 매설", "DASH": "로켓 점프"},
     "guardian": {"Q": "수호자의 방패", "E": "신성한 강타", "DASH": "빛의 이동"},
     "artillery": {"Q": "포격 지원", "E": "집중 포화", "DASH": "후퇴"},
     "vanguard": {"Q": "돌격의 외침", "E": "회전 베기", "DASH": "전방 돌진"},
     "trapper": {"Q": "독가스 함정", "E": "속박 함정", "DASH": "은신 이동"},
     "storm": {"Q": "연쇄 번개", "E": "폭풍우", "DASH": "바람 걸음"},
-    "scout": {"Q": "시야 확보", "E": "빠른 타격", "DASH": "초고속 이동"},
-    "bruiser": {"Q": "지면 강타", "E": "광전사", "DASH": "어깨 돌진"},
+    "scout": {"Q": "전술 사격", "E": "약점 조준", "DASH": "초고속 이동"},
+    "bruiser": {"Q": "포탑 설치", "E": "광전사", "DASH": "어깨 돌진"},
     "toxic": {"Q": "맹독 플라스크", "E": "오염된 대지", "DASH": "독성 질주"},
-    "frost": {"Q": "얼음 화살", "E": "눈보라", "DASH": "빙결 미끄러짐"},
+    "frost": {"Q": "빙결 강타", "E": "눈보라", "DASH": "빙결 미끄러짐"},
     "warden": {"Q": "철갑 충격", "E": "방벽 전개", "DASH": "육중한 돌진"},
     "ember": {"Q": "화염 방사", "E": "운석 낙하", "DASH": "화염 질주"},
-    "zeropang": {"Q": "에너지 폭발", "E": "시공간 균열", "DASH": "순간 이동"},
+    "zeropang": {"Q": "에너지 함정", "E": "부하 소환", "DASH": "순간 이동"},
     "voltrix": {"Q": "전자기 펄스", "E": "과부하", "DASH": "전광석화"},
     "spiderman": {"Q": "Get Over Here!", "E": "거미줄 스윙", "DASH": "거미 질주"},
     "mocobomb": {"Q": "모코 폭탄", "E": "대폭발", "DASH": "폭탄 점프"},
@@ -598,17 +598,17 @@ BRAWLER_SKILL_NAMES = {
     "higuruma": {"Q": "재판 개시", "E": "처형인의 검", "DASH": "법정 이동"},
     "hakari": {"Q": "영역 전개", "E": "대박!", "DASH": "고속 이동"},
     "grabber": {"Q": "갈고리 투척", "E": "지진파", "DASH": "와이어 이동"},
-    "rewinder": {"Q": "시간 역행", "E": "시간 가속", "DASH": "시간 도약"},
+    "rewinder": {"Q": "탄도 왜곡", "E": "탄도 붕괴", "DASH": "폭발 도약"},
     "bunnyhop": {"Q": "통통 폭탄", "E": "거대 당근", "DASH": "토끼 뜀뛰기"},
-    "sacrifice": {"Q": "생명력 전환", "E": "혈사포", "DASH": "피의 웅덩이"},
+    "sacrifice": {"Q": "통치자", "E": "혈사포", "DASH": "피의 웅덩이"},
     "shockworld": {"Q": "충격파", "E": "월드 브레이크", "DASH": "전기 이동"},
-    "reze": {"Q": "폭탄 투척", "E": "자폭", "DASH": "폭발 도약"},
+    "reze": {"Q": "도약 폭발", "E": "자폭", "DASH": "폭발 도약"},
     "nytrom": {"Q": "니트로 부스트", "E": "핵융합", "DASH": "로켓 돌진"},
     "magma": {"Q": "마그마 분출", "E": "화산 폭발", "DASH": "용암 지대"},
     "despair": {"Q": "절망의 그림자", "E": "어둠의 심연", "DASH": "그림자 숨기"},
     "chunram": {"Q": "천람의 검", "E": "천상강림", "DASH": "바람의 춤"},
-    "mahoraga": {"Q": "적응의 수레바퀴", "E": "퇴마의 검", "DASH": "압도적 도약"},
-    "jogo": {"Q": "화력구", "E": "개관철위산", "DASH": "불길 이동"},
+    "mahoraga": {"Q": "퇴마의 검", "E": "적응의 법진", "DASH": "압도적 도약"},
+    "jogo": {"Q": "화산 폭발", "E": "개관철위산", "DASH": "불길 이동"},
     "makima": {"Q": "지배의 사슬", "E": "빵!", "DASH": "순간 이동"},
     "naoya": {"Q": "투영주법", "E": "초가속", "DASH": "프레임 이동"},
     "yuta": {"Q": "모방", "E": "리카 소환", "DASH": "주력 방출"},
@@ -617,7 +617,7 @@ BRAWLER_SKILL_NAMES = {
     "reinhard": {"Q": "검성의 가호", "E": "용검", "DASH": "축복받은 이동"},
     "shadow": {"Q": "슬라임 스워드", "E": "아이 엠 아토믹", "DASH": "그림자 이동"},
     "aizen": {"Q": "경화수월", "E": "흑관", "DASH": "영압 방출"},
-    "gundevil": {"Q": "탄환 소나기", "E": "학살", "DASH": "고속 이동"},
+    "gundevil": {"Q": "초고속 돌진", "E": "학살", "DASH": "고속 이동"},
     "yokai": {"Q": "백귀야행", "E": "그림자 습격", "DASH": "요괴 질주"},
     "reguard": {"Q": "척력 방패", "E": "시한 트랩", "DASH": "전술 회피"},
     "okinawa": {"Q": "청룡강림", "E": "파도베기", "DASH": "용의 질주"},
@@ -1173,6 +1173,11 @@ _FIT_MEMO = {}
 
 
 _LBL_MEMO = {}
+
+
+def _dt_n(s):
+    s = str(s)
+    return s[:-5] if s.endswith(' (감소)') else s
 
 
 def _bs_lbl(nm, n=10):
@@ -5540,6 +5545,9 @@ class Skill:
                     centers.append(b.pos.copy())
                     b.alive = False
                 if not centers:
+                    self._fail = True
+                    if hasattr(world, "damage_texts"):
+                        world.damage_texts.append([user.pos.copy(), "적 탄이 없음", (190, 190, 200), 0.8])
                     return
                 for pos in centers:
                     radius = 95.0
@@ -6186,6 +6194,7 @@ class Skill:
                 
                 else:
                     # 혈액이 없으면 실패 메시지
+                    self._fail = True
                     if hasattr(world, "damage_texts"):
                         world.damage_texts.append([user.pos.copy(), "NEED BLOOD...", (100, 100, 100), 0.8])
                     return False
@@ -17072,7 +17081,7 @@ class Player:
             self.bullet_speed = 650
             self.radius = 13
             # [패시브] 회피 기동: 99% 확률로 회피
-            self.sans_dodge_chance = 0.90
+            self.sans_dodge_chance = 0.86
             # [히든 기믹] 마지막 회피
             self.sans_last_dodge_used = False
             self.sans_invincible_until = 0.0
@@ -21501,6 +21510,8 @@ class Player:
                 dmg *= _m
             elif _at == 0 and self.team == 1:
                 dmg /= _m
+        if dmg > 0 and attacker is not None and attacker is not self:
+            dmg *= _OUT107.get(getattr(attacker, 'archetype', None), 1.0)
         if self.world.time < getattr(self, 'bs_inv_until', 0.0):
             return 0.0
         if dmg > 0 and attacker is not None and attacker is not self and getattr(attacker, 'team', None) != self.team:
@@ -40283,7 +40294,7 @@ class World:
     @staticmethod
     def _is_damage_num(text):
         """순수 대미지 숫자(예: '-130') 판정. 스킬 대사·이펙트 텍스트는 제외."""
-        return text.lstrip('-').replace('.', '', 1).isdigit()
+        return _dt_n(text).lstrip('-').replace('.', '', 1).isdigit()
 
     def _text_res_scale(self):
         """화면 해상도에 따른 폰트 스케일 계수 (1280x720 기준, 0.6~1.6 클램프).
@@ -40356,7 +40367,7 @@ class World:
             if id(e) in seen:
                 continue
             try:
-                v = abs(int(float(e[1])))
+                v = abs(int(float(_dt_n(e[1]))))
             except ValueError:
                 continue
             best = None
@@ -40413,8 +40424,7 @@ class World:
             for e in g["items"]:
                 txt, col, life = e[1], e[2], e[3]
                 opts = e[4] if len(e) >= 5 else {}
-                if txt.endswith(" (감소)"):
-                    txt = txt[:-5]
+                txt = _dt_n(txt)
                 num = self._is_damage_num(txt)
                 k = ("#", tuple(col)) if num else (txt, tuple(col))
                 m = merged.get(k)
@@ -45922,6 +45932,16 @@ def _draw_update_popup(screen, ui):
 
 
 PATCH_NOTES = [      # 최신이 맨 위. 새 빌드마다 맨 앞에 한 덩어리 추가
+    {"ver": 106, "date": "2026-12-27", "title": "끊김 · 보안 · 메모리", "items": [
+        ("변경", "벽을 부수는 스킬(불꽃병·사이타마·NYTROM·포병 등)을 쓸 때 끊기던 것 해결"),
+        ("변경", "다시 플레이를 계속 눌러도 메모리가 쌓이지 않음 (20판 뒤 703MB → 356MB)"),
+        ("버그", "온라인: 악성 방장이 상대 기기에서 코드를 실행할 수 있던 보안 구멍 차단"),
+        ("버그", "온라인: 소환수 수가 어긋나면 화면을 다시 맞추지 못하던 것"),
+        ("버그", "V105에서 줄어든 피해 숫자가 아예 안 보이던 것"),
+        ("변경", "실제 동작과 다르던 스킬 이름 11명 수정 (마허라가 Q·E, 폭렬술사, 총의 악마 등)"),
+        ("변경", "폭렬술사·덴지 E: 조건이 안 맞아 실패하면 쿨타임 1초만 사용"),
+        ("변경", "폰 카메라: 구석에서만 밀리고 평소에는 앞쪽 시야를 넓게"),
+    ]},
     {"ver": 105, "date": "2026-12-27", "title": "폰 화면 개선", "items": [
         ("변경", "맵 끝으로 가도 내 캐릭터가 공격 버튼·조이스틱 밑에 가려지지 않음"),
         ("버그", "줄어든 피해 숫자가 캐릭터 위에 안 뜨던 것, BOOM 글자 뒤의 검은 네모"),
@@ -46781,9 +46801,9 @@ def _ld_slash(o, d):
 def _ld_set_form(p, burst):
     p.ld_burst = burst
     if burst:
-        p.damage = 210; p.fire_rate = 0.3; p.range = 270; p.bullet_speed = 1000; p.speed = 285
+        p.damage = 210 * _BAL101.get('lane_devil', 1.0); p.fire_rate = 0.3; p.range = 270; p.bullet_speed = 1000; p.speed = 285
     else:
-        p.damage = 95; p.fire_rate = 0.4; p.range = 520; p.bullet_speed = 950; p.speed = 230
+        p.damage = 95 * _BAL101.get('lane_devil', 1.0); p.fire_rate = 0.4; p.range = 520; p.bullet_speed = 950; p.speed = 230
 
 
 def _nfx(w, kind, pos, dur, **kw):
@@ -48752,6 +48772,7 @@ def main():
                 clock.tick()
             try:
                 import gc as _gc
+                _gc.unfreeze()
                 _gc.collect()
                 _gc.freeze()
                 _bs_music("battle")
@@ -48808,6 +48829,8 @@ def main():
                                     pass
                                 # 매치가 끝난 경우 새로 시작
                                 old_cheat = world.cheat
+                                world.screen = world._real_screen = world._cam_buf = None
+                                world = None
                                 # 3P 모드면 랜덤 모드 재추첨 + 평지맵 고정 + 랜덤 브롤러
                                 if is_3p:
                                     target_mode = random.choice(["knockout", "gemgrab", "heist", "hotzone"])
@@ -48829,6 +48852,14 @@ def main():
                                 _bs_relocate(world)
                                 world.cheat = old_cheat
                                 world.is_duel_mode = duel_mode is not None
+                                try:
+                                    import gc as _gc
+                                    _gc.unfreeze()
+                                    _gc.collect()
+                                    _gc.freeze()
+                                    clock.tick()
+                                except Exception:
+                                    pass
                             elif world.state == "round_over" and world.mode != "competitive":
                                 # 경쟁 모드가 아닌 일반 모드에서 라운드 종료 시 R 누르면 즉시 다음 라운드
                                 world.start_new_round()
@@ -50469,11 +50500,6 @@ def _bs_world_update_bb(self, dt):
                 except Exception:
                     pass
                 fixed = True
-        if fixed:
-            try:
-                g._bake()
-            except Exception:
-                pass
         t = self.time
         for p in self.players:
             if not p.alive:
@@ -61264,8 +61290,9 @@ def _v100_waves(self):
     cl = scr.get_clip()
     G = _GFX
     fxs = self.skill_fx[-26:]
-    busy = len(fxs) > 12
-    for fx in fxs:
+    busy = len(fxs) > 10
+    near = {}
+    for fx in reversed(fxs):
         pos, radius, max_r, color, life = fx
         r = int(radius)
         if r <= 2:
@@ -61276,20 +61303,25 @@ def _v100_waves(self):
         x, y = int(pos.x), int(pos.y)
         if x + r + 4 < cl.left or x - r - 4 > cl.right or y + r + 4 < cl.top or y - r - 4 > cl.bottom:
             continue
+        if busy:                                           # 한자리에 같은 색이 겹쳐 쌓이면 둘까지만
+            q = (x // 14, y // 14, color[0] >> 4, color[1] >> 4, color[2] >> 4)
+            near[q] = near.get(q, 0) + 1
+            if near[q] > 2:
+                continue
         m = 235.0 / max(1, max(color[:3]))
         k = min(2.2, m)
         c0 = (min(255, int(color[0] * k)), min(255, int(color[1] * k)), min(255, int(color[2] * k)))
         c1 = _fxa_mix(c0, 0.35)
-        if r < 330:
+        if r < (170 if busy else 330):
             G.filled_circle(scr, x, y, r, (*c0, int(30 * a)))
-        w = max(3, min(16, r // 9))                        # 안쪽으로 옅어지는 테
+        w = max(3, min(8 if busy else 16, r // 9))         # 안쪽으로 옅어지는 테
         st = 2 if busy or r > 200 else 1
         for i in range(0, w, st):
             al = int(200 * a * (1.0 - i / w) ** 1.6)
-            G.aacircle(scr, x, y, r - i, (*(c1 if i < 2 else c0), al))
+            (G.aacircle if i < 2 else G.circle)(scr, x, y, r - i, (*(c1 if i < 2 else c0), al))
             if st == 2 and r - i - 1 > 0:
                 G.circle(scr, x, y, r - i - 1, (*c0, al))
-        if r >= 26:
+        if r >= (70 if busy else 26):
             sa = (*c1, int(105 * a))
             for an, q in (_FXA_SPK[::2] if busy or r < 60 else _FXA_SPK):
                 ca, sn = math.cos(an), math.sin(an)
@@ -61301,7 +61333,7 @@ World._draw_skill_fx_fast = _v100_waves
 
 
 # ---- V101 상향평준화: 1대1 실측 승률이 낮은 브롤러의 체력·대미지를 올림 (맨 위 몇 명은 조금 내림) ----
-_BAL101 = {"aizen": 1.25, "aizo": 0.95, "assassin": 1.28, "bad_idol": 0.78, "baldwin_iv": 1.18, "bunnyhop": 0.93, "chaos_rand": 0.97, "cheater": 1.27, "chunram": 1.03, "corrupted_toxic": 1.11, "crashno": 1.29, "death_creator": 1.14, "denji": 1.03, "despair": 1.15, "dragunov": 1.26, "eclipse": 1.24, "erceus": 1.12, "frost": 0.92, "full_rage": 0.95, "greek_gifter": 0.97, "grenadier": 1.14, "gundevil": 1.16, "hakari": 0.91, "higuruma": 1.12, "hitman": 1.07, "inferno": 1.05, "infinity_detector": 1.17, "jogo": 1.02, "kimoi": 0.98, "lane_devil": 0.96, "magma": 1.05, "mahoraga": 1.12, "marionettist": 0.95, "medic": 1.02, "midorini": 0.84, "mocobomb": 1.36, "mogger": 0.84, "naoya": 0.98, "nebulloid": 0.82, "nonbreath": 1.03, "nytrom": 1.18, "obsidian": 0.93, "okinawa": 1.15, "perfect_face": 0.98, "psyker": 0.82, "rainbowking": 1.23, "ranger": 1.5, "reaper": 0.78, "reguard": 1.24, "rewinder": 1.07, "saber": 0.94, "sans": 0.82, "shadow": 1.31, "sheep_eat_human": 1.14, "shironi": 0.95, "shockworld": 0.94, "slasher": 0.96, "soul_master": 1.12, "spiderman": 0.98, "subaru": 1.16, "sukuna": 1.02, "tank": 1.1, "tokyo_madness": 0.98, "toxic": 0.94, "trickster": 0.96, "villain": 1.21, "voltrix": 1.04, "warden": 0.97, "warigari": 1.03, "yoin": 1.14, "yokai": 0.89, "yoon_suk_yeol": 0.86, "yoru": 1.29, "yuta": 1.18, "zeropang": 0.75}
+_BAL101 = {"aizen": 1.25, "aizo": 0.95, "assassin": 1.28, "bad_idol": 0.78, "baldwin_iv": 1.18, "bunnyhop": 0.93, "chaos_rand": 0.97, "cheater": 1.27, "chunram": 1.03, "corrupted_toxic": 1.11, "crashno": 1.29, "death_creator": 1.14, "denji": 1.03, "despair": 1.15, "dragunov": 1.26, "eclipse": 1.24, "erceus": 1.12, "frost": 0.92, "full_rage": 0.95, "greek_gifter": 0.97, "grenadier": 1.14, "gundevil": 1.16, "hakari": 0.91, "higuruma": 1.12, "hitman": 1.07, "inferno": 1.05, "infinity_detector": 1.17, "jogo": 1.02, "kimoi": 0.98, "lane_devil": 0.96, "magma": 1.05, "mahoraga": 1.12, "marionettist": 0.95, "medic": 1.02, "midorini": 0.84, "mocobomb": 1.36, "mogger": 0.84, "naoya": 0.98, "nebulloid": 0.82, "nonbreath": 1.03, "nytrom": 1.18, "obsidian": 0.93, "okinawa": 1.15, "perfect_face": 0.98, "psyker": 0.82, "rainbowking": 1.23, "ranger": 1.5, "reaper": 0.78, "reguard": 1.24, "rewinder": 1.07, "saber": 0.94, "shadow": 1.31, "sheep_eat_human": 1.14, "shironi": 0.95, "shockworld": 0.94, "slasher": 0.96, "soul_master": 1.12, "spiderman": 0.98, "subaru": 1.16, "sukuna": 1.02, "tank": 1.1, "tokyo_madness": 0.98, "toxic": 0.94, "trickster": 0.96, "villain": 1.21, "voltrix": 1.04, "warden": 0.97, "warigari": 1.03, "yoin": 1.14, "yokai": 0.89, "yoon_suk_yeol": 0.86, "yoru": 1.29, "yuta": 1.18, "zeropang": 0.75}
 _SPD101 = {"ranger": 45, "shadow": 18, "mocobomb": 18, "baldwin_iv": 40, "yoru": 18, "yuta": 14, "dragunov": 10, "reguard": 35, "cheater": 8, "aizen": 14,
            "grenadier": 38, "higuruma": 35, "infinity_detector": 28, "gundevil": 35, "sheep_eat_human": 30, "erceus": 30, "subaru": 20, "villain": 10, "soul_master": 0,
            "eclipse": 10, "crashno": 0, "assassin": 12, "okinawa": 10, "nytrom": 10, "hitman": 15, "rewinder": 15, "tank": 10}
@@ -61315,7 +61347,7 @@ def _v101_init(self, *a, **k):
         for n in ("max_hp", "base_max_hp"):
             v = getattr(self, n, None)
             if v:
-                setattr(self, n, int(round(v * m / 10.0) * 10))
+                setattr(self, n, max(1, int(round(v * m / 10.0) * 10)))
         self.hp = self.max_hp
         for n in ("damage", "base_damage"):
             v = getattr(self, n, None)
@@ -61390,8 +61422,78 @@ def _bs_kv(self, name, default=0.0):
     return _v106_kv_prev(self, name, default) if v is None else v
 
 
+def _v106_refund(prev, attr):
+    def f(self, t, *a, **k):
+        if attr == "skill_e" and self.archetype in ("rewinder", "denji") and _ai3_is_ai(self):      # AI 는 헛스킬을 아예 안 누름
+            if self.archetype == "denji":
+                if getattr(self, "denji_blood", 1.0) <= 0:
+                    return False
+            elif not any(b.alive and getattr(getattr(b, "owner", None), "team", self.team) != self.team for b in self.world.bullets):
+                return False
+        r = prev(self, t, *a, **k)
+        s = getattr(self, attr, None)
+        if s is not None and s.__dict__.get("_fail"):
+            s._fail = False
+            s.ready_at = min(s.ready_at, t + 1.0)
+        return r
+    return f
+
+
+Player.cast_skill_q = _v106_refund(Player.cast_skill_q, "skill_q")
+Player.cast_skill_e = _v106_refund(Player.cast_skill_e, "skill_e")
+
+
+# ---- V106: 벽이 바뀌면 맵 전체(26ms)가 아니라 바뀐 칸 둘레만 다시 그림 (테두리 벽을 때리는 스킬마다 끊기던 것) ----
+_v106_bake_prev, _v106_rp_prev, _v106_gdraw_prev = GridMap._bake, GridMap.repaint, GridMap.draw
+
+
+def _v106_bake(self):
+    _v106_bake_prev(self)
+    self._mp_seen = [list(r) for r in self.grid]
+
+
+def _v106_sync(self):
+    """그려 둔 그림과 실제 벽이 다른 칸을 찾아 그 둘레만 고침"""
+    seen, g = self.__dict__.get("_mp_seen"), self.grid
+    if seen is None or self._cache is None or len(seen) != len(g):
+        self._bake()
+        return
+    if seen == g:
+        return
+    ch = [(x, y) for y in range(len(g)) if seen[y] != g[y] for x in range(len(g[y])) if (seen[y][x] == 1) != (g[y][x] == 1)]
+    self._mp_seen = [list(r) for r in g]
+    if len(ch) > 60:
+        self._bake()
+        return
+    done = set()
+    for x, y in ch:                              # 붙어 있는 칸은 한 번에
+        k = (x // 3, y // 3)
+        if k not in done:
+            done.add(k)
+            _mp_paint(self, k[0] * 3 - 1, k[1] * 3 - 1, k[0] * 3 + 3, k[1] * 3 + 3)
+
+
+def _v106_repaint(self, gx, gy):
+    s = self.__dict__.get("_mp_seen")
+    _v106_rp_prev(self, gx, gy)
+    if s is not None and 0 <= gy < len(s) and 0 <= gx < len(s[gy]):
+        s[gy][gx] = self.grid[gy][gx]
+
+
+def _v106_gdraw(self, surf):
+    _v106_sync(self)
+    return _v106_gdraw_prev(self, surf)
+
+
+GridMap._bake, GridMap.repaint, GridMap.draw = _v106_bake, _v106_repaint, _v106_gdraw
+
+
+# ---- V107: 고정 숫자로 적힌 스킬 피해까지 모든 피해에 곱하는 배율 (V106 밸런스 2만 1천 판 승률에서 계산) ----
+_OUT107 = {"aizen": 1.07, "aizo": 0.94, "akani": 1.06, "aoni": 0.97, "assassin": 1.06, "bad_idol": 0.85, "bunnyhop": 0.9, "chaos_rand": 0.96, "cheater": 1.11, "claude": 1.03, "corrupted_toxic": 1.03, "crashno": 1.11, "death_creator": 1.08, "despair": 1.06, "dragunov": 1.06, "eclipse": 1.07, "erceus": 1.06, "frost": 0.86, "full_rage": 0.97, "gojo_shibuya": 0.95, "grabber": 1.04, "greek_gifter": 0.95, "guardian": 0.97, "gundevil": 1.04, "hakari": 0.84, "inferno": 1.06, "infinity_detector": 1.07, "lane_devil": 0.96, "magma": 1.05, "mahoraga": 1.03, "marionettist": 0.94, "medic": 1.04, "midorini": 0.88, "mocobomb": 1.07, "mogger": 0.88, "naoya": 0.96, "nebulloid": 0.87, "nonbreath": 1.05, "nytrom": 1.03, "obsidian": 0.86, "okinawa": 1.11, "owl": 1.04, "psyker": 0.86, "ragdoller": 1.03, "rainbowking": 1.08, "ranger": 1.15, "reaper": 0.82, "reguard": 1.09, "rewinder": 1.06, "saber": 0.92, "sans": 0.85, "shadow": 1.07, "shironi": 0.91, "shockworld": 0.9, "slasher": 0.96, "soul_master": 1.09, "sukuna": 1.05, "tokyo_madness": 0.94, "toxic": 0.94, "trapper": 1.03, "trickster": 0.95, "villain": 1.04, "voltrix": 1.06, "warden": 0.96, "warigari": 1.03, "yoin": 1.07, "yokai": 0.86, "yoon_suk_yeol": 0.91, "yoru": 1.06, "yuta": 1.04, "zeropang": 0.84, "zeropang_summon": 0.84, "infinity_drone": 1.07}
+
+
 # ======================= 기록 백업: 앱을 지워도 코드로 되살림 =======================
-_BK_FILES = ("rating.json", "pick_prefs.json", "sound_settings.json", "key_config.json", "tutorial.json")
+_BK_FILES = ("rating.json", "pick_prefs.json", "sound_settings.json", "tutorial.json")
 _BK_HEAD = "YJBS1-"
 
 
@@ -61408,6 +61510,60 @@ def _bk_make():
     raw = _sj.dumps(d, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     z = zlib.compress(raw, 9)
     return _BK_HEAD + base64.urlsafe_b64encode(struct.pack("<I", zlib.crc32(z)) + z).decode("ascii").rstrip("=")
+
+
+def _bk_int(v, lo, hi, df):
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or v != v or abs(v) > 1e12:
+        return df
+    return int(max(lo, min(hi, v)))
+
+
+def _bk_clean(d):
+    """코드 안의 값을 하나하나 확인해서 게임이 쓰는 모양으로 다시 만듦 (손으로 만든 코드가 저장 파일을 망가뜨리지 않게)"""
+    import rating as _r
+    out = {}
+    if not isinstance(d, dict):
+        return out
+    s = d.get("rating.json")
+    if isinstance(s, dict):
+        o = {"season": _bk_int(s.get("season"), 0, 99999, _r.SEASON), "rating": _bk_int(s.get("rating"), 100, 99999, None), "games": _bk_int(s.get("games"), 0, 10 ** 7, 0)}
+        if o["rating"] is None:
+            return {}
+        for k in ("w", "l", "d"):
+            o[k] = _bk_int(s.get(k), 0, 10 ** 7, 0)
+        o["streak"] = _bk_int(s.get("streak"), -10 ** 6, 10 ** 6, 0)
+        o["best_streak"] = _bk_int(s.get("best_streak"), 0, 10 ** 6, 0)
+        o["best_ti"] = _bk_int(s.get("best_ti"), 0, 99, 0)
+        o["protect"] = _bk_int(s.get("protect"), 0, 2, 0)
+        o["peak"] = _bk_int(s.get("peak"), 100, 99999, o["rating"])
+        h = s.get("hist") if isinstance(s.get("hist"), list) else []
+        o["hist"] = [x for x in (_bk_int(v, 100, 99999, None) for v in h[-30:]) if x is not None] or [o["rating"]]
+        o["log"] = []
+        for e in (s.get("log") if isinstance(s.get("log"), list) else [])[-30:]:
+            if isinstance(e, dict) and e.get("r") in (0, 1, 0.5):
+                o["log"].append({"r": e["r"], "d": _bk_int(e.get("d"), -9999, 9999, 0), "opp": _bk_int(e.get("opp"), 0, 99999, 0), "t": _bk_int(e.get("t"), 0, 10 ** 11, 0),
+                                 "m": "".join(c for c in str(e.get("m") or "")[:24] if c.isprintable()), "why": "".join(c for c in str(e.get("why") or "")[:24] if c.isprintable())})
+        for k in ("pins", "slots"):
+            if isinstance(s.get(k), list):
+                o[k] = [x for x in s[k][:200] if isinstance(x, int) and not isinstance(x, bool) and -1 <= x < 1000]
+        if len(o.get("slots", [])) != 7:
+            o.pop("slots", None)
+        p = s.get("pid")
+        if isinstance(p, str) and 1 <= len(p) <= 8 and p.isalnum() and p.isascii():
+            o["pid"] = p
+        out["rating.json"] = o
+    s = d.get("sound_settings.json")
+    if isinstance(s, dict):
+        opts = {r[0]: [v for v, _t in r[2]] for r in _SET_ROWS}
+        out["sound_settings.json"] = {k: v for k, v in s.items() if k in opts and any(v == x and type(v) in (type(x), int, float) for x in opts[k])}
+    s = d.get("pick_prefs.json")
+    if isinstance(s, dict):
+        f = s.get("favs") if isinstance(s.get("favs"), list) else []
+        out["pick_prefs.json"] = {"sort": _bk_int(s.get("sort"), 0, 1, 0), "favs": [x for x in f if isinstance(x, str) and x in BRAWLER_KO_NAME]}
+    s = d.get("tutorial.json")
+    if isinstance(s, dict):
+        out["tutorial.json"] = {k: bool(s.get(k)) for k in ("done", "seen")}
+    return out
 
 
 def _bk_read(text):
@@ -61427,14 +61583,7 @@ def _bk_read(text):
                 if dz.unconsumed_tail:
                     return None
                 d = _sj.loads(raw.decode("utf-8"))
-                d = {k: v for k, v in d.items() if k in _BK_FILES and isinstance(v, dict)}
-                rt = d.get("rating.json")
-                if rt is not None:
-                    for k in ("rating", "games", "w", "l"):
-                        if isinstance(rt.get(k, 0), bool) or not isinstance(rt.get(k, 0), (int, float)) or not abs(rt.get(k, 0)) < 1e7:
-                            return None
-                    if not all(isinstance(rt.get(k, []), list) for k in ("hist", "log", "pins")):
-                        return None
+                d = _bk_clean(d)
                 return d or None
             except Exception:
                 continue
