@@ -57,3 +57,5 @@ rep("        # 1) 근처(반경 70) 같은 색의 숫자 대미지는 합산, �
 _z0 = src.index("                pygame.draw.circle(surf, (200, 50, 30), (_zx, _zy), 190, 3)\n")
 _z1 = src.index("(_zx, _zy), 40)\n", _z0) + len("(_zx, _zy), 40)\n")
 src = src[:_z0] + "                _bm_zone_art(surf, _zx, _zy, _now)\n" + src[_z1:]
+
+# ── V101 상향평준화: 1대1 실측 승률이 낮은 브롤러의 체력·대미지를 올림 (맨 위 몇 명은 조금 내림) ──
