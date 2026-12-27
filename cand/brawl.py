@@ -61207,6 +61207,12 @@ for _a in _V74S:                            # 경기 중에 정해진 값으로 
             _s[1] = _s[1] * _BAL101[_a]
         _V74S[_a] = tuple(_s)
 
+_v101_zt_prev = _bs_zero_txt
+
+
+def _bs_zero_txt(s):
+    return _v101_zt_prev(s) or (isinstance(s, str) and s.rstrip().endswith((" -0", " +0")))
+
 
 if __name__ == "__main__":
     main()
