@@ -1172,6 +1172,26 @@ def _ol_offsets(th):
 _FIT_MEMO = {}
 
 
+_LBL_MEMO = {}
+
+
+def _bs_lbl(nm, n=10):
+    r = _LBL_MEMO.get((nm, n))
+    if r is None:
+        s, tail = nm, ""
+        if len(s) > 4 and s[-1] == ")" and s[-4:-1] in ("(P1", "(P2", "(P3"):
+            s, tail = s[:-4].rstrip(), " " + s[-4:]
+        for c in "([":
+            if len(s) > n and c in s[2:]:
+                s = s[:s.index(c, 2)].rstrip()
+        if len(s) > n:
+            s = s[:n - 1].rstrip() + "…"
+        if len(_LBL_MEMO) > 1000:
+            _LBL_MEMO.clear()
+        r = _LBL_MEMO[(nm, n)] = s + tail
+    return r
+
+
 def fit_text_to_width(font, text, max_width):
     k = (font, text, int(max_width))
     r = _FIT_MEMO.get(k)
@@ -18798,8 +18818,8 @@ class Player:
             im = self.world.get_cached_text(txt, col, hf)
             surf.blit(im, (int(bx + bar_w / 2 - im.get_width() / 2 + ox), int(by - im.get_height() - 4 + oy)))
         nf = self.world.get_font(14, True)
-        nm = self.world.get_cached_text(self.name, tc, nf)
-        nsh = self.world.get_cached_text(self.name, (0, 0, 0), nf)
+        nm = self.world.get_cached_text(_bs_lbl(self.name), tc, nf)
+        nsh = self.world.get_cached_text(_bs_lbl(self.name), (0, 0, 0), nf)
         nw, nh = nm.get_size()
         nx, ny = self.pos.x - nw / 2, self.pos.y + R + 3
         for ox, oy in ((-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (1, 1)):
@@ -28665,8 +28685,8 @@ class Player:
             
             # 이름 (굵은 검은 아웃라인 + 반투명 배경)
             nm_font = self.world.get_font(14, True)
-            nm_main = self.world.get_cached_text(self.name, (255,255,255), nm_font)
-            nm_sh = self.world.get_cached_text(self.name, (0,0,0), nm_font)
+            nm_main = self.world.get_cached_text(_bs_lbl(self.name), (255,255,255), nm_font)
+            nm_sh = self.world.get_cached_text(_bs_lbl(self.name), (0,0,0), nm_font)
             nw, nh = nm_main.get_size()
             nx = self.pos.x - nw/2
             ny = self.pos.y + self.radius + 2
@@ -28741,8 +28761,8 @@ class Player:
             
             # 금고 이름 (굵은 검은 아웃라인 + 반투명 배경)
             nm_font = self.world.get_font(15, True)
-            nm_main = self.world.get_cached_text(self.name, color, nm_font)
-            nm_sh = self.world.get_cached_text(self.name, (0,0,0), nm_font)
+            nm_main = self.world.get_cached_text(_bs_lbl(self.name), color, nm_font)
+            nm_sh = self.world.get_cached_text(_bs_lbl(self.name), (0,0,0), nm_font)
             nw, nh = nm_main.get_size()
             nx = self.pos.x - nw/2
             ny = self.pos.y + r + 6
@@ -28894,8 +28914,8 @@ class Player:
             base_surf.blit(_bs_ring(hp_sh, 225), (int(tx) - 2, int(ty) - 2))
             base_surf.blit(hp_main, (int(tx), int(ty)))
             nm_font = self.world.get_font(14, True)
-            nm_main = self.world.get_cached_text(self.name, col_trim, nm_font)
-            nm_sh = self.world.get_cached_text(self.name, (0,0,0), nm_font)
+            nm_main = self.world.get_cached_text(_bs_lbl(self.name), col_trim, nm_font)
+            nm_sh = self.world.get_cached_text(_bs_lbl(self.name), (0,0,0), nm_font)
             nw, nh = nm_main.get_size()
             nx = self.pos.x - nw/2
             ny = self.pos.y + pr + 3
@@ -29010,8 +29030,8 @@ class Player:
             base_surf.blit(_bs_ring(hp_sh, 225), (int(tx) - 2, int(ty) - 2))
             base_surf.blit(hp_main, (int(tx), int(ty)))
             nm_font = self.world.get_font(14, True)
-            nm_main = self.world.get_cached_text(self.name, col_trim, nm_font)
-            nm_sh = self.world.get_cached_text(self.name, (0,0,0), nm_font)
+            nm_main = self.world.get_cached_text(_bs_lbl(self.name), col_trim, nm_font)
+            nm_sh = self.world.get_cached_text(_bs_lbl(self.name), (0,0,0), nm_font)
             nw, nh = nm_main.get_size()
             nx = self.pos.x - nw/2
             ny = self.pos.y + R + 3
@@ -29110,8 +29130,8 @@ class Player:
             base_surf.blit(_bs_ring(hp_sh, 225), (int(tx) - 2, int(ty) - 2))
             base_surf.blit(hp_main, (int(tx), int(ty)))
             nm_font = self.world.get_font(14, True)
-            nm_main = self.world.get_cached_text(self.name, col_trim, nm_font)
-            nm_sh = self.world.get_cached_text(self.name, (0, 0, 0), nm_font)
+            nm_main = self.world.get_cached_text(_bs_lbl(self.name), col_trim, nm_font)
+            nm_sh = self.world.get_cached_text(_bs_lbl(self.name), (0, 0, 0), nm_font)
             nw, nh = nm_main.get_size()
             nx = self.pos.x - nw / 2
             ny = self.pos.y + R + 3
@@ -29216,8 +29236,8 @@ class Player:
             base_surf.blit(_bs_ring(hp_sh, 225), (int(tx) - 2, int(ty) - 2))
             base_surf.blit(hp_main, (int(tx), int(ty)))
             nm_font = self.world.get_font(14, True)
-            nm_main = self.world.get_cached_text(self.name, col_trim, nm_font)
-            nm_sh = self.world.get_cached_text(self.name, (0, 0, 0), nm_font)
+            nm_main = self.world.get_cached_text(_bs_lbl(self.name), col_trim, nm_font)
+            nm_sh = self.world.get_cached_text(_bs_lbl(self.name), (0, 0, 0), nm_font)
             nw, nh = nm_main.get_size()
             nx = self.pos.x - nw / 2
             ny = self.pos.y + R + 3
@@ -29322,8 +29342,8 @@ class Player:
             base_surf.blit(_bs_ring(hp_sh, 225), (int(tx2) - 2, int(ty2) - 2))
             base_surf.blit(hp_main, (int(tx2), int(ty2)))
             nm_font2 = self.world.get_font(14, True)
-            nm_main2 = self.world.get_cached_text(self.name, col_trim, nm_font2)
-            nm_sh2 = self.world.get_cached_text(self.name, (0, 0, 0), nm_font2)
+            nm_main2 = self.world.get_cached_text(_bs_lbl(self.name), col_trim, nm_font2)
+            nm_sh2 = self.world.get_cached_text(_bs_lbl(self.name), (0, 0, 0), nm_font2)
             nw2, nh2 = nm_main2.get_size()
             nx2 = self.pos.x - nw2 / 2
             ny2 = self.pos.y + R + 3
@@ -29411,8 +29431,8 @@ class Player:
             base_surf.blit(_bs_ring(hp_sh, 225), (int(tx2) - 2, int(ty2) - 2))
             base_surf.blit(hp_main, (int(tx2), int(ty2)))
             nm_font2 = self.world.get_font(14, True)
-            nm_main2 = self.world.get_cached_text(self.name, col_trim, nm_font2)
-            nm_sh2 = self.world.get_cached_text(self.name, (0, 0, 0), nm_font2)
+            nm_main2 = self.world.get_cached_text(_bs_lbl(self.name), col_trim, nm_font2)
+            nm_sh2 = self.world.get_cached_text(_bs_lbl(self.name), (0, 0, 0), nm_font2)
             nw2, nh2 = nm_main2.get_size()
             nx2 = self.pos.x - nw2 / 2
             ny2 = self.pos.y + R + 3
@@ -29480,8 +29500,8 @@ class Player:
             # 터렛 이름
             nm_font = self.world.get_font(14, True)
             team_col = (110, 220, 255) if self.team == 0 else ((150, 255, 160) if self.team == 2 else (255, 160, 160))
-            nm_main = self.world.get_cached_text(self.name, team_col, nm_font)
-            nm_sh = self.world.get_cached_text(self.name, (0,0,0), nm_font)
+            nm_main = self.world.get_cached_text(_bs_lbl(self.name), team_col, nm_font)
+            nm_sh = self.world.get_cached_text(_bs_lbl(self.name), (0,0,0), nm_font)
             nw, nh = nm_main.get_size()
             nx = self.pos.x - nw/2
             ny = self.pos.y + r + 4
@@ -31199,8 +31219,8 @@ class Player:
         if getattr(self, '_portrait', False):
             base_surf = pygame.Surface((1, 1), pygame.SRCALPHA)
         name_font = self.world.get_font(15, True)
-        nm_main = self.world.get_cached_text(self.name, (255, 255, 255), name_font)
-        nm_shadow = self.world.get_cached_text(self.name, (0, 0, 0), name_font)
+        nm_main = self.world.get_cached_text(_bs_lbl(self.name), (255, 255, 255), name_font)
+        nm_shadow = self.world.get_cached_text(_bs_lbl(self.name), (0, 0, 0), name_font)
         nw, nh = nm_main.get_size()
         nx = lx - nw/2
         ny = ly
@@ -31521,7 +31541,7 @@ def _bs_ring(sh, a):
     return out
 
 
-def _bs_zoom(src, rect, dst, linear):
+def _bs_zoom(src, rect, dst, linear, to=None):
     """src 의 rect 영역을 dst 전체로 확대. SDL 스케일러(쌍선형/최근접) → 실패하면 pygame 최근접."""
     L = _sdlz_lib()
     if L is not None and src.get_bitsize() == 32 and dst.get_bitsize() == 32 and src.get_masks() == dst.get_masks():
@@ -31532,11 +31552,13 @@ def _bs_zoom(src, rect, dst, linear):
                 R = _SDLZ["R"]
                 br = _SDLZ["byref"]
                 fn = L.SDL_SoftStretchLinear if linear else L.SDL_SoftStretch
-                if fn(ps, br(R(rect.x, rect.y, rect.w, rect.h)), pd, br(R(0, 0, dst.get_width(), dst.get_height()))) == 0:
+                if fn(ps, br(R(rect.x, rect.y, rect.w, rect.h)), pd, br(R(*(to or (0, 0, dst.get_width(), dst.get_height()))))) == 0:
                     return True
         except Exception:
             _SDLZ["lib"] = None
     sub = src.subsurface(rect)
+    if to is not None:
+        dst = dst.subsurface(to)
     if dst.get_size() == sub.get_size():
         dst.blit(sub, (0, 0))
     else:
@@ -37857,7 +37879,7 @@ class World:
                         ty = cy - scaled_h // 2 - 30 - int(t_clamped * 10)
                         # 4방향 아웃라인
                         for odx, ody in [(0, -2), (0, 2), (-2, 0), (2, 0)]:
-                            surf.blit(o_scaled, (tx + odx, ty + ody), special_flags=pygame.BLEND_RGBA_MIN)
+                            surf.blit(o_scaled, (tx + odx, ty + ody))
                         surf.blit(b_scaled, (tx, ty))
                 except Exception:
                     pass
@@ -37958,10 +37980,16 @@ class World:
         else:
             c = c + (target - c) * 0.22
         self._cam_c = c
-        x = int(max(0, min(WIDTH - vw, c.x - vw / 2)))
-        y = int(max(0, min(HEIGHT - vh, c.y - vh / 2)))
+        y = int(max(-60, min(HEIGHT - vh + 130, c.y - vh / 2)))
+        _sy = (target.y - y) * Z                  # 캐릭터가 버튼·조이스틱과 같은 높이일 때만 맵 밖으로 더 밀어 줌 (평소엔 앞쪽 시야를 넓게)
+        _wb = 300.0 * max(0.0, min(1.0, (_sy - 400.0) / 130.0))
+        _wj = 230.0 * max(0.0, min(1.0, (_sy - 540.0) / 120.0))
+        _g = (_wb, _wj) if TOUCHUI.LAYOUT.get("left") else (_wj, _wb)
+        _m = getattr(self, "_cam_m", None) or _g
+        self._cam_m = _m = (_m[0] + (_g[0] - _m[0]) * 0.12, _m[1] + (_g[1] - _m[1]) * 0.12)
+        x = int(max(-_m[0], min(WIDTH - vw + _m[1], c.x - vw / 2)))
         self._cam_rect = pygame.Rect(x, y, vw, vh)
-        self._cam_buf.set_clip(self._cam_rect)
+        self._cam_buf.set_clip(self._cam_rect.clip(self._cam_buf.get_rect()))
 
     def _cam_apply(self, target):
         # world 버퍼(self._cam_buf)의 보이는 부분만 확대해서 실제 화면에 그린다 (SDL 내장 스케일러: NEON 쌍선형)
@@ -37970,13 +37998,25 @@ class World:
         if self.time < self.screen_shake_until and self.screen_shake_mag > 0:
             _rem = max(0.0, self.screen_shake_until - self.time)
             _cur = max(1, int(self.screen_shake_mag * min(1.0, _rem / 0.25) / self.CAM_ZOOM))
-            r = r.move(random.randint(-_cur, _cur), random.randint(-_cur, _cur)).clamp(self._cam_buf.get_rect())
+            r = r.move(random.randint(-_cur, _cur), random.randint(-_cur, _cur))
         import time as _tm
         _t0 = _tm.perf_counter()
         if not hasattr(self, "_zoom_hq"):
             self._zoom_hq = False                 # 처음엔 가벼운 최근접 확대로 시작 (초반 FPS 한 자릿수 방지) → 여유 있으면 나중에 부드러운 확대로 올림
         _hq = self._zoom_hq
-        _sdl = _bs_zoom(self._cam_buf, r, self._real_screen, _hq)
+        _in = r.clip(self._cam_buf.get_rect())
+        _dst = self._real_screen
+        if _in.size != r.size:                    # 맵 밖: 어두운 바탕을 칠하고 맵 부분만 확대
+            _dw, _dh = _dst.get_size()
+            _zx, _zy = _dw / float(r.w), _dh / float(r.h)
+            _x0, _y0 = int(round((_in.x - r.x) * _zx)), int(round((_in.y - r.y) * _zy))
+            _x1, _y1 = int(round((_in.right - r.x) * _zx)), int(round((_in.bottom - r.y) * _zy))
+            for _q in ((0, 0, _dw, _y0), (0, _y1, _dw, _dh - _y1), (0, _y0, _x0, _y1 - _y0), (_x1, _y0, _dw - _x1, _y1 - _y0)):
+                if _q[2] > 0 and _q[3] > 0:
+                    _dst.fill((9, 10, 18), _q)
+            _sdl = _bs_zoom(self._cam_buf, _in, _dst, _hq, (_x0, _y0, _x1 - _x0, _y1 - _y0))
+        else:
+            _sdl = _bs_zoom(self._cam_buf, r, _dst, _hq)
         _dt = _tm.perf_counter() - _t0
         self._zoom_avg = getattr(self, "_zoom_avg", _dt) * 0.92 + _dt * 0.08
         self._zoom_n = getattr(self, "_zoom_n", 0) + 1
@@ -40289,7 +40329,8 @@ class World:
         if cr is None:
             cr = pygame.Rect(0, 0, WIDTH, HEIGHT)
         zoom = WIDTH / float(max(1, cr.w))
-        _me = next((p for p in self.players if p.is_human and p.control == getattr(self, 'cam_control', None)), None) or getattr(self, 'human', None)
+        cr = cr.clip((0, 0, WIDTH, HEIGHT))
+        _me = next((p for p in self.players if p.is_human and getattr(p, 'control', None) == getattr(self, 'cam_control', None)), None) or getattr(self, 'human', None)
         _fp = _me.pos if _me is not None else None
         _far_on = _fp is not None and sum(1 for p in self.players if p.alive and p.archetype not in ('heist_safe', 'zeropang_summon', 'infinity_drone', 'bruiser_turret')) > 3
         # 1) 근처(반경 70) 같은 색의 숫자 대미지는 합산, 같은 대사는 ×N 으로 합침
@@ -40372,6 +40413,8 @@ class World:
             for e in g["items"]:
                 txt, col, life = e[1], e[2], e[3]
                 opts = e[4] if len(e) >= 5 else {}
+                if txt.endswith(" (감소)"):
+                    txt = txt[:-5]
                 num = self._is_damage_num(txt)
                 k = ("#", tuple(col)) if num else (txt, tuple(col))
                 m = merged.get(k)
@@ -40432,7 +40475,7 @@ class World:
                     _h = (255, 255 - int(150 * tt), 90 - int(60 * tt))   # 작으면 노랑 → 크면 주황·빨강
                     col = _h if tuple(m["col"])[:3] in ((255, 80, 80), (255, 60, 60), (255, 100, 100)) or True else m["col"]
                 else:
-                    text = m["txt"] if m["n"] == 1 else "%s ×%d" % (m["txt"], m["n"])
+                    text = m["txt"] if not 1 < m["n"] < 10 else "%s ×%d" % (m["txt"], m["n"])
                     fsize = int((34 if bordered else 30) * res_scale)
                     col = m["col"]
                 pop = 1.0 + 0.55 * max(0.0, (m["new"] - 0.8) / 0.2)    # 새로 맞을 때마다 펑 커짐
@@ -40493,7 +40536,7 @@ class World:
         for row, (txt, v) in enumerate(act):
             age = now - v["t0"]
             since = now - v["last"]
-            label = txt if v["n"] <= 1 else "%s  ×%d" % (txt, v["n"])
+            label = txt if not 1 < v["n"] < 10 else "%s  ×%d" % (txt, v["n"])
             key = (label, tuple(v["col"]))
             srf = cache.get(key)
             if srf is None:
@@ -40526,7 +40569,7 @@ class World:
             _bt = self.__dict__.get('_boss_hint')
             if _bt is None:
                 _bt = self._boss_hint = self.get_font(22, True).render('보스 사냥 · 막타를 치면 +34점 · 100점이면 승리', True, (255, 220, 160))
-            self.screen.blit(_bt, (WIDTH // 2 - _bt.get_width() // 2, 100))
+            self.screen.blit(_bt, (WIDTH // 2 - _bt.get_width() // 2, 126))
         teams = (0, 1, 2) if self.is_3p else (0, 1)
         team_color = {0: (100, 180, 255), 1: (255, 100, 100), 2: (120, 230, 120)}
         
@@ -40639,7 +40682,7 @@ class World:
                         pygame.draw.circle(self.screen, (60, 200, 90), (_cx0, _cy0), _rr + 2)
                         pygame.draw.circle(self.screen, (120, 255, 140), (_cx0, _cy0), _rr)
                         _nc = (10, 30, 14)
-                        _nm = BRAWLER_KO_NAME.get(arch, arch)
+                        _nm = _bs_lbl(BRAWLER_KO_NAME.get(arch, arch))
                         _nt = self.get_cached_text(_nm, (235, 255, 235), self.get_font(int(15 * _S), True))
                         if _nt.get_width() > _nw:
                             _nt = pygame.transform.smoothscale(_nt, (_nw, max(1, int(_nt.get_height() * _nw / _nt.get_width()))))
@@ -45879,6 +45922,13 @@ def _draw_update_popup(screen, ui):
 
 
 PATCH_NOTES = [      # 최신이 맨 위. 새 빌드마다 맨 앞에 한 덩어리 추가
+    {"ver": 105, "date": "2026-12-27", "title": "폰 화면 개선", "items": [
+        ("변경", "맵 끝으로 가도 내 캐릭터가 공격 버튼·조이스틱 밑에 가려지지 않음"),
+        ("버그", "줄어든 피해 숫자가 캐릭터 위에 안 뜨던 것, BOOM 글자 뒤의 검은 네모"),
+        ("버그", "긴 이름이 점처럼 작아지거나 젬 점수를 덮던 것, 맵 끝에서 글자가 잘리던 것"),
+        ("변경", "도감의 빈 카드 채움, 랜덤 버튼과 ESC 겹침·보스 설명 겹침 해결"),
+        ("변경", "'시선 차단 ×71'처럼 도배되던 횟수 숨김"),
+    ]},
     {"ver": 104, "date": "2026-12-27", "title": "기록 백업", "items": [
         ("신규", "설정 → 기록 백업: 티어·전적·핀·설정을 코드로 복사해 두면 앱을 지워도 되살릴 수 있음"),
         ("버그", "제로팡 온라인 경기에서 화면을 다시 맞추는 자료가 계속 커지던 것 (46KB → 24KB)"),
@@ -51753,8 +51803,8 @@ def _bs_top_hud(self, teams, team_color):
         for ent in kf[-5:]:
             tt, att, vic, cause = ent
             ic, kr, ccol = _BS_KF_CAUSE.get(cause, _BS_KF_CAUSE["env"])
-            an = BRAWLER_KO_NAME.get(att.archetype, att.archetype) if att is not None else ""
-            vn = BRAWLER_KO_NAME.get(vic.archetype, vic.archetype)
+            an = _bs_lbl(BRAWLER_KO_NAME.get(att.archetype, att.archetype), 9) if att is not None else ""
+            vn = _bs_lbl(BRAWLER_KO_NAME.get(vic.archetype, vic.archetype), 9)
             acol = team_color.get(att.team, (255, 255, 255)) if att is not None else (170, 170, 185)
             vcol = team_color.get(vic.team, (255, 255, 255))
             sa = self.get_cached_text(an, acol, fnt) if an else None
@@ -61251,7 +61301,7 @@ World._draw_skill_fx_fast = _v100_waves
 
 
 # ---- V101 상향평준화: 1대1 실측 승률이 낮은 브롤러의 체력·대미지를 올림 (맨 위 몇 명은 조금 내림) ----
-_BAL101 = {"aizen": 1.2, "assassin": 1.26, "bad_idol": 0.89, "baldwin_iv": 1.18, "cheater": 1.21, "chunram": 1.03, "corrupted_toxic": 1.07, "crashno": 1.24, "death_creator": 1.06, "denji": 1.03, "despair": 1.11, "dragunov": 1.18, "eclipse": 1.24, "erceus": 1.12, "grenadier": 1.14, "gundevil": 1.14, "higuruma": 1.12, "hitman": 1.07, "inferno": 1.05, "infinity_detector": 1.15, "magma": 1.03, "mahoraga": 1.1, "midorini": 0.94, "mocobomb": 1.3, "mogger": 0.96, "nebulloid": 0.92, "nonbreath": 1.03, "nytrom": 1.16, "okinawa": 1.15, "psyker": 0.92, "rainbowking": 1.17, "ranger": 1.38, "reaper": 0.89, "reguard": 1.2, "rewinder": 1.07, "sans": 0.94, "shadow": 1.27, "sheep_eat_human": 1.14, "soul_master": 1.12, "subaru": 1.16, "tank": 1.08, "villain": 1.15, "voltrix": 1.04, "yoin": 1.11, "yoon_suk_yeol": 0.96, "yoru": 1.24, "yuta": 1.18, "zeropang": 0.86}
+_BAL101 = {"aizen": 1.25, "aizo": 0.95, "assassin": 1.28, "bad_idol": 0.78, "baldwin_iv": 1.18, "bunnyhop": 0.93, "chaos_rand": 0.97, "cheater": 1.27, "chunram": 1.03, "corrupted_toxic": 1.11, "crashno": 1.29, "death_creator": 1.14, "denji": 1.03, "despair": 1.15, "dragunov": 1.26, "eclipse": 1.24, "erceus": 1.12, "frost": 0.92, "full_rage": 0.95, "greek_gifter": 0.97, "grenadier": 1.14, "gundevil": 1.16, "hakari": 0.91, "higuruma": 1.12, "hitman": 1.07, "inferno": 1.05, "infinity_detector": 1.17, "jogo": 1.02, "kimoi": 0.98, "lane_devil": 0.96, "magma": 1.05, "mahoraga": 1.12, "marionettist": 0.95, "medic": 1.02, "midorini": 0.84, "mocobomb": 1.36, "mogger": 0.84, "naoya": 0.98, "nebulloid": 0.82, "nonbreath": 1.03, "nytrom": 1.18, "obsidian": 0.93, "okinawa": 1.15, "perfect_face": 0.98, "psyker": 0.82, "rainbowking": 1.23, "ranger": 1.5, "reaper": 0.78, "reguard": 1.24, "rewinder": 1.07, "saber": 0.94, "sans": 0.82, "shadow": 1.31, "sheep_eat_human": 1.14, "shironi": 0.95, "shockworld": 0.94, "slasher": 0.96, "soul_master": 1.12, "spiderman": 0.98, "subaru": 1.16, "sukuna": 1.02, "tank": 1.1, "tokyo_madness": 0.98, "toxic": 0.94, "trickster": 0.96, "villain": 1.21, "voltrix": 1.04, "warden": 0.97, "warigari": 1.03, "yoin": 1.14, "yokai": 0.89, "yoon_suk_yeol": 0.86, "yoru": 1.29, "yuta": 1.18, "zeropang": 0.75}
 _SPD101 = {"ranger": 45, "shadow": 18, "mocobomb": 18, "baldwin_iv": 40, "yoru": 18, "yuta": 14, "dragunov": 10, "reguard": 35, "cheater": 8, "aizen": 14,
            "grenadier": 38, "higuruma": 35, "infinity_detector": 28, "gundevil": 35, "sheep_eat_human": 30, "erceus": 30, "subaru": 20, "villain": 10, "soul_master": 0,
            "eclipse": 10, "crashno": 0, "assassin": 12, "okinawa": 10, "nytrom": 10, "hitman": 15, "rewinder": 15, "tank": 10}
@@ -61306,6 +61356,38 @@ _v101_zt_prev = _bs_zero_txt
 
 def _bs_zero_txt(s):
     return _v101_zt_prev(s) or (isinstance(s, str) and s.rstrip().endswith((" -0", " +0")))
+
+
+# ---- V106: 역할마다 다른 전술 (클라우드 A/B 로 고른 값). _ai3_sty = 시험용 {캐릭터: {손잡이: 값}} ----
+_V106_ROLE = {}
+_v106_k_prev, _v106_kv_prev = _ai3_k, _bs_kv
+
+
+def _v106_sty(self, name):
+    st = getattr(self, "_ai3_sty", None)
+    if st:
+        d = st.get(self.archetype)
+        if d is not None and name in d:
+            return d[name]
+    d = _V106_ROLE.get(ARCHETYPE_ROLE.get(self.archetype))
+    return d.get(name) if d else None
+
+
+def _ai3_k(self, name):
+    try:
+        if _CN() is not None:
+            return 0.0
+    except Exception:
+        pass
+    v = _v106_sty(self, name)
+    return _v106_k_prev(self, name) if v is None else v
+
+
+def _bs_kv(self, name, default=0.0):
+    if _CN() is not None:
+        return default
+    v = _v106_sty(self, name)
+    return _v106_kv_prev(self, name, default) if v is None else v
 
 
 # ======================= 기록 백업: 앱을 지워도 코드로 되살림 =======================
