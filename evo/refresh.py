@@ -14,7 +14,7 @@ def logs(d, batch):
     out = []
     for f in glob.glob(os.path.join(d, "*.jsonl")):
         for l in open(f, encoding="utf-8"):
-            if '"batch": "%s"' % batch in l:
+            if any('"batch": "%s"' % b in l for b in batch.split(",")):
                 r = json.loads(l)
                 if r.get("winner") in (0, 1):
                     out.append(r)
