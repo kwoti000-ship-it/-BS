@@ -46,7 +46,7 @@ src = src[:_c0] + '''                if is_temp:
                 _cp_face(screen, card_rect, arch_name, "ban" if is_banned else (("p1" if arch_name in p1_picks else "p2") if is_picked else ("temp" if is_temp else ("hover" if is_hover else ""))))
 
 ''' + src[_c1:]
-rep('if __name__ == "__main__":', open("v100_code.py", encoding="utf-8").read() + "\n\n" + open("backup_code.py", encoding="utf-8").read() + '\n\nif __name__ == "__main__":')
+rep('if __name__ == "__main__":', open("v100_code.py", encoding="utf-8").read() + "\n\n" + open("backup_code.py", encoding="utf-8").read() + "\n\n" + open("ux_code.py", encoding="utf-8").read() + '\n\nif __name__ == "__main__":')
 rep("        LIST_BOTTOM = HEIGHT - 44\n", "        LIST_BOTTOM = HEIGHT - 78      # 맨 아래 설명 띠에 마지막 줄이 가려지지 않게\n")
 # 3대3: 효과 글자가 화면을 덮던 것 → 내 캐릭터 근처 것만, 한 자리에 두 줄까지 (숫자 대미지는 그대로)
 rep("            items = items[:5]                  # 한 자리에서 최대 5줄\n",
@@ -220,3 +220,46 @@ rep("            self.sans_dodge_chance = 0.90\n", "            self.sans_dodge_
 
 rep("        if self.world.time < getattr(self, 'bs_inv_until', 0.0):\n            return 0.0\n        if dmg > 0 and attacker is not None and attacker is not self and getattr(attacker, 'team', None) != self.team:\n",
     "        if dmg > 0 and attacker is not None and attacker is not self:\n            dmg *= _OUT107.get(getattr(attacker, 'archetype', None), 1.0)\n        if self.world.time < getattr(self, 'bs_inv_until', 0.0):\n            return 0.0\n        if dmg > 0 and attacker is not None and attacker is not self and getattr(attacker, 'team', None) != self.team:\n")
+
+
+# ── V108: 일시정지 메뉴 ──
+rep("""                    if event.type == pygame.QUIT:
+                        pygame.quit(); return
+                    elif event.type == pygame.KEYDOWN:
+                        if event.key == pygame.K_ESCAPE:
+                            running = False; back_to_menu = True
+                        elif event.key == pygame.K_BACKSPACE:
+                            running = False; back_to_menu = True
+""", """                    if event.type == pygame.QUIT:
+                        pygame.quit(); return
+                    elif (event.type in _UX_BG and world.state == "playing") or (event.type == pygame.KEYDOWN and event.key in (pygame.K_ESCAPE, pygame.K_BACKSPACE)):
+                        if world.state == "match_over" or getattr(event, "unicode", "") == "leave" or _pause_menu(screen, font, world, _rank_opp is not None) == "quit":
+                            running = False; back_to_menu = True
+                        clock.tick()
+                        break
+                    elif event.type == pygame.KEYDOWN:
+                        if event.key == -1:
+                            pass
+""")
+rep("pygame.event.post(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE, mod=0, unicode='', scancode=0))\n                pygame.display.flip()\n", "pygame.event.post(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE, mod=0, unicode='leave', scancode=0))\n                pygame.display.flip()\n")
+# 모드 카드: 마지막 줄 가운데 맞춤, 뒤로 버튼 통일
+rep("    R = [pygame.Rect(x0 + (i % cols) * (cw + gap), y0 + (i // cols) * (ch + gap), cw, ch) for i in range(n)]\n    back = pygame.Rect(60, 60, 190, 84)\n",
+    "    _last = n - (rows - 1) * cols\n    R = [pygame.Rect(x0 + (i % cols) * (cw + gap) + ((cols - _last) * (cw + gap) // 2 if i // cols == rows - 1 else 0), y0 + (i // cols) * (ch + gap), cw, ch) for i in range(n)]\n    back = pygame.Rect(60, 40, 170, 70)\n")
+rep('ui.button(screen, back, "뒤로", "pm_back", (52, 58, 88), size=34)', 'ui.button(screen, back, "← 뒤로", "pm_back", (52, 54, 66), size=30)')
+# 메뉴 왼쪽 위: 날개 달린 티어 문장이 글자를 덮던 것
+rep("_rk.draw_emblem(screen, r.x + 82, r.centery, 46, _rk.tier_of(rt) if placed else -1, now)", "_rk.draw_emblem(screen, r.x + 80, r.centery, 38, _rk.tier_of(rt) if placed else -1, now)")
+# 고르기 화면: 최근 탭, 이름과 그림 간격
+rep('_PK_TABS = [("전체", None), ("원거리", "rng"), ("근접", "mel"), ("탱/서폿", "sup")]', '_PK_TABS = [("전체", None), ("최근", "rec"), ("원거리", "rng"), ("근접", "mel"), ("탱/서폿", "sup")]')
+rep('        lst = [a for a in arch if want is None or _PK_ROLE.get(ARCHETYPE_ROLE.get(a, ""), "rng") == want]\n        _q = (sbox',
+    '        lst = [a for a in rec if a in arch] if want == "rec" else [a for a in arch if want is None or _PK_ROLE.get(ARCHETYPE_ROLE.get(a, ""), "rng") == want]\n        _q = (sbox')
+rep('    arch = [a for a in BRAWLER_TYPES if a not in exclude]\n    tab = 0\n    cols = 6\n', '    arch = [a for a in BRAWLER_TYPES if a not in exclude]\n    rec = _ux_recent()\n    tab = 0\n    cols = 6\n')
+rep("trect = [pygame.Rect(WIDTH // 2 - 2 * 210 + i * 210 + 5, 160, 200, 62) for i in range(len(_PK_TABS))]", "trect = [pygame.Rect(WIDTH // 2 - 2 * 210 + i * 190 + 5, 160, 180, 62) for i in range(len(_PK_TABS))]")
+rep('ui.text(screen, "검색 결과가 없어요", (area.centerx, area.y + 60), 34, (255, 140, 140), center=True, shadow=False)', 'ui.text(screen, "검색 결과가 없어요", (area.centerx, area.y + 60), 34, (255, 140, 140), center=True, shadow=False)\n        elif want == "rec" and not lst:\n            ui.text(screen, "아직 고른 캐릭터가 없어요", (area.centerx, area.y + 60), 34, (190, 200, 226), center=True, shadow=False)')
+rep("        if picked is not None and _t.time() - pick_t > 0.22:\n            _sstop()\n", "        if picked is not None and _t.time() - pick_t > 0.22:\n            _sstop()\n            if random_token and picked != 'random':\n                _ux_recent(picked)\n")
+rep("            _mw = rr.w - 36 - 116\n", "            _mw = rr.w - 36 - 132\n")
+
+# PC 창
+rep('        screen = pygame.display.set_mode((WIDTH, HEIGHT))\n', '        screen = _ux_pc_window()\n')
+rep('pygame.display.set_caption("Offline Brawl-Style 3v3")', 'pygame.display.set_caption("유준스타즈" + ("" if TOUCHUI.ANDROID else "  ·  F11 전체 화면"))')
+rep('        if key == "bgm":\n            _bs_music(_MUSIC[0] or "menu")\n', '        if key == "pcfull":\n            _BS_SET[key] = v\n            _ux_toggle_full()\n        elif key == "bgm":\n            _bs_music(_MUSIC[0] or "menu")\n')
+rep("    bkr = tst.move(480, 0)\n", "    bkr = tst.move(480 if TOUCHUI.ANDROID else 240, 0)\n    if not TOUCHUI.ANDROID:\n        tst = pygame.Rect(-900, -900, 10, 10)\n")

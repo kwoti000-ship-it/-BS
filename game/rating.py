@@ -502,7 +502,7 @@ def draw_result(screen, res, bg=None):
         placing = res.get("placing")
         shown = ("%d/%d" % (res["games"], PLACEMENT)) if placing else int(round(cur))
         wob = 1.0 + (0.06 * math.sin((t - 0.7) * 30) * (1 - k) if k < 1 else 0)
-        _txt(screen, str(shown), int(130 * wob), tcol, (cx, oy + 56), alpha=255 * a_num)
+        _txt(screen, str(shown), int(116 * wob), tcol, (cx, oy + 56), alpha=255 * a_num)
         # 증감 칩 (카운트 끝날 즈음 팝)
         dk = _bk((t - 1.9) / 0.45)
         if dk > 0 and res["rated"] and not placing:
@@ -515,12 +515,12 @@ def draw_result(screen, res, bg=None):
             _gr(screen, tuple(int(v * 0.25) for v in c), rr, border_radius=30)
             _gr(screen, c, rr, 4, border_radius=30)
             if dk > 0.6:
-                _txt(screen, txt, 44, c, (rr.centerx, rr.centery - 26))
+                _txt(screen, txt, 44, c, (rr.centerx, rr.centery - 31))
         # 티어 + 진행바
         nxt = TIERS[ti + 1] if ti + 1 < len(TIERS) else None
         label = "배치고사 중" if placing else tier_label(cur)
         _txt(screen, label, 44, tcol, (cx + 36, oy + 212))
-        draw_emblem(screen, cx - 14 - _f(44).size(label)[0] // 2 - 24, oy + 236, 28, ti, time.time()) if not placing else draw_emblem(screen, cx - 14 - _f(44).size(label)[0] // 2 - 24, oy + 236, 28, -1, time.time())
+        draw_emblem(screen, cx - 14 - _f(44).size(label)[0] // 2 - 24, oy + 240, 24, ti, time.time()) if not placing else draw_emblem(screen, cx - 14 - _f(44).size(label)[0] // 2 - 24, oy + 240, 24, -1, time.time())
         bx, by, bw2, bh2 = cx - 340, oy + 286, 680, 26
         _gr(screen, (40, 46, 84), (bx, by, bw2, bh2), border_radius=13)
         _ti_, _dv_, _dlo, _dhi = div_of(cur)
@@ -591,15 +591,16 @@ def draw_result(screen, res, bg=None):
         try:
             import netplay as _np
             a = _e((t - 1.2) / 0.5)
-            cyp = H - 120
+            cyp = 640
+            px = min(W - 272, cx + 450 + 275)          # 결과 카드 오른쪽 (전적 줄을 가리지 않게)
             import glassui as _G
             box = _G.slab(520, 116, (34, 44, 96), 232, 26, 8, (255, 255, 255), (255, 220, 120))
             box.set_alpha(int(255 * a))
-            screen.blit(box, (cx - 260, cyp - 60))
+            screen.blit(box, (px - 260, cyp - 60))
             box.set_alpha(255)
-            _np.draw_pin_icon(screen, res["new_pin"], cx - 190, cyp, int(92 * (0.6 + 0.4 * a)))
-            _txt(screen, "새 핀 획득!", 36, (255, 226, 130), (cx + 40, cyp - 56), alpha=int(255 * a))
-            _txt(screen, _np.PINS[res["new_pin"]], 26, (210, 220, 245), (cx + 40, cyp + 2), alpha=int(255 * a))
+            _np.draw_pin_icon(screen, res["new_pin"], px - 190, cyp, int(92 * (0.6 + 0.4 * a)))
+            _txt(screen, "새 핀 획득!", 36, (255, 226, 130), (px + 40, cyp - 56), alpha=int(255 * a))
+            _txt(screen, _np.PINS[res["new_pin"]], 26, (210, 220, 245), (px + 40, cyp + 2), alpha=int(255 * a))
         except Exception:
             pass
 

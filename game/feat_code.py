@@ -1,10 +1,10 @@
 
 # ======================= V81 기능: 새 오브 · 오브 드랍 · 설정(흔들림/이펙트/FPS/조이스틱) =======================
-_BS_SET.update({"shake": 1.0, "fx": "high", "fps": 0, "showfps": False, "joy_size": 1.0, "joy_alpha": 1.0, "joy_pos": 0, "left": False})
+_BS_SET.update({"shake": 1.0, "fx": "high", "fps": 0, "showfps": False, "joy_size": 1.0, "joy_alpha": 1.0, "joy_pos": 0, "left": False, "pcfull": False})
 try:
     with open(_BS_SET_PATH, "r", encoding="utf-8") as _f2:
         _d2 = _sj.load(_f2)
-    for _k2 in ("shake", "fx", "fps", "showfps", "joy_size", "joy_alpha", "joy_pos", "left"):
+    for _k2 in ("shake", "fx", "fps", "showfps", "joy_size", "joy_alpha", "joy_pos", "left", "pcfull"):
         if _k2 in _d2:
             _BS_SET[_k2] = _d2[_k2]
 except Exception:
@@ -251,7 +251,7 @@ def _bs_settings_screen(screen, font):
         _BS_SET[key] = vals[(i + 1) % len(vals)]
         if key == "fps":
             _bs_apply_fps()
-        elif key in ("joy_size", "joy_alpha", "joy_pos", "left"):
+        elif key in ("joy_size", "joy_alpha", "joy_pos", "left", "pcfull"):
             _bs_apply_touch()
         elif key == "vib" and _BS_SET["vib"]:
             _vib(60)

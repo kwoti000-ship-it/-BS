@@ -168,6 +168,21 @@ def apply_layout(size=1.0, alpha=1.0, pos=0, left=False):
     _apply_layout()
 
 
+ON_F11 = [None]        # PC 전체 화면 전환 함수
+SIDE = [None, False]   # [메뉴용 양옆 그림(왼쪽, 오른쪽), 이번 프레임에 경기 화면이 양옆을 그렸는지]
+
+
+def release_all():
+    """누르고 있던 손가락을 모두 뗀 것으로 (일시정지처럼 화면이 바뀔 때)"""
+    _joy.update(id=None, base=JOY_HOME, cur=JOY_HOME)
+    _btn_fingers.clear()
+    _atk["id"] = None
+    _sk["id"] = None
+    _ball["drag"] = False
+    _hold_fingers.clear()
+    del TAPS[:]
+
+
 def _on_joy_side(x):
     return (x >= W * 0.5) if LAYOUT.get("left") else (x < W * 0.5)
 _btn_fingers = {}      # finger_id -> button name
@@ -650,6 +665,9 @@ def _filter_events(evs):
             if "rel" in d:
                 d["rel"] = (int(e.rel[0] / _geom["sc"]), int(e.rel[1] / _geom["sc"]))
             e = pygame.event.Event(t, d)
+        if t == pygame.KEYDOWN and ON_F11[0] is not None and (e.key == pygame.K_F11 or (e.key == pygame.K_RETURN and getattr(e, "mod", 0) & pygame.KMOD_ALT)):
+            ON_F11[0]()
+            continue
         if t in (pygame.KEYDOWN, pygame.KEYUP) and getattr(e, "key", None) == getattr(pygame, "K_AC_BACK", -1):
             e = pygame.event.Event(t, key=pygame.K_ESCAPE, mod=0, unicode="", scancode=0)
         out.append(e)
@@ -993,8 +1011,14 @@ def install_early():
                 try:
                     if _BAR_OX and _REAL[0] is not None:
                         _r = _REAL[0]
-                        _r.fill((12, 16, 32), (0, 0, _BAR_OX, _r.get_height()))
-                        _r.fill((12, 16, 32), (_BAR_OX + W, 0, _r.get_width() - _BAR_OX - W, _r.get_height()))
+                        if SIDE[1]:                       # 경기 화면이 양옆까지 이미 그림
+                            SIDE[1] = False
+                        elif SIDE[0] is not None and not in_match:
+                            _r.blit(SIDE[0][0], (0, 0))
+                            _r.blit(SIDE[0][1], (_BAR_OX + W, 0))
+                        else:
+                            _r.fill((12, 16, 32), (0, 0, _BAR_OX, _r.get_height()))
+                            _r.fill((12, 16, 32), (_BAR_OX + W, 0, _r.get_width() - _BAR_OX - W, _r.get_height()))
                         draw_overlay(_r, _BAR_OX)
                     else:
                         draw_overlay(pygame.display.get_surface())

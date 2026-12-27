@@ -202,10 +202,14 @@ class DynUI:
             self._dot[k] = d
         return d
 
+    on_bg = None            # 배경을 그릴 때 부르는 함수 (긴 폰의 양옆 채우기)
+
     def background(self, screen):
         t = time.time() - self.t0
         W, H = self.W, self.H
         screen.blit(self.bg_s, (0, 0))
+        if self.on_bg is not None:
+            self.on_bg(self)
         for i, (fx, fy, r, col) in enumerate(_ORBS):              # 둥둥 떠다니는 빛 구슬
             d = self._dotspr(r, col)
             x = W * fx + math.sin(t * (0.21 + i * 0.017) + i * 2.1) * 30

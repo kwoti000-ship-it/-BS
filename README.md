@@ -2,6 +2,8 @@
 
 pygame 기반 브롤스타즈풍 게임. PC는 `.py` 한 개, 안드로이드는 APK.
 
+PC 조작: WASD 이동 · 마우스 조준/왼쪽 클릭 공격 · 스페이스 자동 공격 · Q/E 스킬 · F 이동기 · ESC 일시정지 · F11 전체 화면
+
 ## 다운로드
 **최신 APK 바로받기:** https://github.com/kwoti000-ship-it/-BS/raw/refs/heads/main/apk/yujun-stars-BS-latest.apk
 
