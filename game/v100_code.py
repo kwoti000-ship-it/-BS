@@ -387,6 +387,9 @@ World._draw_skill_fx_fast = _v100_waves
 
 # ---- V101 상향평준화: 1대1 실측 승률이 낮은 브롤러의 체력·대미지를 올림 (맨 위 몇 명은 조금 내림) ----
 _BAL101 = {"aizen": 1.2, "assassin": 1.16, "bad_idol": 0.94, "baldwin_iv": 1.11, "cheater": 1.21, "chunram": 1.03, "corrupted_toxic": 1.07, "crashno": 1.15, "death_creator": 1.06, "denji": 1.03, "despair": 1.11, "dragunov": 1.15, "eclipse": 1.16, "erceus": 1.12, "grenadier": 1.14, "gundevil": 1.14, "higuruma": 1.12, "hitman": 1.07, "inferno": 1.05, "infinity_detector": 1.15, "magma": 1.03, "mahoraga": 1.1, "midorini": 0.98, "mocobomb": 1.21, "mogger": 0.98, "nebulloid": 0.97, "nonbreath": 1.03, "nytrom": 1.1, "okinawa": 1.15, "psyker": 0.97, "rainbowking": 1.17, "ranger": 1.25, "reaper": 0.95, "reguard": 1.2, "rewinder": 1.07, "sans": 0.94, "shadow": 1.24, "sheep_eat_human": 1.14, "soul_master": 1.12, "subaru": 1.16, "tank": 1.08, "villain": 1.15, "voltrix": 1.04, "yoin": 1.11, "yoon_suk_yeol": 0.98, "yoru": 1.16, "yuta": 1.12, "zeropang": 0.92}
+_SPD101 = {"ranger": 45, "shadow": 18, "mocobomb": 18, "baldwin_iv": 40, "yoru": 18, "yuta": 14, "dragunov": 10, "reguard": 35, "cheater": 8, "aizen": 14,
+           "grenadier": 38, "higuruma": 35, "infinity_detector": 28, "gundevil": 35, "sheep_eat_human": 30, "erceus": 30, "subaru": 20, "villain": 10, "soul_master": 0,
+           "eclipse": 10, "crashno": 0, "assassin": 12, "okinawa": 10, "nytrom": 10, "hitman": 15, "rewinder": 15, "tank": 10}
 _v101_init_prev = Player.__init__
 
 
@@ -403,6 +406,12 @@ def _v101_init(self, *a, **k):
             v = getattr(self, n, None)
             if v:
                 setattr(self, n, v * m)
+    sp = _SPD101.get(self.archetype)
+    if sp:
+        for n in ("speed", "base_speed"):
+            v = getattr(self, n, None)
+            if v:
+                setattr(self, n, v + sp)
 
 
 Player.__init__ = _v101_init
@@ -413,4 +422,12 @@ for _a in _V74S:                            # 경기 중에 정해진 값으로 
             _s[0] = int(round(_s[0] * _BAL101[_a] / 10.0) * 10)
         if _s[1]:
             _s[1] = _s[1] * _BAL101[_a]
+        if _s[3]:
+            _s[3] = _s[3] + _SPD101.get(_a, 0)
         _V74S[_a] = tuple(_s)
+
+_v101_zt_prev = _bs_zero_txt
+
+
+def _bs_zero_txt(s):
+    return _v101_zt_prev(s) or (isinstance(s, str) and s.rstrip().endswith((" -0", " +0")))
