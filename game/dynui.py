@@ -407,6 +407,8 @@ class DynUI:
                 pygame.draw.circle(s, (214, 204, 255, 170 - step * 30), (rad + 4, rad + 4), rad, 3)
             screen.blit(s, (x - s.get_width() // 2, y - s.get_height() // 2))
 
+    toast_y = 0            # 0 이면 화면 맨 아래
+
     def draw_toasts(self, screen):
         self.draw_ripples(screen)
         now = time.time()
@@ -416,7 +418,7 @@ class DynUI:
             f = font(30)
             t = f.render(text, True, (255, 255, 255))
             r = pygame.Rect(0, 0, t.get_width() + 56, 58)
-            r.center = (self.W // 2, self.H - 70 - i * 70 + int((1 - a) * 30))
+            r.center = (self.W // 2, (self.toast_y or self.H - 70) - i * 70 + int((1 - a) * 30))
             s = G.slab(r.w, r.h, tuple(int(c * 0.62) for c in col[:3]), 226, 28, 6)
             s.set_alpha(int(255 * a))
             screen.blit(s, r.topleft)

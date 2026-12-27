@@ -38010,6 +38010,7 @@ class World:
             _rem = max(0.0, self.screen_shake_until - self.time)
             _cur = max(1, int(self.screen_shake_mag * min(1.0, _rem / 0.25) / self.CAM_ZOOM))
             r = r.move(random.randint(-_cur, _cur), random.randint(-_cur, _cur))
+        self._cam_rs = r
         import time as _tm
         _t0 = _tm.perf_counter()
         if not hasattr(self, "_zoom_hq"):
@@ -40861,7 +40862,7 @@ class World:
 
 
 # ---- 통일된 브롤러 선택 화면 (토스 스타일 카드 그리드) ----
-_PK_TABS = [("전체", None), ("최근", "rec"), ("원거리", "rng"), ("근접", "mel"), ("탱/서폿", "sup")]
+_PK_TABS = [("전체", None), ("즐겨찾기", "fav"), ("최근", "rec"), ("원거리", "rng"), ("근접", "mel"), ("탱/서폿", "sup")]
 _PK_ROLE = {"assassin": "mel", "fighter": "mel", "tank": "sup", "support": "sup", "controller": "rng", "marksman": "rng", "artillery": "rng", "thrower": "rng"}
 
 
@@ -40872,6 +40873,7 @@ def _bs_pick(screen, title, sub="", exclude=(), random_token=False):
     clk = pygame.time.Clock()
     arch = [a for a in BRAWLER_TYPES if a not in exclude]
     rec = _ux_recent()
+    fav = _ux_fav()
     tab = 0
     cols = 6
     gap = 16
@@ -40901,7 +40903,7 @@ def _bs_pick(screen, title, sub="", exclude=(), random_token=False):
     while True:
         dt = clk.tick(60) / 1000.0
         want = _PK_TABS[tab][1]
-        lst = [a for a in rec if a in arch] if want == "rec" else [a for a in arch if want is None or _PK_ROLE.get(ARCHETYPE_ROLE.get(a, ""), "rng") == want]
+        lst = [a for a in (rec if want == "rec" else fav) if a in arch] if want in ("rec", "fav") else [a for a in arch if want is None or _PK_ROLE.get(ARCHETYPE_ROLE.get(a, ""), "rng") == want]
         _q = (sbox.query or "").strip().lower()
         if _q:
             lst = [a for a in lst if _q in _tl_name(a).lower() or _q in BRAWLER_KO_NAME.get(a, a).lower() or _q in a.lower()]
@@ -40947,6 +40949,12 @@ def _bs_pick(screen, title, sub="", exclude=(), random_token=False):
                         if r.collidepoint(scr.tap):
                             if scr.tap[0] > r.right - 70 and scr.tap[1] > r.bottom - 60:
                                 _moveset_popup(screen, a)
+                            elif scr.tap[0] > r.right - 64 and scr.tap[1] < r.y + 54:
+                                fav = _ux_fav(a)
+                                break
+                            elif title == "도감":
+                                _moveset_popup(screen, a)
+                                break
                             else:
                                 picked, pick_t = a, _t.time()
             if ev.type == pygame.MOUSEBUTTONDOWN and getattr(ev, "button", 1) == 1 and picked is None:
@@ -40992,6 +41000,8 @@ def _bs_pick(screen, title, sub="", exclude=(), random_token=False):
         screen.set_clip(area)
         if _q and not lst:
             ui.text(screen, "검색 결과가 없어요", (area.centerx, area.y + 60), 34, (255, 140, 140), center=True, shadow=False)
+        elif want == "fav" and not lst:
+            ui.text(screen, "카드 오른쪽 위 별을 누르면 여기에 모여요", (area.centerx, area.y + 60), 34, (190, 200, 226), center=True, shadow=False)
         elif want == "rec" and not lst:
             ui.text(screen, "아직 고른 캐릭터가 없어요", (area.centerx, area.y + 60), 34, (190, 200, 226), center=True, shadow=False)
         now = _t.time() - ui.state_t0
@@ -41007,7 +41017,8 @@ def _bs_pick(screen, title, sub="", exclude=(), random_token=False):
             _hv = rr.collidepoint(ui._mouse)
             GLASSUI.rect(screen, (49, 130, 246) if picked == a else ((52, 55, 66) if _hv else (38, 40, 49)), rr, border_radius=22)
             _rc = {'rng': (49, 130, 246), 'mel': (240, 82, 82), 'sup': (0, 196, 113)}[_PK_ROLE.get(ARCHETYPE_ROLE.get(a, ''), 'rng')]
-            pygame.draw.circle(screen, _rc if picked != a else (255, 255, 255), (rr.right - 26, rr.y + 26), 7)
+            _ux_star(screen, rr.right - 28, rr.y + 27, a in fav)
+            pygame.draw.circle(screen, _rc if picked != a else (255, 255, 255), (rr.x + 25, rr.y + 84), 6)
             nm = _tl_name(a)
             ts = f_nm.render(nm, True, (255, 255, 255))
             _mw = rr.w - 36 - 132
@@ -41027,7 +41038,7 @@ def _bs_pick(screen, title, sub="", exclude=(), random_token=False):
             else:
                 screen.blit(ts, (rr.x + 18, rr.y + 22))
             rl = {"rng": "원거리", "mel": "근접", "sup": "탱/서폿"}[_PK_ROLE.get(ARCHETYPE_ROLE.get(a, ""), "rng")]
-            screen.blit(f_rl.render(rl, True, (196, 188, 240)), (rr.x + 18, rr.y + 70))
+            screen.blit(f_rl.render(rl, True, (196, 188, 240)), (rr.x + 38, rr.y + 70))
             pygame.draw.circle(screen, (214, 204, 255), (rr.right - 28, rr.bottom - 26), 16, 2)
             _it = f_rl.render("i", True, (255, 255, 255))
             screen.blit(_it, _it.get_rect(center=(rr.right - 28, rr.bottom - 27)))
@@ -45426,7 +45437,7 @@ def _tier_screen(screen, font):
                 _d[_a] = _tk
         _mode_snaps[_mk] = _d
     _modes = [_m for _m in _modes if _m[0] == "all" or _m[0] in _mode_snaps]
-    back = pygame.Rect(WIDTH // 2 - 130, HEIGHT - 100, 260, 66)
+    back = pygame.Rect(60, 40, 170, 70)
     panel = pygame.Rect(60, 290, WIDTH - 120, HEIGHT - 290 - 190)
     mrects = []
     _mw = 200
@@ -45607,7 +45618,7 @@ def _tier_screen(screen, font):
             if s.get_width() > info.w - 40:
                 s = pygame.transform.smoothscale(s, (info.w - 40, max(10, int(s.get_height() * (info.w - 40) / s.get_width()))))
         screen.blit(s, (info.x + 24, info.centery - s.get_height() // 2))
-        ui.button(screen, back, "돌아가기", "tl_back", (60, 140, 170), size=38)
+        ui.button(screen, back, "← 뒤로", "tl_back", (52, 54, 66), size=30)
         ui.draw_toasts(screen)
         pygame.display.flip()
 
@@ -45938,6 +45949,16 @@ def _draw_update_popup(screen, ui):
 
 
 PATCH_NOTES = [      # 최신이 맨 위. 새 빌드마다 맨 앞에 한 덩어리 추가
+    {"ver": 109, "date": "2026-12-27", "title": "즐겨찾기 · 화면 정리", "items": [
+        ("신규", "즐겨찾기: 카드 오른쪽 위 별을 누르면 '즐겨찾기' 탭에 모임"),
+        ("신규", "밴픽 화면의 하트와 같은 목록이고, 기록 백업에도 들어감"),
+        ("변경", "도감: 무브셋을 닫아도 보던 자리 그대로"),
+        ("변경", "전투 화면의 긴 스킬 이름을 자르지 않고 두 줄로 표시"),
+        ("변경", "패치노트 · 티어표 · 내 전적: 뒤로 버튼을 왼쪽 위로, 목록은 더 넓게"),
+        ("버그", "긴 폰에서 화면이 흔들릴 때 양옆 그림이 어긋나던 것"),
+        ("버그", "PC 온라인: ESC를 한 번 눌렀을 때 '한 번 더 누르면 기권' 안내가 안 보이던 것"),
+        ("버그", "온라인 방에서 안내 문구가 준비 버튼을 가리던 것"),
+    ]},
     {"ver": 108, "date": "2026-12-27", "title": "일시정지 · 화면 · PC 창", "items": [
         ("신규", "일시정지: 경기 중 ESC로 멈추고 계속하기 · 설정 · 나가기"),
         ("신규", "전화가 오거나 앱을 내리면 자동으로 멈춤 (온라인 제외)"),
@@ -46494,8 +46515,8 @@ def _patchnotes_screen(screen, font):
     ui = _ui_for_screen()
     clk = pygame.time.Clock()
     t0 = _t.time()
-    back = pygame.Rect(WIDTH // 2 - 130, HEIGHT - 110, 260, 70)
-    panel = pygame.Rect(WIDTH // 2 - 560, 170, 1120, HEIGHT - 310)
+    back = pygame.Rect(60, 40, 170, 70)
+    panel = pygame.Rect(WIDTH // 2 - 560, 170, 1120, HEIGHT - 210)
     HEAD, ROW, GAP = 92, 62, 26
     total = sum(HEAD + len(v["items"]) * ROW + GAP for v in PATCH_NOTES) + 20
     view_h = panel.h - 20
@@ -46590,7 +46611,7 @@ def _patchnotes_screen(screen, font):
             by = panel.y + 10 + int((view_h - bh) * (cur / maxs))
             GLASSUI.rect(screen, (60, 72, 130), (panel.right - 14, panel.y + 10, 6, view_h), border_radius=3)
             GLASSUI.rect(screen, (150, 175, 255), (panel.right - 14, by, 6, bh), border_radius=3)
-        ui.button(screen, back, "돌아가기", "pn_back", (60, 140, 170), size=38)
+        ui.button(screen, back, "← 뒤로", "pn_back", (52, 54, 66), size=30)
         ui.draw_toasts(screen)
         pygame.display.flip()
 
@@ -54886,9 +54907,9 @@ def _tier_screen(screen, font):
     vprev = pygame.Rect(W - 60 - 560, 190, 70, 50)
     vnext = pygame.Rect(W - 60 - 70, 190, 70, 50)
     vlab = pygame.Rect(vprev.right + 10, 190, vnext.x - vprev.right - 20, 50)
-    panel = pygame.Rect(60, 254, W - 120, H - 254 - 236)
+    panel = pygame.Rect(60, 254, W - 120, H - 254 - 172)
     info = pygame.Rect(60, panel.bottom + 10, W - 120, 132)
-    back = pygame.Rect(W // 2 - 140, H - 84, 280, 70)
+    back = pygame.Rect(60, 40, 170, 70)
     f_chip = _ui_font_big(27)
     f_wr = _ui_font_big(22)
     f_tier = _ui_font_big(58)
@@ -55146,7 +55167,7 @@ def _tier_screen(screen, font):
             if hs.get_width() > maxw:
                 hs = pygame.transform.smoothscale(hs, (maxw, max(10, int(hs.get_height() * maxw / hs.get_width()))))
             screen.blit(hs, (bx0, info.y + 96))
-        ui.button(screen, back, "돌아가기", "tl_back", (60, 140, 170), size=38)
+        ui.button(screen, back, "← 뒤로", "tl_back", (52, 54, 66), size=30)
         ui.draw_toasts(screen)
         pygame.display.flip()
 
@@ -60296,7 +60317,8 @@ def _ui95_player_huds(self, plist):
     pad = int(11 * k)
     row = bs * 3 + gp * 3 + hr * 2
     pw = row + pad * 2
-    ph = int(114 * k)
+    _f2 = self.get_font(int(9.5 * k), True)
+    ph = int((125 if any(_ux_two(_f2, _hud_ko(_v), bs + gp - 1)[1] for _p in plist for _v in (BRAWLER_SKILL_NAMES.get(_p.archetype) or {}).values()) else 114) * k)
     cx = WIDTH // 2
     y0 = HEIGHT - ph - int(6 * k)
     for p in plist:
@@ -60394,8 +60416,10 @@ def _ui95_player_huds(self, plist):
             nmx = "슛" if ball and lab != "DASH" else _hud_ko(names.get(lab, ""))
             if nmx:
                 f2 = self.get_font(int(9.5 * k), True)
-                ns = self.get_cached_text(fit_text_to_width(f2, nmx, bs + gp - 1), (190, 202, 236), f2)
-                sc.blit(ns, (x + bs // 2 - ns.get_width() // 2, ty + bs + int(5 * k)))
+                for _li, _lt in enumerate(_ux_two(f2, nmx, bs + gp - 1)):
+                    if _lt:
+                        ns = self.get_cached_text(_lt, (190, 202, 236), f2)
+                        sc.blit(ns, (x + bs // 2 - ns.get_width() // 2, ty + bs + int((4 + 11 * _li) * k)))
             x += bs + gp
         # 하이퍼차지 게이지
         hx = x0 + pad + hr if mir else x0 + pw - pad - hr
@@ -61848,9 +61872,10 @@ def _ux_wdraw(self):
     t = getattr(self, "_esc_until", 0.0) - _bs_time.time()
     if t > 0:
         ui = _ui_for_screen()
+        sc = getattr(self, "_real_screen", None) or self.screen      # PC 는 self.screen 이 임시 그림판일 수 있음
         p = pygame.Rect(WIDTH // 2 - 430, 250, 860, 96)
-        ui.panel(self.screen, p)
-        ui.text(self.screen, "한 번 더 누르면 기권해요 (패배 + 감점)", (p.centerx, p.y + 26), 36, (255, 190, 150), center=True)
+        ui.panel(sc, p)
+        ui.text(sc, "한 번 더 누르면 기권해요 (패배 + 감점)", (p.centerx, p.y + 26), 36, (255, 190, 150), center=True)
     return r
 
 
@@ -61865,7 +61890,7 @@ def _ux_cam_apply(self, target):
     ox, real = TOUCHUI._BAR_OX, TOUCHUI._REAL[0]
     if not ox or real is None:
         return
-    r, Z, buf = self._cam_rect, self.CAM_ZOOM, self._cam_buf
+    r, Z, buf = getattr(self, "_cam_rs", self._cam_rect), self.CAM_ZOOM, self._cam_buf
     sw = int(math.ceil(ox / Z))
     H = real.get_height()
     for wx, dx in ((r.x - sw, ox - int(sw * Z)), (r.right, ox + TOUCHUI.W)):
@@ -61935,6 +61960,48 @@ def _ux_recent(add=None):
         except Exception:
             pass
     return l
+
+
+def _ux_fav(toggle=None):
+    """즐겨찾기 (밴픽 화면의 하트와 같은 목록 · 기록 백업에도 들어감). toggle 을 주면 넣거나 뺌"""
+    d = _cp_load()
+    f = d.get("favs")
+    l = {a for a in f if isinstance(a, str) and a in BRAWLER_KO_NAME} if isinstance(f, list) else set()
+    if toggle in BRAWLER_KO_NAME:
+        l ^= {toggle}
+        _cp_save(1 if d.get("sort") == 1 else 0, l)
+    return [a for a in BRAWLER_TYPES if a in l]
+
+
+def _ux_star(sc, cx, cy, on):
+    pts = [(cx + math.cos(-math.pi / 2 + i * math.pi / 5) * (15 if i % 2 == 0 else 6.5), cy + math.sin(-math.pi / 2 + i * math.pi / 5) * (15 if i % 2 == 0 else 6.5)) for i in range(10)]
+    if on:
+        pygame.draw.polygon(sc, (255, 208, 84), pts)
+    pygame.draw.lines(sc, (255, 232, 160) if on else (150, 144, 200), True, pts, 2)
+
+
+_UX_TWO = {}
+
+
+def _ux_two(font, s, w):
+    """폭 w 에 맞춰 최대 두 줄로 나눔 (띄어쓰기에서 먼저 끊음)"""
+    key = (id(font), s, w)
+    r = _UX_TWO.get(key)
+    if r is None:
+        if not s or font.size(s)[0] <= w:
+            r = (s, "")
+        else:
+            n = len(s)
+            while n > 1 and font.size(s[:n].rstrip())[0] > w:
+                n -= 1
+            c = s.rfind(" ", 0, n + 1)
+            if c > 0 and font.size(s[c + 1:])[0] <= w:
+                n = c
+            r = (s[:n].rstrip(), fit_text_to_width(font, s[n:].strip(), w))
+        if len(_UX_TWO) > 900:
+            _UX_TWO.clear()
+        _UX_TWO[key] = r
+    return r
 
 
 try:

@@ -263,3 +263,41 @@ rep('        screen = pygame.display.set_mode((WIDTH, HEIGHT))\n', '        scre
 rep('pygame.display.set_caption("Offline Brawl-Style 3v3")', 'pygame.display.set_caption("유준스타즈" + ("" if TOUCHUI.ANDROID else "  ·  F11 전체 화면"))')
 rep('        if key == "bgm":\n            _bs_music(_MUSIC[0] or "menu")\n', '        if key == "pcfull":\n            _BS_SET[key] = v\n            _ux_toggle_full()\n        elif key == "bgm":\n            _bs_music(_MUSIC[0] or "menu")\n')
 rep("    bkr = tst.move(480, 0)\n", "    bkr = tst.move(480 if TOUCHUI.ANDROID else 240, 0)\n    if not TOUCHUI.ANDROID:\n        tst = pygame.Rect(-900, -900, 10, 10)\n")
+
+# ======================= V109 =======================
+# 화면이 흔들릴 때 긴 폰 양옆도 같이 흔들리게 (테두리가 어긋나 보이던 것)
+rep("            r = r.move(random.randint(-_cur, _cur), random.randint(-_cur, _cur))\n        import time as _tm\n", "            r = r.move(random.randint(-_cur, _cur), random.randint(-_cur, _cur))\n        self._cam_rs = r\n        import time as _tm\n")
+# 즐겨찾기 (카드 오른쪽 위 별) · 도감은 무브셋을 닫아도 보던 자리 그대로
+rep('_PK_TABS = [("전체", None), ("최근", "rec"), ', '_PK_TABS = [("전체", None), ("즐겨찾기", "fav"), ("최근", "rec"), ')
+rep('        lst = [a for a in rec if a in arch] if want == "rec" else ', '        lst = [a for a in (rec if want == "rec" else fav) if a in arch] if want in ("rec", "fav") else ')
+rep('    rec = _ux_recent()\n', '    rec = _ux_recent()\n    fav = _ux_fav()\n')
+rep('''                                _moveset_popup(screen, a)
+                            else:
+''', '''                                _moveset_popup(screen, a)
+                            elif scr.tap[0] > r.right - 64 and scr.tap[1] < r.y + 54:
+                                fav = _ux_fav(a)
+                                break
+                            elif title == "도감":
+                                _moveset_popup(screen, a)
+                                break
+                            else:
+''')
+rep('        elif want == "rec" and not lst:\n', '        elif want == "fav" and not lst:\n            ui.text(screen, "카드 오른쪽 위 별을 누르면 여기에 모여요", (area.centerx, area.y + 60), 34, (190, 200, 226), center=True, shadow=False)\n        elif want == "rec" and not lst:\n')
+rep("            pygame.draw.circle(screen, _rc if picked != a else (255, 255, 255), (rr.right - 26, rr.y + 26), 7)\n            nm = _tl_name(a)\n            ts = f_nm.render(nm, True, (255, 255, 255))\n            _mw", "            _ux_star(screen, rr.right - 28, rr.y + 27, a in fav)\n            pygame.draw.circle(screen, _rc if picked != a else (255, 255, 255), (rr.x + 25, rr.y + 84), 6)\n            nm = _tl_name(a)\n            ts = f_nm.render(nm, True, (255, 255, 255))\n            _mw")
+rep("            screen.blit(f_rl.render(rl, True, (196, 188, 240)), (rr.x + 18, rr.y + 70))\n", "            screen.blit(f_rl.render(rl, True, (196, 188, 240)), (rr.x + 38, rr.y + 70))\n")
+# 뒤로 버튼을 모든 화면에서 왼쪽 위로, 비게 된 아래는 목록을 넓힘
+rep('"돌아가기", "tl_back", (60, 140, 170), size=38)', '"← 뒤로", "tl_back", (52, 54, 66), size=30)', 2)
+rep('"돌아가기", "pn_back", (60, 140, 170), size=38)', '"← 뒤로", "pn_back", (52, 54, 66), size=30)')
+rep("    back = pygame.Rect(WIDTH // 2 - 130, HEIGHT - 100, 260, 66)\n", "    back = pygame.Rect(60, 40, 170, 70)\n")
+rep("    back = pygame.Rect(W // 2 - 140, H - 84, 280, 70)\n", "    back = pygame.Rect(60, 40, 170, 70)\n")
+rep("    panel = pygame.Rect(60, 254, W - 120, H - 254 - 236)\n", "    panel = pygame.Rect(60, 254, W - 120, H - 254 - 172)\n")
+rep("    back = pygame.Rect(WIDTH // 2 - 130, HEIGHT - 110, 260, 70)\n    panel = pygame.Rect(WIDTH // 2 - 560, 170, 1120, HEIGHT - 310)\n", "    back = pygame.Rect(60, 40, 170, 70)\n    panel = pygame.Rect(WIDTH // 2 - 560, 170, 1120, HEIGHT - 210)\n")
+# 전투 화면 스킬 이름: 말줄임 대신 두 줄
+rep("    ph = int(114 * k)\n    cx = WIDTH // 2\n    y0 = HEIGHT - ph - int(6 * k)\n", "    _f2 = self.get_font(int(9.5 * k), True)\n    ph = int((125 if any(_ux_two(_f2, _hud_ko(_v), bs + gp - 1)[1] for _p in plist for _v in (BRAWLER_SKILL_NAMES.get(_p.archetype) or {}).values()) else 114) * k)\n    cx = WIDTH // 2\n    y0 = HEIGHT - ph - int(6 * k)\n")
+rep('''                ns = self.get_cached_text(fit_text_to_width(f2, nmx, bs + gp - 1), (190, 202, 236), f2)
+                sc.blit(ns, (x + bs // 2 - ns.get_width() // 2, ty + bs + int(5 * k)))
+''', '''                for _li, _lt in enumerate(_ux_two(f2, nmx, bs + gp - 1)):
+                    if _lt:
+                        ns = self.get_cached_text(_lt, (190, 202, 236), f2)
+                        sc.blit(ns, (x + bs // 2 - ns.get_width() // 2, ty + bs + int((4 + 11 * _li) * k)))
+''')

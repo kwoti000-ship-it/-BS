@@ -29,7 +29,7 @@ BROKERS = [
     ("test.mosquitto.org", 1883),
 ]
 TOPIC_ROOT = "yjbs1"
-BUILD = 108                  # 새 빌드마다 올림: 빌드 번호가 다르면 같은 방에 못 들어간다 (구버전 차단)
+BUILD = 109                  # 새 빌드마다 올림: 빌드 번호가 다르면 같은 방에 못 들어간다 (구버전 차단)
 HOST_ID = "h00000000"       # 모든 id 는 9글자 고정 (UDP 패킷 헤더/ S 메시지 목록에서 사용)
 TICK_HZ = 60
 KEEP_TICKS = 900           # 입력 기록 보관(15초): 지연이 커도 재전송이 항상 진짜 입력을 담도록
@@ -4191,7 +4191,7 @@ def lobby(screen, font, sess_in=None):
                     sess.host_ready = False
                     sess.guest_ready.clear()
                     sess.m_dirty = True
-                    ui.toast("모드: %s — %s" % ROOM_MODES[nm], (70, 150, 255))
+                    ui.toast("모드: %s" % ROOM_MODES[nm][0], (70, 150, 255))
             elif sess.host and mkey in ("nminus", "nplus") and sess.comp in (3,) + DUO_ONLY:
                 ui.toast("3팀 난전은 3명 고정이에요" if sess.comp == 3 else "미러전은 2명 고정이에요", (255, 200, 120))
             elif sess.host and mkey in ("nminus", "nplus"):
@@ -4297,9 +4297,9 @@ def lobby(screen, font, sess_in=None):
                     continue
                 full = d.get("n", 1) >= d.get("x", 2)
                 rr = ui.button(st, r, "", "enter:" + code, (44, 58, 130) if not full else (46, 48, 64), enabled=not full)
-                ui.text(st, _clip(_dy.font(44), d.get("t", "방"), 820), (rr.x + 36, rr.y + 10), 44)
+                ui.text(st, _clip(_dy.font(44), d.get("t", "방"), 820), (rr.x + 36, rr.y + 2), 42)
                 mt = ROOM_MODES[d.get("m", 0)][0] if 0 <= d.get("m", 0) < len(ROOM_MODES) else "?"
-                ui.text(st, "%s · %d/%d명 · 코드 %s" % (mt, d.get("n", 1), d.get("x", 2), code), (rr.x + 36, rr.y + 62), 28, (190, 210, 255), bold=False)
+                ui.text(st, "%s · %d/%d명 · 코드 %s" % (mt, d.get("n", 1), d.get("x", 2), code), (rr.x + 36, rr.y + 60), 27, (190, 210, 255), bold=False)
                 ui.badge(st, (rr.right - 130, rr.centery), "입장" if not full else "가득 참", (50, 170, 90) if not full else (150, 70, 70))
             ui.button(st, L["join"], "방 코드로 참가", "join", (50, 60, 120), size=34)
             ui.button(st, L["refresh"], "새로고침", "refresh", (40, 100, 100), size=34)
@@ -4371,7 +4371,7 @@ def lobby(screen, font, sess_in=None):
                     dots = "." * (1 + int(t_now * 2) % 3)
                     ui.text(st, "대기" + dots, (r.x + 110, r.y + 54), 24, (170, 175, 200), bold=False)
                 elif nm != "AI":
-                    ui.badge(st, (r.x + 170, r.y + (54 if sess.comp == 3 else 72)), "준비" if rd else "대기", (50, 170, 90) if rd else (110, 100, 60))
+                    ui.badge(st, (r.x + 142, r.y + (54 if sess.comp == 3 else 72)), "준비" if rd else "대기", (50, 170, 90) if rd else (110, 100, 60))
             # ---- 채팅 ----
             ui.text(st, "채팅", (1040, 390), 25, (150, 175, 225), bold=False)
             logr = pygame.Rect(1030, 426, 810, 122)
@@ -4430,6 +4430,7 @@ def lobby(screen, font, sess_in=None):
             ui.button(st, L["kbd"], "키보드 열기", "kbd", (50, 60, 100), size=32)
             ui.button(st, L["ok"], "확인", "ok", (50, 140, 75), size=44)
         ui.stage_end(screen)
+        ui.toast_y = 775 if state == "room" else 0        # 방 안에서는 준비 버튼을 가리지 않게 위로
         ui.draw_toasts(screen)
         pygame.display.flip()
         clk.tick(60)

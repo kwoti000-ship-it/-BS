@@ -673,7 +673,7 @@ def stats_screen(screen):
     t0 = time.time()
     scroll = 0.0
     tgt = 0.0
-    back = pygame.Rect(W // 2 - 140, H - 96, 280, 66)
+    back = pygame.Rect(40, 40, 170, 70)
     rst = pygame.Rect(40, H - 96, 300, 66)
     pslot = pygame.Rect(360, H - 96, 300, 66)
     confirm = [False]
@@ -840,10 +840,9 @@ def stats_screen(screen):
                 _txt(screen, "눌러서 체험 ▶", 20, (150, 165, 215), (rr.right - 90, rr.y + 48), bold=False, shadow=False)
         screen.set_clip(None)
         _gr(screen, (60, 72, 130), (lad_rect.right + 6, lad_rect.y, 5, lad_rect.h), border_radius=3) if False else None
-        pr = pygame.Rect(0, 0, 280, 66); pr.center = back.center
-        _gr(screen, (60, 140, 170), pr, border_radius=22)
-        _gr(screen, (170, 225, 245), pr, 3, border_radius=22)
-        _txt(screen, "돌아가기", 36, (255, 255, 255), (pr.centerx, pr.y + 8), shadow=False)
+        _gr(screen, (52, 54, 66), back, border_radius=30)
+        _gr(screen, (150, 144, 200), back, 2, border_radius=30)
+        _txt(screen, "← 뒤로", 30, (255, 255, 255), (back.centerx, back.y + 13), shadow=False)
         _gr(screen, (150, 50, 60), rst, border_radius=22)
         _gr(screen, (255, 160, 170), rst, 3, border_radius=22)
         _txt(screen, "데이터 초기화", 32, (255, 255, 255), (rst.centerx, rst.y + 9), shadow=False)

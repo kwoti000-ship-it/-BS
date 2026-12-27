@@ -110,9 +110,10 @@ def _ux_wdraw(self):
     t = getattr(self, "_esc_until", 0.0) - _bs_time.time()
     if t > 0:
         ui = _ui_for_screen()
+        sc = getattr(self, "_real_screen", None) or self.screen      # PC 는 self.screen 이 임시 그림판일 수 있음
         p = pygame.Rect(WIDTH // 2 - 430, 250, 860, 96)
-        ui.panel(self.screen, p)
-        ui.text(self.screen, "한 번 더 누르면 기권해요 (패배 + 감점)", (p.centerx, p.y + 26), 36, (255, 190, 150), center=True)
+        ui.panel(sc, p)
+        ui.text(sc, "한 번 더 누르면 기권해요 (패배 + 감점)", (p.centerx, p.y + 26), 36, (255, 190, 150), center=True)
     return r
 
 
@@ -127,7 +128,7 @@ def _ux_cam_apply(self, target):
     ox, real = TOUCHUI._BAR_OX, TOUCHUI._REAL[0]
     if not ox or real is None:
         return
-    r, Z, buf = self._cam_rect, self.CAM_ZOOM, self._cam_buf
+    r, Z, buf = getattr(self, "_cam_rs", self._cam_rect), self.CAM_ZOOM, self._cam_buf
     sw = int(math.ceil(ox / Z))
     H = real.get_height()
     for wx, dx in ((r.x - sw, ox - int(sw * Z)), (r.right, ox + TOUCHUI.W)):
@@ -197,6 +198,48 @@ def _ux_recent(add=None):
         except Exception:
             pass
     return l
+
+
+def _ux_fav(toggle=None):
+    """즐겨찾기 (밴픽 화면의 하트와 같은 목록 · 기록 백업에도 들어감). toggle 을 주면 넣거나 뺌"""
+    d = _cp_load()
+    f = d.get("favs")
+    l = {a for a in f if isinstance(a, str) and a in BRAWLER_KO_NAME} if isinstance(f, list) else set()
+    if toggle in BRAWLER_KO_NAME:
+        l ^= {toggle}
+        _cp_save(1 if d.get("sort") == 1 else 0, l)
+    return [a for a in BRAWLER_TYPES if a in l]
+
+
+def _ux_star(sc, cx, cy, on):
+    pts = [(cx + math.cos(-math.pi / 2 + i * math.pi / 5) * (15 if i % 2 == 0 else 6.5), cy + math.sin(-math.pi / 2 + i * math.pi / 5) * (15 if i % 2 == 0 else 6.5)) for i in range(10)]
+    if on:
+        pygame.draw.polygon(sc, (255, 208, 84), pts)
+    pygame.draw.lines(sc, (255, 232, 160) if on else (150, 144, 200), True, pts, 2)
+
+
+_UX_TWO = {}
+
+
+def _ux_two(font, s, w):
+    """폭 w 에 맞춰 최대 두 줄로 나눔 (띄어쓰기에서 먼저 끊음)"""
+    key = (id(font), s, w)
+    r = _UX_TWO.get(key)
+    if r is None:
+        if not s or font.size(s)[0] <= w:
+            r = (s, "")
+        else:
+            n = len(s)
+            while n > 1 and font.size(s[:n].rstrip())[0] > w:
+                n -= 1
+            c = s.rfind(" ", 0, n + 1)
+            if c > 0 and font.size(s[c + 1:])[0] <= w:
+                n = c
+            r = (s[:n].rstrip(), fit_text_to_width(font, s[n:].strip(), w))
+        if len(_UX_TWO) > 900:
+            _UX_TWO.clear()
+        _UX_TWO[key] = r
+    return r
 
 
 try:
