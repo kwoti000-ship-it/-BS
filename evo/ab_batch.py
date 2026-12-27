@@ -31,7 +31,7 @@ def build(q, ids):
                 kn = dict(ex.get("knob", {}))
                 if ex.get("sty") is not None and fb and kind != "draft":      # 스타일은 시험 대상 브롤러(두 번째 자리)에만
                     kn["_ai3_sty"] = {pool[1]: dict(ex["sty"])}
-                for nt in (0, 1):
+                for nt in ex.get("teams", (0, 1)):
                     for first in ((0, 1) if kind == "draft" else (0,)):
                         tasks.append({"kind": kind, "mode": m, "seed": ex["seed0"] * 1000 + s, "new_team": nt, "first": first,
                                       "new_first": nt == first, "new": ex.get("new", "v71"), "base": ex.get("base", "v71"),
