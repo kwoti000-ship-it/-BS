@@ -45977,6 +45977,13 @@ def _draw_update_popup(screen, ui):
 
 
 PATCH_NOTES = [      # 최신이 맨 위. 새 빌드마다 맨 앞에 한 덩어리 추가
+    {"ver": 117, "date": "2026-12-29", "title": "탑 갈림길 · 오늘의 도전", "items": [
+        ("신규", "도전의 탑 갈림길: 층마다 두 길 중 하나를 고름. 정예의 길을 이기면 다음 능력이 모두 희귀 이상, 다시 뽑기 +1"),
+        ("신규", "쉬어 가는 샘물: 층 주인 앞에서 싸우지 않고 체력 60% 회복 (대신 능력을 못 받음)"),
+        ("신규", "오늘의 도전: 하루 동안 모두 같은 캐릭터 · 같은 상대 · 같은 능력 후보로 겨룸. 기록을 복사해서 친구에게 자랑 가능"),
+        ("버그", "게임을 켜고 바로 도전의 탑에 들어가면 상대가 가만히 서 있던 것 (V110~V116)"),
+        ("변경", "오늘의 도전과 보통 도전은 따로 저장돼서 서로 지우지 않음"),
+    ]},
     {"ver": 116, "date": "2026-12-29", "title": "온라인 협동 레이드", "items": [
         ("신규", "온라인 방 모드에 '협동 레이드' 추가: 친구와 한 팀이 되어 AI 한 명과 거대 보스를 잡음"),
         ("신규", "준비 화면: 방장은 보스와 난이도, 각자 캐릭터를 고름 (즐겨찾기와 최근 캐릭터가 먼저 나옴)"),
@@ -62234,7 +62241,7 @@ def _pg_clean(s):
     """백업 코드 안의 진행 기록을 게임이 쓰는 모양으로 다시 만듦 (진행 중인 도전은 옮기지 않음)"""
     t = s.get("tower") if isinstance(s.get("tower"), dict) else {}
     by = t.get("by") if isinstance(t.get("by"), dict) else {}
-    return {"tower": {"best": _bk_int(t.get("best"), 0, 999, 0), "clears": _bk_int(t.get("clears"), 0, 10 ** 5, 0), "tries": _bk_int(t.get("tries"), 0, 10 ** 6, 0),
+    return {"tower": {"best": _bk_int(t.get("best"), 0, 999, 0), "clears": _bk_int(t.get("clears"), 0, 10 ** 5, 0), "tries": _bk_int(t.get("tries"), 0, 10 ** 6, 0), "day": {"d": str(t["day"].get("d"))[:8], "best": _bk_int(t["day"].get("best"), 0, 999, 0), "n": _bk_int(t["day"].get("n"), 0, 9999, 0)} if isinstance(t.get("day"), dict) else {},
                       "by": {k: _bk_int(v, 0, 999, 0) for k, v in by.items() if k in BRAWLER_KO_NAME}}}
 
 
@@ -62708,6 +62715,7 @@ def _tw_world(screen, font, kc, run, sim=False):
     fo = run["foe"]
     en = fo["en"]
     globals()["_BOSS_NEXT"] = False
+    _BS_OFF[0] = not sim                                                      # 상대 칸은 AI 가 조종 (이 표시가 없으면 켜자마자 들어온 첫 판에서 상대가 가만히 있었음)
     lo = {0: [run["load"]], 1: [random_loadout_for_brawler(en[0])]}
     w = World(screen, font, mode="knockout", two_players=sim, practice_pair=None, competitive_lineups=([run["me"]], [en[0]]),
               competitive_loadouts=lo, key_config=kc, is_3p=False, is_training=False, training_brawler=None)
@@ -62858,7 +62866,7 @@ def _tw_pick(screen, run):
                     run["reroll"] -= 1
                     run["salt"] = run.get("salt", 0) + 1
                     L = _tw_choices(run, run["salt"])
-                    _tw_rec()["run"] = run
+                    _tw_rec()["drun" if run.get("daily") else "run"] = run
                     _pg_save()
                     ui.enter()
                     _sfx("pick", 0.8)
@@ -63089,7 +63097,9 @@ def _tw_home(screen, font):
         rec = _tw_rec()
         run = rec.get("run")
         bts = ([("resume", "%d층부터 이어하기" % run["floor"], (232, 150, 50))] if run else []) + [("new", "새로 도전" if run else "캐릭터 고르고 시작", (49, 130, 246))]
-        B = [(k, l, c, pygame.Rect(1080, 640 - 130 * (len(bts) - 1) + i * 134, 760, 114)) for i, (k, l, c) in enumerate(bts)]
+        bts.append(("daily", "오늘의 도전 · %s" % _tl_name(_t2_daily_me()), (190, 80, 210)))
+        B = [(k, l, c, pygame.Rect(1080, 520 + i * 112, 760, 98)) for i, (k, l, c) in enumerate(bts)]
+        shr = pygame.Rect(1600, 520 + len(bts) * 112, 240, 60)
         go = None
         for ev in pygame.event.get():
             if ev.type == pygame.QUIT:
@@ -63104,6 +63114,11 @@ def _tw_home(screen, font):
                 if back.collidepoint(ev.pos):
                     return None
                 go = next((k for k, _l, _c, r in B if r.collidepoint(ev.pos)), None)
+                if shr.collidepoint(ev.pos) and _t2_daily()["best"]:
+                    _t2_share()
+        if go == "daily":
+            dr = rec.get("drun")
+            return ("resume", dr) if isinstance(dr, dict) and dr.get("daily") == _t2_day() else ("daily", None)
         if go == "resume":
             return ("resume", run)
         if go == "new":
@@ -63135,20 +63150,24 @@ def _tw_home(screen, font):
         ui.text(screen, "내 최고 %d층" % rec["best"], (x, 200), 64, (255, 232, 140))
         ui.text(screen, "정복 %d번 · 도전 %d번" % (rec["clears"], rec.get("tries", 0)), (x, 290), 28, (196, 204, 230), bold=False)
         for i, s in enumerate(("한 층을 이길 때마다 능력을 하나 골라요.", "체력은 층마다 45%만 회복돼요.", "5층마다 강한 층 주인이 기다려요.", "져도 한 번은 같은 층을 다시 할 수 있어요.") if not run else ("도전이 저장돼 있어요. 새로 시작하면 사라져요.",)):
-            ui.text(screen, s, (x, 360 + i * 42), 28, (226, 232, 250), bold=False)
+            ui.text(screen, s, (x, 340 + i * 40), 27, (226, 232, 250), bold=False)
         for k, l, c, r in B:
-            ui.button(screen, r, l, "tw_" + k, c, size=42)
+            ui.button(screen, r, l, "tw_" + k, c, size=40)
+        dd = _t2_daily()
+        ui.text(screen, "오늘 기록 %d층 · %d번 도전" % (dd["best"], dd["n"]) if dd["n"] else "오늘은 모두 이 캐릭터와 같은 상대예요. 친구와 비교해 보세요", (x + 4, 536 + len(bts) * 112), 25, (232, 210, 250), bold=False)
+        if dd["best"]:
+            ui.button(screen, shr, "기록 복사", "tw_shr", (74, 78, 104), size=26)
         L = sorted(rec["by"].items(), key=lambda v: -v[1])[:5]
         if L:
-            ui.text(screen, "캐릭터별 최고", (x, 800), 26, (190, 200, 226), bold=False)
+            ui.text(screen, "캐릭터별 최고", (x, 905), 24, (190, 200, 226), bold=False)
             for i, (a, n) in enumerate(L):
                 qx = x + 70 + i * 152
                 try:
                     f = _hero(a, 90) or _v100_face(a, 80, False)
-                    screen.blit(f, f.get_rect(midbottom=(qx, 940)))
+                    screen.blit(f, f.get_rect(midbottom=(qx, 1022)))
                 except Exception:
                     pass
-                ui.text(screen, "%d층" % n, (qx, 950), 28, (255, 255, 255), center=True)
+                ui.text(screen, "%d층" % n, (qx, 1026), 26, (255, 255, 255), center=True)
         pygame.display.flip()
 
 
@@ -63181,17 +63200,19 @@ def run_tower(screen, font, key_config=None):
     kc = key_config or load_key_config()
     again = None
     while True:
-        r = ("new", again) if again else _tw_home(screen, font)
+        r = again if again else _tw_home(screen, font)
         again = None
         if r is None:
             return
         rec = _tw_rec()
-        if r[0] == "new":
-            run = _tw_new_run(r[1])
+        if r[0] in ("new", "daily"):
+            run = _tw_new_run(r[1]) if r[0] == "new" else _t2_daily_run()
+            if r[0] == "daily":
+                _t2_daily()["n"] += 1
             _tw_make_floor(run)
             rec["tries"] = rec.get("tries", 0) + 1
-            rec["run"] = run
-            _ux_recent(r[1])
+            rec["drun" if run.get("daily") else "run"] = run
+            _ux_recent(run["me"])
             _pg_save()
         else:
             run = r[1]
@@ -63219,10 +63240,10 @@ def run_tower(screen, font, key_config=None):
                 _pg_save()
                 _tw_again_card(screen, run)
                 continue
-            rec.pop("run", None)                                                  # 지거나 도중에 나가면 끝
+            rec.pop("drun" if run.get("daily") else "run", None)                                                  # 지거나 도중에 나가면 끝
             _pg_save()
             if _tw_result(screen, run, nb):
-                again = run["me"]
+                again = ("daily", None) if run.get("daily") else ("new", run["me"])
             break
         _bs_music("menu")
 
@@ -64999,6 +65020,7 @@ _RD_SET = {
 
 def _rd_world(screen, font, kc, me, kind, lv, sim=False, mate=None):
     """mate: 온라인 협동에서 둘째 사람의 캐릭터 (없으면 AI 팀원 둘). 난수는 전부 random 전역 → 온라인은 부르기 전에 방 시드로 맞춰 둠"""
+    _BS_OFF[0] = mate is None and not sim                                     # 온라인은 두 기기가 같은 값이어야 함
     globals()["_BOSS_NEXT"] = False
     pool = [a for a in BRAWLER_TYPES if a not in ("heist_safe", "sandbag", "random", me, mate)]
     al = random.sample(pool, 2)
@@ -65788,6 +65810,274 @@ def _safe_run(fn, screen, font, *a):
         except Exception:
             print(tb)
         _bs_music("menu")
+
+
+# ======================= V117: 탑 갈림길 · 오늘의 도전 =======================
+# 갈림길: 층 주인이 아닌 층은 두 길 중 하나를 고름. 정예 = 강한 상대, 다음 능력이 전부 희귀 이상 + 다시 뽑기 1번. 샘물 = 싸우지 않고 회복, 능력은 못 받음
+_T2_PATH = {
+    "norm": ("보통 길", "평소처럼 싸우고 능력 하나", (90, 130, 230)),
+    "elite": ("정예의 길", "강한 상대. 이기면 다음 능력이 모두 희귀 이상, 다시 뽑기 +1", (236, 120, 60)),
+    "rest": ("쉬어 가는 샘물", "싸우지 않고 체력 60% 회복. 대신 능력을 못 받음", (70, 200, 160)),
+}
+_t2_floor_prev = _tw_make_floor
+_t2_scale_prev = _tw_scale
+_t2_choice_prev = _tw_choices
+
+
+def _tw_make_floor(run):
+    """상대를 정하고, 층 주인이 아니면 갈림길도 만듦 (첫 층은 갈림길 없음)"""
+    _t2_floor_prev(run)
+    run.pop("elite", None)
+    run.pop("paths", None)
+    fl = run["floor"]
+    if fl < 2 or run["foe"]["kind"] == "boss":
+        return
+    R = random.Random(run["seed"] * 613 + fl * 389)
+    base = run["foe"]
+    P = [{"t": "norm", "foe": base}]
+    if fl % 5 == 4 and not run.get("rested") == fl // 5 + 1:                      # 층 주인 바로 앞에는 샘물이 나올 수 있음 (다섯 층에 한 번)
+        P.append({"t": "rest"})
+    else:
+        met = run.get("met", [])
+        run["met"] = (met + base["en"])[-24:]
+        s0 = run["seed"]
+        run["seed"] = s0 + 50021
+        _t2_floor_prev(run)
+        f2 = run["foe"]
+        run["seed"], run["met"], run["foe"] = s0, met, base
+        ids = [a for a in _TW_AUG if a not in ("revive", "reach") and f2["au"].get(a, 0) < _TW_AUG[a][3] and (fl >= 6 or _TW_AUG[a][2] < 2)]
+        for _ in range(1 + fl // 8):
+            a = R.choice(ids)
+            f2["au"][a] = min(_TW_AUG[a][3], f2["au"].get(a, 0) + 1)
+        P.append({"t": "elite", "foe": f2})
+    run["paths"] = P
+
+
+def _tw_scale(fl, kind):
+    return _t2_scale_prev(fl, kind)
+
+
+def _tw_choices(run, salt=0):
+    L = _t2_choice_prev(run, salt)
+    if not run.get("lux"):
+        return L
+    R = random.Random(run["seed"] * 77 + run["floor"] * 131 + salt * 9973)         # 정예를 이긴 뒤: 전부 희귀 이상
+    out = []
+    A = run["aug"]
+    for i in range(3):
+        rar = 2 if R.random() < 0.34 else 1
+        for q in (rar, 3 - rar, 0):
+            S = [k for k, v in _TW_AUG.items() if v[2] == q and A.get(k, 0) < v[3] and k not in out and not (k == "split" and not run.get("gun", True))
+                 and not (k == "glass" and A.get("giant")) and not (k == "giant" and A.get("glass"))]
+            if S:
+                out.append(R.choice(S))
+                break
+    return out or L
+
+
+_t2_world_prev = _tw_world
+
+
+def _tw_world(screen, font, kc, run, sim=False):
+    w, me = _t2_world_prev(screen, font, kc, run, sim)
+    if run.get("elite"):
+        for p in w.players:
+            if p.team == 1 and _tw_main(p):
+                p.max_hp *= 1.28
+                p.hp = p.max_hp
+                p._tw_dm *= 1.12
+                p.radius *= 1.12
+                p.name = "정예 " + p.name
+    return w, me
+
+
+_t2_win_prev = _tw_win
+
+
+def _tw_win(run):
+    el = bool(run.get("elite"))
+    run["lux"] = False
+    b = _t2_win_prev(run)
+    if el:
+        run["lux"] = True
+        run["reroll"] = min(5, run.get("reroll", 0) + 1)
+        _mi_data()["dust"] += 6
+    if run.get("daily"):
+        _t2_daily_mark(run)
+    return b
+
+
+def _t2_paths(screen, run):
+    """갈림길 고르기. 반환: 고른 길 / None (나가기 = 저장)"""
+    ui = _ui_for_screen()
+    ui.enter()
+    clk = pygame.time.Clock()
+    P = run["paths"]
+    back = pygame.Rect(60, 40, 170, 70)
+    R = [pygame.Rect(WIDTH // 2 - 810 + i * 830, 230, 790, 640) for i in range(len(P))]
+    t0 = _bs_time.time()
+    while True:
+        clk.tick(60)
+        now = _bs_time.time()
+        for ev in pygame.event.get():
+            if ev.type == pygame.QUIT:
+                pygame.quit()
+                raise SystemExit
+            h = None
+            if ev.type == pygame.KEYDOWN:
+                if ev.key in (pygame.K_ESCAPE, pygame.K_BACKSPACE):
+                    return None
+                if pygame.K_1 <= ev.key < pygame.K_1 + len(P):
+                    h = ev.key - pygame.K_1
+            elif ev.type == pygame.MOUSEBUTTONDOWN and getattr(ev, "button", 1) == 1:
+                if back.collidepoint(ev.pos):
+                    return None
+                h = next((i for i, r in enumerate(R) if r.collidepoint(ev.pos)), None)
+            if h is not None and now - t0 > 0.35:
+                _sfx("step_ok", 1.0)
+                return P[h]
+        ui.update_mouse()
+        ui.background(screen)
+        ui.button(screen, back, "← 저장", "t2_back", (52, 54, 66), size=30)
+        ui.text(screen, "%d층, 어느 길로 갈까요?" % run["floor"], (WIDTH // 2, 56), 64, (255, 255, 255), center=True)
+        ui.text(screen, "남은 체력 %d%%" % round(run["hp"] * 100), (WIDTH // 2, 148), 30, (150, 255, 190) if run["hp"] > 0.5 else (255, 190, 150), center=True)
+        for i, (p, r) in enumerate(zip(P, R)):
+            nm, ds, col = _T2_PATH[p["t"]]
+            hv = ui._h("t2p%d" % i, r)
+            q = r.move(0, int(-8 * hv))
+            screen.blit(GLASSUI.slab(q.w, q.h, tuple(int(c * 0.45) for c in col), 230, 46, 9, glow=col if hv > 0.5 or p["t"] == "elite" else None), q.topleft)
+            ui.text(screen, nm, (q.centerx, q.y + 34), 56, (255, 255, 255), center=True)
+            f = _ui_font_big(27)
+            words, lines = ds.split(" "), [""]
+            for wd in words:
+                if f.size((lines[-1] + " " + wd).strip())[0] > q.w - 90 and lines[-1]:
+                    lines.append("")
+                lines[-1] = (lines[-1] + " " + wd).strip()
+            for j, s in enumerate(lines):
+                ui.text(screen, s, (q.centerx, q.y + 116 + j * 38), 27, (232, 236, 252), center=True, bold=False)
+            if p["t"] == "rest":
+                c = (q.centerx, q.y + 390)
+                for j in range(4):
+                    u = (now * 0.5 + j / 4.0) % 1.0
+                    pygame.draw.ellipse(screen, (120, 240, 210), (c[0] - 60 - 170 * u, c[1] + 60 - 50 * u, 120 + 340 * u, 40 + 100 * u), max(1, int(7 * (1 - u))))
+                o = GLASSUI.orb(170, col)
+                screen.blit(o, o.get_rect(center=(c[0], c[1] - 20 + int(math.sin(now * 2) * 6))))
+                _tw_icon(screen, "vital", (c[0], c[1] - 20 + int(math.sin(now * 2) * 6)), 62)
+                continue
+            fo = p["foe"]
+            n = len(fo["en"])
+            for j, a in enumerate(fo["en"]):
+                x = q.centerx + int((j - (n - 1) / 2.0) * 220)
+                h = _hero(a, 190) or _v100_face(a, 140, False)
+                screen.blit(h, h.get_rect(midbottom=(x, q.y + 420)))
+                t = _ui_font_big(28).render(_tl_name(a), True, (255, 255, 255))
+                if t.get_width() > 210:
+                    t = pygame.transform.smoothscale(t, (210, t.get_height() * 210 // t.get_width()))
+                screen.blit(t, t.get_rect(midtop=(x, q.y + 430)))
+            if fo["au"]:
+                m = len(fo["au"])
+                for j, (k, lv) in enumerate(fo["au"].items()):
+                    b = _tw_badge(k, 56)
+                    x = q.centerx + int((j - (m - 1) / 2.0) * 98)
+                    screen.blit(b, b.get_rect(center=(x, q.y + 528)))
+                    ui.text(screen, _TW_AUG[k][0] + (" %d" % lv if lv > 1 else ""), (x, q.y + 564), 19, (224, 230, 248), center=True, bold=False)
+            else:
+                ui.text(screen, "상대 능력 없음", (q.centerx, q.y + 526), 24, (190, 200, 226), center=True, bold=False)
+        x = WIDTH // 2 - 30 * (len(run["aug"]) - 1)
+        for k, n in run["aug"].items():
+            b = _tw_badge(k, 50)
+            screen.blit(b, b.get_rect(center=(x, 960)))
+            if n > 1:
+                ui.text(screen, str(n), (x + 20, 962), 22, (255, 236, 150), center=True)
+            x += 60
+        pygame.display.flip()
+
+
+_t2_pick_prev = _tw_pick
+
+
+def _tw_pick(screen, run):
+    """능력 고르기 → 갈림길. 샘물이면 회복하고 다음 층의 갈림길로"""
+    while True:
+        if run.get("got") is None:
+            k = _t2_pick_prev(screen, run)
+            if k is None:
+                return None
+            run["got"] = k
+            run["aug"][k] = run["aug"].get(k, 0) + 1                               # 갈림길에서 나가도 고른 능력은 남음
+            run["lux"] = False
+            _pg_save()
+        if run.get("paths"):
+            p = _t2_paths(screen, run)
+            if p is None:
+                return None
+            if p["t"] == "rest":
+                run["hp"] = min(1.0, run["hp"] + 0.6)
+                run["rested"] = run["floor"] // 5 + 1
+                run["floor"] += 1
+                run["salt"] = 0
+                _tw_make_floor(run)
+                _sfx("heal", 1.0)
+                _ui_for_screen().toast("체력이 회복됐어요", (150, 255, 190))
+                _pg_save()
+                if run.get("paths"):
+                    continue
+            else:
+                run["foe"] = p["foe"]
+                run["elite"] = p["t"] == "elite"
+                run.pop("paths", None)
+        k = run.pop("got")
+        run["aug"][k] -= 1                                                         # run_tower 가 다시 더함
+        if run["aug"][k] <= 0:
+            del run["aug"][k]
+        return k
+
+
+# ---------------- 오늘의 도전: 날마다 모두 같은 캐릭터 · 같은 상대 · 같은 능력 ----------------
+def _t2_day():
+    return _bs_time.strftime("%Y%m%d", _bs_time.gmtime(_bs_time.time() + 9 * 3600))      # 한국 날짜 (친구와 같은 날로 맞춤)
+
+
+def _t2_daily_me(day=None):
+    R = random.Random(int(day or _t2_day()) * 31 + 7)
+    pool = sorted(a for a in BRAWLER_TYPES if a not in ("heist_safe", "sandbag", "random"))
+    return R.choice(pool)
+
+
+def _t2_daily():
+    d = _tw_rec().setdefault("day", {})
+    if not isinstance(d, dict) or d.get("d") != _t2_day():
+        d = _tw_rec()["day"] = {"d": _t2_day(), "best": 0, "n": 0}
+    return d
+
+
+def _t2_daily_run():
+    day = _t2_day()
+    st = random.getstate()
+    try:
+        random.seed(int(day) * 101 + 3)
+        run = _tw_new_run(_t2_daily_me(day), int(day) * 17 % 99999989)
+    finally:
+        random.setstate(st)
+    run["daily"] = day
+    run["life"] = 0                                                               # 오늘의 도전은 재도전 없음
+    return run
+
+
+def _t2_daily_mark(run):
+    d = _t2_daily()
+    if run["daily"] == d["d"] and run["floor"] - 1 > d["best"]:
+        d["best"] = run["floor"] - 1
+
+
+def _t2_share():
+    d = _t2_daily()
+    s = "유준스타즈 오늘의 도전 %d/%d\n%s로 %d층 (%d번 도전)" % (int(d["d"][4:6]), int(d["d"][6:]), _tl_name(_t2_daily_me()), d["best"], d["n"])
+    try:
+        ok = _bk_clip(s)
+    except Exception:
+        ok = False
+    _ui_for_screen().toast("기록을 복사했어요. 친구에게 붙여 넣어 보세요" if ok else "복사가 안 되는 기기예요", (150, 255, 190) if ok else (255, 170, 130))
 
 
 if __name__ == "__main__":

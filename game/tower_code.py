@@ -29,7 +29,7 @@ def _pg_clean(s):
     """백업 코드 안의 진행 기록을 게임이 쓰는 모양으로 다시 만듦 (진행 중인 도전은 옮기지 않음)"""
     t = s.get("tower") if isinstance(s.get("tower"), dict) else {}
     by = t.get("by") if isinstance(t.get("by"), dict) else {}
-    return {"tower": {"best": _bk_int(t.get("best"), 0, 999, 0), "clears": _bk_int(t.get("clears"), 0, 10 ** 5, 0), "tries": _bk_int(t.get("tries"), 0, 10 ** 6, 0),
+    return {"tower": {"best": _bk_int(t.get("best"), 0, 999, 0), "clears": _bk_int(t.get("clears"), 0, 10 ** 5, 0), "tries": _bk_int(t.get("tries"), 0, 10 ** 6, 0), "day": {"d": str(t["day"].get("d"))[:8], "best": _bk_int(t["day"].get("best"), 0, 999, 0), "n": _bk_int(t["day"].get("n"), 0, 9999, 0)} if isinstance(t.get("day"), dict) else {},
                       "by": {k: _bk_int(v, 0, 999, 0) for k, v in by.items() if k in BRAWLER_KO_NAME}}}
 
 
@@ -503,6 +503,7 @@ def _tw_world(screen, font, kc, run, sim=False):
     fo = run["foe"]
     en = fo["en"]
     globals()["_BOSS_NEXT"] = False
+    _BS_OFF[0] = not sim                                                      # 상대 칸은 AI 가 조종 (이 표시가 없으면 켜자마자 들어온 첫 판에서 상대가 가만히 있었음)
     lo = {0: [run["load"]], 1: [random_loadout_for_brawler(en[0])]}
     w = World(screen, font, mode="knockout", two_players=sim, practice_pair=None, competitive_lineups=([run["me"]], [en[0]]),
               competitive_loadouts=lo, key_config=kc, is_3p=False, is_training=False, training_brawler=None)
@@ -653,7 +654,7 @@ def _tw_pick(screen, run):
                     run["reroll"] -= 1
                     run["salt"] = run.get("salt", 0) + 1
                     L = _tw_choices(run, run["salt"])
-                    _tw_rec()["run"] = run
+                    _tw_rec()["drun" if run.get("daily") else "run"] = run
                     _pg_save()
                     ui.enter()
                     _sfx("pick", 0.8)
@@ -884,7 +885,9 @@ def _tw_home(screen, font):
         rec = _tw_rec()
         run = rec.get("run")
         bts = ([("resume", "%d층부터 이어하기" % run["floor"], (232, 150, 50))] if run else []) + [("new", "새로 도전" if run else "캐릭터 고르고 시작", (49, 130, 246))]
-        B = [(k, l, c, pygame.Rect(1080, 640 - 130 * (len(bts) - 1) + i * 134, 760, 114)) for i, (k, l, c) in enumerate(bts)]
+        bts.append(("daily", "오늘의 도전 · %s" % _tl_name(_t2_daily_me()), (190, 80, 210)))
+        B = [(k, l, c, pygame.Rect(1080, 520 + i * 112, 760, 98)) for i, (k, l, c) in enumerate(bts)]
+        shr = pygame.Rect(1600, 520 + len(bts) * 112, 240, 60)
         go = None
         for ev in pygame.event.get():
             if ev.type == pygame.QUIT:
@@ -899,6 +902,11 @@ def _tw_home(screen, font):
                 if back.collidepoint(ev.pos):
                     return None
                 go = next((k for k, _l, _c, r in B if r.collidepoint(ev.pos)), None)
+                if shr.collidepoint(ev.pos) and _t2_daily()["best"]:
+                    _t2_share()
+        if go == "daily":
+            dr = rec.get("drun")
+            return ("resume", dr) if isinstance(dr, dict) and dr.get("daily") == _t2_day() else ("daily", None)
         if go == "resume":
             return ("resume", run)
         if go == "new":
@@ -930,20 +938,24 @@ def _tw_home(screen, font):
         ui.text(screen, "내 최고 %d층" % rec["best"], (x, 200), 64, (255, 232, 140))
         ui.text(screen, "정복 %d번 · 도전 %d번" % (rec["clears"], rec.get("tries", 0)), (x, 290), 28, (196, 204, 230), bold=False)
         for i, s in enumerate(("한 층을 이길 때마다 능력을 하나 골라요.", "체력은 층마다 45%만 회복돼요.", "5층마다 강한 층 주인이 기다려요.", "져도 한 번은 같은 층을 다시 할 수 있어요.") if not run else ("도전이 저장돼 있어요. 새로 시작하면 사라져요.",)):
-            ui.text(screen, s, (x, 360 + i * 42), 28, (226, 232, 250), bold=False)
+            ui.text(screen, s, (x, 340 + i * 40), 27, (226, 232, 250), bold=False)
         for k, l, c, r in B:
-            ui.button(screen, r, l, "tw_" + k, c, size=42)
+            ui.button(screen, r, l, "tw_" + k, c, size=40)
+        dd = _t2_daily()
+        ui.text(screen, "오늘 기록 %d층 · %d번 도전" % (dd["best"], dd["n"]) if dd["n"] else "오늘은 모두 이 캐릭터와 같은 상대예요. 친구와 비교해 보세요", (x + 4, 536 + len(bts) * 112), 25, (232, 210, 250), bold=False)
+        if dd["best"]:
+            ui.button(screen, shr, "기록 복사", "tw_shr", (74, 78, 104), size=26)
         L = sorted(rec["by"].items(), key=lambda v: -v[1])[:5]
         if L:
-            ui.text(screen, "캐릭터별 최고", (x, 800), 26, (190, 200, 226), bold=False)
+            ui.text(screen, "캐릭터별 최고", (x, 905), 24, (190, 200, 226), bold=False)
             for i, (a, n) in enumerate(L):
                 qx = x + 70 + i * 152
                 try:
                     f = _hero(a, 90) or _v100_face(a, 80, False)
-                    screen.blit(f, f.get_rect(midbottom=(qx, 940)))
+                    screen.blit(f, f.get_rect(midbottom=(qx, 1022)))
                 except Exception:
                     pass
-                ui.text(screen, "%d층" % n, (qx, 950), 28, (255, 255, 255), center=True)
+                ui.text(screen, "%d층" % n, (qx, 1026), 26, (255, 255, 255), center=True)
         pygame.display.flip()
 
 
@@ -976,17 +988,19 @@ def run_tower(screen, font, key_config=None):
     kc = key_config or load_key_config()
     again = None
     while True:
-        r = ("new", again) if again else _tw_home(screen, font)
+        r = again if again else _tw_home(screen, font)
         again = None
         if r is None:
             return
         rec = _tw_rec()
-        if r[0] == "new":
-            run = _tw_new_run(r[1])
+        if r[0] in ("new", "daily"):
+            run = _tw_new_run(r[1]) if r[0] == "new" else _t2_daily_run()
+            if r[0] == "daily":
+                _t2_daily()["n"] += 1
             _tw_make_floor(run)
             rec["tries"] = rec.get("tries", 0) + 1
-            rec["run"] = run
-            _ux_recent(r[1])
+            rec["drun" if run.get("daily") else "run"] = run
+            _ux_recent(run["me"])
             _pg_save()
         else:
             run = r[1]
@@ -1014,9 +1028,9 @@ def run_tower(screen, font, key_config=None):
                 _pg_save()
                 _tw_again_card(screen, run)
                 continue
-            rec.pop("run", None)                                                  # 지거나 도중에 나가면 끝
+            rec.pop("drun" if run.get("daily") else "run", None)                                                  # 지거나 도중에 나가면 끝
             _pg_save()
             if _tw_result(screen, run, nb):
-                again = run["me"]
+                again = ("daily", None) if run.get("daily") else ("new", run["me"])
             break
         _bs_music("menu")

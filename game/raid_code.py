@@ -385,6 +385,7 @@ _RD_SET = {
 
 def _rd_world(screen, font, kc, me, kind, lv, sim=False, mate=None):
     """mate: 온라인 협동에서 둘째 사람의 캐릭터 (없으면 AI 팀원 둘). 난수는 전부 random 전역 → 온라인은 부르기 전에 방 시드로 맞춰 둠"""
+    _BS_OFF[0] = mate is None and not sim                                     # 온라인은 두 기기가 같은 값이어야 함
     globals()["_BOSS_NEXT"] = False
     pool = [a for a in BRAWLER_TYPES if a not in ("heist_safe", "sandbag", "random", me, mate)]
     al = random.sample(pool, 2)
