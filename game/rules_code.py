@@ -280,6 +280,13 @@ def _rl_draw(self, *a, **k):
         return r
     try:
         sc = getattr(self, "_real_screen", None) or self.screen
+        if getattr(self, "_online", False) and self.time < 2.4:                   # 온라인: 시작할 때 규칙 카드를 잠깐 크게 보여 줌
+            ui = _ui_for_screen()
+            e = min(1.0, self.time / 0.25, (2.4 - self.time) / 0.4)
+            for i, q in enumerate(R):
+                rc = pygame.Rect(WIDTH // 2 - 540 + i * 560, int(290 - 40 * (1 - e)), 520, 400)
+                if e > 0.05:
+                    _rl_card(ui, sc, rc, q, _bs_time.time(), 1.0)
         z = 1.3 if TOUCHUI.ANDROID else 1.0
         f = _ui_font_big(int(20 * z))
         x, y = int(18 * z), int(170 * z)

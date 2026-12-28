@@ -45975,6 +45975,10 @@ def _draw_update_popup(screen, ui):
 
 
 PATCH_NOTES = [      # 최신이 맨 위. 새 빌드마다 맨 앞에 한 덩어리 추가
+    {"ver": 115, "date": "2026-12-29", "title": "온라인 변칙전", "items": [
+        ("신규", "온라인 방 모드에 '변칙전' 추가: 친구와 1대1에 규칙 카드 2장. 매 경기 규칙이 바뀌고 둘에게 똑같이 적용"),
+        ("변경", "레이드: 팀 목숨 표시가 대사에 가려지던 것을 체력바 옆으로 옮김"),
+    ]},
     {"ver": 114, "date": "2026-12-29", "title": "레이드", "items": [
         ("신규", "레이드: 나와 AI 팀원 둘이 거대 보스와 싸움 (메인 화면 오른쪽 위). 바닥의 빨간 예고를 보고 피하는 방식"),
         ("신규", "용암 거인: 내려찍기 · 돌진 · 고리 충격파 · 줄무늬 용암"),
@@ -48749,8 +48753,8 @@ def main():
             if online_sess is None:
                 continue
             mode = "online3p" if online_sess.comp == 3 else ("competitive" if online_sess.comp == 1 else "duel")
-            NETPLAY.ONLINE_MOD[0] = 0 if online_sess.comp in (3, 4, 5) else online_sess.comp
-            NETPLAY.TEAM_N[0] = online_sess.n if (online_sess.n >= 3 and online_sess.comp not in (3, 4, 5)) else 0
+            NETPLAY.ONLINE_MOD[0] = 0 if online_sess.comp >= 3 else online_sess.comp
+            NETPLAY.TEAM_N[0] = online_sess.n if (online_sess.n >= 3 and online_sess.comp not in (3, 4, 5, 6)) else 0
         # 3P 모드이면 selected_map_data를 평지맵으로 유지, 아니면 초기화
         three_p_selected_map = selected_map_data if is_3p else None
         _solo_map = selected_map_data if solo_mode == "3v3" else None
@@ -48824,6 +48828,8 @@ def main():
             if _need:                       # 서든데스 미러전: 매 판 같은 랜덤 캐릭터
                 competitive_lineups, competitive_loadouts = _mirror_lineups(_need)
                 _MIRROR[0] = _need
+            if online_sess is not None and online_sess.comp == 6:      # 규칙도 방 시드로 뽑아서 두 기기가 같음
+                _RL[0] = _rl_draw2()
             mode = "competitive"  # 경쟁전 모드로 실행
         elif mode == "practice" and solo_mode in _BS_ALL_MODES:      # 연습장: 고른 두 브롤러로 고른 모드
             def _prac_new():
@@ -62467,8 +62473,8 @@ def _tw_tick(w, dt):
             for i in range(n):
                 q = p.pos + vec2(1, 0).rotate(math.degrees(t * 3.4) + 360.0 * i / n) * 92
                 for e in _tw_foes(p):
-                    if (e.pos - q).length_squared() < (e.radius + 20) ** 2 and t >= hit.get(id(e), 0.0):
-                        hit[id(e)] = t + 0.45
+                    if (e.pos - q).length_squared() < (e.radius + 20) ** 2 and t >= hit.get(w.players.index(e), 0.0):
+                        hit[w.players.index(e)] = t + 0.45
                         _tw_hit(p, e, float(p.damage) * 0.35 + e.max_hp * 0.01)
                         w.skill_fx.append([vec2(e.pos), 0.0, 20.0, (230, 236, 255), 0.18])
         for i in range(a.get("drone", 0)):
@@ -63573,6 +63579,13 @@ def _rl_draw(self, *a, **k):
         return r
     try:
         sc = getattr(self, "_real_screen", None) or self.screen
+        if getattr(self, "_online", False) and self.time < 2.4:                   # 온라인: 시작할 때 규칙 카드를 잠깐 크게 보여 줌
+            ui = _ui_for_screen()
+            e = min(1.0, self.time / 0.25, (2.4 - self.time) / 0.4)
+            for i, q in enumerate(R):
+                rc = pygame.Rect(WIDTH // 2 - 540 + i * 560, int(290 - 40 * (1 - e)), 520, 400)
+                if e > 0.05:
+                    _rl_card(ui, sc, rc, q, _bs_time.time(), 1.0)
         z = 1.3 if TOUCHUI.ANDROID else 1.0
         f = _ui_font_big(int(20 * z))
         x, y = int(18 * z), int(170 * z)
@@ -65198,7 +65211,7 @@ def _rd_hud(sc, w, now, t0):
     for f in (0.33, 0.66):
         x = rc.x + int(rc.w * f)
         pygame.draw.line(sc, (255, 255, 255), (x, rc.y + 3), (x, rc.bottom - 4), 3)
-    ui.text(sc, "팀 목숨 %d" % r["lives"], (WIDTH // 2, rc.bottom + 10), 26, (150, 255, 190) if r["lives"] > 1 else (255, 150, 140), center=True)
+    ui.text(sc, "팀 목숨 %d" % r["lives"], (rc.right + 22, rc.y), 28, (150, 255, 190) if r["lives"] > 1 else (255, 150, 140))
     m = r["msg"]
     if m is not None and w.time - m[1] < 1.8:
         u = w.time - m[1]

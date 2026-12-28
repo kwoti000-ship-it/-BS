@@ -280,8 +280,8 @@ def _tw_tick(w, dt):
             for i in range(n):
                 q = p.pos + vec2(1, 0).rotate(math.degrees(t * 3.4) + 360.0 * i / n) * 92
                 for e in _tw_foes(p):
-                    if (e.pos - q).length_squared() < (e.radius + 20) ** 2 and t >= hit.get(id(e), 0.0):
-                        hit[id(e)] = t + 0.45
+                    if (e.pos - q).length_squared() < (e.radius + 20) ** 2 and t >= hit.get(w.players.index(e), 0.0):
+                        hit[w.players.index(e)] = t + 0.45
                         _tw_hit(p, e, float(p.damage) * 0.35 + e.max_hp * 0.01)
                         w.skill_fx.append([vec2(e.pos), 0.0, 20.0, (230, 236, 255), 0.18])
         for i in range(a.get("drone", 0)):

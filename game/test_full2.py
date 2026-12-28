@@ -3,8 +3,8 @@ def _fl():
     if _t0[0] is None and holder.get('s') is not None and holder['s'].started: _t0[0]=time.time()
     if _t0[0] is not None and role=='h':
         dt=time.time()-_t0[0]
-        for k in (0.6,1.5,2.6,3.6):
-            if dt>=k and _n[0]==[0.6,1.5,2.6,3.6].index(k):
+        for k in (1.5,6.0,8.0,14.0):
+            if dt>=k and _n[0]==[1.5,6.0,8.0,14.0].index(k):
                 pygame.image.save(pygame.display.get_surface(),'/tmp/intro%d.png'%_n[0]); _n[0]+=1
     _of()
 pygame.display.flip=_fl
@@ -29,11 +29,11 @@ class SockTr:
                 if len(buf)<2+n: break
                 s.q.put(buf[2:2+n]); buf=buf[2+n:]
     def connect(s,timeout=0): return True
-    def send(s,p,reliable=False): s.sock.sendall(struct.pack('<H',len(p))+p)
+    def send(s,p,reliable=False,*a,**k): s.sock.sendall(struct.pack('<H',len(p))+p)
     def poll(s):
         o=[]
         try:
-            while True: o.append(s.q.get_nowait())
+            while True: o.append((N.HOST_ID if role=='g' else 'g00000001', s.q.get_nowait()))
         except queue.Empty: return o
     def close(s): pass
 holder={}
@@ -47,14 +47,14 @@ def fake_lobby(screen,font,**kw):
             try: c=socket.create_connection(('127.0.0.1',PORT)); break
             except OSError: time.sleep(0.1)
     sess=N.Session(SockTr(c),N.HOST_ID if role=='h' else 'g00000001','123456',n=2,host=(role=='h'),seed=4242)
-    if role=='h': sess.host_ready=True; sess.m_dirty=True
+    if role=='h': sess.comp=int(os.environ.get('COMP','0')); sess.host_ready=True; sess.m_dirty=True
     else: sess.my_ready=True
     while not sess.lobby_tick(): time.sleep(0.01)
     holder['s']=sess
     return sess
 N.lobby=fake_lobby
 rng=random.Random(11 if role=='h' else 12); cur=[0]
-def lb():
+def lb(*a, **k):
     if rng.random()<0.05: cur[0]=rng.randrange(0,128)
     return cur[0]
 N.local_bits=lb
@@ -73,8 +73,8 @@ def _fl():
     if _t0[0] is None and holder.get('s') is not None and holder['s'].started: _t0[0]=time.time()
     if _t0[0] is not None and role=='h':
         dt=time.time()-_t0[0]
-        for k in (0.6,1.5,2.6,3.6):
-            if dt>=k and _n[0]==[0.6,1.5,2.6,3.6].index(k):
+        for k in (1.5,6.0,8.0,14.0):
+            if dt>=k and _n[0]==[1.5,6.0,8.0,14.0].index(k):
                 pygame.image.save(pygame.display.get_surface(),'/tmp/intro%d.png'%_n[0]); _n[0]+=1
     _of()
 pygame.display.flip=_fl

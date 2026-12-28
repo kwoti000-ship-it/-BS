@@ -24,7 +24,7 @@ def mkworld(sess):
         w=B.World(screen,font,mode=mode,two_players=False,practice_pair=None,competitive_lineups=None,competitive_loadouts=None,key_config=B.load_key_config(),is_3p=True,is_training=False,training_brawler=None)
         w.grid=B.GridMap(mode=mode,map_data=mp); w.is_duel_mode=False
         return w
-    dm='knockout' if TM=='mirror' else TM
+    dm='knockout' if TM=='mirror' else random.choice(['knockout','gemgrab','hotzone','heist','yujunball']) if TM=='rule' else TM
     nm,mp=B.pick_map(dm)
     pool=[x for x in B.BRAWLER_TYPES if x not in ('heist_safe','sandbag','random')]; random.shuffle(pool)
     a=[pool.pop(0) for _ in range(3)]; b=[pool.pop(0) for _ in range(3)]
@@ -32,6 +32,7 @@ def mkworld(sess):
     lu=(a,b)
     if TM=='mirror':
         lu,loads=B._mirror_lineups(2); B._MIRROR[0]=2
+    B._RL[0]=(os.environ['RL'].split(',') if os.environ.get('RL') else B._rl_draw2()) if TM=='rule' else None
     B._BOSS_NEXT=dm=='boss'
     mm='hotzone' if dm=='boss' else dm
     w=B.World(screen,font,mode=mm,two_players=True,practice_pair=None,competitive_lineups=lu,competitive_loadouts=loads,key_config=B.load_key_config(),is_3p=False,is_training=False,training_brawler=None)

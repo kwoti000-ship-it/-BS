@@ -609,7 +609,7 @@ def _rd_hud(sc, w, now, t0):
     for f in (0.33, 0.66):
         x = rc.x + int(rc.w * f)
         pygame.draw.line(sc, (255, 255, 255), (x, rc.y + 3), (x, rc.bottom - 4), 3)
-    ui.text(sc, "팀 목숨 %d" % r["lives"], (WIDTH // 2, rc.bottom + 10), 26, (150, 255, 190) if r["lives"] > 1 else (255, 150, 140), center=True)
+    ui.text(sc, "팀 목숨 %d" % r["lives"], (rc.right + 22, rc.y), 28, (150, 255, 190) if r["lives"] > 1 else (255, 150, 140))
     m = r["msg"]
     if m is not None and w.time - m[1] < 1.8:
         u = w.time - m[1]

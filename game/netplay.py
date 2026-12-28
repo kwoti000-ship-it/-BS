@@ -29,7 +29,7 @@ BROKERS = [
     ("test.mosquitto.org", 1883),
 ]
 TOPIC_ROOT = "yjbs1"
-BUILD = 114                  # 새 빌드마다 올림: 빌드 번호가 다르면 같은 방에 못 들어간다 (구버전 차단)
+BUILD = 115                  # 새 빌드마다 올림: 빌드 번호가 다르면 같은 방에 못 들어간다 (구버전 차단)
 HOST_ID = "h00000000"       # 모든 id 는 9글자 고정 (UDP 패킷 헤더/ S 메시지 목록에서 사용)
 TICK_HZ = 60
 KEEP_TICKS = 900           # 입력 기록 보관(15초): 지연이 커도 재전송이 항상 진짜 입력을 담도록
@@ -2857,8 +2857,9 @@ ROOM_MODES = [
     ("3팀 난전", "온라인 전용 · 3명이 각자 한 팀 · 랜덤 모드 (방장 포함 3명 필요)"),
     ("미러전 3판", "서든데스 · 매 판 똑같은 랜덤 캐릭터로 1대1 · 한 번 죽으면 끝 · 3판 2선승"),
     ("미러전 5판", "서든데스 · 매 판 똑같은 랜덤 캐릭터로 1대1 · 한 번 죽으면 끝 · 5판 3선승"),
+    ("변칙전", "1대1 랜덤 + 규칙 카드 2장 (스킬 난사, 칼날 폭풍, 운석 비 …) · 둘에게 똑같이 적용"),
 ]
-DUO_ONLY = (4, 5)     # 2명만 되는 모드 (미러전)
+DUO_ONLY = (4, 5, 6)     # 2명만 되는 모드 (미러전 · 변칙전)
 ONLINE_MOD = [0]
 TEAM_N = [0]          # 3명 이상 온라인 팀전이면 인원수 (0 = 아님)
 
@@ -4035,7 +4036,7 @@ def lobby(screen, font, sess_in=None):
         elif state == "room" and sess is not None:
             if sess.host:
                 for _mi in range(len(ROOM_MODES)):
-                    L["mode%d" % (_mi + 1)] = pygame.Rect(150 + (_mi % 3) * 262, 412 + (_mi // 3) * 82, 250, 72)
+                    L["mode%d" % (_mi + 1)] = pygame.Rect(150 + (_mi % 4) * 197, 412 + (_mi // 4) * 82, 187, 72)
                 L["nminus"] = pygame.Rect(150, 618, 90, 66)
                 L["nplus"] = pygame.Rect(450, 618, 90, 66)
                 L["title"] = pygame.Rect(700, 274, 230, 72)
@@ -4178,7 +4179,7 @@ def lobby(screen, font, sess_in=None):
                 if nm == 3 and len(sess.guests) > 2:
                     ui.toast("3팀 난전은 3명만 가능해요 — 참가자를 줄여 주세요", (255, 150, 70))
                 elif nm in DUO_ONLY and len(sess.guests) > 1:
-                    ui.toast("미러전은 둘이서만 가능해요 — 참가자를 줄여 주세요", (255, 150, 70))
+                    ui.toast("%s은 둘이서만 가능해요. 참가자를 줄여 주세요" % ROOM_MODES[nm][0].split(" ")[0], (255, 150, 70))
                 elif nm != sess.comp:
                     if nm == 3:
                         sess.n = 3
@@ -4193,7 +4194,7 @@ def lobby(screen, font, sess_in=None):
                     sess.m_dirty = True
                     ui.toast("모드: %s" % ROOM_MODES[nm][0], (70, 150, 255))
             elif sess.host and mkey in ("nminus", "nplus") and sess.comp in (3,) + DUO_ONLY:
-                ui.toast("3팀 난전은 3명 고정이에요" if sess.comp == 3 else "미러전은 2명 고정이에요", (255, 200, 120))
+                ui.toast("3팀 난전은 3명 고정이에요" if sess.comp == 3 else "이 모드는 2명 고정이에요", (255, 200, 120))
             elif sess.host and mkey in ("nminus", "nplus"):
                 nn = max(2, min(6, sess.n + (1 if mkey == "nplus" else -1)))
                 nn = max(nn, len(sess.guests) + 1)
@@ -4322,7 +4323,7 @@ def lobby(screen, font, sess_in=None):
                 ui.text(st, "%d판 끝! 같은 방으로 돌아왔어요" % sess.rounds, (150, 326), 28, (120, 230, 160), bold=False)
             ui.text(st, "게임 모드" if host else "게임 모드 (방장이 정해요)", (150, 368), 28, (150, 175, 225), bold=False)
             for i, (lab, _ds) in enumerate(ROOM_MODES):
-                r = pygame.Rect(150 + (i % 3) * 262, 412 + (i // 3) * 82, 250, 72)
+                r = pygame.Rect(150 + (i % 4) * 197, 412 + (i // 4) * 82, 187, 72)
                 active = sess.comp == i
                 col = ((60, 150, 90) if i < 2 else (150, 80, 190)) if active else ((38, 44, 84) if host else (30, 34, 58))
                 ui.button(st, r, lab, "mode%d" % (i + 1) if host else "m%d" % i, col, enabled=host, size=28)
