@@ -29,7 +29,7 @@ BROKERS = [
     ("test.mosquitto.org", 1883),
 ]
 TOPIC_ROOT = "yjbs1"
-BUILD = 115                  # 새 빌드마다 올림: 빌드 번호가 다르면 같은 방에 못 들어간다 (구버전 차단)
+BUILD = 116                  # 새 빌드마다 올림: 빌드 번호가 다르면 같은 방에 못 들어간다 (구버전 차단)
 HOST_ID = "h00000000"       # 모든 id 는 9글자 고정 (UDP 패킷 헤더/ S 메시지 목록에서 사용)
 TICK_HZ = 60
 KEEP_TICKS = 900           # 입력 기록 보관(15초): 지연이 커도 재전송이 항상 진짜 입력을 담도록
@@ -2665,7 +2665,7 @@ def run_frame(sess, world, screen, font, clock):
             notice(screen, font, "상대와 연결이 끊겼어요 (15초 무응답)")
         return "leave"
 
-    if sess.n == 2 and sess.tick == 1 and not getattr(sess, "_pend_set", False):
+    if sess.n == 2 and sess.tick == 1 and sess.comp != 7 and not getattr(sess, "_pend_set", False):
         sess._pend_set = True
         try:
             import rating as _rt
@@ -2695,7 +2695,7 @@ def run_frame(sess, world, screen, font, clock):
         steps += 1
         if world.state == "match_over":
             sess.over_ticks += 1
-            if getattr(sess, "result", None) is None and sess.n == 2:
+            if getattr(sess, "result", None) is None and sess.n == 2 and sess.comp != 7:
                 try:
                     import rating as _rt
                     mw = getattr(world, "match_winner", None)
@@ -2761,7 +2761,7 @@ def run_frame(sess, world, screen, font, clock):
                 sess._intro_cache = None
         elif _ic is not None:
             sess._intro_cache = None
-    if sess.n == 2 and sess.tick < getattr(sess, "intro_until", 0) and world.state != "match_over":
+    if sess.n == 2 and sess.tick < getattr(sess, "intro_until", 0) and world.state != "match_over" and sess.comp != 7:
         if sess.intro_t0 is None:
             sess.intro_t0 = time.time()
         _it = (sess.intro_until - sess.tick) / 60.0          # 남은 시간 기준 (틱과 같이 흘러 동기 유지)
@@ -2807,7 +2807,7 @@ def run_frame(sess, world, screen, font, clock):
 
 def _forfeit(sess, world, i_left, screen=None):
     """중도 이탈 레이팅 처리. i_left: 내가 나감(패배+벌점) / False: 상대가 나감(승리)."""
-    if sess.n != 2 or not sess.started or getattr(sess, "result", None) is not None or world.state == "match_over":
+    if sess.n != 2 or sess.comp == 7 or not sess.started or getattr(sess, "result", None) is not None or world.state == "match_over":
         return None
     if sess.tick < 90:                      # 시작 직후 취소는 기록 안 함
         try:
@@ -2858,8 +2858,9 @@ ROOM_MODES = [
     ("미러전 3판", "서든데스 · 매 판 똑같은 랜덤 캐릭터로 1대1 · 한 번 죽으면 끝 · 3판 2선승"),
     ("미러전 5판", "서든데스 · 매 판 똑같은 랜덤 캐릭터로 1대1 · 한 번 죽으면 끝 · 5판 3선승"),
     ("변칙전", "1대1 랜덤 + 규칙 카드 2장 (스킬 난사, 칼날 폭풍, 운석 비 …) · 둘에게 똑같이 적용"),
+    ("협동 레이드", "친구와 한 팀! AI 한 명과 함께 거대 보스를 잡아요 · 점수에는 영향 없음"),
 ]
-DUO_ONLY = (4, 5, 6)     # 2명만 되는 모드 (미러전 · 변칙전)
+DUO_ONLY = (4, 5, 6, 7)     # 2명만 되는 모드 (미러전 · 변칙전)
 ONLINE_MOD = [0]
 TEAM_N = [0]          # 3명 이상 온라인 팀전이면 인원수 (0 = 아님)
 

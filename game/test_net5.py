@@ -24,6 +24,10 @@ def mkworld(sess):
         w=B.World(screen,font,mode=mode,two_players=False,practice_pair=None,competitive_lineups=None,competitive_loadouts=None,key_config=B.load_key_config(),is_3p=True,is_training=False,training_brawler=None)
         w.grid=B.GridMap(mode=mode,map_data=mp); w.is_duel_mode=False
         return w
+    if TM=='raid':
+        random.seed(sess.seed^0x7A1D); ids_=[x for x in B.BRAWLER_TYPES if x not in ('heist_safe','sandbag','random')]
+        a,b=random.sample(ids_,2); w,h,bo=B._rd_world(screen,font,B.load_key_config(),a,os.environ.get('RK','golem'),os.environ.get('RV','norm'),mate=b); w._rd_net=True; sess.intro_until=0
+        bo.hp=bo.max_hp*float(os.environ.get('RH','1')); print([p.archetype for p in w.players]); return w
     dm='knockout' if TM=='mirror' else random.choice(['knockout','gemgrab','hotzone','heist','yujunball']) if TM=='rule' else TM
     nm,mp=B.pick_map(dm)
     pool=[x for x in B.BRAWLER_TYPES if x not in ('heist_safe','sandbag','random')]; random.shuffle(pool)

@@ -139,8 +139,22 @@ def _rd_team(w):
     return [p for p in w.players if p.team == 0 and p.alive and _tw_main(p)]
 
 
-def _rd_later(w, dt, fn):
-    w._rd["ev"].append((w.time + dt, fn))
+_RD_ST = {}                 # 예약된 공격 한 걸음: 이름 → 함수(w, 보스, 단계, ...). 예약 목록이 자료뿐이라 온라인 재동기 때 그대로 보낼 수 있음
+
+
+def _rd_later(w, dt, name, *a):
+    w._rd["ev"].append([w.time + dt, name, a])
+
+
+def _rd_step(f):
+    _RD_ST[f.__name__[4:]] = f
+    return f
+
+
+def _rd_me(w):
+    """화면을 보는 사람의 선수 (쓰러져 있어도)"""
+    c = getattr(w, "cam_control", None) or "wasd"
+    return next((p for p in w._rd_party if getattr(p, "control", None) == c), None) or w.human
 
 
 def _rd_shot(w, d, sp, frac, r=11, pos=None, life=4.0, col=None):
@@ -171,136 +185,171 @@ def _rd_target(w):
 
 def _pt_slam(w, B, ph):
     _rd_tele(w, "circle", B.pos, 1.05, 0.34, r=230 + 20 * ph)
-    for i, p in enumerate(_rd_team(w)):
+    for p in _rd_team(w):
         for j in range(1 + ph):
-            def f(p=p):
-                if p.alive:
-                    _rd_tele(w, "circle", p.pos + p.vel * 0.35, 0.95, 0.22, r=95)
-            _rd_later(w, 0.45 + 0.5 * j, f)
+            _rd_later(w, 0.45 + 0.5 * j, "rock", w.players.index(p))
     return 1.9 + 0.4 * ph
+
+
+@_rd_step
+def _st_rock(w, B, ph, i):
+    p = w.players[i] if i < len(w.players) else None
+    if p is not None and p.alive and p.team == 0:
+        _rd_tele(w, "circle", p.pos + p.vel * 0.35, 0.95, 0.22, r=95)
 
 
 def _pt_charge(w, B, ph):
     n = 1 + ph
     for i in range(n):
-        def f():
-            t = _rd_target(w)
-            if t is None:
-                return
-            d = t.pos - B.pos
-            d = d.normalize() if d.length_squared() > 1 else vec2(1, 0)
-            L = 780.0
-            _rd_tele(w, "line", B.pos, 0.85, 0.30, d=d, len=L, w=140, kb=True)
-            a, b = vec2(B.pos), B.pos + d * L
-            b.x, b.y = max(130, min(WIDTH - 130, b.x)), max(150, min(HEIGHT - 150, b.y))
-            _rd_later(w, 0.85, lambda: w._rd.update(mv=(a, b, w.time, 0.28)))
-        _rd_later(w, 1.35 * i, f)
+        _rd_later(w, 1.35 * i, "charge")
     return 1.35 * n + 0.3
 
 
+@_rd_step
+def _st_charge(w, B, ph):
+    t = _rd_target(w)
+    if t is None:
+        return
+    d = t.pos - B.pos
+    d = d.normalize() if d.length_squared() > 1 else vec2(1, 0)
+    _rd_tele(w, "line", B.pos, 0.85, 0.30, d=d, len=780.0, w=140, kb=True)
+    b = B.pos + d * 780.0
+    b.x, b.y = max(130, min(WIDTH - 130, b.x)), max(150, min(HEIGHT - 150, b.y))
+    _rd_later(w, 0.85, "go", vec2(b))
+
+
+@_rd_step
+def _st_go(w, B, ph, b):
+    w._rd["mv"] = (vec2(B.pos), vec2(b), w.time, 0.28)
+
+
 def _pt_rings(w, B, ph):
-    c = vec2(B.pos)
     seq = [(0, 210), (210, 390), (390, 570)]
     if ph >= 2 and random.random() < 0.5:
         seq.reverse()
     for i, (a, b) in enumerate(seq):
-        _rd_later(w, 0.5 * i, lambda a=a, b=b: _rd_tele(w, "ring", c, 1.0, 0.26, r0=a, r=b))
+        _rd_later(w, 0.5 * i, "ring", vec2(B.pos), a, b)
     return 2.4
+
+
+@_rd_step
+def _st_ring(w, B, ph, c, a, b):
+    _rd_tele(w, "ring", c, 1.0, 0.26, r0=a, r=b)
 
 
 def _pt_stripes(w, B, ph):
     v = random.random() < 0.5
-    n = 8
     for k in range(2 + (ph >= 2)):
-        def f(k=k):
-            for i in range(n):
-                if i % 2 == k % 2:
-                    if v:
-                        _rd_tele(w, "line", vec2((i + 0.5) * WIDTH / n, 60), 1.15, 0.28, d=vec2(0, 1), len=HEIGHT - 120, w=WIDTH / n * 0.94)
-                    else:
-                        _rd_tele(w, "line", vec2(60, 80 + (i + 0.5) * (HEIGHT - 160) / n), 1.15, 0.28, d=vec2(1, 0), len=WIDTH - 120, w=(HEIGHT - 160) / n * 0.94)
-        _rd_later(w, 1.25 * k, f)
+        _rd_later(w, 1.25 * k, "stripe", v, k)
     return 1.25 * (2 + (ph >= 2)) + 0.5
 
 
+@_rd_step
+def _st_stripe(w, B, ph, v, k):
+    n = 8
+    for i in range(k % 2, n, 2):
+        if v:
+            _rd_tele(w, "line", vec2((i + 0.5) * WIDTH / n, 60), 1.15, 0.28, d=vec2(0, 1), len=HEIGHT - 120, w=WIDTH / n * 0.94)
+        else:
+            _rd_tele(w, "line", vec2(60, 80 + (i + 0.5) * (HEIGHT - 160) / n), 1.15, 0.28, d=vec2(1, 0), len=WIDTH - 120, w=(HEIGHT - 160) / n * 0.94)
+
+
 def _pt_spiral(w, B, ph):
-    arms, n = 3 + ph, 26
+    n = 26
     a0, sg = random.uniform(0, 360), random.choice((-1, 1))
     for i in range(n):
-        def f(i=i):
-            for k in range(arms):
-                _rd_shot(w, vec2(1, 0).rotate(a0 + sg * i * 11 + k * 360.0 / arms), 300 + 30 * ph, 0.10)
-        _rd_later(w, 0.1 * i, f)
+        _rd_later(w, 0.1 * i, "spin", a0, sg, i)
     return 0.1 * n + 0.5
+
+
+@_rd_step
+def _st_spin(w, B, ph, a0, sg, i):
+    arms = 3 + ph
+    for k in range(arms):
+        _rd_shot(w, vec2(1, 0).rotate(a0 + sg * i * 11 + k * 360.0 / arms), 300 + 30 * ph, 0.10)
 
 
 def _pt_fan(w, B, ph):
     for i in range(3 + ph):
-        def f(i=i):
-            t = _rd_target(w)
-            if t is not None:
-                d = t.pos - B.pos
-                a = math.degrees(math.atan2(d.y, d.x))
-                n = 7 + 2 * ph
-                for k in range(n):
-                    _rd_shot(w, vec2(1, 0).rotate(a + (k - (n - 1) / 2.0) * 13), 430, 0.12, r=10)
-        _rd_later(w, 0.55 * i, f)
+        _rd_later(w, 0.55 * i, "fan")
     return 0.55 * (3 + ph) + 0.4
 
 
+@_rd_step
+def _st_fan(w, B, ph):
+    t = _rd_target(w)
+    if t is not None:
+        d = t.pos - B.pos
+        a = math.degrees(math.atan2(d.y, d.x))
+        n = 7 + 2 * ph
+        for k in range(n):
+            _rd_shot(w, vec2(1, 0).rotate(a + (k - (n - 1) / 2.0) * 13), 430, 0.12, r=10)
+
+
 def _pt_cross(w, B, ph):
-    c, a0 = vec2(B.pos), random.uniform(0, 90)
-    n = 4 + 2 * (ph >= 1)
+    a0 = random.uniform(0, 90)
     for k in range(2 + (ph >= 2)):
-        def f(k=k):
-            for i in range(n):
-                _rd_tele(w, "line", c, 1.0, 0.28, d=vec2(1, 0).rotate(a0 + k * 180.0 / n + i * 360.0 / n), len=1500, w=84, beam=True)
-        _rd_later(w, 1.1 * k, f)
+        _rd_later(w, 1.1 * k, "cross", vec2(B.pos), a0, k)
     return 1.1 * (2 + (ph >= 2)) + 0.4
 
 
+@_rd_step
+def _st_cross(w, B, ph, c, a0, k):
+    n = 4 + 2 * (ph >= 1)
+    for i in range(n):
+        _rd_tele(w, "line", c, 1.0, 0.28, d=vec2(1, 0).rotate(a0 + k * 180.0 / n + i * 360.0 / n), len=1500, w=84, beam=True)
+
+
 def _pt_wall(w, B, ph):
-    """구멍 하나 뚫린 탄 고리"""
     for k in range(3 + ph):
-        def f():
-            g = random.uniform(0, 360)
-            for i in range(34):
-                a = i * 360.0 / 34
-                if abs((a - g + 180) % 360 - 180) > 26 - 3 * ph:
-                    _rd_shot(w, vec2(1, 0).rotate(a), 250 + 20 * ph, 0.13, r=12, life=6.0)
-        _rd_later(w, 0.95 * k, f)
+        _rd_later(w, 0.95 * k, "wall")
     return 0.95 * (3 + ph) + 0.6
+
+
+@_rd_step
+def _st_wall(w, B, ph):
+    """구멍 하나 뚫린 탄 고리"""
+    g = random.uniform(0, 360)
+    for i in range(34):
+        a = i * 360.0 / 34
+        if abs((a - g + 180) % 360 - 180) > 26 - 3 * ph:
+            _rd_shot(w, vec2(1, 0).rotate(a), 250 + 20 * ph, 0.13, r=12, life=6.0)
 
 
 def _pt_blink(w, B, ph):
     for i in range(2 + ph):
-        def f():
-            t = _rd_target(w)
-            if t is None:
-                return
-            s = vec2(150, 0).rotate(random.uniform(0, 360))
-            q = t.pos + s
-            q.x, q.y = max(120, min(WIDTH - 120, q.x)), max(140, min(HEIGHT - 140, q.y))
-            _nfx(w, "ring", vec2(B.pos), 0.4, r0=90, r1=10, c=(110, 130, 255))
-            w._rd["pos"] = vec2(q)
-            B.pos = vec2(q)
-            _nfx(w, "ring", vec2(q), 0.4, r0=10, r1=110, c=(150, 170, 255))
-            d = t.pos - q
-            d = d.normalize() if d.length_squared() > 1 else vec2(1, 0)
-            _rd_tele(w, "cone", q, 0.72 - 0.06 * ph, 0.30, d=d, r=330, a=0.85)
-            _sfx("dash", 0.8)
-        _rd_later(w, 1.15 * i, f)
+        _rd_later(w, 1.15 * i, "blink")
     return 1.15 * (2 + ph) + 0.3
+
+
+@_rd_step
+def _st_blink(w, B, ph):
+    t = _rd_target(w)
+    if t is None:
+        return
+    q = t.pos + vec2(150, 0).rotate(random.uniform(0, 360))
+    q.x, q.y = max(120, min(WIDTH - 120, q.x)), max(140, min(HEIGHT - 140, q.y))
+    _nfx(w, "ring", vec2(B.pos), 0.4, r0=90, r1=10, c=(110, 130, 255))
+    w._rd["pos"] = vec2(q)
+    B.pos = vec2(q)
+    _nfx(w, "ring", vec2(q), 0.4, r0=10, r1=110, c=(150, 170, 255))
+    d = t.pos - q
+    d = d.normalize() if d.length_squared() > 1 else vec2(1, 0)
+    _rd_tele(w, "cone", q, 0.72 - 0.06 * ph, 0.30, d=d, r=330, a=0.85)
+    _sfx("dash", 0.8)
 
 
 def _pt_scythe(w, B, ph):
     for k in range(2 + ph):
-        def f():
-            for p in _rd_team(w):
-                d = vec2(1, 0).rotate(random.uniform(0, 180))
-                _rd_tele(w, "line", p.pos - d * 1000, 0.95, 0.24, d=d, len=2000, w=74, beam=True)
-        _rd_later(w, 0.7 * k, f)
+        _rd_later(w, 0.7 * k, "scythe")
     return 0.7 * (2 + ph) + 0.8
+
+
+@_rd_step
+def _st_scythe(w, B, ph):
+    for p in _rd_team(w):
+        d = vec2(1, 0).rotate(random.uniform(0, 180))
+        _rd_tele(w, "line", p.pos - d * 1000, 0.95, 0.24, d=d, len=2000, w=74, beam=True)
 
 
 def _pt_safe(w, B, ph):
@@ -334,12 +383,14 @@ _RD_SET = {
 }
 
 
-def _rd_world(screen, font, kc, me, kind, lv, sim=False):
+def _rd_world(screen, font, kc, me, kind, lv, sim=False, mate=None):
+    """mate: 온라인 협동에서 둘째 사람의 캐릭터 (없으면 AI 팀원 둘). 난수는 전부 random 전역 → 온라인은 부르기 전에 방 시드로 맞춰 둠"""
     globals()["_BOSS_NEXT"] = False
-    R = random.Random()
-    pool = [a for a in BRAWLER_TYPES if a not in ("heist_safe", "sandbag", "random", me)]
-    al = R.sample(pool, 2)
-    w = World(screen, font, mode="knockout", two_players=sim, practice_pair=None, competitive_lineups=([me], ["tank" if me != "tank" else "ranger"]),
+    pool = [a for a in BRAWLER_TYPES if a not in ("heist_safe", "sandbag", "random", me, mate)]
+    al = random.sample(pool, 2)
+    if mate is not None:
+        al[0] = mate
+    w = World(screen, font, mode="knockout", two_players=sim or mate is not None, practice_pair=None, competitive_lineups=([me], ["tank" if me != "tank" else "ranger"]),
               competitive_loadouts={0: [random_loadout_for_brawler(me)], 1: [default_loadout_for_brawler("tank" if me != "tank" else "ranger")]}, key_config=kc,
               is_3p=False, is_training=False, training_brawler=None)
     w.grid = GridMap(mode="knockout", map_data=generate_empty_map())
@@ -349,13 +400,15 @@ def _rd_world(screen, font, kc, me, kind, lv, sim=False):
     h.pos = vec2(WIDTH * 0.24, HEIGHT / 2)
     L = [h]
     for i, a in enumerate(al):
-        q = w.create_player(_tl_name(a), 0, vec2(WIDTH * 0.20, HEIGHT / 2 + (-170, 170)[i]), a, is_human=False, loadout=random_loadout_for_brawler(a))
-        q.lane, q.control = 0, None
+        q = w.create_player(_tl_name(a), 0, vec2(WIDTH * 0.20, HEIGHT / 2 + (-170, 170)[i]), a, is_human=mate is not None and i == 0, loadout=random_loadout_for_brawler(a))
+        q.lane, q.control = 0, "arrows" if mate is not None and i == 0 else None
         L.append(q)
     w.players[:] = L + [B]
     _nm, hm, dm, _d, lives = _RD_LV[lv]
     w._rd = {"kind": kind, "boss": B, "tg": [], "ev": [], "ph": 0, "next": 2.2, "pos": vec2(WIDTH * 0.72, HEIGHT / 2), "dm": dm, "lives": lives, "msg": None, "mv": None, "last": None,
-             "hit": -9.0, "back": [], "t0": w.time, "lv": lv, "say": None}
+             "hit": -9.0, "back": [], "t0": w.time, "lv": lv, "say": None, "bk": {}, "end": None}
+    w._rd_party = list(L)
+    w._stats_recorded_for_this_match = True                                   # 통계에는 안 넣음
     B.pos = vec2(w._rd["pos"])
     B.name = B._rd_nm = _RD_BOSS[kind][0]
     B.radius = 62
@@ -364,11 +417,11 @@ def _rd_world(screen, font, kc, me, kind, lv, sim=False):
     B.max_hp = B.hp = 80000.0 * hm
     B.update_ai = lambda dt: None
     B.draw = lambda surf: _rd_draw_boss(w, surf)
-    bk = {}
 
     def take(dmg, attacker):                                                      # 즉사기 · 비율 피해가 보스를 한 번에 못 잡게
         hp0 = B.hp
-        k = id(attacker)                                                          # 한 사람이 1초에 줄 수 있는 피해에 천장 (비율 피해로 순식간에 끝나지 않게)
+        bk = w._rd["bk"]
+        k = w.players.index(attacker) if attacker in w.players else -1                                                          # 한 사람이 1초에 줄 수 있는 피해에 천장 (비율 피해로 순식간에 끝나지 않게)
         have, at = bk.get(k, (1500.0, w.time))
         have = min(1500.0, have + (w.time - at) * 750.0)
         use = min(float(dmg or 0.0), have, 900.0)
@@ -382,7 +435,7 @@ def _rd_world(screen, font, kc, me, kind, lv, sim=False):
     B.take_damage = take
     B.move = lambda *a, **k: None
     B.fire = lambda *a, **k: None
-    w.humans = [h]
+    w.humans = [p for p in L if p.is_human]
     w.human = h
     w.is_duel_mode = False
     w.gas_start = 1e9
@@ -394,12 +447,26 @@ def _rd_world(screen, font, kc, me, kind, lv, sim=False):
 def _rd_tick(w, dt):
     r, t = w._rd, w.time
     B = r["boss"]
+    if w.__dict__.get("_rd_net"):
+        if r["end"] is None:
+            if not B.alive:
+                r["end"] = (0, t, t - r["t0"])
+            elif r["lives"] <= 0 and not any(p.alive for p in w._rd_party):
+                r["end"] = (1, t, t - r["t0"])
+        elif t - r["end"][1] > 1.6:
+            w.match_winner = r["end"][0]
+            w.state = "match_over"
+            return
     if not B.alive:
         return
     for a in ("frozen_until", "slow_until", "knockback_until", "skill_silence_until", "mp_root_until", "mp_glitch_until"):      # 보스는 기절·둔화·밀림이 안 걸림
         setattr(B, a, 0.0)
+    if w.__dict__.get("_rd_net") and r["mv"] is None and (B.pos - r["pos"]).length() < 30:      # 방장 기준 위치 보정을 받아들임
+        r["pos"] = vec2(B.pos)
     B.vel = vec2()
     B.shield_until = 0.0
+    B.hyper_charge = 0.0
+    B.hyper_charge_active = False
     f = B.hp / B.max_hp
     ph = 0 if f > 0.66 else 1 if f > 0.33 else 2
     if ph > r["ph"]:
@@ -417,9 +484,10 @@ def _rd_tick(w, dt):
         _sfx("hyper", 1.0)
         for p in _rd_team(w):                                                     # 단계가 바뀔 때마다 숨 돌릴 회복
             p.hp = min(p.max_hp, p.hp + p.max_hp * 0.25)
-    for e in [e for e in r["ev"] if t >= e[0]]:
-        r["ev"].remove(e)
-        e[1]()
+    due = [e for e in r["ev"] if t >= e[0]]
+    r["ev"] = [e for e in r["ev"] if t < e[0]]
+    for e in due:
+        _RD_ST[e[1]](w, B, r["ph"], *e[2])
     if r["mv"] is not None:
         a, b, m0, d = r["mv"]
         k = min(1.0, (t - m0) / d)
@@ -435,9 +503,8 @@ def _rd_tick(w, dt):
     r["pos"].x, r["pos"].y = max(110, min(WIDTH - 110, r["pos"].x)), max(130, min(HEIGHT - 130, r["pos"].y))
     B.pos = vec2(r["pos"])
     if t >= r["next"]:
-        S = [p for p in _RD_SET[r["kind"]][r["ph"]] if p is not r["last"]]
-        p = random.choice(S)
-        r["last"] = p
+        p = random.choice([p for p in _RD_SET[r["kind"]][r["ph"]] if p.__name__ != r["last"]])
+        r["last"] = p.__name__
         rush = 0.65 if t - r["t0"] > 150 else 1.0                                 # 오래 끌면 더 빨리 공격
         r["next"] = t + (p(w, B, r["ph"]) + 1.0 - 0.2 * r["ph"]) * rush
     for g in list(r["tg"]):
@@ -451,9 +518,8 @@ def _rd_tick(w, dt):
             _sfx("boom" if g["k"] != "cone" else "ske", 0.7, g["p"] if g["k"] in ("circle", "cone") else None, w)
             if g["k"] == "circle" and g["r"] > 200 or g.get("safe"):
                 w.trigger_shake(10, 0.2)
-    me = w._find_me()
     for p in _rd_team(w):                                                         # AI 팀원: 예고에서 빠져나옴
-        if p is me and not getattr(p, "net_ai", False):
+        if p.is_human and not getattr(p, "net_ai", False):
             continue
         for g in r["tg"]:
             if g["t1"] - t < 0.55 and _rd_inside(g, p.pos, 14):
@@ -476,7 +542,7 @@ def _rd_tick(w, dt):
                         p.pos = q
                 break
     for p in w.players:                                                           # 쓰러진 팀원은 6초 뒤 목숨 하나를 쓰고 돌아옴
-        if p.team == 0 and not p.alive and _tw_main(p) and p in (w._rd_party if hasattr(w, "_rd_party") else ()):
+        if p.team == 0 and not p.alive and _tw_main(p) and p in w._rd_party:
             if p.__dict__.get("_rd_at") is None:
                 p._rd_at = t + 5.0
             elif t >= p._rd_at and r["lives"] > 0:
@@ -614,7 +680,7 @@ def _rd_hud(sc, w, now, t0):
     if m is not None and w.time - m[1] < 1.8:
         u = w.time - m[1]
         ui.text(sc, m[0], (WIDTH // 2, int(HEIGHT * 0.27 - 16 * max(0.0, 1 - u / 0.15))), 78, (255, 226, 120), center=True)
-    me = w.human
+    me = _rd_me(w)
     if not me.alive and me.__dict__.get("_rd_at") is not None:
         ui.text(sc, "%d초 뒤 돌아와요" % max(1, math.ceil(me._rd_at - w.time)) if r["lives"] > 0 else "팀 목숨이 없어요. 팀원을 응원하세요!", (WIDTH // 2, int(HEIGHT * 0.62)), 46, (255, 255, 255), center=True)
     if now - t0 < 3.4:
@@ -629,7 +695,6 @@ def _rd_rec():
 def _rd_fight(screen, font, kc, me, kind, lv):
     """반환: ('win'/'lose'/'quit', 걸린 시간, 표)"""
     w, h, B = _rd_world(screen, font, kc, me, kind, lv)
-    w._rd_party = [p for p in w.players if p.team == 0]
     TOUCHUI.in_match = True
     TOUCHUI.release_all()
     clk = pygame.time.Clock()
@@ -853,6 +918,221 @@ def _pg_clean(s):
     return out
 
 
+# ---------------- 온라인 협동 (방 모드 8번째 = comp 7): 친구 + 나 + AI 한 명 ----------------
+_rd_draw_prev = World.draw
+
+
+def _rd_draw(self, *a, **k):
+    r = _rd_draw_prev(self, *a, **k)
+    if self.__dict__.get("_rd_net") and self.state != "match_over":
+        try:
+            sc = getattr(self, "_real_screen", None) or self.screen
+            _rd_hud(sc, self, self.time, self._rd["t0"])
+            e = self._rd["end"]
+            if e is not None:
+                _ui_for_screen().text(sc, "레이드 성공!" if e[0] == 0 else "레이드 실패", (WIDTH // 2, int(HEIGHT * 0.40)), 120, (255, 228, 120) if e[0] == 0 else (255, 140, 140), center=True)
+        except Exception:
+            pass
+    return r
+
+
+World.draw = _rd_draw
+_rd_over_prev = _ui95_match_over
+
+
+def _ui95_match_over(self):
+    if self.__dict__.get("_rd") is None:
+        return _rd_over_prev(self)
+    sc, ui = self.screen, _ui_for_screen()
+    c = self.__dict__.get("_mo_surf")
+    if c is None:
+        c = self._mo_surf = GLASSUI.blurred(sc, None, 16, 0.42)
+    sc.blit(c, (0, 0))
+    r = self._rd
+    win = self.match_winner == 0
+    tm = (r["end"] or (0, 0, 0))[2]
+    ui.text(sc, "레이드 성공!" if win else "아쉬워요", (WIDTH // 2, 70), 96, (255, 228, 120) if win else (255, 170, 160), center=True)
+    ui.text(sc, "%s · %s  ·  %s" % (_RD_BOSS[r["kind"]][0], _RD_LV[r["lv"]][0], "%d분 %02d초" % (tm // 60, tm % 60) if win else "보스 체력 %d%% 남음" % max(1, math.ceil(100 * r["boss"].hp / r["boss"].max_hp))),
+            (WIDTH // 2, 206), 36, (226, 232, 250), center=True)
+    me = _rd_me(self)
+    mx = max([1.0] + [p.damage_dealt for p in self._rd_party])
+    for i, p in enumerate(sorted(self._rd_party, key=lambda q: -q.damage_dealt)):
+        q = pygame.Rect(WIDTH // 2 - 480, 300 + i * 170, 960, 150)
+        GLASSUI.rect(sc, (62, 78, 150) if p is me else (34, 44, 88), q, border_radius=26, lip=5)
+        f = _hero(p.archetype, 126) or _v100_face(p.archetype, 96, False)
+        sc.blit(f, f.get_rect(midbottom=(q.x + 84, q.bottom - 10)))
+        ui.text(sc, _tl_name(p.archetype) + ("  (나)" if p is me else "  (친구)" if p.is_human else "  (AI)"), (q.x + 176, q.y + 26), 34, (255, 255, 255))
+        GLASSUI.bar(sc, pygame.Rect(q.x + 176, q.y + 92, 500, 24), p.damage_dealt / mx, (110, 190, 255) if p is me else (130, 140, 190))
+        ui.text(sc, "{:,}".format(int(p.damage_dealt)), (q.right - 130, q.y + 28), 38, (255, 255, 255), center=True)
+        ui.text(sc, "쓰러짐 %d" % p.deaths, (q.right - 130, q.y + 92), 26, (190, 200, 226), center=True, bold=False)
+    ui.text(sc, "잠시 뒤 같은 방으로 돌아가요", (WIDTH // 2, HEIGHT - 120), 30, (200, 208, 236), center=True, bold=False)
+
+
+_rd_team_prev = _mi_team
+
+
+def _mi_team(w):
+    return 0 if w.__dict__.get("_rd") is not None else _rd_team_prev(w)
+
+
+def _rd_setup(screen, sess):
+    """둘이 같이 보는 준비 화면: 방장은 보스·난이도, 각자 캐릭터. 반환 (내 캐릭터, 친구 캐릭터, 보스, 난이도) / None"""
+    C = NETPLAY.COMP
+    ui = _ui_for_screen()
+    ui.enter()
+    clk = pygame.time.Clock()
+    host = bool(sess.host)
+    R0 = random.Random()                                                          # 카드 섞기는 기기마다 달라도 됨 (고른 결과만 주고받음)
+    ids = [a for a in BRAWLER_TYPES if a not in ("heist_safe", "sandbag", "random")]
+    first = [a for a in list(_ux_fav() or []) + list(_ux_recent() or []) if a in ids]
+
+    def deal():
+        L = list(dict.fromkeys(first))[:6]
+        rest = [a for a in ids if a not in L]
+        R0.shuffle(rest)
+        return (L + rest)[:12]
+    cards = deal()
+    st = {"a": None, "k": R0.choice(list(_RD_BOSS)), "l": "norm", "ok": False, "r": int(sess.epoch)}
+    ot = {}
+    t0 = _bs_time.time()
+    sent = 0.0
+    fin = None
+    G = [pygame.Rect(70 + (i % 6) * 308, 470 + (i // 6) * 200, 292, 184) for i in range(12)]
+    BR = [(k, pygame.Rect(70 + i * 318, 180, 302, 150)) for i, k in enumerate(_RD_BOSS)]
+    LR = [(k, pygame.Rect(1050 + i * 196, 210, 184, 90)) for i, k in enumerate(_RD_LV)]
+    mix = pygame.Rect(70, 890, 330, 100)
+    go = pygame.Rect(1370, 890, 540, 100)
+    while True:
+        clk.tick(60)
+        now = _bs_time.time()
+        left = 45.0 - (now - t0)
+        for ev in pygame.event.get():
+            if ev.type == pygame.QUIT or (ev.type == pygame.KEYDOWN and ev.key == pygame.K_ESCAPE):
+                return None
+            if ev.type == pygame.MOUSEBUTTONDOWN and getattr(ev, "button", 1) == 1 and not st["ok"]:
+                for a, r in zip(cards, G):
+                    if r.collidepoint(ev.pos):
+                        st["a"] = a
+                        _sfx("pick", 0.8)
+                if host:
+                    for k, r in BR:
+                        if r.collidepoint(ev.pos):
+                            st["k"] = k
+                    for k, r in LR:
+                        if r.collidepoint(ev.pos):
+                            st["l"] = k
+                if mix.collidepoint(ev.pos):
+                    first = [st["a"]] if st["a"] else []
+                    cards = deal()
+                if go.collidepoint(ev.pos) and st["a"]:
+                    st["ok"] = True
+                    _sfx("step_ok", 1.0)
+        if left <= 0 and not st["ok"]:
+            st["a"] = st["a"] or cards[0]
+            st["ok"] = True
+        if now - sent > 0.3:
+            sent = now
+            sess._tx(b"L", _sj.dumps(st).encode("utf-8"), True)
+        C.keepalive()
+        C._drain()
+        if isinstance(C.lo, dict):
+            o = C.lo
+            if o.get("r") == st["r"] and (o.get("a") in ids or o.get("a") is None):      # 지난 판에서 늦게 온 것은 버림
+                ot = o
+        if sess.closed_reason:
+            NETPLAY.notice(screen, _ui_font_big(28), sess.closed_reason)
+            return None
+        if st["ok"] and ot.get("ok") and ot.get("a") in ids and fin is None:
+            fin = now
+        if fin is not None and now - fin > 0.9:                                    # 내 마지막 상태가 확실히 갔을 때
+            for _ in range(3):
+                sess._tx(b"L", _sj.dumps(st).encode("utf-8"), True)
+                _bs_time.sleep(0.02)
+            h = st if host else ot
+            k, l = h.get("k"), h.get("l")
+            return st["a"], ot["a"], k if k in _RD_BOSS else "golem", l if l in _RD_LV else "norm"
+        view = st if host else {**st, "k": ot.get("k", st["k"]), "l": ot.get("l", st["l"])}
+        ui.update_mouse()
+        ui.background(screen)
+        ui.text(screen, "협동 레이드", (WIDTH // 2, 30), 68, (255, 255, 255), center=True)
+        ui.text(screen, "보스" if host else "보스 (방장이 골라요)", (70, 130), 28, (196, 204, 230), bold=False)
+        for k, r in BR:
+            on = view["k"] == k
+            screen.blit(GLASSUI.slab(r.w, r.h, tuple(int(c * (0.7 if on else 0.32)) for c in _RD_BOSS[k][2]), 235, 30, 6, glow=_RD_BOSS[k][2] if on else None), r.topleft)
+            im = _RD_ART.get((k, "sm"))
+            if im is None:
+                im = _RD_ART[(k, "sm")] = pygame.transform.smoothscale(_rd_art(k, 0), (126, 132))
+            screen.blit(im, (r.x + 10, r.y + 8))
+            ui.text(screen, _RD_BOSS[k][0], (r.x + 142, r.y + 54), 30, (255, 255, 255))
+        for k, r in LR:
+            ui.button(screen, r, _RD_LV[k][0], "rs_l" + k, (240, 130, 60) if view["l"] == k else (52, 56, 90), size=34)
+        ui.text(screen, _RD_BOSS[view["k"]][1], (70, 346), 26, (222, 228, 250), bold=False)
+        ui.text(screen, "내 브롤러" + (" · " + _tl_name(st["a"]) if st["a"] else " · 하나를 고르세요"), (70, 414), 32, (255, 232, 150))
+        fr = ot.get("a")
+        ui.text(screen, "친구: " + ((_tl_name(fr) if fr else "고르는 중") + ("  (준비 완료)" if ot.get("ok") else "")), (1370, 414), 32, (150, 255, 190) if ot.get("ok") else (200, 208, 236))
+        for i, (a, r) in enumerate(zip(cards, G)):
+            on = st["a"] == a
+            screen.blit(GLASSUI.slab(r.w, r.h, (90, 110, 230) if on else (38, 36, 100), 235 if on else 180, 28, 0, glow=(255, 236, 160) if on else None), r.topleft)
+            f = _hero(a, 124) or _v100_face(a, 92, False)
+            screen.blit(f, f.get_rect(midbottom=(r.centerx, r.y + 134)))
+            t = _ui_font_big(26).render(_tl_name(a), True, (255, 255, 255))
+            if t.get_width() > r.w - 20:
+                t = pygame.transform.smoothscale(t, (r.w - 20, t.get_height() * (r.w - 20) // t.get_width()))
+            screen.blit(t, t.get_rect(midtop=(r.centerx, r.y + 140)))
+        ui.button(screen, mix, "카드 섞기", "rs_mix", (74, 78, 104), enabled=not st["ok"], size=34)
+        ui.button(screen, go, "친구를 기다리는 중" if st["ok"] else "준비 (%d초)" % max(0, math.ceil(left)), "rs_go", (49, 130, 246), enabled=bool(st["a"]) and not st["ok"], size=42)
+        q = _SK_DESC.get(st["a"]) if st["a"] else None
+        if q:
+            _dm_line(ui, screen, 430, 894, "Q", q[0], 26, 900)
+            _dm_line(ui, screen, 430, 944, "E", q[1], 26, 900)
+        ui.draw_toasts(screen)
+        pygame.display.flip()
+
+
+def run_raid_online(screen, font, kc, sess):
+    """방에서 시작한 협동 레이드 한 판. 끝나면 같은 방으로"""
+    random.seed(sess.seed)
+    NETPLAY.COMP = NETPLAY.CompNet(sess)
+    q = _rd_setup(screen, sess)
+    NETPLAY.COMP = None
+    if q is None:
+        sess.close()
+        return
+    mine, his, kind, lv = q
+    a, b = (mine, his) if sess.host else (his, mine)
+    random.seed(sess.seed ^ 0x7A1D)
+    if a == b:                                                                    # 같은 캐릭터면 둘째는 능력이 헷갈리지 않게 그대로 둠 (이름표로 구분)
+        pass
+    w, h, B = _rd_world(screen, font, kc, a, kind, lv, mate=b)
+    w._rd_net = True
+    sess.intro_until = 0                                                      # VS 화면 없이 바로 시작 (두 기기 모두 첫 틱 전)
+    clk = pygame.time.Clock()
+    TOUCHUI.in_match = True
+    TOUCHUI.release_all()
+    _bs_music("clutch")
+    try:
+        while NETPLAY.run_frame(sess, w, screen, font, clk) == "run":
+            pass
+    finally:
+        TOUCHUI.in_match = False
+        TOUCHUI.release_all()
+    e = w._rd["end"]
+    if e is not None:
+        _ml_gain(mine, 70 if e[0] == 0 else 25)
+        if e[0] == 0:
+            rec = _rd_rec()
+            key = kind + ":" + lv
+            if not rec.get(key) or e[2] < rec[key]:
+                rec[key] = int(e[2])
+            rec["n"] = int(rec.get("n", 0) or 0) + 1
+            _mi_data()["dust"] += _RD_LV[lv][3]
+            _mi_say("레이드 성공!  ·  별가루 +%d" % _RD_LV[lv][3])
+        _pg_save()
+    if getattr(sess, "rematch_ok", False):
+        sess.rematch_ok = False
+        _REMATCH[0] = sess
+
+
 def _rd_menu_card(ui, sc, r, lab, k, now):
     """메인 화면 오른쪽 위의 반쪽 카드 둘 (탑 · 레이드)"""
     import dynui as _dy
@@ -874,3 +1154,23 @@ def _rd_menu_card(ui, sc, r, lab, k, now):
         n = int(_rd_rec().get("n", 0) or 0)
         s = "%d번 성공" % n if n else "새 모드"
     ui.text(sc, s, (r.x + 122, r.y + 50), 25, (255, 244, 226), bold=False)
+
+
+def _safe_run(fn, screen, font, *a):
+    """새 모드에서 오류가 나도 게임이 꺼지지 않고 메뉴로 돌아오게"""
+    try:
+        return fn(screen, font, *a)
+    except Exception:
+        import traceback
+        tb = traceback.format_exc()
+        TOUCHUI.in_match = False
+        TOUCHUI.release_all()
+        try:
+            sv = save_crash_log(tb)
+        except Exception:
+            sv = ""
+        try:
+            show_crash_warning(screen, font, tb, auto_saved_path=sv)
+        except Exception:
+            print(tb)
+        _bs_music("menu")
