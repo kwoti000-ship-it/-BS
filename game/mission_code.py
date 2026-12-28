@@ -481,6 +481,7 @@ def _mi_screen(screen, font):
     ui.enter()
     clk = pygame.time.Clock()
     back = pygame.Rect(60, 40, 170, 70)
+    acb = pygame.Rect(260, 40, 330, 70)
     ks = list(_KE)
     P = pygame.Rect(70, 170, 820, 850)
     Q = pygame.Rect(930, 170, 980, 850)
@@ -498,6 +499,10 @@ def _mi_screen(screen, font):
             if ev.type == pygame.MOUSEBUTTONDOWN and getattr(ev, "button", 1) == 1:
                 if back.collidepoint(ev.pos):
                     return
+                if acb.collidepoint(ev.pos):
+                    _ac_screen(screen, font)
+                    ui.enter()
+                    break
                 for k, r in C.items():
                     if r.collidepoint(ev.pos):
                         if k in d["own"]:
@@ -514,6 +519,7 @@ def _mi_screen(screen, font):
         ui.update_mouse()
         ui.background(screen)
         ui.button(screen, back, "← 뒤로", "mi_back", (52, 54, 66), size=30)
+        ui.button(screen, acb, "업적 · 칭호  %d/%d" % (len(_ac_data()["done"]), len(_AC)), "mi_ac", (170, 120, 40), size=30)
         ui.text(screen, "미션 · 꾸미기", (WIDTH // 2, 44), 66, (255, 255, 255), center=True)
         _mi_star(screen, WIDTH - 360, 78, 22)
         ui.text(screen, "%d" % d["dust"], (WIDTH - 326, 52), 44, (255, 232, 150))

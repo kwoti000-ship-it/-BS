@@ -1139,6 +1139,8 @@ def run_raid_online(screen, font, kc, sess):
             rec["n"] = int(rec.get("n", 0) or 0) + 1
             _mi_data()["dust"] += _RD_LV[lv][3]
             _mi_say("레이드 성공!  ·  별가루 +%d" % _RD_LV[lv][3])
+            _ac_add("coop5")
+            _ac_check()
         _pg_save()
     if getattr(sess, "rematch_ok", False):
         sess.rematch_ok = False

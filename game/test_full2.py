@@ -8,6 +8,7 @@ def _fl():
                 pygame.image.save(pygame.display.get_surface(),'/tmp/intro%d.png'%_n[0]); _n[0]+=1
     _of()
 pygame.display.flip=_fl
+if os.environ.get('TT'): brawl._PG[0]={'ac':{'done':['tower15' if role=='h' else 'kill1000'],'title':'tower15' if role=='h' else 'kill1000','n':{}}}
 if os.environ.get('CM'): brawl._CO_MODE={os.environ['CM']:brawl._CO_MODE[os.environ['CM']]}
 if os.environ.get('RHP'): brawl._RD_LV['norm']=('보통',float(os.environ['RHP']),1.15,45,6)
 brawl.main() 전체 경로(로비 'O' -> 온라인 듀얼 -> 매치 루프)를 두 프로세스로 돌려 해시 비교."""
@@ -100,6 +101,7 @@ def _fl():
                 pygame.image.save(pygame.display.get_surface(),'/tmp/intro%d.png'%_n[0]); _n[0]+=1
     _of()
 pygame.display.flip=_fl
+if os.environ.get('TT'): brawl._PG[0]={'ac':{'done':['tower15' if role=='h' else 'kill1000'],'title':'tower15' if role=='h' else 'kill1000','n':{}}}
 if os.environ.get('CM'): brawl._CO_MODE={os.environ['CM']:brawl._CO_MODE[os.environ['CM']]}
 if os.environ.get('RHP'): brawl._RD_LV['norm']=('보통',float(os.environ['RHP']),1.15,45,6)
 brawl.main()

@@ -29,7 +29,7 @@ BROKERS = [
     ("test.mosquitto.org", 1883),
 ]
 TOPIC_ROOT = "yjbs1"
-BUILD = 118                  # 새 빌드마다 올림: 빌드 번호가 다르면 같은 방에 못 들어간다 (구버전 차단)
+BUILD = 119                  # 새 빌드마다 올림: 빌드 번호가 다르면 같은 방에 못 들어간다 (구버전 차단)
 HOST_ID = "h00000000"       # 모든 id 는 9글자 고정 (UDP 패킷 헤더/ S 메시지 목록에서 사용)
 TICK_HZ = 60
 KEEP_TICKS = 900           # 입력 기록 보관(15초): 지연이 커도 재전송이 항상 진짜 입력을 담도록
@@ -1741,6 +1741,7 @@ class Session:
             self.opp_rating = struct.unpack("<H", body[:2])[0]
             if len(body) >= 4:
                 self.opp_pid = struct.unpack("<H", body[2:4])[0]
+            self.opp_title = body[4] if len(body) >= 5 else 0
         elif kind == b"E" and body:
             who = 0 if sid == HOST_ID else self.ids.get(sid, 1)
             body = self._fresh(sid, body)
@@ -2500,7 +2501,14 @@ def _rating_msg(_rt):
         pid = int(str(d.get("pid", "0")), 16) & 0xFFFF
     except Exception:
         pid = 0
-    return struct.pack("<HH", min(65535, int(d["rating"])), pid)
+    try:
+        no = int(TITLE_NO()) & 255 if TITLE_NO else 0
+    except Exception:
+        no = 0
+    return struct.pack("<HHB", min(65535, int(d["rating"])), pid, no)
+
+
+TITLE_NO = TITLE_TAG = None          # 칭호 (brawl.py 가 채움): 내 칭호 번호 / 번호로 꼬리표 그리기
 
 
 def step_world(sess, world):
@@ -3278,6 +3286,9 @@ def draw_matchup(sess, world, screen, t, total):
             t2 = f2.render(who, True, (255, 255, 255) if is_me else (190, 196, 228))
             screen.blit(t1, t1.get_rect(midleft=(card.x + int(cw * 0.07), int(card.y + ch * 0.842))))
             screen.blit(t2, t2.get_rect(midleft=(card.x + int(cw * 0.07), int(card.y + ch * 0.918))))
+            _tno = (TITLE_NO() if is_me else getattr(sess, "opp_title", 0)) if TITLE_TAG and sess.n == 2 and not getattr(sess, "ai_label", None) else 0
+            if _tno:
+                TITLE_TAG(screen, _tno, (card.right - int(cw * 0.21), int(card.y + ch * 0.885)), max(16, int(ch * 0.046)))
             if is_me:
                 pts = tierart.card_pts(cw, ch, ti)
                 pygame.draw.polygon(screen, (255, 255, 255), [(card.x + px, card.y + py) for px, py in pts], 3)
@@ -4373,6 +4384,8 @@ def lobby(screen, font, sess_in=None):
                 pygame.draw.circle(st, ccol if here else (60, 64, 92), (r.x + 60, r.centery), 34 + (int(4 * pulse) if rd else 0))
                 ui.text(st, nm[:2], (r.x + 60, r.centery - 20), 30, (20, 20, 30), center=True, shadow=False)
                 ui.text(st, nm, (r.x + 110, r.y + 10), 30)
+                if TITLE_TAG and here and sess.n == 2 and nm != "AI":
+                    TITLE_TAG(st, TITLE_NO() if (i == 0) == bool(host) else getattr(sess, "opp_title", 0), (r.x + 250, r.y + 30), 24, False)
                 if not here:
                     dots = "." * (1 + int(t_now * 2) % 3)
                     ui.text(st, "대기" + dots, (r.x + 110, r.y + 54), 24, (170, 175, 200), bold=False)
