@@ -820,7 +820,7 @@ def _rd_home(screen, lv0="norm"):
     clk = pygame.time.Clock()
     back = pygame.Rect(60, 40, 170, 70)
     ks = list(_RD_BOSS)
-    R = [pygame.Rect(WIDTH // 2 - 870 + i * 590, 300, 560, 620) for i in range(3)]
+    R = [pygame.Rect(WIDTH // 2 - 936 + i * 376, 300, 368, 620) for i in range(len(ks))]
     lv = lv0
     LR = [(k, pygame.Rect(WIDTH // 2 - 390 + i * 265, 176, 250, 84)) for i, k in enumerate(_RD_LV)]
     while True:
@@ -832,7 +832,7 @@ def _rd_home(screen, lv0="norm"):
             if ev.type == pygame.KEYDOWN:
                 if ev.key in (pygame.K_ESCAPE, pygame.K_BACKSPACE):
                     return None
-                if pygame.K_1 <= ev.key <= pygame.K_3:
+                if pygame.K_1 <= ev.key < pygame.K_1 + len(ks):
                     return ks[ev.key - pygame.K_1], lv
             if ev.type == pygame.MOUSEBUTTONDOWN and getattr(ev, "button", 1) == 1:
                 if back.collidepoint(ev.pos):
@@ -862,10 +862,15 @@ def _rd_home(screen, lv0="norm"):
             if im is None:
                 im = _RD_ART[(k, "big")] = pygame.transform.smoothscale(_rd_art(k, 0), (330, 345))
             screen.blit(im, im.get_rect(center=(q.centerx, q.y + 210 + int(math.sin(now * 1.8 + i) * 8))))
-            ui.text(screen, nm, (q.centerx, q.y + 400), 52, (255, 255, 255), center=True)
-            a, _, b = ds.partition(". ")
-            ui.text(screen, a + ".", (q.centerx, q.y + 474), 25, (228, 232, 250), center=True, bold=False)
-            ui.text(screen, b, (q.centerx, q.y + 508), 25, (228, 232, 250), center=True, bold=False)
+            ui.text(screen, nm, (q.centerx, q.y + 394), 44, (255, 255, 255), center=True)
+            f_ = _ui_font_big(23)
+            ln = [""]
+            for wd in ds.split(" "):
+                if f_.size((ln[-1] + " " + wd).strip())[0] > q.w - 46:
+                    ln.append("")
+                ln[-1] = (ln[-1] + " " + wd).strip()
+            for j, s_ in enumerate(ln[:3]):
+                ui.text(screen, s_, (q.centerx, q.y + 458 + j * 31), 23, (228, 232, 250), center=True, bold=False)
             bt = rec.get(k + ":" + lv)
             ui.text(screen, "최고 %d:%02d" % (bt // 60, bt % 60) if bt else "아직 못 이김", (q.centerx, q.y + 556), 28, (255, 230, 140) if bt else (170, 180, 214), center=True)
         ui.text(screen, "나와 AI 팀원 둘이 함께 싸워요  ·  이기면 별가루 %d" % _RD_LV[lv][3], (WIDTH // 2, 958), 30, (206, 212, 240), center=True, bold=False)
@@ -1002,7 +1007,7 @@ def _rd_setup(screen, sess, what="raid"):
     sent = 0.0
     fin = None
     G = [pygame.Rect(70 + (i % 6) * 308, 470 + (i // 6) * 200, 292, 184) for i in range(12)]
-    BR = [(k, pygame.Rect(70 + i * (318 if raid else 262), 180, 302 if raid else 250, 150)) for i, k in enumerate(OPT)]
+    BR = [(k, pygame.Rect(70 + i * (194 if raid else 262), 180, 186 if raid else 250, 150)) for i, k in enumerate(OPT)]
     LR = [(k, pygame.Rect((1050 if raid else 1150) + i * (196 if raid else 266), 210, 184 if raid else 250, 90)) for i, k in enumerate(LVS)]
     mix = pygame.Rect(70, 890, 330, 100)
     go = pygame.Rect(1370, 890, 540, 100)
@@ -1067,9 +1072,9 @@ def _rd_setup(screen, sess, what="raid"):
             if raid:
                 im = _RD_ART.get((k, "sm"))
                 if im is None:
-                    im = _RD_ART[(k, "sm")] = pygame.transform.smoothscale(_rd_art(k, 0), (126, 132))
-                screen.blit(im, (r.x + 10, r.y + 8))
-                ui.text(screen, nm, (r.x + 142, r.y + 54), 30, (255, 255, 255))
+                    im = _RD_ART[(k, "sm")] = pygame.transform.smoothscale(_rd_art(k, 0), (102, 107))
+                screen.blit(im, im.get_rect(midtop=(r.centerx, r.y + 4)))
+                ui.text(screen, nm, (r.centerx, r.y + 112), 24, (255, 255, 255), center=True)
             else:
                 import dynui as _dy
                 b = pygame.Rect(0, 0, 66, 66)

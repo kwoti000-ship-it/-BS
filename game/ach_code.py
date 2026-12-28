@@ -16,8 +16,8 @@ _AC = {
     "tower15": ("탑 정복", "도전의 탑 15층 깨기", 15, "탑의 주인", 200, "revive"),
     "tower20": ("구름을 넘어", "도전의 탑 20층 깨기", 20, "구름 위", 300, "swift"),
     "raid1": ("첫 레이드", "레이드 보스 처음 쓰러뜨리기", 1, "토벌대", 40, "shield"),
-    "raid3": ("보스 수집", "레이드 보스를 종류별로 모두 쓰러뜨리기", 3, "보스 사냥꾼", 100, "shield"),
-    "raidh": ("재앙을 넘어", "레이드 어려움을 보스마다 모두 깨기", 3, "재앙의 천적", 300, "giant"),
+    "raid3": ("보스 수집", "레이드 보스를 세 종류 쓰러뜨리기", 3, "보스 사냥꾼", 100, "shield"),
+    "raidh": ("재앙을 넘어", "레이드 어려움을 세 보스에게서 깨기", 3, "재앙의 천적", 300, "giant"),
     "raidfast": ("번개 토벌", "레이드를 60초 안에 깨기", 1, "번개 토벌", 100, "bolt"),
     "coop5": ("둘이서 다섯 번", "친구와 협동 모드에서 5번 이기기", 5, "좋은 친구", 100, "combo"),
     "char20": ("여러 얼굴", "캐릭터 20명 써 보기", 20, "탐험가", 60, "drone"),
@@ -32,6 +32,7 @@ _AC = {
     "perfect": ("무결점", "한 번도 안 쓰러지고 10번 이기기", 10, "불사신", 120, "vital"),
     "keall": ("화려한 마무리", "처치 효과 모두 모으기", 0, "멋쟁이", 150, "burn"),
     "ace": ("폭주", "한 경기에 10명 처치", 1, "폭주 기관차", 120, "haste"),
+    "raid5": ("다섯 재앙", "레이드 보스 다섯을 모두 쓰러뜨리기", 5, "재앙 수집가", 200, "shield"),
 }
 _AC_ID = list(_AC)
 
@@ -61,14 +62,14 @@ def _ac_got(k, n=None):
     P = _pg_load()
     if k.startswith("tower"):
         return int((P.get("tower") or {}).get("best", 0) or 0)
-    if k in ("raid1", "raid3", "raidh", "raidfast"):
+    if k in ("raid1", "raid3", "raid5", "raidh", "raidfast"):
         r = P.get("raid") or {}
         if k == "raid1":
             return int(any(":" in x for x in r))
-        if k == "raid3":
-            return len({x.split(":")[0] for x in r if ":" in x} & {"golem", "queen", "lord"})
+        if k in ("raid3", "raid5"):
+            return len({x.split(":")[0] for x in r if ":" in x} & set(_RD_BOSS))
         if k == "raidh":
-            return sum(1 for b in ("golem", "queen", "lord") if r.get(b + ":hard"))
+            return sum(1 for b in _RD_BOSS if r.get(b + ":hard"))
         return int(any(":" in x and v and v <= 60 for x, v in r.items()))
     if k.startswith("char"):
         return len([a for a, v in (P.get("xp") or {}).items() if v > 0 and a in BRAWLER_KO_NAME])
