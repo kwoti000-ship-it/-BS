@@ -29,7 +29,7 @@ BROKERS = [
     ("test.mosquitto.org", 1883),
 ]
 TOPIC_ROOT = "yjbs1"
-BUILD = 117                  # 새 빌드마다 올림: 빌드 번호가 다르면 같은 방에 못 들어간다 (구버전 차단)
+BUILD = 118                  # 새 빌드마다 올림: 빌드 번호가 다르면 같은 방에 못 들어간다 (구버전 차단)
 HOST_ID = "h00000000"       # 모든 id 는 9글자 고정 (UDP 패킷 헤더/ S 메시지 목록에서 사용)
 TICK_HZ = 60
 KEEP_TICKS = 900           # 입력 기록 보관(15초): 지연이 커도 재전송이 항상 진짜 입력을 담도록
@@ -2665,7 +2665,7 @@ def run_frame(sess, world, screen, font, clock):
             notice(screen, font, "상대와 연결이 끊겼어요 (15초 무응답)")
         return "leave"
 
-    if sess.n == 2 and sess.tick == 1 and sess.comp != 7 and not getattr(sess, "_pend_set", False):
+    if sess.n == 2 and sess.tick == 1 and sess.comp not in COOP and not getattr(sess, "_pend_set", False):
         sess._pend_set = True
         try:
             import rating as _rt
@@ -2695,7 +2695,7 @@ def run_frame(sess, world, screen, font, clock):
         steps += 1
         if world.state == "match_over":
             sess.over_ticks += 1
-            if getattr(sess, "result", None) is None and sess.n == 2 and sess.comp != 7:
+            if getattr(sess, "result", None) is None and sess.n == 2 and sess.comp not in COOP:
                 try:
                     import rating as _rt
                     mw = getattr(world, "match_winner", None)
@@ -2761,7 +2761,7 @@ def run_frame(sess, world, screen, font, clock):
                 sess._intro_cache = None
         elif _ic is not None:
             sess._intro_cache = None
-    if sess.n == 2 and sess.tick < getattr(sess, "intro_until", 0) and world.state != "match_over" and sess.comp != 7:
+    if sess.n == 2 and sess.tick < getattr(sess, "intro_until", 0) and world.state != "match_over" and sess.comp not in COOP:
         if sess.intro_t0 is None:
             sess.intro_t0 = time.time()
         _it = (sess.intro_until - sess.tick) / 60.0          # 남은 시간 기준 (틱과 같이 흘러 동기 유지)
@@ -2807,7 +2807,7 @@ def run_frame(sess, world, screen, font, clock):
 
 def _forfeit(sess, world, i_left, screen=None):
     """중도 이탈 레이팅 처리. i_left: 내가 나감(패배+벌점) / False: 상대가 나감(승리)."""
-    if sess.n != 2 or sess.comp == 7 or not sess.started or getattr(sess, "result", None) is not None or world.state == "match_over":
+    if sess.n != 2 or sess.comp in COOP or not sess.started or getattr(sess, "result", None) is not None or world.state == "match_over":
         return None
     if sess.tick < 90:                      # 시작 직후 취소는 기록 안 함
         try:
@@ -2859,8 +2859,10 @@ ROOM_MODES = [
     ("미러전 5판", "서든데스 · 매 판 똑같은 랜덤 캐릭터로 1대1 · 한 번 죽으면 끝 · 5판 3선승"),
     ("변칙전", "1대1 랜덤 + 규칙 카드 2장 (스킬 난사, 칼날 폭풍, 운석 비 …) · 둘에게 똑같이 적용"),
     ("협동 레이드", "친구와 한 팀! AI 한 명과 함께 거대 보스를 잡아요 · 점수에는 영향 없음"),
+    ("협동 3대3", "친구와 한 팀! AI 한 명과 함께 AI 셋을 상대해요 · 점수에는 영향 없음"),
 ]
-DUO_ONLY = (4, 5, 6, 7)     # 2명만 되는 모드 (미러전 · 변칙전)
+DUO_ONLY = (4, 5, 6, 7, 8)     # 2명만 되는 모드
+COOP = (7, 8)                  # 친구와 같은 팀: 랭크 점수 없음
 ONLINE_MOD = [0]
 TEAM_N = [0]          # 3명 이상 온라인 팀전이면 인원수 (0 = 아님)
 
@@ -4037,7 +4039,7 @@ def lobby(screen, font, sess_in=None):
         elif state == "room" and sess is not None:
             if sess.host:
                 for _mi in range(len(ROOM_MODES)):
-                    L["mode%d" % (_mi + 1)] = pygame.Rect(150 + (_mi % 4) * 197, 412 + (_mi // 4) * 82, 187, 72)
+                    L["mode%d" % (_mi + 1)] = pygame.Rect(150 + (_mi % 5) * 158, 412 + (_mi // 5) * 82, 150, 72)
                 L["nminus"] = pygame.Rect(150, 618, 90, 66)
                 L["nplus"] = pygame.Rect(450, 618, 90, 66)
                 L["title"] = pygame.Rect(700, 274, 230, 72)
@@ -4324,10 +4326,10 @@ def lobby(screen, font, sess_in=None):
                 ui.text(st, "%d판 끝! 같은 방으로 돌아왔어요" % sess.rounds, (150, 326), 28, (120, 230, 160), bold=False)
             ui.text(st, "게임 모드" if host else "게임 모드 (방장이 정해요)", (150, 368), 28, (150, 175, 225), bold=False)
             for i, (lab, _ds) in enumerate(ROOM_MODES):
-                r = pygame.Rect(150 + (i % 4) * 197, 412 + (i // 4) * 82, 187, 72)
+                r = pygame.Rect(150 + (i % 5) * 158, 412 + (i // 5) * 82, 150, 72)
                 active = sess.comp == i
                 col = ((60, 150, 90) if i < 2 else (150, 80, 190)) if active else ((38, 44, 84) if host else (30, 34, 58))
-                ui.button(st, r, lab, "mode%d" % (i + 1) if host else "m%d" % i, col, enabled=host, size=28)
+                ui.button(st, r, lab, "mode%d" % (i + 1) if host else "m%d" % i, col, enabled=host, size=25)
             _cm = ROOM_MODES[sess.comp] if 0 <= sess.comp < len(ROOM_MODES) else ROOM_MODES[0]
             ui.text(st, _clip(_dy.font(23, False), _cm[1], 790), (150, 576), 23, (200, 170, 255) if sess.comp >= 2 else (140, 160, 205), bold=False)
             _tm = team_members(sess.n)
@@ -4336,6 +4338,8 @@ def lobby(screen, font, sess_in=None):
                 _tl += " (AI 1)"
             if sess.comp == 3:
                 _tl = "3명 · 1대1대1"
+            elif sess.comp in COOP:
+                _tl = "2명 · 같은 팀"
             if host:
                 ui.button(st, L["nminus"], "◀", "nminus", (46, 60, 130), size=34, enabled=sess.comp not in (3,) + DUO_ONLY and sess.n > max(2, len(sess.guests) + 1))
                 ui.button(st, L["nplus"], "▶", "nplus", (46, 60, 130), size=34, enabled=sess.comp not in (3,) + DUO_ONLY and sess.n < 6)

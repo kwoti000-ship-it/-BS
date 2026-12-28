@@ -24,6 +24,13 @@ def mkworld(sess):
         w=B.World(screen,font,mode=mode,two_players=False,practice_pair=None,competitive_lineups=None,competitive_loadouts=None,key_config=B.load_key_config(),is_3p=True,is_training=False,training_brawler=None)
         w.grid=B.GridMap(mode=mode,map_data=mp); w.is_duel_mode=False
         return w
+    if TM=='coop':
+        random.seed(sess.seed^0x3C0F); ids_=[x for x in B.BRAWLER_TYPES if x not in ('heist_safe','sandbag','random')]
+        md=os.environ.get('RK','gemgrab'); B._BS_OFF[0]=False; B._CO[0]=tuple(random.sample(ids_,2)); B._RL[0]=B._rl_draw2() if os.environ.get('RV') else None
+        mp=B.pick_map('knockout' if md=='default' else md)[1]
+        w=B.World(screen,font,mode=md,two_players=True,practice_pair=None,competitive_lineups=None,competitive_loadouts=None,key_config=B.load_key_config(),is_3p=False,is_training=False,training_brawler=None)
+        w.grid=B.GridMap(mode=md,map_data=mp); B._bs_relocate(w); w.is_duel_mode=False; w._co=True; sess.intro_until=0; B._RL[0]=None
+        print([(p.archetype,p.team,p.control if p.is_human else 'AI') for p in w.players]); assert [p.team for p in w.humans]==[0,0]; return w
     if TM=='raid':
         random.seed(sess.seed^0x7A1D); ids_=[x for x in B.BRAWLER_TYPES if x not in ('heist_safe','sandbag','random')]
         a,b=random.sample(ids_,2); w,h,bo=B._rd_world(screen,font,B.load_key_config(),a,os.environ.get('RK','golem'),os.environ.get('RV','norm'),mate=b); w._rd_net=True; sess.intro_until=0

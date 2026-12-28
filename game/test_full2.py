@@ -3,11 +3,12 @@ def _fl():
     if _t0[0] is None and holder.get('s') is not None and holder['s'].started: _t0[0]=time.time()
     if _t0[0] is not None and role=='h':
         dt=time.time()-_t0[0]
-        for k in ((1.5,6.0,8.0,14.0) if os.environ.get('COMP')!='7' else (1.9,6.0,10.0,16.0)):
-            if dt>=k and _n[0]==((1.5,6.0,8.0,14.0) if os.environ.get('COMP')!='7' else (1.9,6.0,10.0,16.0)).index(k):
+        for k in ((1.5,6.0,8.0,14.0) if os.environ.get('COMP') not in ('7','8') else (1.9,6.0,10.0,16.0)):
+            if dt>=k and _n[0]==((1.5,6.0,8.0,14.0) if os.environ.get('COMP') not in ('7','8') else (1.9,6.0,10.0,16.0)).index(k):
                 pygame.image.save(pygame.display.get_surface(),'/tmp/intro%d.png'%_n[0]); _n[0]+=1
     _of()
 pygame.display.flip=_fl
+if os.environ.get('CM'): brawl._CO_MODE={os.environ['CM']:brawl._CO_MODE[os.environ['CM']]}
 if os.environ.get('RHP'): brawl._RD_LV['norm']=('보통',float(os.environ['RHP']),1.15,45,6)
 brawl.main() 전체 경로(로비 'O' -> 온라인 듀얼 -> 매치 루프)를 두 프로세스로 돌려 해시 비교."""
 import os, sys, socket, struct, threading, time, json, random, queue
@@ -51,7 +52,7 @@ def fake_lobby(screen,font,**kw):
             if role!='h': sess.my_ready=True
             assert time.time()-t<20,'rematch timeout'
         print('REMATCH',ROUND[0],'epoch',sess.epoch,'seed',sess.seed,flush=True)
-        if os.environ.get('COMP')=='7': threading.Thread(target=clicker,daemon=True).start()
+        if os.environ.get('COMP') in ('7','8'): threading.Thread(target=clicker,daemon=True).start()
         return sess
     if role=='h':
         srv=socket.socket(); srv.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1); srv.bind(('127.0.0.1',PORT)); srv.listen(1)
@@ -88,16 +89,17 @@ def clicker():
     time.sleep(1.2 if role=='h' else 2.2)
     for x,y in ((200,560),(1640,940)):
         pygame.event.post(pygame.event.Event(pygame.MOUSEBUTTONDOWN,button=1,pos=(x+(320 if role=='g' and y<700 else 0),y))); time.sleep(0.4)
-if os.environ.get('COMP')=='7': threading.Thread(target=clicker,daemon=True).start()
+if os.environ.get('COMP') in ('7','8'): threading.Thread(target=clicker,daemon=True).start()
 _of=pygame.display.flip; _t0=[None]; _n=[0]
 def _fl():
     if _t0[0] is None and holder.get('s') is not None and holder['s'].started: _t0[0]=time.time()
     if _t0[0] is not None and role=='h':
         dt=time.time()-_t0[0]
-        for k in ((1.5,6.0,8.0,14.0) if os.environ.get('COMP')!='7' else (1.9,6.0,10.0,16.0)):
-            if dt>=k and _n[0]==((1.5,6.0,8.0,14.0) if os.environ.get('COMP')!='7' else (1.9,6.0,10.0,16.0)).index(k):
+        for k in ((1.5,6.0,8.0,14.0) if os.environ.get('COMP') not in ('7','8') else (1.9,6.0,10.0,16.0)):
+            if dt>=k and _n[0]==((1.5,6.0,8.0,14.0) if os.environ.get('COMP') not in ('7','8') else (1.9,6.0,10.0,16.0)).index(k):
                 pygame.image.save(pygame.display.get_surface(),'/tmp/intro%d.png'%_n[0]); _n[0]+=1
     _of()
 pygame.display.flip=_fl
+if os.environ.get('CM'): brawl._CO_MODE={os.environ['CM']:brawl._CO_MODE[os.environ['CM']]}
 if os.environ.get('RHP'): brawl._RD_LV['norm']=('보통',float(os.environ['RHP']),1.15,45,6)
 brawl.main()

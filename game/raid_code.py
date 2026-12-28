@@ -976,7 +976,7 @@ def _mi_team(w):
     return 0 if w.__dict__.get("_rd") is not None else _rd_team_prev(w)
 
 
-def _rd_setup(screen, sess):
+def _rd_setup(screen, sess, what="raid"):
     """둘이 같이 보는 준비 화면: 방장은 보스·난이도, 각자 캐릭터. 반환 (내 캐릭터, 친구 캐릭터, 보스, 난이도) / None"""
     C = NETPLAY.COMP
     ui = _ui_for_screen()
@@ -993,14 +993,17 @@ def _rd_setup(screen, sess):
         R0.shuffle(rest)
         return (L + rest)[:12]
     cards = deal()
-    st = {"a": None, "k": R0.choice(list(_RD_BOSS)), "l": "norm", "ok": False, "r": int(sess.epoch)}
+    raid = what == "raid"
+    OPT = {k: (v[0], v[2]) for k, v in _RD_BOSS.items()} if raid else _CO_MODE            # 윗줄: 보스 또는 모드
+    LVS = _RD_LV if raid else _CO_LV
+    st = {"a": None, "k": R0.choice(list(OPT)), "l": "norm" if raid else "plain", "ok": False, "r": int(sess.epoch)}
     ot = {}
     t0 = _bs_time.time()
     sent = 0.0
     fin = None
     G = [pygame.Rect(70 + (i % 6) * 308, 470 + (i // 6) * 200, 292, 184) for i in range(12)]
-    BR = [(k, pygame.Rect(70 + i * 318, 180, 302, 150)) for i, k in enumerate(_RD_BOSS)]
-    LR = [(k, pygame.Rect(1050 + i * 196, 210, 184, 90)) for i, k in enumerate(_RD_LV)]
+    BR = [(k, pygame.Rect(70 + i * (318 if raid else 262), 180, 302 if raid else 250, 150)) for i, k in enumerate(OPT)]
+    LR = [(k, pygame.Rect((1050 if raid else 1150) + i * (196 if raid else 266), 210, 184 if raid else 250, 90)) for i, k in enumerate(LVS)]
     mix = pygame.Rect(70, 890, 330, 100)
     go = pygame.Rect(1370, 890, 540, 100)
     while True:
@@ -1051,23 +1054,31 @@ def _rd_setup(screen, sess):
                 _bs_time.sleep(0.02)
             h = st if host else ot
             k, l = h.get("k"), h.get("l")
-            return st["a"], ot["a"], k if k in _RD_BOSS else "golem", l if l in _RD_LV else "norm"
-        view = st if host else {**st, "k": ot.get("k", st["k"]), "l": ot.get("l", st["l"])}
+            return st["a"], ot["a"], k if k in OPT else list(OPT)[0], l if l in LVS else ("norm" if raid else "plain")
+        view = st if host else {**st, "k": ot.get("k") if ot.get("k") in OPT else st["k"], "l": ot.get("l") if ot.get("l") in LVS else st["l"]}
         ui.update_mouse()
         ui.background(screen)
-        ui.text(screen, "협동 레이드", (WIDTH // 2, 30), 68, (255, 255, 255), center=True)
-        ui.text(screen, "보스" if host else "보스 (방장이 골라요)", (70, 130), 28, (196, 204, 230), bold=False)
+        ui.text(screen, "협동 레이드" if raid else "협동 3대3", (WIDTH // 2, 30), 68, (255, 255, 255), center=True)
+        ui.text(screen, ("보스" if raid else "모드") + ("" if host else " (방장이 골라요)"), (70, 130), 28, (196, 204, 230), bold=False)
         for k, r in BR:
             on = view["k"] == k
-            screen.blit(GLASSUI.slab(r.w, r.h, tuple(int(c * (0.7 if on else 0.32)) for c in _RD_BOSS[k][2]), 235, 30, 6, glow=_RD_BOSS[k][2] if on else None), r.topleft)
-            im = _RD_ART.get((k, "sm"))
-            if im is None:
-                im = _RD_ART[(k, "sm")] = pygame.transform.smoothscale(_rd_art(k, 0), (126, 132))
-            screen.blit(im, (r.x + 10, r.y + 8))
-            ui.text(screen, _RD_BOSS[k][0], (r.x + 142, r.y + 54), 30, (255, 255, 255))
+            nm, col = OPT[k]
+            screen.blit(GLASSUI.slab(r.w, r.h, tuple(int(c * (0.7 if on else 0.32)) for c in col), 235, 30, 6, glow=col if on else None), r.topleft)
+            if raid:
+                im = _RD_ART.get((k, "sm"))
+                if im is None:
+                    im = _RD_ART[(k, "sm")] = pygame.transform.smoothscale(_rd_art(k, 0), (126, 132))
+                screen.blit(im, (r.x + 10, r.y + 8))
+                ui.text(screen, nm, (r.x + 142, r.y + 54), 30, (255, 255, 255))
+            else:
+                import dynui as _dy
+                b = pygame.Rect(0, 0, 66, 66)
+                b.center = (r.centerx, r.y + 54)
+                _dy._ic(screen, "m_" + ("knockout" if k == "default" else k), b, now)
+                ui.text(screen, nm, (r.centerx, r.y + 96), 30, (255, 255, 255), center=True)
         for k, r in LR:
-            ui.button(screen, r, _RD_LV[k][0], "rs_l" + k, (240, 130, 60) if view["l"] == k else (52, 56, 90), size=34)
-        ui.text(screen, _RD_BOSS[view["k"]][1], (70, 346), 26, (222, 228, 250), bold=False)
+            ui.button(screen, r, LVS[k][0], "rs_l" + k, (240, 130, 60) if view["l"] == k else (52, 56, 90), size=34)
+        ui.text(screen, _RD_BOSS[view["k"]][1] if raid else "친구와 한 팀! AI 한 명을 더해 AI 셋과 싸워요 · 2번 먼저 이기면 승리" + (" · 규칙 카드 2장은 시작할 때 나와요" if view["l"] == "rule" else ""), (70, 346), 26, (222, 228, 250), bold=False)
         ui.text(screen, "내 브롤러" + (" · " + _tl_name(st["a"]) if st["a"] else " · 하나를 고르세요"), (70, 414), 32, (255, 232, 150))
         fr = ot.get("a")
         ui.text(screen, "친구: " + ((_tl_name(fr) if fr else "고르는 중") + ("  (준비 완료)" if ot.get("ok") else "")), (1370, 414), 32, (150, 255, 190) if ot.get("ok") else (200, 208, 236))

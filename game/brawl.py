@@ -32974,7 +32974,10 @@ class World:
                 pos = spawns[lane_i]
                 is_human = False
                 control = None
-                if self.two_players:
+                _cs = _co_slot(self, team, lane_i)
+                if _cs is not None:
+                    is_human, control = _cs
+                elif self.two_players:
                     if team == 0 and lane_i == 1:
                         is_human = True
                         control = "wasd"
@@ -40630,6 +40633,9 @@ class World:
 
         if self.__dict__.get('_rd') is not None:
             hud_players = [_rd_me(self)]
+        elif self.__dict__.get('_co'):
+            _cc = getattr(self, 'cam_control', None) or 'wasd'
+            hud_players = [p for p in self.humans if getattr(p, 'control', None) == _cc][:1] or hud_players[:1]
         _ui95_player_huds(self, hud_players)
 
         # 4. 경쟁 모드 정보 (HUD 위로 이동, 겹치지 않게)
@@ -45977,6 +45983,12 @@ def _draw_update_popup(screen, ui):
 
 
 PATCH_NOTES = [      # 최신이 맨 위. 새 빌드마다 맨 앞에 한 덩어리 추가
+    {"ver": 118, "date": "2026-12-29", "title": "온라인 협동 3대3", "items": [
+        ("신규", "온라인 방 모드 '협동 3대3': 친구와 같은 팀이 되어 AI 한 명과 함께 AI 셋과 싸움. 섬멸전 · 젬 그랩 · 핫 존 · 유준볼"),
+        ("신규", "협동 3대3에 '변칙 규칙'을 켜면 규칙 카드 2장이 걸린 채로 시작"),
+        ("변경", "온라인 방의 모드 버튼을 한 줄에 5개로 정리. 협동 모드는 인원 표시가 '같은 팀'으로 나옴"),
+        ("변경", "협동 모드는 랭크 점수에 영향 없음"),
+    ]},
     {"ver": 117, "date": "2026-12-29", "title": "탑 갈림길 · 오늘의 도전", "items": [
         ("신규", "도전의 탑 갈림길: 층마다 두 길 중 하나를 고름. 정예의 길을 이기면 다음 능력이 모두 희귀 이상, 다시 뽑기 +1"),
         ("신규", "쉬어 가는 샘물: 층 주인 앞에서 싸우지 않고 체력 60% 회복 (대신 능력을 못 받음)"),
@@ -48767,8 +48779,8 @@ def main():
             online_sess = NETPLAY.lobby(screen, font, sess_in=_rm)
             if online_sess is None:
                 continue
-            if online_sess.comp == 7:
-                _safe_run(run_raid_online, screen, font, key_config, online_sess)
+            if online_sess.comp in (7, 8):
+                _safe_run(run_raid_online if online_sess.comp == 7 else run_coop_online, screen, font, key_config, online_sess)
                 _bs_music("menu")
                 continue
             mode = "online3p" if online_sess.comp == 3 else ("competitive" if online_sess.comp == 1 else "duel")
@@ -51936,7 +51948,7 @@ def _bs_top_hud(self, teams, team_color):
     if self.mode == "hotzone":
         for tm in teams:
             pr = self.hotzone_progress.get(tm, 0.0)
-            lab = "P%d  %d%%" % (tm + 1, int(pr))
+            lab = ("%s  %d%%" % (("우리 팀", "AI 팀")[tm], int(pr))) if self.__dict__.get("_co") else "P%d  %d%%" % (tm + 1, int(pr))
             if tm == 0:
                 _bs_bar(self, cx - gap - bw, 12, bw, bh, pr / 100.0, team_color[0], lab, False)
             elif tm == 1:
@@ -60623,7 +60635,7 @@ def _ui95_match_over(self):
     y = 250
     for tm, rows in blocks:
         GLASSUI.panel(sc, (x, y, pw, ph), (24, 32, 68), 206, 30, 10, glow=TC[tm] if tm == w else None)
-        t1 = _ui_font_big(44).render("P%d" % (tm + 1) + (" 나" if tm == mt else ""), True, TC[tm])
+        t1 = _ui_font_big(44).render(("우리 팀", "AI 팀")[tm] if self.__dict__.get("_co") and tm < 2 else "P%d" % (tm + 1) + (" 나" if tm == mt else ""), True, TC[tm])
         sc.blit(t1, (x + 34, y + 22))
         t2 = _ui_font_big(30).render("%d승" % self.rounds_won.get(tm, 0) if self.mode != "yujunball" else "%d골" % self.rounds_won.get(tm, 0), True, (255, 232, 150))
         sc.blit(t2, (x + pw - 34 - t2.get_width(), y + 32))
@@ -65611,7 +65623,7 @@ def _mi_team(w):
     return 0 if w.__dict__.get("_rd") is not None else _rd_team_prev(w)
 
 
-def _rd_setup(screen, sess):
+def _rd_setup(screen, sess, what="raid"):
     """둘이 같이 보는 준비 화면: 방장은 보스·난이도, 각자 캐릭터. 반환 (내 캐릭터, 친구 캐릭터, 보스, 난이도) / None"""
     C = NETPLAY.COMP
     ui = _ui_for_screen()
@@ -65628,14 +65640,17 @@ def _rd_setup(screen, sess):
         R0.shuffle(rest)
         return (L + rest)[:12]
     cards = deal()
-    st = {"a": None, "k": R0.choice(list(_RD_BOSS)), "l": "norm", "ok": False, "r": int(sess.epoch)}
+    raid = what == "raid"
+    OPT = {k: (v[0], v[2]) for k, v in _RD_BOSS.items()} if raid else _CO_MODE            # 윗줄: 보스 또는 모드
+    LVS = _RD_LV if raid else _CO_LV
+    st = {"a": None, "k": R0.choice(list(OPT)), "l": "norm" if raid else "plain", "ok": False, "r": int(sess.epoch)}
     ot = {}
     t0 = _bs_time.time()
     sent = 0.0
     fin = None
     G = [pygame.Rect(70 + (i % 6) * 308, 470 + (i // 6) * 200, 292, 184) for i in range(12)]
-    BR = [(k, pygame.Rect(70 + i * 318, 180, 302, 150)) for i, k in enumerate(_RD_BOSS)]
-    LR = [(k, pygame.Rect(1050 + i * 196, 210, 184, 90)) for i, k in enumerate(_RD_LV)]
+    BR = [(k, pygame.Rect(70 + i * (318 if raid else 262), 180, 302 if raid else 250, 150)) for i, k in enumerate(OPT)]
+    LR = [(k, pygame.Rect((1050 if raid else 1150) + i * (196 if raid else 266), 210, 184 if raid else 250, 90)) for i, k in enumerate(LVS)]
     mix = pygame.Rect(70, 890, 330, 100)
     go = pygame.Rect(1370, 890, 540, 100)
     while True:
@@ -65686,23 +65701,31 @@ def _rd_setup(screen, sess):
                 _bs_time.sleep(0.02)
             h = st if host else ot
             k, l = h.get("k"), h.get("l")
-            return st["a"], ot["a"], k if k in _RD_BOSS else "golem", l if l in _RD_LV else "norm"
-        view = st if host else {**st, "k": ot.get("k", st["k"]), "l": ot.get("l", st["l"])}
+            return st["a"], ot["a"], k if k in OPT else list(OPT)[0], l if l in LVS else ("norm" if raid else "plain")
+        view = st if host else {**st, "k": ot.get("k") if ot.get("k") in OPT else st["k"], "l": ot.get("l") if ot.get("l") in LVS else st["l"]}
         ui.update_mouse()
         ui.background(screen)
-        ui.text(screen, "협동 레이드", (WIDTH // 2, 30), 68, (255, 255, 255), center=True)
-        ui.text(screen, "보스" if host else "보스 (방장이 골라요)", (70, 130), 28, (196, 204, 230), bold=False)
+        ui.text(screen, "협동 레이드" if raid else "협동 3대3", (WIDTH // 2, 30), 68, (255, 255, 255), center=True)
+        ui.text(screen, ("보스" if raid else "모드") + ("" if host else " (방장이 골라요)"), (70, 130), 28, (196, 204, 230), bold=False)
         for k, r in BR:
             on = view["k"] == k
-            screen.blit(GLASSUI.slab(r.w, r.h, tuple(int(c * (0.7 if on else 0.32)) for c in _RD_BOSS[k][2]), 235, 30, 6, glow=_RD_BOSS[k][2] if on else None), r.topleft)
-            im = _RD_ART.get((k, "sm"))
-            if im is None:
-                im = _RD_ART[(k, "sm")] = pygame.transform.smoothscale(_rd_art(k, 0), (126, 132))
-            screen.blit(im, (r.x + 10, r.y + 8))
-            ui.text(screen, _RD_BOSS[k][0], (r.x + 142, r.y + 54), 30, (255, 255, 255))
+            nm, col = OPT[k]
+            screen.blit(GLASSUI.slab(r.w, r.h, tuple(int(c * (0.7 if on else 0.32)) for c in col), 235, 30, 6, glow=col if on else None), r.topleft)
+            if raid:
+                im = _RD_ART.get((k, "sm"))
+                if im is None:
+                    im = _RD_ART[(k, "sm")] = pygame.transform.smoothscale(_rd_art(k, 0), (126, 132))
+                screen.blit(im, (r.x + 10, r.y + 8))
+                ui.text(screen, nm, (r.x + 142, r.y + 54), 30, (255, 255, 255))
+            else:
+                import dynui as _dy
+                b = pygame.Rect(0, 0, 66, 66)
+                b.center = (r.centerx, r.y + 54)
+                _dy._ic(screen, "m_" + ("knockout" if k == "default" else k), b, now)
+                ui.text(screen, nm, (r.centerx, r.y + 96), 30, (255, 255, 255), center=True)
         for k, r in LR:
-            ui.button(screen, r, _RD_LV[k][0], "rs_l" + k, (240, 130, 60) if view["l"] == k else (52, 56, 90), size=34)
-        ui.text(screen, _RD_BOSS[view["k"]][1], (70, 346), 26, (222, 228, 250), bold=False)
+            ui.button(screen, r, LVS[k][0], "rs_l" + k, (240, 130, 60) if view["l"] == k else (52, 56, 90), size=34)
+        ui.text(screen, _RD_BOSS[view["k"]][1] if raid else "친구와 한 팀! AI 한 명을 더해 AI 셋과 싸워요 · 2번 먼저 이기면 승리" + (" · 규칙 카드 2장은 시작할 때 나와요" if view["l"] == "rule" else ""), (70, 346), 26, (222, 228, 250), bold=False)
         ui.text(screen, "내 브롤러" + (" · " + _tl_name(st["a"]) if st["a"] else " · 하나를 고르세요"), (70, 414), 32, (255, 232, 150))
         fr = ot.get("a")
         ui.text(screen, "친구: " + ((_tl_name(fr) if fr else "고르는 중") + ("  (준비 완료)" if ot.get("ok") else "")), (1370, 414), 32, (150, 255, 190) if ot.get("ok") else (200, 208, 236))
@@ -66078,6 +66101,96 @@ def _t2_share():
     except Exception:
         ok = False
     _ui_for_screen().toast("기록을 복사했어요. 친구에게 붙여 넣어 보세요" if ok else "복사가 안 되는 기기예요", (150, 255, 190) if ok else (255, 170, 130))
+
+
+# ======================= V118: 온라인 협동 3대3 (방 모드 9번째 = comp 8) — 친구 + 나 + AI vs AI 셋 =======================
+_CO = [None]                # (첫째 사람 캐릭터, 둘째 사람 캐릭터). 협동 판을 만드는 동안과 라운드가 새로 뽑힐 때만 씀
+_CO_MODE = {"default": ("섬멸전", (70, 130, 200)), "gemgrab": ("젬 그랩", (160, 100, 255)), "hotzone": ("핫 존", (0, 184, 110)), "yujunball": ("유준볼", (60, 170, 230))}
+_CO_LV = {"plain": ("보통",), "rule": ("변칙 규칙",)}
+_co_archs_prev, _co_lane_prev = _rl_archs, _rl_lane
+
+
+def _rl_archs(w, team, pool):
+    c = _CO[0]
+    if c is None:
+        return _co_archs_prev(w, team, pool)
+    for a in c:
+        if a in pool:
+            pool.remove(a)
+    out = [pool.pop() for _ in range(3)]
+    if team == 0:
+        out[1], out[2] = c
+    return out
+
+
+def _rl_lane(team, lane_arch):
+    c = _CO[0]
+    if c is None:
+        return _co_lane_prev(team, lane_arch)
+    if team == 0:                                                                 # 가운데 = 첫째, 아래 = 둘째, 위 = AI
+        ai = [a for a in lane_arch if a not in c]
+        lane_arch[:] = [ai[0] if ai else lane_arch[0], c[0], c[1]]
+    return lane_arch
+
+
+def _co_slot(w, team, lane_i):
+    """협동일 때 이 자리를 누가 조종하는지: None = 협동 아님, (사람인지, 조작)"""
+    if _CO[0] is None:
+        return None
+    if team == 0 and lane_i in (1, 2):
+        return True, "wasd" if lane_i == 1 else "arrows"
+    return False, None
+
+
+_co_team_prev, _co_my_prev = _mi_team, _ui95_my_team
+
+
+def _mi_team(w):
+    return 0 if w.__dict__.get("_co") else _co_team_prev(w)
+
+
+def _ui95_my_team(w):
+    return 0 if w.__dict__.get("_co") else _co_my_prev(w)
+
+
+def run_coop_online(screen, font, kc, sess):
+    random.seed(sess.seed)
+    NETPLAY.COMP = NETPLAY.CompNet(sess)
+    q = _rd_setup(screen, sess, "3v3")
+    NETPLAY.COMP = None
+    if q is None:
+        sess.close()
+        return
+    mine, his, mode, lv = q
+    random.seed(sess.seed ^ 0x3C0F)
+    try:
+        _BS_OFF[0] = False
+        globals()["_BOSS_NEXT"] = False
+        _MIRROR[0] = None
+        _RL_ME[0] = None
+        _CO[0] = (mine, his) if sess.host else (his, mine)
+        _RL[0] = _rl_draw2() if lv == "rule" else None
+        md = pick_map("knockout" if mode == "default" else mode)[1]
+        w = World(screen, font, mode=mode, two_players=True, practice_pair=None, competitive_lineups=None, competitive_loadouts=None, key_config=kc,
+                  is_3p=False, is_training=False, training_brawler=None)
+        w.grid = GridMap(mode=mode, map_data=md)
+        _bs_relocate(w)
+        w.is_duel_mode = False
+        w._co = True
+        sess.intro_until = 0
+        clk = pygame.time.Clock()
+        TOUCHUI.in_match = True
+        TOUCHUI.release_all()
+        _bs_music("battle")
+        while NETPLAY.run_frame(sess, w, screen, font, clk) == "run":
+            pass
+    finally:
+        _CO[0] = _RL[0] = None
+        TOUCHUI.in_match = False
+        TOUCHUI.release_all()
+    if getattr(sess, "rematch_ok", False):
+        sess.rematch_ok = False
+        _REMATCH[0] = sess
 
 
 if __name__ == "__main__":
