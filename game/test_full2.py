@@ -8,7 +8,7 @@ def _fl():
                 pygame.image.save(pygame.display.get_surface(),'/tmp/intro%d.png'%_n[0]); _n[0]+=1
     _of()
 pygame.display.flip=_fl
-if os.environ.get('TT'): brawl._PG[0]={'ac':{'done':['tower15' if role=='h' else 'kill1000'],'title':'tower15' if role=='h' else 'kill1000','n':{}}}
+if os.environ.get('TT'): brawl._PG[0]={'ac':{'done':['tower15' if role=='h' else 'kill1000'],'title':'tower15' if role=='h' else 'kill1000','n':{}},'mi':{'dust':0,'own':['none','gold','bolt'],'use':'gold' if role=='h' else 'bolt','town':['none','rainbow','heart'],'tuse':'rainbow' if role=='h' else 'heart'}}
 if os.environ.get('CM'): brawl._CO_MODE={os.environ['CM']:brawl._CO_MODE[os.environ['CM']]}
 if os.environ.get('RSL'): brawl._rs_scale=lambda i: (float(os.environ['RSL']),1.0,1.0)
 if os.environ.get('RHP'): brawl._RD_LV['norm']=('보통',float(os.environ['RHP']),1.15,45,6)
@@ -67,7 +67,9 @@ def fake_lobby(screen,font,**kw):
     sess=N.Session(SockTr(c),N.HOST_ID if role=='h' else 'g00000001','123456',n=2,host=(role=='h'),seed=4242)
     if role=='h': sess.comp=int(os.environ.get('COMP','0')); sess.host_ready=True; sess.m_dirty=True
     else: sess.my_ready=True
-    while not sess.lobby_tick(): time.sleep(0.01)
+    while not sess.lobby_tick():
+        time.sleep(0.01)
+        if role!='h': sess.my_ready=True          # 방 설정이 늦게 오면 준비가 풀림 → 다시 준비
     holder['s']=sess
     return sess
 N.lobby=fake_lobby
@@ -77,14 +79,17 @@ def lb(*a, **k):
     return cur[0]
 N.local_bits=lb
 def dump():
-    time.sleep(secs+4.5)
+    time.sleep(4.5)
+    while holder.get('s') is None: time.sleep(0.05)          # 컴퓨터가 바쁘면 늦게 시작함
+    time.sleep(secs)
     s=holder.get('s')
-    json.dump({'hashes':{str(k):v for k,v in s.hashes.items()},'tick':s.tick,'desync':s.desync_at},open(out,'w'))
+    print('COS',N.OPP_COS,[(v[2],len(v[1])) for v in brawl._TR_S.values()],flush=True); json.dump({'hashes':{str(k):v for k,v in s.hashes.items()},'tick':s.tick,'desync':s.desync_at},open(out,'w'))
     os._exit(0)
 threading.Thread(target=dump,daemon=True).start()
 def poster():
     time.sleep(4.5)
-    pygame.event.post(pygame.event.Event(pygame.KEYDOWN,key=pygame.K_o,mod=0,unicode='o',scancode=0))
+    while ROUND[0]==0:
+        pygame.event.post(pygame.event.Event(pygame.KEYDOWN,key=pygame.K_o,mod=0,unicode='o',scancode=0)); time.sleep(1.5)
 threading.Thread(target=poster,daemon=True).start()
 def clicker():
     while holder.get('s') is None: time.sleep(0.05)
@@ -102,7 +107,7 @@ def _fl():
                 pygame.image.save(pygame.display.get_surface(),'/tmp/intro%d.png'%_n[0]); _n[0]+=1
     _of()
 pygame.display.flip=_fl
-if os.environ.get('TT'): brawl._PG[0]={'ac':{'done':['tower15' if role=='h' else 'kill1000'],'title':'tower15' if role=='h' else 'kill1000','n':{}}}
+if os.environ.get('TT'): brawl._PG[0]={'ac':{'done':['tower15' if role=='h' else 'kill1000'],'title':'tower15' if role=='h' else 'kill1000','n':{}},'mi':{'dust':0,'own':['none','gold','bolt'],'use':'gold' if role=='h' else 'bolt','town':['none','rainbow','heart'],'tuse':'rainbow' if role=='h' else 'heart'}}
 if os.environ.get('CM'): brawl._CO_MODE={os.environ['CM']:brawl._CO_MODE[os.environ['CM']]}
 if os.environ.get('RSL'): brawl._rs_scale=lambda i: (float(os.environ['RSL']),1.0,1.0)
 if os.environ.get('RHP'): brawl._RD_LV['norm']=('보통',float(os.environ['RHP']),1.15,45,6)

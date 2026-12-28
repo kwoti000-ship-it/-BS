@@ -11,3 +11,5 @@ game/tutorial.json
 game/pick_prefs.json
 game/key_config.json
 game/progress.json
+game/*.db-shm
+game/*.db-wal

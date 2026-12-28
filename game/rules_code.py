@@ -123,7 +123,7 @@ def _rl_tick(w, dt):
                 w._rl_met.remove(m)
                 for p in list(w.players):
                     if p.alive and _tw_main(p) and (p.pos - m[0]).length() < m[2] + p.radius * 0.5:
-                        p.take_damage(p.max_hp * 0.22, None)
+                        p.take_damage(_rd_base(p) * 0.22, None)
                 w.skill_fx.append([vec2(m[0]), 0.0, m[2], (255, 120, 50), 0.4])
                 _nfx(w, "ring", vec2(m[0]), 0.4, r0=20, r1=m[2] + 30, c=(255, 170, 80))
                 _sfx("boom", 0.7, m[0], w)
@@ -166,7 +166,7 @@ def _rl_die(self, attacker):
         _sfx("boom", 0.9, c, w)
         for e in _tw_foes(self):
             if (e.pos - c).length() < 190 + e.radius * 0.5:
-                _tw_hit(self, e, e.max_hp * 0.35)
+                _tw_hit(self, e, _rd_base(e) * 0.35)
     return r
 
 

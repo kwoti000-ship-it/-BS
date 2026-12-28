@@ -667,7 +667,7 @@ def _tw_pick(screen, run):
         ui.background(screen)
         _ux_side_put(old_side)
         ui.text(screen, "능력을 하나 고르세요", (WIDTH // 2, 50), 62, (255, 255, 255), center=True)
-        ui.text(screen, ("보스 러시 %d/5  ·  고른 능력은 팀 모두에게 적용돼요" % run["floor"]) if run.get("rush") else "%d층까지 올라왔어요 · 남은 체력 %d%%%s" % (run["floor"] - 1, round(run["hp"] * 100), " · 재도전 1번 남음" if run.get("life") else "") if run["floor"] > 1 else "처음 능력은 공짜예요. 상대를 보고 골라 보세요", (WIDTH // 2, 134), 28, (196, 204, 230), center=True, bold=False)
+        ui.text(screen, ("물결 %d번 막음  ·  이번 물결에 쓸 능력" % (run["floor"] - 1)) if run.get("sv") else ("보스 러시 %d/5  ·  고른 능력은 팀 모두에게 적용돼요" % run["floor"]) if run.get("rush") else "%d층까지 올라왔어요 · 남은 체력 %d%%%s" % (run["floor"] - 1, round(run["hp"] * 100), " · 재도전 1번 남음" if run.get("life") else "") if run["floor"] > 1 else "처음 능력은 공짜예요. 상대를 보고 골라 보세요", (WIDTH // 2, 134), 28, (196, 204, 230), center=True, bold=False)
         ui.button(screen, back, "← 그만" if run.get("rush") else "← 저장", "tw_back", (52, 54, 66), size=30)
         for i, k in enumerate(L):
             nm, ds, rar, mx, col = _TW_AUG[k]

@@ -483,6 +483,9 @@ def _mi_screen(screen, font):
     back = pygame.Rect(60, 40, 170, 70)
     acb = pygame.Rect(260, 40, 330, 70)
     ks = list(_KE)
+    IT, ow, us = _KE, "own", "use"
+    TB = [(q, pygame.Rect(954 + n_ * 222, 190, 210, 66)) for n_, q in enumerate(("처치 효과", "발자국"))]
+    _tr_data()
     P = pygame.Rect(70, 170, 820, 850)
     Q = pygame.Rect(930, 170, 980, 850)
     C = {k: pygame.Rect(Q.x + 34 + (i % 3) * 308, Q.y + 110 + (i // 3) * 240, 292, 224) for i, k in enumerate(ks)}
@@ -503,18 +506,24 @@ def _mi_screen(screen, font):
                     _ac_screen(screen, font)
                     ui.enter()
                     break
+                for q, r in TB:
+                    if r.collidepoint(ev.pos):
+                        IT, ow, us = (_KE, "own", "use") if q == "처치 효과" else (_TR, "town", "tuse")
+                        ks = list(IT)
+                        C = {k: v for k, v in zip(ks, C.values())}
+                        _sfx("tick", 0.8)
                 for k, r in C.items():
                     if r.collidepoint(ev.pos):
-                        if k in d["own"]:
-                            d["use"] = k
+                        if k in d[ow]:
+                            d[us] = k
                             _sfx("pick", 0.9)
-                        elif d["dust"] >= _KE[k][1]:
-                            d["dust"] -= _KE[k][1]
-                            d["own"].append(k)
-                            d["use"] = k
+                        elif d["dust"] >= IT[k][1]:
+                            d["dust"] -= IT[k][1]
+                            d[ow].append(k)
+                            d[us] = k
                             _sfx("win", 0.8)
                         else:
-                            ui.toast("별가루가 %d개 더 필요해요" % (_KE[k][1] - d["dust"]))
+                            ui.toast("별가루가 %d개 더 필요해요" % (IT[k][1] - d["dust"]))
                         _pg_save()
         ui.update_mouse()
         ui.background(screen)
@@ -549,27 +558,28 @@ def _mi_screen(screen, font):
             except Exception:
                 pass
         ui.panel(screen, Q)
-        ui.text(screen, "처치 효과", (Q.x + 36, Q.y + 28), 40, (255, 255, 255))
-        ui.text(screen, "내가 적을 쓰러뜨릴 때 내 화면에 나와요", (Q.x + 230, Q.y + 42), 24, (176, 188, 224), bold=False)
+        for q, r in TB:
+            ui.button(screen, r, q, "mi_t" + q, (90, 110, 230) if (q == "처치 효과") == (IT is _KE) else (46, 50, 92), size=30)
+        ui.text(screen, "쓰러뜨릴 때 나와요 · 친구에게도 보여요" if IT is _KE else "움직일 때 나와요 · 같은 팀 친구에게도 보여요", (Q.x + 476, Q.y + 42), 22, (176, 188, 224), bold=False)
         for i, k in enumerate(ks):
             r = C[k]
-            own, use = k in d["own"], d["use"] == k
+            own, use = k in d[ow], d[us] == k
             GLASSUI.rect(screen, (70, 84, 170) if use else (30, 36, 78), r, border_radius=24, lip=5)
             if k != "none":
                 old = screen.get_clip()
                 screen.set_clip(r.inflate(-8, -8).clip(old))
-                _ke_draw(screen, k, (r.centerx, r.y + (150 if k in ("skull", "gold", "bolt", "heart", "leaf") else 96)), ((now * 0.8 + i * 0.13) % 1.35) if (now * 0.8 + i * 0.13) % 1.35 < 1.0 else 0.999, i + 3)
+                _tr_preview(screen, k, r, now, i) if IT is _TR else _ke_draw(screen, k, (r.centerx, r.y + (150 if k in ("skull", "gold", "bolt", "heart", "leaf") else 96)), ((now * 0.8 + i * 0.13) % 1.35) if (now * 0.8 + i * 0.13) % 1.35 < 1.0 else 0.999, i + 3)
                 screen.set_clip(old)
             else:
                 ui.text(screen, "효과 없음", (r.centerx, r.y + 80), 28, (170, 180, 214), center=True, bold=False)
-            ui.text(screen, _KE[k][0], (r.x + 18, r.bottom - 50), 26, (255, 255, 255))
+            ui.text(screen, IT[k][0], (r.x + 18, r.bottom - 50), 26, (255, 255, 255))
             if use:
                 ui.text(screen, "사용 중", (r.right - 62, r.bottom - 48), 24, (150, 255, 190), center=True)
             elif own:
                 ui.text(screen, "가짐", (r.right - 48, r.bottom - 48), 24, (200, 210, 240), center=True, bold=False)
             else:
                 _mi_star(screen, r.right - 84, r.bottom - 34, 12)
-                ui.text(screen, str(_KE[k][1]), (r.right - 66, r.bottom - 50), 26, (255, 232, 150) if d["dust"] >= _KE[k][1] else (190, 160, 160))
+                ui.text(screen, str(IT[k][1]), (r.right - 66, r.bottom - 50), 26, (255, 232, 150) if d["dust"] >= IT[k][1] else (190, 160, 160))
         ui.draw_toasts(screen)
         pygame.display.flip()
 

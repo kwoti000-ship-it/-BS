@@ -29,7 +29,7 @@ BROKERS = [
     ("test.mosquitto.org", 1883),
 ]
 TOPIC_ROOT = "yjbs1"
-BUILD = 122                  # 새 빌드마다 올림: 빌드 번호가 다르면 같은 방에 못 들어간다 (구버전 차단)
+BUILD = 123                  # 새 빌드마다 올림: 빌드 번호가 다르면 같은 방에 못 들어간다 (구버전 차단)
 HOST_ID = "h00000000"       # 모든 id 는 9글자 고정 (UDP 패킷 헤더/ S 메시지 목록에서 사용)
 TICK_HZ = 60
 KEEP_TICKS = 900           # 입력 기록 보관(15초): 지연이 커도 재전송이 항상 진짜 입력을 담도록
@@ -1742,6 +1742,7 @@ class Session:
             if len(body) >= 4:
                 self.opp_pid = struct.unpack("<H", body[2:4])[0]
             self.opp_title = body[4] if len(body) >= 5 else 0
+            OPP_COS[:] = [body[5], body[6]] if len(body) >= 7 else [0, 0]
         elif kind == b"E" and body:
             who = 0 if sid == HOST_ID else self.ids.get(sid, 1)
             body = self._fresh(sid, body)
@@ -2505,9 +2506,14 @@ def _rating_msg(_rt):
         no = int(TITLE_NO()) & 255 if TITLE_NO else 0
     except Exception:
         no = 0
-    return struct.pack("<HHB", min(65535, int(d["rating"])), pid, no)
+    try:
+        c = COS_MINE() if COS_MINE else (0, 0)
+    except Exception:
+        c = (0, 0)
+    return struct.pack("<HHBBB", min(65535, int(d["rating"])), pid, no, c[0] & 255, c[1] & 255)
 
 
+COS_MINE = None                      # 꾸미기 번호 (처치 효과, 발자국)를 돌려주는 함수
 TITLE_NO = TITLE_TAG = None          # 칭호 (brawl.py 가 채움): 내 칭호 번호 / 번호로 꼬리표 그리기
 
 
@@ -2872,6 +2878,7 @@ ROOM_MODES = [
 DUO_ONLY = (4, 5, 6, 7, 8)     # 2명만 되는 모드
 COOP = (7, 8)                  # 친구와 같은 팀: 랭크 점수 없음
 ONLINE_MOD = [0]
+OPP_COS = [0, 0]               # 같이 하는 사람의 처치 효과 · 발자국 번호
 TEAM_N = [0]          # 3명 이상 온라인 팀전이면 인원수 (0 = 아님)
 
 

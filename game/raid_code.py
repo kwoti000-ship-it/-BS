@@ -126,9 +126,14 @@ def _rd_tele(wd, k, p, delay, dmg, t=None, **kw):
     return g
 
 
+def _rd_base(p):
+    """비율 피해의 기준 체력. 샌즈는 최대 체력이 0~1 이라 그대로 곱하면 절대 안 쓰러짐 → 보통 캐릭터처럼 계산 (회피는 그대로)"""
+    return max(p.max_hp, 1000.0) if p.archetype == "sans" else p.max_hp
+
+
 def _rd_hurt(w, p, frac, kb=None):
     """비율 피해 (보호막·무적은 그대로 적용)"""
-    p.take_damage(p.max_hp * frac * w._rd["dm"], w._rd["boss"])
+    p.take_damage(_rd_base(p) * frac * w._rd["dm"], w._rd["boss"])
     if kb is not None and kb.length_squared() > 0 and p.alive:
         p.knockback_dir = kb.normalize()
         p.knockback_speed = 520.0
@@ -173,7 +178,7 @@ _rd_dmg_prev = _v74_dmg
 def _v74_dmg(b, p, dmg):
     f = getattr(b, "_rd", None)
     if f is not None:
-        return p.max_hp * f
+        return _rd_base(p) * f
     return _rd_dmg_prev(b, p, dmg)
 
 
