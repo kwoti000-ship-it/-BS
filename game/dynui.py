@@ -99,6 +99,11 @@ def _ic(surf, name, r, t=0.0):
             L((0, y), (0, y + 5), 2.5)
     elif name in ("m_default", "m_free"):      # 엇갈린 칼
         return _ic(surf, "swords", r, t)
+    elif name == "tower":                      # 탑 + 깃발
+        for i, w_ in enumerate((38, 30, 22)):
+            pygame.draw.rect(surf, W_, (P(-w_ / 2, 12 - i * 13)[0], P(0, 12 - i * 13)[1], w_ * s, 11 * s), border_radius=max(1, int(3 * s)))
+        L((0, -14), (0, -28), 3)
+        pygame.draw.polygon(surf, W_, [P(1, -28), P(14, -23), P(1, -18)])
     elif name == "trophy":                     # 트로피
         pygame.draw.polygon(surf, W_, [P(-14, -18), P(14, -18), P(10, 2), P(-10, 2)])
         pygame.draw.arc(surf, W_, pygame.Rect(cx - 22 * s, cy - 16 * s, 14 * s, 14 * s), 1.6, 4.7, max(2, int(4 * s)))

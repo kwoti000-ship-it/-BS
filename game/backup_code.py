@@ -1,5 +1,5 @@
 # ======================= 기록 백업: 앱을 지워도 코드로 되살림 =======================
-_BK_FILES = ("rating.json", "pick_prefs.json", "sound_settings.json", "tutorial.json")
+_BK_FILES = ("rating.json", "pick_prefs.json", "sound_settings.json", "tutorial.json", "progress.json")
 _BK_HEAD = "YJBS1-"
 
 
@@ -69,6 +69,9 @@ def _bk_clean(d):
     s = d.get("tutorial.json")
     if isinstance(s, dict):
         out["tutorial.json"] = {k: bool(s.get(k)) for k in ("done", "seen")}
+    s = d.get("progress.json")
+    if isinstance(s, dict):
+        out["progress.json"] = _pg_clean(s)
     return out
 
 
@@ -107,6 +110,8 @@ def _bk_apply(d):
         if os.path.exists(p):
             os.replace(p, p + ".bak")
         os.replace(p + ".tmp", p)
+    if "progress.json" in d:
+        _PG[0] = None
     s = d.get("sound_settings.json")
     if s:
         for k in _BS_SET:
