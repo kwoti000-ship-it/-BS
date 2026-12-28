@@ -45984,6 +45984,11 @@ def _draw_update_popup(screen, ui):
 
 
 PATCH_NOTES = [      # 최신이 맨 위. 새 빌드마다 맨 앞에 한 덩어리 추가
+    {"ver": 122, "date": "2026-12-29", "title": "협동 보스 러시", "items": [
+        ("신규", "온라인 협동 보스 러시: 협동 레이드 방에서 난이도 '보스 러시'를 고르면 친구와 함께 보스 다섯과 잇달아 싸움"),
+        ("신규", "보스 사이마다 바닥의 발판 셋 중 하나를 밟아 팀 능력을 고름. 둘이 다른 발판이면 둘 중 하나로 정해짐"),
+        ("변경", "보스 러시는 보스가 바뀔 때마다 '오래 끌면 피해 증가' 시간을 새로 셈"),
+    ]},
     {"ver": 121, "date": "2026-12-29", "title": "보스 러시 · 새 티어표", "items": [
         ("신규", "보스 러시: 레이드 보스 다섯과 잇달아 싸움. 싸우기 전마다 능력을 하나 고르고, 고른 능력은 팀 모두에게 적용. 팀 목숨은 다음 보스로 이어짐"),
         ("신규", "업적 '쉬지 않고': 보스 러시에서 다섯 보스를 모두 이기기"),
@@ -62387,8 +62392,9 @@ def _tw_take(self, dmg, attacker):
     w = self.world
     t = w.time
     proc = not getattr(w, "_tw_in", False)
-    if t > 80.0 and attacker is not None:                                     # 오래 끌면 서로 피해가 점점 커짐
-        dmg *= 1.0 + (t - 80.0) / 20.0
+    t_ = t - w.__dict__.get("_tw_t0", 0.0)                                    # 보스 러시는 보스마다 새로 셈
+    if t_ > 80.0 and attacker is not None:                                     # 오래 끌면 서로 피해가 점점 커짐
+        dmg *= 1.0 + (t_ - 80.0) / 20.0
     if a is not None:
         dmg *= getattr(attacker, "_tw_dm", 1.0)
         if a.get("berserk") and attacker.hp < attacker.max_hp * 0.4:
@@ -65182,7 +65188,7 @@ def _rd_tick(w, dt):
     if t >= r["next"]:
         p = random.choice([p for p in _RD_SET[r["kind"]][r["ph"]] if p.__name__ != r["last"]])
         r["last"] = p.__name__
-        rush = 0.65 if t - r["t0"] > 150 else 1.0                                 # 오래 끌면 더 빨리 공격
+        rush = 0.65 if t - r.get("t1", r["t0"]) > 150 else 1.0                                 # 오래 끌면 더 빨리 공격
         r["next"] = t + (p(w, B, r["ph"]) + 1.0 - 0.2 * r["ph"]) * rush
     for g in list(r["tg"]):
         if t >= g["t1"]:
@@ -65649,7 +65655,7 @@ def _ui95_match_over(self):
     win = self.match_winner == 0
     tm = (r["end"] or (0, 0, 0))[2]
     ui.text(sc, "레이드 성공!" if win else "아쉬워요", (WIDTH // 2, 70), 96, (255, 228, 120) if win else (255, 170, 160), center=True)
-    ui.text(sc, "%s · %s  ·  %s" % (_RD_BOSS[r["kind"]][0], _RD_LV[r["lv"]][0], "%d분 %02d초" % (tm // 60, tm % 60) if win else "보스 체력 %d%% 남음" % max(1, math.ceil(100 * r["boss"].hp / r["boss"].max_hp))),
+    ui.text(sc, "%s · %s  ·  %s" % (_RD_BOSS[r["kind"]][0], "보스 러시 %d/5" % r["rush"] if r.get("rn") else _RD_LV[r["lv"]][0], "%d분 %02d초" % (tm // 60, tm % 60) if win else "보스 체력 %d%% 남음" % max(1, math.ceil(100 * r["boss"].hp / r["boss"].max_hp))),
             (WIDTH // 2, 206), 36, (226, 232, 250), center=True)
     me = _rd_me(self)
     mx = max([1.0] + [p.damage_dealt for p in self._rd_party])
@@ -65691,7 +65697,7 @@ def _rd_setup(screen, sess, what="raid"):
     cards = deal()
     raid = what == "raid"
     OPT = {k: (v[0], v[2]) for k, v in _RD_BOSS.items()} if raid else _CO_MODE            # 윗줄: 보스 또는 모드
-    LVS = _RD_LV if raid else _CO_LV
+    LVS = dict(_RD_LV, rush=_RN_LV) if raid else _CO_LV
     st = {"a": None, "k": R0.choice(list(OPT)), "l": "norm" if raid else "plain", "ok": False, "r": int(sess.epoch)}
     ot = {}
     t0 = _bs_time.time()
@@ -65699,7 +65705,7 @@ def _rd_setup(screen, sess, what="raid"):
     fin = None
     G = [pygame.Rect(70 + (i % 6) * 308, 470 + (i // 6) * 200, 292, 184) for i in range(12)]
     BR = [(k, pygame.Rect(70 + i * (194 if raid else 262), 180, 186 if raid else 250, 150)) for i, k in enumerate(OPT)]
-    LR = [(k, pygame.Rect((1050 if raid else 1150) + i * (196 if raid else 266), 210, 184 if raid else 250, 90)) for i, k in enumerate(LVS)]
+    LR = [(k, pygame.Rect((1050 if raid else 1150) + (i % 2 if raid else i) * (218 if raid else 266), (180 + i // 2 * 80) if raid else 210, 208 if raid else 250, 70 if raid else 90)) for i, k in enumerate(LVS)]
     mix = pygame.Rect(70, 890, 330, 100)
     go = pygame.Rect(1370, 890, 540, 100)
     while True:
@@ -65774,7 +65780,7 @@ def _rd_setup(screen, sess, what="raid"):
                 ui.text(screen, nm, (r.centerx, r.y + 96), 30, (255, 255, 255), center=True)
         for k, r in LR:
             ui.button(screen, r, LVS[k][0], "rs_l" + k, (240, 130, 60) if view["l"] == k else (52, 56, 90), size=34)
-        ui.text(screen, _RD_BOSS[view["k"]][1] if raid else "친구와 한 팀! AI 한 명을 더해 AI 셋과 싸워요 · 2번 먼저 이기면 승리" + (" · 규칙 카드 2장은 시작할 때 나와요" if view["l"] == "rule" else ""), (70, 346), 26, (222, 228, 250), bold=False)
+        ui.text(screen, "보스 다섯과 잇달아 싸워요. 사이마다 발판을 밟아 팀 능력을 골라요 (보스 순서는 랜덤)" if raid and view["l"] == "rush" else _RD_BOSS[view["k"]][1] if raid else "친구와 한 팀! AI 한 명을 더해 AI 셋과 싸워요 · 2번 먼저 이기면 승리" + (" · 규칙 카드 2장은 시작할 때 나와요" if view["l"] == "rule" else ""), (70, 346), 26, (222, 228, 250), bold=False)
         ui.text(screen, "내 브롤러" + (" · " + _tl_name(st["a"]) if st["a"] else " · 하나를 고르세요"), (70, 414), 32, (255, 232, 150))
         fr = ot.get("a")
         ui.text(screen, "친구: " + ((_tl_name(fr) if fr else "고르는 중") + ("  (준비 완료)" if ot.get("ok") else "")), (1370, 414), 32, (150, 255, 190) if ot.get("ok") else (200, 208, 236))
@@ -65811,8 +65817,16 @@ def run_raid_online(screen, font, kc, sess):
     random.seed(sess.seed ^ 0x7A1D)
     if a == b:                                                                    # 같은 캐릭터면 둘째는 능력이 헷갈리지 않게 그대로 둠 (이름표로 구분)
         pass
+    rush = lv == "rush"
+    if rush:
+        lv = "norm"
+        od = list(_RD_BOSS)
+        random.shuffle(od)
+        kind = od[0]
     w, h, B = _rd_world(screen, font, kc, a, kind, lv, mate=b)
     w._rd_net = True
+    if rush:
+        _rn_start(w, od[:_RS_STAGES], sess.seed & 0xFFFFF)
     sess.intro_until = 0                                                      # VS 화면 없이 바로 시작 (두 기기 모두 첫 틱 전)
     clk = pygame.time.Clock()
     TOUCHUI.in_match = True
@@ -65825,7 +65839,20 @@ def run_raid_online(screen, font, kc, sess):
         TOUCHUI.in_match = False
         TOUCHUI.release_all()
     e = w._rd["end"]
-    if e is not None:
+    if e is not None and rush:
+        n = _RS_STAGES if e[0] == 0 else w._rd["rush"] - 1
+        rec = _rd_rec()
+        if n > int(rec.get("rs", 0) or 0):
+            rec["rs"] = n
+        d = 12 * n + (80 if e[0] == 0 else 0)
+        _mi_data()["dust"] += d
+        _ml_gain(mine, 25 + 25 * n)
+        _mi_say("보스 %d마리  ·  별가루 +%d" % (n, d))
+        if e[0] == 0:
+            _ac_add("coop5")
+        _ac_check()
+        _pg_save()
+    elif e is not None:
         _ml_gain(mine, 70 if e[0] == 0 else 25)
         if e[0] == 0:
             rec = _rd_rec()
@@ -67066,6 +67093,211 @@ def _pg_clean(s):
     if r.get("rst"):
         out["raid"]["rst"] = _bk_int(r.get("rst"), 1, 99999, 1)
     return out
+
+
+# ======================= V122: 협동 보스 러시 (온라인 협동 레이드의 네 번째 난이도) =======================
+# 한 경기장 안에서 보스 다섯이 차례로 나옴. 사이마다 바닥의 발판 셋 중 하나를 둘이 밟아서 능력을 고름 (전부 시뮬 안에서 정해지므로 두 기기가 같음)
+_RN_PAD = 125
+_RN_LV = ("보스 러시",)
+
+
+def _rn_ratio(k, n):
+    """능력 k 의 레벨이 n 일 때 능력치 배율 (체력, 연사, 속도, 사거리, 쿨타임)"""
+    return ((1.0 + 0.18 * n if k == "vital" else 1.6 if k == "giant" and n else 0.75 if k == "glass" and n else 1.0), 1.0 + 0.14 * n if k == "haste" else 1.0,
+            1.0 + 0.10 * n if k == "swift" else 0.93 if k == "giant" and n else 1.0, 1.0 + 0.12 * n if k == "reach" else 1.0, 0.87 ** n if k == "focus" else 1.0)
+
+
+def _rn_add(p, aug, k):
+    """이미 싸우고 있는 선수에게 능력 하나를 더함 (바뀐 만큼만 곱함)"""
+    n = aug[k]
+    a, b = _rn_ratio(k, n - 1), _rn_ratio(k, n)
+    f = [y / x for x, y in zip(a, b)]
+    p._tw = dict(aug)
+    p._tw_dm = 1.0 + 0.12 * aug.get("power", 0) + (0.5 if aug.get("glass") else 0.0)
+    p.max_hp = float(p.max_hp) * f[0]
+    p._orb_fr = getattr(p, "_orb_fr", 1.0) * f[1]
+    p._orb_sp = getattr(p, "_orb_sp", 1.0) * f[2]
+    p._orb_rg = getattr(p, "_orb_rg", 1.0) * f[3]
+    if k == "giant" and n == 1:
+        p.radius = p.radius * 1.35
+    if f[4] != 1.0:
+        for s in {id(x): x for x in (getattr(p, "skill_q", None), getattr(p, "skill_e", None), getattr(p, "skill", None)) if x is not None}.values():
+            if getattr(s, "cooldown", 0):
+                s.cooldown = max(0.5, s.cooldown * f[4])
+
+
+def _rn_ready(p, aug):
+    """보스가 바뀔 때마다: 체력 · 보호막 · 부활 다시 채움"""
+    p._tw_sh = p._tw_sh0 = 0.25 * aug.get("shield", 0) * p.max_hp
+    p._tw_rev = 1 if aug.get("revive") else 0
+    p._tw_hits = 0
+    p._tw_ht = p._tw_sk = -9.0
+    p.hp = p.max_hp
+
+
+def _rn_pads():
+    return [vec2(WIDTH * f, HEIGHT * 0.52) for f in (0.27, 0.50, 0.73)]
+
+
+def _rn_start(w, order, seed):
+    r = w._rd
+    r["rn"] = {"order": list(order), "run": {"rush": True, "me": "", "seed": int(seed), "floor": 1, "aug": {}, "gun": False}, "pick": None, "vote": None}
+    r["rush"] = 1
+    r["lives"] = 5
+    B = r["boss"]
+    B.alive = False
+    B.hp = 0.0
+    for p in w._rd_party:
+        p._tw = {}
+        p._tw_dm = 1.0
+    _rn_open(w)
+
+
+def _rn_open(w):
+    """능력 고르기 시작: 쓰러진 사람도 일어남"""
+    r = w._rd
+    rn = r["rn"]
+    r["tg"], r["ev"], r["mv"], r["pull"], r["quad"], r["hold"], r["trail"] = [], [], None, None, None, -1.0, []
+    for b in w.bullets:
+        if b.owner is r["boss"] or getattr(b.owner, "team", 0) == 1:
+            b.alive = False
+    for p in w.players:
+        if p.team == 1 and p is not r["boss"] and p.alive:
+            p.alive = False
+    rn["pick"] = [_tw_choices(rn["run"]), w.time + (12.0 if r["rush"] == 1 else 10.0)]
+    rn["vote"] = None
+    for i, p in enumerate(w._rd_party):
+        if not p.alive:
+            p.alive = True
+            p.pos = vec2(WIDTH * 0.15, HEIGHT / 2 + (i - 1) * 110)
+        p._rd_at = None
+        p.hp = p.max_hp
+        p.frozen_until = 0.0
+    r["msg"] = ("발판을 밟아 능력을 고르세요!", w.time)
+
+
+def _rn_go(w, k):
+    """고른 능력을 팀 모두에게 주고 다음 보스를 부름"""
+    r = w._rd
+    rn = r["rn"]
+    run, i = rn["run"], r["rush"] - 1
+    aug = run["aug"]
+    aug[k] = aug.get(k, 0) + 1
+    for p in w._rd_party:
+        _rn_add(p, aug, k)
+        _rn_ready(p, aug)
+        _nfx(w, "ring", vec2(p.pos), 0.6, r0=10, r1=130, c=_TW_AUG[k][4])
+        p.shield_until = max(getattr(p, "shield_until", 0.0), w.time + 1.5)
+    rn["pick"] = None
+    hp, dm, cap = _rs_scale(i)
+    B = r["boss"]
+    kd = rn["order"][i]
+    far = WIDTH * 0.80 if sum(p.pos.x for p in w._rd_party) / len(w._rd_party) < WIDTH / 2 else WIDTH * 0.20
+    r.update(kind=kd, ph=0, last=None, bk={}, cap=cap, dm=dm, pos=vec2(far, HEIGHT / 2), hit=-9.0)
+    r["next"] = w.time + 2.4
+    r["t1"] = w._tw_t0 = w.time
+    B.max_hp = B.hp = 80000.0 * hp
+    B.alive = True
+    B.pos = vec2(r["pos"])
+    B.name = B._rd_nm = _RD_BOSS[kd][0]
+    B._damage_assistors = {}
+    r["msg"] = ("%s!  %s 등장" % (_TW_AUG[k][0], B.name), w.time)
+    for q in range(3):
+        _nfx(w, "ring", vec2(B.pos), 0.7 + q * 0.1, r0=30, r1=200 + q * 90, c=_RD_BOSS[kd][2])
+    _sfx("hyper", 1.0)
+
+
+_rn_tick_prev = _rd_tick
+
+
+def _rd_tick(w, dt):
+    r = w._rd
+    rn = r.get("rn")
+    if rn is None:
+        return _rn_tick_prev(w, dt)
+    w.time_in_round = min(w.time_in_round, 100.0)                                  # 다섯 보스라 3분을 넘겨도 됨
+    B = r["boss"]
+    if rn["pick"] is None:
+        if B.alive or r["rush"] >= _RS_STAGES or r["end"] is not None:
+            return _rn_tick_prev(w, dt)
+        r["rush"] += 1                                                             # 보스를 잡음 → 다음 능력
+        r["lives"] = min(6, r["lives"] + 1)
+        rn["run"]["floor"] = r["rush"]
+        _sfx("win", 0.8)
+        _rn_open(w)
+        return
+    L, end = rn["pick"]
+    P = _rn_pads()
+    H = [p for p in w._rd_party if p.is_human and not getattr(p, "net_ai", False)] or w._rd_party[:1]
+    v = [next((i for i, q in enumerate(P[:len(L)]) if (p.pos - q).length() < _RN_PAD), None) for p in H]
+    got = [i for i in v if i is not None]
+    if len(got) == len(H):                                                         # 둘 다 밟고 1.2초면 결정
+        if rn["vote"] is None or rn["vote"][0] != v:
+            rn["vote"] = [v, w.time]
+        elif w.time - rn["vote"][1] > 1.2:
+            return _rn_go(w, L[got[0] if len(set(got)) == 1 else random.choice(got)])
+    else:
+        rn["vote"] = None
+    if w.time >= end:
+        _rn_go(w, L[random.choice(got)] if got else random.choice(L))
+
+
+_rn_nfx_prev = _nfx_draw
+
+
+def _nfx_draw(w):
+    _rn_nfx_prev(w)
+    rn = (w.__dict__.get("_rd") or {}).get("rn")
+    if not rn or rn["pick"] is None:
+        return
+    sc, L, t = w.screen, rn["pick"][0], w.time
+    for i, q in enumerate(_rn_pads()[:len(L)]):
+        k = L[i]
+        nm, ds, rar, mx, col = _TW_AUG[k]
+        on = sum(1 for p in w._rd_party if p.is_human and (p.pos - q).length() < _RN_PAD)
+        c = (int(q.x), int(q.y))
+        pygame.draw.circle(sc, tuple(int(x * (0.45 if on else 0.24)) for x in col), c, _RN_PAD)
+        pygame.draw.circle(sc, (255, 255, 255) if on else _TW_RAR[rar][1], c, _RN_PAD + int(4 * math.sin(t * 4 + i)), 7 if on else 5)
+        b = _tw_badge(k, 96)
+        sc.blit(b, b.get_rect(center=(c[0], c[1] - 12)))
+
+
+def _rn_overlay(sc, w):
+    """발판 이름과 설명 · 남은 시간 (선수들 위)"""
+    ui = _ui_for_screen()
+    r = w._rd
+    rn = r["rn"]
+    L, end = rn["pick"]
+    ui.text(sc, "보스 러시 %d/5  ·  다음 보스 %s" % (r["rush"], _RD_BOSS[rn["order"][r["rush"] - 1]][0]), (WIDTH // 2, 112), 40, (255, 255, 255), center=True)
+    ui.text(sc, "발판을 밟아 능력을 고르세요  ·  %d초  ·  팀 목숨 %d" % (max(0, math.ceil(end - w.time)), r["lives"]), (WIDTH // 2, 168), 32, (255, 226, 140), center=True)
+    for i, q in enumerate(_rn_pads()[:len(L)]):
+        k = L[i]
+        nm, ds, rar, mx, col = _TW_AUG[k]
+        n = rn["run"]["aug"].get(k, 0)
+        x, y = int(q.x), int(q.y)
+        ui.text(sc, nm + (" %d" % (n + 1) if n else ""), (x, y - 206), 40, (255, 255, 255), center=True)
+        ui.text(sc, ds(n + 1), (x, y - 158), 23, (226, 232, 250), center=True, bold=False)
+        m = sum(1 for p in w._rd_party if p.is_human and (p.pos - q).length() < _RN_PAD)
+        if m:
+            ui.text(sc, "%d명" % m, (x, y + 134), 32, (150, 255, 190), center=True)
+
+
+_rn_hud_prev = _rd_hud
+
+
+def _rd_hud(sc, w, now, t0):
+    rn = w._rd.get("rn")
+    if rn and rn["pick"] is not None:
+        return _rn_overlay(sc, w)
+    _rn_hud_prev(sc, w, now, t0)
+    if rn:                                                                        # 가진 능력
+        x = WIDTH // 2 - 430
+        for k, n in rn["run"]["aug"].items():
+            b = _tw_badge(k, 40)
+            sc.blit(b, b.get_rect(center=(x + 20, 196)))
+            if n > 1:
+                _ui_for_screen().text(sc, str(n), (x + 36, 198), 20, (255, 236, 150), center=True)
+            x += 48
 
 
 if __name__ == "__main__":

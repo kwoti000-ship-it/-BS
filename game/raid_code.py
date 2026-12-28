@@ -507,7 +507,7 @@ def _rd_tick(w, dt):
     if t >= r["next"]:
         p = random.choice([p for p in _RD_SET[r["kind"]][r["ph"]] if p.__name__ != r["last"]])
         r["last"] = p.__name__
-        rush = 0.65 if t - r["t0"] > 150 else 1.0                                 # 오래 끌면 더 빨리 공격
+        rush = 0.65 if t - r.get("t1", r["t0"]) > 150 else 1.0                                 # 오래 끌면 더 빨리 공격
         r["next"] = t + (p(w, B, r["ph"]) + 1.0 - 0.2 * r["ph"]) * rush
     for g in list(r["tg"]):
         if t >= g["t1"]:
@@ -974,7 +974,7 @@ def _ui95_match_over(self):
     win = self.match_winner == 0
     tm = (r["end"] or (0, 0, 0))[2]
     ui.text(sc, "레이드 성공!" if win else "아쉬워요", (WIDTH // 2, 70), 96, (255, 228, 120) if win else (255, 170, 160), center=True)
-    ui.text(sc, "%s · %s  ·  %s" % (_RD_BOSS[r["kind"]][0], _RD_LV[r["lv"]][0], "%d분 %02d초" % (tm // 60, tm % 60) if win else "보스 체력 %d%% 남음" % max(1, math.ceil(100 * r["boss"].hp / r["boss"].max_hp))),
+    ui.text(sc, "%s · %s  ·  %s" % (_RD_BOSS[r["kind"]][0], "보스 러시 %d/5" % r["rush"] if r.get("rn") else _RD_LV[r["lv"]][0], "%d분 %02d초" % (tm // 60, tm % 60) if win else "보스 체력 %d%% 남음" % max(1, math.ceil(100 * r["boss"].hp / r["boss"].max_hp))),
             (WIDTH // 2, 206), 36, (226, 232, 250), center=True)
     me = _rd_me(self)
     mx = max([1.0] + [p.damage_dealt for p in self._rd_party])
@@ -1016,7 +1016,7 @@ def _rd_setup(screen, sess, what="raid"):
     cards = deal()
     raid = what == "raid"
     OPT = {k: (v[0], v[2]) for k, v in _RD_BOSS.items()} if raid else _CO_MODE            # 윗줄: 보스 또는 모드
-    LVS = _RD_LV if raid else _CO_LV
+    LVS = dict(_RD_LV, rush=_RN_LV) if raid else _CO_LV
     st = {"a": None, "k": R0.choice(list(OPT)), "l": "norm" if raid else "plain", "ok": False, "r": int(sess.epoch)}
     ot = {}
     t0 = _bs_time.time()
@@ -1024,7 +1024,7 @@ def _rd_setup(screen, sess, what="raid"):
     fin = None
     G = [pygame.Rect(70 + (i % 6) * 308, 470 + (i // 6) * 200, 292, 184) for i in range(12)]
     BR = [(k, pygame.Rect(70 + i * (194 if raid else 262), 180, 186 if raid else 250, 150)) for i, k in enumerate(OPT)]
-    LR = [(k, pygame.Rect((1050 if raid else 1150) + i * (196 if raid else 266), 210, 184 if raid else 250, 90)) for i, k in enumerate(LVS)]
+    LR = [(k, pygame.Rect((1050 if raid else 1150) + (i % 2 if raid else i) * (218 if raid else 266), (180 + i // 2 * 80) if raid else 210, 208 if raid else 250, 70 if raid else 90)) for i, k in enumerate(LVS)]
     mix = pygame.Rect(70, 890, 330, 100)
     go = pygame.Rect(1370, 890, 540, 100)
     while True:
@@ -1099,7 +1099,7 @@ def _rd_setup(screen, sess, what="raid"):
                 ui.text(screen, nm, (r.centerx, r.y + 96), 30, (255, 255, 255), center=True)
         for k, r in LR:
             ui.button(screen, r, LVS[k][0], "rs_l" + k, (240, 130, 60) if view["l"] == k else (52, 56, 90), size=34)
-        ui.text(screen, _RD_BOSS[view["k"]][1] if raid else "친구와 한 팀! AI 한 명을 더해 AI 셋과 싸워요 · 2번 먼저 이기면 승리" + (" · 규칙 카드 2장은 시작할 때 나와요" if view["l"] == "rule" else ""), (70, 346), 26, (222, 228, 250), bold=False)
+        ui.text(screen, "보스 다섯과 잇달아 싸워요. 사이마다 발판을 밟아 팀 능력을 골라요 (보스 순서는 랜덤)" if raid and view["l"] == "rush" else _RD_BOSS[view["k"]][1] if raid else "친구와 한 팀! AI 한 명을 더해 AI 셋과 싸워요 · 2번 먼저 이기면 승리" + (" · 규칙 카드 2장은 시작할 때 나와요" if view["l"] == "rule" else ""), (70, 346), 26, (222, 228, 250), bold=False)
         ui.text(screen, "내 브롤러" + (" · " + _tl_name(st["a"]) if st["a"] else " · 하나를 고르세요"), (70, 414), 32, (255, 232, 150))
         fr = ot.get("a")
         ui.text(screen, "친구: " + ((_tl_name(fr) if fr else "고르는 중") + ("  (준비 완료)" if ot.get("ok") else "")), (1370, 414), 32, (150, 255, 190) if ot.get("ok") else (200, 208, 236))
@@ -1136,8 +1136,16 @@ def run_raid_online(screen, font, kc, sess):
     random.seed(sess.seed ^ 0x7A1D)
     if a == b:                                                                    # 같은 캐릭터면 둘째는 능력이 헷갈리지 않게 그대로 둠 (이름표로 구분)
         pass
+    rush = lv == "rush"
+    if rush:
+        lv = "norm"
+        od = list(_RD_BOSS)
+        random.shuffle(od)
+        kind = od[0]
     w, h, B = _rd_world(screen, font, kc, a, kind, lv, mate=b)
     w._rd_net = True
+    if rush:
+        _rn_start(w, od[:_RS_STAGES], sess.seed & 0xFFFFF)
     sess.intro_until = 0                                                      # VS 화면 없이 바로 시작 (두 기기 모두 첫 틱 전)
     clk = pygame.time.Clock()
     TOUCHUI.in_match = True
@@ -1150,7 +1158,20 @@ def run_raid_online(screen, font, kc, sess):
         TOUCHUI.in_match = False
         TOUCHUI.release_all()
     e = w._rd["end"]
-    if e is not None:
+    if e is not None and rush:
+        n = _RS_STAGES if e[0] == 0 else w._rd["rush"] - 1
+        rec = _rd_rec()
+        if n > int(rec.get("rs", 0) or 0):
+            rec["rs"] = n
+        d = 12 * n + (80 if e[0] == 0 else 0)
+        _mi_data()["dust"] += d
+        _ml_gain(mine, 25 + 25 * n)
+        _mi_say("보스 %d마리  ·  별가루 +%d" % (n, d))
+        if e[0] == 0:
+            _ac_add("coop5")
+        _ac_check()
+        _pg_save()
+    elif e is not None:
         _ml_gain(mine, 70 if e[0] == 0 else 25)
         if e[0] == 0:
             rec = _rd_rec()

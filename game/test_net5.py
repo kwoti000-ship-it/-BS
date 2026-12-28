@@ -34,7 +34,10 @@ def mkworld(sess):
     if TM=='raid':
         random.seed(sess.seed^0x7A1D); ids_=[x for x in B.BRAWLER_TYPES if x not in ('heist_safe','sandbag','random')]
         a,b=random.sample(ids_,2); w,h,bo=B._rd_world(screen,font,B.load_key_config(),a,os.environ.get('RK','golem'),os.environ.get('RV','norm'),mate=b); w._rd_net=True; sess.intro_until=0
-        bo.hp=bo.max_hp*float(os.environ.get('RH','1')); print([p.archetype for p in w.players]); return w
+        bo.hp=bo.max_hp*float(os.environ.get('RH','1')); 
+        if os.environ.get('RV')=='rush' or os.environ.get('RSH'):
+            q_=B._rs_scale; B._rs_scale=(lambda i,h=float(os.environ.get('RSH','1')): (h,.9+.1*i,1.0)); od=list(B._RD_BOSS); random.shuffle(od); w._rd_net=True; B._rn_start(w,od,sess.seed&0xFFFFF)
+        print([p.archetype for p in w.players]); return w
     dm='knockout' if TM=='mirror' else random.choice(['knockout','gemgrab','hotzone','heist','yujunball']) if TM=='rule' else TM
     nm,mp=B.pick_map(dm)
     pool=[x for x in B.BRAWLER_TYPES if x not in ('heist_safe','sandbag','random')]; random.shuffle(pool)

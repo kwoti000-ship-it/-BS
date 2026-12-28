@@ -10,6 +10,7 @@ def _fl():
 pygame.display.flip=_fl
 if os.environ.get('TT'): brawl._PG[0]={'ac':{'done':['tower15' if role=='h' else 'kill1000'],'title':'tower15' if role=='h' else 'kill1000','n':{}}}
 if os.environ.get('CM'): brawl._CO_MODE={os.environ['CM']:brawl._CO_MODE[os.environ['CM']]}
+if os.environ.get('RSL'): brawl._rs_scale=lambda i: (float(os.environ['RSL']),1.0,1.0)
 if os.environ.get('RHP'): brawl._RD_LV['norm']=('보통',float(os.environ['RHP']),1.15,45,6)
 brawl.main() 전체 경로(로비 'O' -> 온라인 듀얼 -> 매치 루프)를 두 프로세스로 돌려 해시 비교."""
 import os, sys, socket, struct, threading, time, json, random, queue
@@ -88,7 +89,7 @@ threading.Thread(target=poster,daemon=True).start()
 def clicker():
     while holder.get('s') is None: time.sleep(0.05)
     time.sleep(1.2 if role=='h' else 2.2)
-    for x,y in ((200,560),(1640,940)):
+    for x,y in (((1370,295),) if os.environ.get('RSL') and role=='h' else ())+((200,560),(1640,940)):
         pygame.event.post(pygame.event.Event(pygame.MOUSEBUTTONDOWN,button=1,pos=(x+(320 if role=='g' and y<700 else 0),y))); time.sleep(0.4)
 if os.environ.get('COMP') in ('7','8'): threading.Thread(target=clicker,daemon=True).start()
 _of=pygame.display.flip; _t0=[None]; _n=[0]
@@ -103,5 +104,6 @@ def _fl():
 pygame.display.flip=_fl
 if os.environ.get('TT'): brawl._PG[0]={'ac':{'done':['tower15' if role=='h' else 'kill1000'],'title':'tower15' if role=='h' else 'kill1000','n':{}}}
 if os.environ.get('CM'): brawl._CO_MODE={os.environ['CM']:brawl._CO_MODE[os.environ['CM']]}
+if os.environ.get('RSL'): brawl._rs_scale=lambda i: (float(os.environ['RSL']),1.0,1.0)
 if os.environ.get('RHP'): brawl._RD_LV['norm']=('보통',float(os.environ['RHP']),1.15,45,6)
 brawl.main()

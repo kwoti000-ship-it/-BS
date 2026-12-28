@@ -142,8 +142,9 @@ def _tw_take(self, dmg, attacker):
     w = self.world
     t = w.time
     proc = not getattr(w, "_tw_in", False)
-    if t > 80.0 and attacker is not None:                                     # 오래 끌면 서로 피해가 점점 커짐
-        dmg *= 1.0 + (t - 80.0) / 20.0
+    t_ = t - w.__dict__.get("_tw_t0", 0.0)                                    # 보스 러시는 보스마다 새로 셈
+    if t_ > 80.0 and attacker is not None:                                     # 오래 끌면 서로 피해가 점점 커짐
+        dmg *= 1.0 + (t_ - 80.0) / 20.0
     if a is not None:
         dmg *= getattr(attacker, "_tw_dm", 1.0)
         if a.get("berserk") and attacker.hp < attacker.max_hp * 0.4:
