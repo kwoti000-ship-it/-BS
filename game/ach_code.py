@@ -33,6 +33,7 @@ _AC = {
     "keall": ("화려한 마무리", "처치 효과 모두 모으기", 0, "멋쟁이", 150, "burn"),
     "ace": ("폭주", "한 경기에 10명 처치", 1, "폭주 기관차", 120, "haste"),
     "raid5": ("다섯 재앙", "레이드 보스 다섯을 모두 쓰러뜨리기", 5, "재앙 수집가", 200, "shield"),
+    "rush": ("쉬지 않고", "보스 러시에서 다섯 보스를 모두 이기기", 5, "러시 마스터", 250, "haste"),
 }
 _AC_ID = list(_AC)
 
@@ -71,6 +72,8 @@ def _ac_got(k, n=None):
         if k == "raidh":
             return sum(1 for b in _RD_BOSS if r.get(b + ":hard"))
         return int(any(":" in x and v and v <= 60 for x, v in r.items()))
+    if k == "rush":
+        return int((P.get("raid") or {}).get("rs", 0) or 0)
     if k.startswith("char"):
         return len([a for a, v in (P.get("xp") or {}).items() if v > 0 and a in BRAWLER_KO_NAME])
     if k in ("lv5", "lv10"):

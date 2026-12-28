@@ -423,9 +423,10 @@ def _rd_world(screen, font, kc, me, kind, lv, sim=False, mate=None):
         hp0 = B.hp
         bk = w._rd["bk"]
         k = w.players.index(attacker) if attacker in w.players else -1                                                          # 한 사람이 1초에 줄 수 있는 피해에 천장 (비율 피해로 순식간에 끝나지 않게)
-        have, at = bk.get(k, (1500.0, w.time))
-        have = min(1500.0, have + (w.time - at) * 750.0)
-        use = min(float(dmg or 0.0), have, 900.0)
+        cp = w._rd.get("cap", 1.0)
+        have, at = bk.get(k, (1500.0 * cp, w.time))
+        have = min(1500.0 * cp, have + (w.time - at) * 750.0 * cp)
+        use = min(float(dmg or 0.0), have, 900.0 * cp)
         if use < 1.0:
             return 0.0
         r = Player.take_damage(B, use, attacker)
@@ -670,7 +671,7 @@ def _rd_hud(sc, w, now, t0):
     B = r["boss"]
     k = 1.0
     rc = pygame.Rect(WIDTH // 2 - 430, 132, 860, 34)
-    ui.text(sc, B.name, (rc.x, rc.y - 44), 32, (255, 255, 255))
+    ui.text(sc, B.name + ("  ·  보스 러시 %d/5" % r["rush"] if r.get("rush") else ""), (rc.x, rc.y - 44), 32, (255, 255, 255))
     ui.text(sc, "%d%%" % max(0, math.ceil(B.hp * 100.0 / B.max_hp)), (rc.right - 70, rc.y - 44), 32, (255, 226, 140))
     GLASSUI.bar(sc, rc, max(0.0, B.hp / B.max_hp), _RD_BOSS[r["kind"]][2])
     for f in (0.33, 0.66):
@@ -693,9 +694,11 @@ def _rd_rec():
     return d if isinstance(d, dict) else _pg_load().__setitem__("raid", {}) or _pg_load()["raid"]
 
 
-def _rd_fight(screen, font, kc, me, kind, lv):
+def _rd_fight(screen, font, kc, me, kind, lv, run=None):
     """반환: ('win'/'lose'/'quit', 걸린 시간, 표)"""
     w, h, B = _rd_world(screen, font, kc, me, kind, lv)
+    if run is not None:                                                       # 보스 러시: 단계별 세기 · 가진 능력
+        _rs_fight_mod(run)(w, h, B)
     TOUCHUI.in_match = True
     TOUCHUI.release_all()
     clk = pygame.time.Clock()
@@ -744,6 +747,8 @@ def _rd_fight(screen, font, kc, me, kind, lv):
                 _ui_for_screen().text(screen, "레이드 성공!" if end[0] == "win" else "레이드 실패", (WIDTH // 2, int(HEIGHT * 0.40)), 120, (255, 228, 120) if end[0] == "win" else (255, 140, 140), center=True)
             pygame.display.flip()
             if end is not None and now - end[1] > 1.8:
+                if run is not None:
+                    run["left"] = w._rd["lives"]
                 return end[0], w.time - w._rd["t0"], [(p.archetype, int(getattr(p, "damage_dealt", 0)), getattr(p, "deaths", 0), p is h) for p in w._rd_party] + [B.hp / B.max_hp]
     finally:
         TOUCHUI.in_match = False
@@ -822,6 +827,7 @@ def _rd_home(screen, lv0="norm"):
     ks = list(_RD_BOSS)
     R = [pygame.Rect(WIDTH // 2 - 936 + i * 376, 300, 368, 620) for i in range(len(ks))]
     lv = lv0
+    ru = pygame.Rect(WIDTH - 474, 46, 420, 108)
     LR = [(k, pygame.Rect(WIDTH // 2 - 390 + i * 265, 176, 250, 84)) for i, k in enumerate(_RD_LV)]
     while True:
         clk.tick(60)
@@ -834,9 +840,13 @@ def _rd_home(screen, lv0="norm"):
                     return None
                 if pygame.K_1 <= ev.key < pygame.K_1 + len(ks):
                     return ks[ev.key - pygame.K_1], lv
+                if ev.key == pygame.K_r:
+                    return "rush", lv
             if ev.type == pygame.MOUSEBUTTONDOWN and getattr(ev, "button", 1) == 1:
                 if back.collidepoint(ev.pos):
                     return None
+                if ru.collidepoint(ev.pos):
+                    return "rush", lv
                 for k, r in LR:
                     if r.collidepoint(ev.pos):
                         lv = k
@@ -852,6 +862,9 @@ def _rd_home(screen, lv0="norm"):
         for k, r in LR:
             ui.button(screen, r, _RD_LV[k][0], "rd_l" + k, (240, 130, 60) if k == lv else (52, 56, 90), size=36)
         rec = _rd_rec()
+        ui.button(screen, ru, "", "rd_rush", (200, 60, 90))
+        ui.text(screen, "보스 러시", (ru.centerx, ru.y + 14), 40, (255, 255, 255), center=True)
+        ui.text(screen, "최고 %d:%02d" % (rec["rst"] // 60, rec["rst"] % 60) if rec.get("rst") else "최고 %d마리" % rec["rs"] if rec.get("rs") else "다섯 보스와 잇달아", (ru.centerx, ru.y + 66), 24, (255, 232, 200), center=True, bold=False)
         for i, k in enumerate(ks):
             nm, ds, col = _RD_BOSS[k]
             r = R[i]
@@ -885,6 +898,9 @@ def run_raid(screen, font, key_config=None):
         if q is None:
             return
         kind, lv = q
+        if kind == "rush":
+            run_rush(screen, font, kc)
+            continue
         me = _bs_pick(screen, "레이드 · " + _RD_BOSS[kind][0], "내가 쓸 브롤러를 골라요 · 팀원 둘은 랜덤", random_token=True)
         if me is None:
             continue

@@ -45326,67 +45326,68 @@ _TL_ORDER = ["S+", "S", "A", "B", "C", "D"]
 _TL_COL = {"S+": (255, 77, 109), "S": (255, 159, 67), "A": (255, 217, 61), "B": (123, 237, 159), "C": (116, 185, 255), "D": (178, 190, 195)}
 _TL_DESC = {"S+": "사기", "S": "강캐", "A": "쓸만함", "B": "무난", "C": "애매함", "D": "눈물"}
 _TL_NOW = {
-    "S": "bad_idol hakari mogger reaper sans yokai zeropang",
-    "A": "aizo bunnyhop chaos_rand frost full_rage greek_gifter lane_devil marionettist midorini naoya nebulloid oblivion obsidian perfect_face psyker saber shironi shockworld slasher tokyo_madness toxic void_worm warden yoon_suk_yeol",
-    "B": "alea alphamale aoni artillery baldwin_iv bibimmyeon bruiser charger claude coco death_deal ember erceus excusemesir gojo gojo_shibuya grenadier guardian hunter indominus kimoi leesin leesin_corrupted magma makima marcus medic memory_patcher nebula nonbreath owl ragdoller red_dragon_apocalypse reinhard rewinder reze sacrifice saitama saptipus sheep_eat_human spiderman storm sukuna toji trapper trickster vanguard voltrix warigari worms yoru",
-    "C": "aizen akani assassin avantgarde cheater chunram corrupted_toxic crashno death_creator denji despair dragunov eclipse grabber gundevil higuruma hitman inferno infinity_detector jogo mahoraga mocobomb nytrom okinawa rainbowking ranger reguard scout shadow shield_counter soul_master subaru tank villain yoin yuta",
+    "S": "bad_idol full_rage hakari reaper sans zeropang",
+    "A": "aizo bunnyhop chaos_rand frost greek_gifter lane_devil marionettist midorini mogger naoya nebulloid obsidian psyker saber shironi shockworld slasher tokyo_madness toxic void_worm warden yokai yoon_suk_yeol",
+    "B": "alea alphamale aoni artillery avantgarde baldwin_iv bibimmyeon bruiser charger chunram claude coco death_deal denji ember excusemesir gojo gojo_shibuya grenadier guardian higuruma hitman hunter indominus kimoi leesin leesin_corrupted magma makima marcus memory_patcher nebula nonbreath oblivion owl perfect_face ragdoller red_dragon_apocalypse reinhard rewinder reze sacrifice saitama saptipus shield_counter spiderman storm subaru tank toji trapper trickster vanguard voltrix warigari worms",
+    "C": "aizen akani assassin cheater corrupted_toxic crashno death_creator despair dragunov eclipse erceus grabber gundevil inferno infinity_detector jogo mahoraga medic mocobomb nytrom okinawa rainbowking ranger reguard scout shadow sheep_eat_human soul_master sukuna villain yoin yoru yuta",
 }
 # evo:begin (evo/tier.py 가 자동 생성)
 _TL_MODE = {
     "knockout": {
-        "S+": "death_deal tank",
-        "S": "bad_idol frost greek_gifter guardian indominus midorini mogger nebulloid obsidian ragdoller saber sans toxic warden yoon_suk_yeol zeropang",
-        "A": "baldwin_iv bibimmyeon chaos_rand charger cheater claude gojo hakari jogo kimoi lane_devil psyker rainbowking reaper reguard sacrifice shockworld slasher spiderman tokyo_madness trickster void_worm worms yokai",
-        "B": "aizo alphamale aoni artillery bunnyhop death_creator dragunov ember excusemesir full_rage gojo_shibuya grenadier hitman hunter magma mahoraga makima marcus marionettist memory_patcher mocobomb naoya nonbreath oblivion owl red_dragon_apocalypse reinhard saptipus shironi sukuna toji vanguard yoin yuta",
-        "C": "aizen alea avantgarde chunram coco crashno denji erceus grabber gundevil higuruma inferno infinity_detector leesin leesin_corrupted medic okinawa rewinder reze saitama shadow sheep_eat_human shield_counter soul_master storm villain voltrix warigari yoru",
-        "D": "akani assassin bruiser corrupted_toxic despair eclipse nebula nytrom perfect_face ranger scout subaru trapper",
+        "S+": "tank",
+        "S": "bad_idol death_deal frost greek_gifter guardian indominus lane_devil midorini nebulloid obsidian ragdoller saber sans warden yoon_suk_yeol zeropang",
+        "A": "alphamale baldwin_iv bibimmyeon chaos_rand charger claude full_rage hakari jogo kimoi mahoraga mogger nonbreath psyker rainbowking reaper reguard reinhard sacrifice shockworld slasher spiderman tokyo_madness toxic trickster void_worm worms yokai",
+        "B": "aizo aoni artillery bunnyhop cheater chunram death_creator dragunov ember excusemesir gojo gojo_shibuya grenadier hitman hunter magma makima marcus marionettist memory_patcher mocobomb naoya oblivion owl saptipus shironi toji vanguard yoin yuta",
+        "C": "aizen alea avantgarde coco crashno denji eclipse erceus grabber gundevil higuruma inferno infinity_detector leesin leesin_corrupted medic okinawa red_dragon_apocalypse rewinder reze saitama shadow sheep_eat_human shield_counter soul_master storm subaru sukuna villain voltrix warigari yoru",
+        "D": "akani assassin bruiser corrupted_toxic despair nebula nytrom perfect_face ranger scout trapper",
     },
     "gemgrab": {
-        "S+": "gojo_shibuya zeropang",
-        "S": "bad_idol death_deal greek_gifter hakari lane_devil mogger naoya perfect_face psyker reaper sans spiderman tokyo_madness toxic trickster void_worm",
-        "A": "artillery bunnyhop chaos_rand frost higuruma hunter indominus kimoi marionettist nebulloid oblivion obsidian rainbowking sacrifice saptipus shironi shockworld warden yokai yoon_suk_yeol",
-        "B": "aizo alphamale baldwin_iv bibimmyeon cheater claude ember erceus excusemesir full_rage gojo grenadier guardian hitman jogo leesin mahoraga marcus memory_patcher midorini mocobomb nonbreath okinawa owl ragdoller red_dragon_apocalypse reinhard rewinder saber shadow slasher storm tank toji trapper warigari worms yoin yoru yuta",
-        "C": "aizen alea aoni assassin avantgarde bruiser charger chunram coco crashno death_creator denji despair eclipse grabber inferno infinity_detector leesin_corrupted magma makima medic nebula reguard reze saitama sheep_eat_human soul_master subaru sukuna vanguard villain voltrix",
-        "D": "akani corrupted_toxic dragunov gundevil nytrom ranger scout shield_counter",
+        "S+": "zeropang",
+        "S": "bad_idol death_deal gojo_shibuya greek_gifter hakari lane_devil mogger naoya obsidian perfect_face psyker reaper sans spiderman tokyo_madness trickster void_worm yoon_suk_yeol",
+        "A": "artillery bunnyhop chaos_rand frost guardian higuruma hunter indominus kimoi marionettist nebulloid rainbowking sacrifice saptipus shironi shockworld toxic warden worms yokai",
+        "B": "aizo alphamale bibimmyeon bruiser cheater claude coco ember excusemesir full_rage grenadier hitman jogo marcus memory_patcher midorini mocobomb nonbreath oblivion okinawa owl ragdoller reinhard rewinder saber saitama shadow slasher storm tank toji trapper warigari yoin yuta",
+        "C": "aizen alea aoni assassin avantgarde baldwin_iv charger chunram crashno death_creator denji despair eclipse erceus gojo grabber inferno infinity_detector leesin leesin_corrupted magma mahoraga makima medic nebula red_dragon_apocalypse reguard reze shield_counter soul_master subaru sukuna vanguard villain voltrix yoru",
+        "D": "akani corrupted_toxic dragunov gundevil nytrom ranger scout sheep_eat_human",
     },
     "hotzone": {
-        "S+": "bad_idol lane_devil mogger yokai zeropang",
-        "S": "chaos_rand frost greek_gifter hakari naoya obsidian reaper saber sans shockworld tokyo_madness toxic void_worm warden yoon_suk_yeol",
-        "A": "bruiser bunnyhop charger death_deal hunter kimoi leesin_corrupted marcus midorini nebula nebulloid perfect_face psyker sacrifice saptipus shironi spiderman toji trapper worms",
-        "B": "aizen aizo alphamale aoni artillery avantgarde baldwin_iv bibimmyeon coco corrupted_toxic ember excusemesir full_rage gojo_shibuya grabber grenadier guardian higuruma indominus infinity_detector leesin mahoraga makima marionettist memory_patcher mocobomb nonbreath oblivion red_dragon_apocalypse reinhard rewinder saitama slasher storm subaru trickster",
-        "C": "akani alea cheater chunram claude death_creator denji eclipse erceus gojo hitman jogo magma medic nytrom okinawa owl reguard reze shadow sheep_eat_human shield_counter soul_master sukuna tank vanguard warigari yoin yoru yuta",
-        "D": "assassin crashno despair dragunov gundevil inferno ragdoller rainbowking ranger scout villain voltrix",
+        "S+": "bad_idol lane_devil mogger yoon_suk_yeol zeropang",
+        "S": "chaos_rand frost full_rage greek_gifter hakari naoya obsidian reaper saber sans shockworld tokyo_madness toxic void_worm yokai",
+        "A": "artillery bruiser bunnyhop charger death_deal guardian hunter kimoi leesin_corrupted marcus midorini nebula nebulloid perfect_face psyker sacrifice saptipus shironi slasher spiderman toji trapper warden worms",
+        "B": "aizen aizo alphamale aoni avantgarde baldwin_iv bibimmyeon coco corrupted_toxic ember excusemesir gojo_shibuya grabber grenadier higuruma indominus infinity_detector leesin mahoraga makima marionettist memory_patcher mocobomb nonbreath oblivion red_dragon_apocalypse reinhard rewinder saitama storm subaru trickster",
+        "C": "akani alea chunram claude death_creator denji eclipse erceus gojo gundevil hitman inferno jogo magma medic okinawa owl reguard reze shadow sheep_eat_human shield_counter soul_master tank vanguard warigari yoin yuta",
+        "D": "assassin cheater crashno despair dragunov nytrom ragdoller rainbowking ranger scout sukuna villain voltrix yoru",
     },
     "heist": {
-        "S+": "aoni corrupted_toxic leesin_corrupted shironi vanguard",
-        "S": "aizo akani bruiser bunnyhop charger full_rage guardian gundevil leesin nytrom perfect_face ranger saber saitama sans scout sheep_eat_human sukuna toxic villain yokai",
-        "A": "alea assassin avantgarde crashno eclipse gojo gojo_shibuya hakari magma marionettist medic midorini nebula nebulloid oblivion psyker reinhard reze slasher trapper voltrix",
-        "B": "alphamale artillery bad_idol baldwin_iv chunram denji erceus frost grenadier inferno makima mogger naoya okinawa reaper red_dragon_apocalypse reguard shadow shield_counter shockworld soul_master subaru warden yoru zeropang",
-        "C": "aizen bibimmyeon chaos_rand claude coco death_creator despair dragunov ember excusemesir grabber hitman infinity_detector kimoi marcus memory_patcher mocobomb obsidian ragdoller rainbowking storm tank tokyo_madness trickster warigari yoin yoon_suk_yeol yuta",
-        "D": "cheater death_deal greek_gifter higuruma hunter indominus jogo lane_devil mahoraga nonbreath owl rewinder sacrifice saptipus spiderman toji void_worm worms",
+        "S+": "aoni full_rage gundevil leesin leesin_corrupted shironi vanguard",
+        "S": "akani bruiser bunnyhop charger corrupted_toxic guardian magma perfect_face ranger saber saitama sans scout toxic villain yokai",
+        "A": "aizo alea assassin avantgarde crashno eclipse gojo gojo_shibuya hakari marionettist medic midorini nebula nebulloid nytrom oblivion psyker reinhard reze sheep_eat_human shield_counter slasher subaru sukuna trapper voltrix",
+        "B": "alphamale artillery bad_idol baldwin_iv chunram coco denji erceus frost inferno makima mogger naoya okinawa reaper red_dragon_apocalypse reguard shadow shockworld soul_master warden yoon_suk_yeol yoru zeropang",
+        "C": "aizen bibimmyeon chaos_rand claude death_creator despair dragunov ember excusemesir grabber grenadier hitman infinity_detector kimoi marcus memory_patcher mocobomb obsidian ragdoller rainbowking storm tokyo_madness trickster warigari yoin yuta",
+        "D": "cheater death_deal greek_gifter higuruma hunter indominus jogo lane_devil mahoraga nonbreath owl rewinder sacrifice saptipus spiderman tank toji void_worm worms",
     },
     "boss": {
-        "S+": "alphamale full_rage midorini mogger sans zeropang",
-        "S": "aoni bad_idol bruiser frost hakari lane_devil marionettist reaper shockworld slasher warden",
-        "A": "aizo bunnyhop dragunov erceus gundevil infinity_detector nebula nebulloid nytrom oblivion obsidian perfect_face psyker rewinder sukuna vanguard voltrix warigari yokai yoon_suk_yeol yoru",
-        "B": "alea artillery assassin avantgarde baldwin_iv bibimmyeon charger corrupted_toxic death_deal denji despair excusemesir gojo grabber greek_gifter grenadier hunter indominus magma marcus medic rainbowking ranger red_dragon_apocalypse reinhard reze saber saitama scout sheep_eat_human shield_counter shironi storm villain void_worm",
-        "C": "akani chaos_rand chunram claude coco crashno death_creator eclipse ember gojo_shibuya guardian hitman inferno jogo kimoi leesin leesin_corrupted mahoraga makima memory_patcher naoya nonbreath okinawa owl ragdoller reguard shadow soul_master spiderman subaru tank toji tokyo_madness toxic trapper trickster yuta",
-        "D": "aizen cheater higuruma mocobomb sacrifice saptipus worms yoin",
+        "S+": "alphamale full_rage midorini sans zeropang",
+        "S": "bad_idol dragunov frost hakari lane_devil mogger reaper shockworld slasher warden yoon_suk_yeol",
+        "A": "aizo alea aoni bruiser bunnyhop denji erceus greek_gifter gundevil infinity_detector marionettist nebula nebulloid nytrom oblivion obsidian perfect_face shield_counter shironi sukuna vanguard voltrix warigari yokai yoru",
+        "B": "artillery assassin avantgarde baldwin_iv bibimmyeon chaos_rand charger chunram claude corrupted_toxic despair gojo grabber grenadier guardian hitman hunter indominus magma marcus psyker rainbowking red_dragon_apocalypse reguard reinhard rewinder reze saber saitama scout sheep_eat_human storm toji villain void_worm",
+        "C": "coco crashno death_creator death_deal eclipse ember excusemesir gojo_shibuya inferno jogo kimoi leesin mahoraga makima medic memory_patcher naoya nonbreath okinawa owl ragdoller ranger saptipus shadow soul_master spiderman subaru tank tokyo_madness toxic trapper trickster yuta",
+        "D": "aizen akani cheater higuruma leesin_corrupted mocobomb sacrifice worms yoin",
     },
     "yujunball": {
         "S+": "bad_idol naoya psyker reaper sans saptipus trickster void_worm zeropang",
-        "S": "aizo bibimmyeon bunnyhop chaos_rand coco excusemesir frost hakari lane_devil marionettist midorini mogger nebulloid obsidian shironi shockworld spiderman yokai",
-        "A": "akani gojo_shibuya greek_gifter higuruma hunter indominus kimoi leesin_corrupted marcus owl red_dragon_apocalypse saber tokyo_madness",
-        "B": "aizen alea aoni baldwin_iv bruiser charger cheater chunram death_deal ember full_rage gojo inferno leesin medic memory_patcher oblivion okinawa perfect_face rewinder reze saitama scout slasher storm subaru toji toxic worms yoon_suk_yeol yuta",
-        "C": "alphamale artillery assassin claude crashno denji despair eclipse erceus grabber grenadier hitman infinity_detector makima mocobomb nonbreath nytrom ragdoller reguard reinhard sacrifice shadow sheep_eat_human shield_counter soul_master tank trapper vanguard voltrix warden warigari yoin yoru",
-        "D": "avantgarde corrupted_toxic death_creator dragunov guardian gundevil jogo magma mahoraga nebula rainbowking ranger sukuna villain",
+        "S": "aizo bibimmyeon bunnyhop chaos_rand coco excusemesir frost full_rage hakari higuruma lane_devil midorini mogger nebulloid obsidian shironi shockworld spiderman yokai",
+        "A": "akani gojo_shibuya greek_gifter hunter indominus kimoi leesin_corrupted marionettist owl red_dragon_apocalypse saber tokyo_madness yoon_suk_yeol",
+        "B": "aizen alea aoni baldwin_iv bruiser charger chunram death_deal gojo inferno leesin marcus medic memory_patcher oblivion okinawa perfect_face reinhard rewinder reze saitama scout shield_counter slasher storm subaru toji toxic worms yoin yuta",
+        "C": "artillery assassin cheater claude corrupted_toxic crashno denji despair eclipse ember erceus grabber grenadier hitman infinity_detector makima mocobomb nonbreath nytrom ragdoller sacrifice shadow sheep_eat_human soul_master tank trapper vanguard voltrix warigari",
+        "D": "alphamale avantgarde death_creator dragunov guardian gundevil jogo magma mahoraga nebula rainbowking ranger reguard sukuna villain warden yoru",
     },
 }
-_TL_STATS = {"aizen":[34,29,23,45,27,19,58],"aizo":[64,55,57,56,79,60,77],"akani":[40,12,19,38,80,25,66],"alea":[44,28,34,25,65,56,54],"alphamale":[54,60,45,50,55,88,25],"aoni":[56,45,33,47,86,77,49],"artillery":[49,43,66,59,53,52,23],"assassin":[35,18,28,13,70,58,22],"avantgarde":[39,32,26,42,63,55,18],"bad_idol":[78,82,84,85,50,80,88],"baldwin_iv":[52,65,41,53,52,51,49],"bibimmyeon":[55,65,50,60,25,55,75],"bruiser":[56,19,40,67,82,79,48],"bunnyhop":[67,46,69,61,80,67,82],"chaos_rand":[62,64,70,84,35,40,81],"charger":[59,72,37,70,84,45,45],"cheater":[36,66,60,25,8,19,41],"chunram":[40,36,31,28,49,38,56],"claude":[40,62,50,32,32,40,27],"coco":[44,35,38,47,40,24,80],"corrupted_toxic":[40,6,21,49,87,52,21],"crashno":[36,34,36,9,63,35,38],"death_creator":[33,46,33,33,29,33,22],"death_deal":[56,86,77,66,8,44,53],"denji":[39,34,26,33,53,58,27],"despair":[33,20,28,20,37,57,37],"dragunov":[33,54,18,19,30,73,4],"eclipse":[32,19,31,26,62,26,25],"ember":[42,53,48,49,29,32,41],"erceus":[44,28,44,32,57,67,34],"excusemesir":[52,51,57,55,26,46,76],"frost":[71,75,68,80,45,80,77],"full_rage":[61,49,41,56,76,88,59],"gojo":[53,61,42,40,63,58,56],"gojo_shibuya":[60,58,85,44,66,32,72],"grabber":[39,39,38,40,33,43,38],"greek_gifter":[62,83,77,82,9,59,64],"grenadier":[47,55,53,51,42,47,34],"guardian":[54,81,58,55,76,39,17],"gundevil":[36,25,18,20,84,67,6],"hakari":[77,67,83,79,72,75,83],"higuruma":[38,34,62,44,4,14,73],"hitman":[37,48,44,26,31,37,33],"hunter":[51,57,63,63,14,42,67],"indominus":[59,84,73,59,15,56,65],"inferno":[35,34,35,19,45,37,40],"infinity_detector":[38,29,23,42,33,69,33],"jogo":[40,69,54,38,20,38,21],"kimoi":[57,71,67,66,28,36,73],"lane_devil":[69,72,76,88,14,80,83],"leesin":[50,34,41,49,85,36,55],"leesin_corrupted":[51,26,33,64,92,22,67],"magma":[40,41,23,36,73,55,14],"mahoraga":[35,59,40,60,7,27,14],"makima":[40,50,40,48,48,25,30],"marcus":[51,51,54,63,23,53,61],"marionettist":[66,57,69,48,70,74,76],"medic":[42,31,33,32,66,43,45],"memory_patcher":[44,46,52,55,25,31,57],"midorini":[74,77,50,71,69,90,85],"mocobomb":[34,49,44,42,27,17,25],"mogger":[77,74,81,91,41,88,84],"naoya":[61,50,81,74,48,26,87],"nebula":[43,9,34,66,74,66,13],"nebulloid":[72,78,74,70,66,67,76],"nonbreath":[42,59,47,56,20,35,33],"nytrom":[38,14,16,25,77,65,29],"oblivion":[61,56,61,57,68,72,51],"obsidian":[71,82,73,83,39,72,78],"okinawa":[39,32,46,36,41,31,49],"owl":[40,42,50,37,16,29,68],"perfect_face":[61,14,77,68,85,69,52],"psyker":[74,73,81,73,67,61,88],"ragdoller":[42,81,60,8,38,38,25],"rainbowking":[35,63,61,7,26,41,12],"ranger":[30,9,13,14,78,45,20],"reaper":[77,73,80,82,59,81,87],"red_dragon_apocalypse":[55,47,45,56,59,53,68],"reguard":[37,60,31,26,45,39,23],"reinhard":[54,60,47,55,71,51,38],"rewinder":[41,38,46,42,11,64,46],"reze":[46,37,37,40,64,53,48],"saber":[68,77,54,79,82,49,68],"sacrifice":[44,70,68,71,10,22,25],"saitama":[50,30,39,50,76,52,54],"sans":[84,85,82,76,84,88,88],"saptipus":[53,59,69,67,17,21,87],"scout":[38,12,17,12,80,52,54],"shadow":[37,33,47,37,53,25,29],"sheep_eat_human":[40,30,28,24,76,53,32],"shield_counter":[37,32,22,23,59,50,40],"shironi":[66,46,61,71,87,56,77],"shockworld":[70,67,69,77,56,75,76],"slasher":[64,70,55,58,70,77,56],"soul_master":[35,29,33,30,48,33,34],"spiderman":[57,61,77,71,17,38,78],"storm":[44,34,44,54,34,45,54],"subaru":[38,19,23,45,58,29,53],"sukuna":[41,41,25,23,77,68,14],"tank":[39,86,45,28,24,29,22],"toji":[41,53,44,62,4,38,42],"tokyo_madness":[60,69,78,83,27,35,71],"toxic":[68,78,81,83,82,25,56],"trapper":[42,20,41,62,73,29,28],"trickster":[55,60,78,53,27,23,87],"vanguard":[52,52,37,33,89,69,35],"villain":[35,30,26,9,80,49,18],"void_worm":[62,73,77,75,19,42,87],"voltrix":[40,27,29,22,71,62,29],"warden":[65,84,73,76,55,77,25],"warigari":[41,34,57,26,29,70,28],"worms":[44,60,58,64,13,13,57],"yoin":[33,50,46,36,27,6,36],"yokai":[77,68,73,87,84,69,84],"yoon_suk_yeol":[66,79,73,80,38,70,59],"yoru":[40,31,41,22,51,70,28],"yuta":[39,45,45,33,27,30,56],"zeropang":[84,84,89,96,53,92,90]}  # 전체 + 모드별(녹아웃·젬그랩·핫존·하이스트·보스사냥) 평균 상대 예상 승률(%)
-_TL_GAMES = {"aizen":376,"aizo":336,"akani":374,"alea":327,"alphamale":369,"aoni":354,"artillery":347,"assassin":331,"avantgarde":332,"bad_idol":382,"baldwin_iv":347,"bibimmyeon":350,"bruiser":351,"bunnyhop":367,"chaos_rand":350,"charger":360,"cheater":322,"chunram":338,"claude":349,"coco":351,"corrupted_toxic":322,"crashno":344,"death_creator":356,"death_deal":376,"denji":344,"despair":334,"dragunov":335,"eclipse":316,"ember":340,"erceus":366,"excusemesir":358,"frost":374,"full_rage":373,"gojo":347,"gojo_shibuya":343,"grabber":335,"greek_gifter":357,"grenadier":379,"guardian":344,"gundevil":312,"hakari":341,"higuruma":354,"hitman":384,"hunter":365,"indominus":352,"inferno":344,"infinity_detector":321,"jogo":323,"kimoi":333,"lane_devil":340,"leesin":324,"leesin_corrupted":364,"magma":332,"mahoraga":374,"makima":349,"marcus":390,"marionettist":355,"medic":339,"memory_patcher":337,"midorini":359,"mocobomb":344,"mogger":332,"naoya":364,"nebula":354,"nebulloid":366,"nonbreath":325,"nytrom":371,"oblivion":334,"obsidian":368,"okinawa":345,"owl":331,"perfect_face":346,"psyker":349,"ragdoller":359,"rainbowking":356,"ranger":357,"reaper":325,"red_dragon_apocalypse":379,"reguard":349,"reinhard":338,"rewinder":331,"reze":355,"saber":338,"sacrifice":375,"saitama":357,"sans":344,"saptipus":339,"scout":385,"shadow":350,"sheep_eat_human":334,"shield_counter":326,"shironi":337,"shockworld":350,"slasher":341,"soul_master":342,"spiderman":339,"storm":358,"subaru":371,"sukuna":353,"tank":327,"toji":335,"tokyo_madness":392,"toxic":355,"trapper":334,"trickster":357,"vanguard":342,"villain":361,"void_worm":325,"voltrix":390,"warden":366,"warigari":325,"worms":325,"yoin":347,"yokai":351,"yoon_suk_yeol":337,"yoru":342,"yuta":327,"zeropang":399}
+_TL_STATS = {"aizen":[34,28,25,49,27,19,59],"aizo":[62,52,57,51,72,62,77],"akani":[37,9,19,35,77,20,64],"alea":[45,26,36,26,65,62,52],"alphamale":[54,60,48,53,55,88,21],"aoni":[59,48,39,53,86,74,54],"artillery":[48,43,64,61,51,49,22],"assassin":[36,18,31,14,73,58,24],"avantgarde":[41,34,33,41,64,56,18],"bad_idol":[80,84,83,88,52,80,90],"baldwin_iv":[54,68,39,58,56,52,51],"bibimmyeon":[53,61,47,55,22,55,74],"bruiser":[53,19,41,62,83,73,43],"bunnyhop":[68,46,70,62,81,67,83],"chaos_rand":[63,64,71,83,34,46,83],"charger":[58,71,38,68,84,41,43],"cheater":[31,60,52,19,6,12,38],"chunram":[44,41,34,30,53,46,58],"claude":[41,61,49,34,33,43,29],"coco":[45,36,40,50,40,24,78],"corrupted_toxic":[39,6,20,50,84,52,24],"crashno":[34,30,37,10,61,33,31],"death_creator":[30,41,33,30,28,31,21],"death_deal":[53,83,76,62,7,37,51],"denji":[40,33,29,35,54,62,29],"despair":[30,21,22,20,35,49,34],"dragunov":[34,54,17,22,33,75,5],"eclipse":[35,23,33,27,63,32,29],"ember":[41,53,46,51,29,31,39],"erceus":[40,24,37,29,55,61,31],"excusemesir":[48,48,51,52,24,39,76],"frost":[71,76,72,79,46,76,79],"full_rage":[77,67,58,75,90,95,76],"gojo":[50,56,39,36,60,53,52],"gojo_shibuya":[59,53,85,42,65,35,71],"grabber":[39,39,38,42,34,43,39],"greek_gifter":[63,83,77,81,8,61,65],"grenadier":[45,57,49,49,37,46,34],"guardian":[58,84,62,61,79,43,17],"gundevil":[39,30,17,23,87,71,5],"hakari":[77,71,82,79,70,74,85],"higuruma":[44,39,69,55,5,17,79],"hitman":[41,51,51,30,32,44,38],"hunter":[52,58,66,60,16,46,66],"indominus":[56,83,71,56,16,47,65],"inferno":[37,34,37,24,47,39,43],"infinity_detector":[39,26,26,41,32,74,34],"jogo":[38,67,52,39,19,33,19],"kimoi":[56,72,68,64,28,35,70],"lane_devil":[69,75,78,87,14,78,82],"leesin":[51,35,39,47,87,37,60],"leesin_corrupted":[52,27,40,66,93,19,69],"magma":[42,40,22,39,76,56,15],"mahoraga":[35,60,40,59,7,27,14],"makima":[40,52,39,42,46,29,33],"marcus":[48,49,50,63,22,44,57],"marionettist":[62,55,62,44,67,72,72],"medic":[40,28,29,33,66,38,45],"memory_patcher":[44,45,53,51,24,34,55],"midorini":[73,75,49,69,72,88,84],"mocobomb":[33,45,48,42,26,16,23],"mogger":[73,69,76,90,40,83,82],"naoya":[65,58,83,77,51,28,89],"nebula":[44,9,34,62,70,69,17],"nebulloid":[70,76,72,68,66,61,77],"nonbreath":[42,66,46,55,21,32,34],"nytrom":[35,11,15,20,73,62,28],"oblivion":[59,56,54,53,68,73,49],"obsidian":[71,83,77,81,40,67,75],"okinawa":[39,33,40,36,43,31,50],"owl":[42,42,55,35,17,34,67],"perfect_face":[60,15,76,67,84,70,46],"psyker":[72,70,81,72,62,57,90],"ragdoller":[41,77,58,9,35,37,28],"rainbowking":[35,64,62,7,27,41,11],"ranger":[29,10,12,12,80,40,22],"reaper":[76,73,76,83,55,83,87],"red_dragon_apocalypse":[51,39,40,56,59,47,68],"reguard":[37,61,30,24,41,44,21],"reinhard":[54,62,46,52,74,48,42],"rewinder":[41,38,46,45,12,59,45],"reze":[48,38,37,40,67,58,50],"saber":[71,81,58,81,84,50,71],"sacrifice":[43,69,66,68,10,21,23],"saitama":[51,35,41,50,74,49,57],"sans":[83,83,79,75,84,89,88],"saptipus":[52,56,67,66,17,22,85],"scout":[36,11,16,9,78,52,53],"shadow":[38,32,47,37,53,32,27],"sheep_eat_human":[40,33,21,22,72,56,34],"shield_counter":[43,30,25,27,65,65,43],"shironi":[68,48,64,68,88,62,76],"shockworld":[69,66,66,78,57,75,76],"slasher":[65,68,54,62,69,79,56],"soul_master":[35,28,32,28,50,34,36],"spiderman":[59,66,78,73,16,40,78],"storm":[43,29,49,52,34,42,51],"subaru":[40,23,24,47,62,29,55],"sukuna":[38,38,24,17,72,63,11],"tank":[40,85,47,30,20,37,24],"toji":[42,54,47,63,4,42,43],"tokyo_madness":[61,70,77,81,32,38,70],"toxic":[62,69,72,76,81,25,48],"trapper":[42,21,42,62,72,28,24],"trickster":[59,69,78,57,30,32,89],"vanguard":[52,51,34,34,90,70,35],"villain":[35,33,28,9,78,49,15],"void_worm":[61,69,74,78,15,43,86],"voltrix":[41,26,32,21,72,65,29],"warden":[62,79,71,73,53,77,22],"warigari":[41,35,59,27,33,68,26],"worms":[47,67,63,67,14,14,57],"yoin":[35,52,52,35,26,6,41],"yokai":[73,64,65,78,82,64,84],"yoon_suk_yeol":[73,83,82,88,42,76,68],"yoru":[35,27,32,19,49,62,21],"yuta":[40,42,42,39,26,34,56],"zeropang":[81,78,87,94,52,90,86]}  # 전체 + 모드별(녹아웃·젬그랩·핫존·하이스트·보스사냥) 평균 상대 예상 승률(%)
+_TL_GAMES = {"aizen":646,"aizo":644,"akani":648,"alea":648,"alphamale":640,"aoni":643,"artillery":649,"assassin":1243,"avantgarde":658,"bad_idol":647,"baldwin_iv":652,"bibimmyeon":641,"bruiser":655,"bunnyhop":642,"chaos_rand":648,"charger":657,"cheater":651,"chunram":653,"claude":649,"coco":648,"corrupted_toxic":651,"crashno":645,"death_creator":642,"death_deal":646,"denji":653,"despair":648,"dragunov":652,"eclipse":645,"ember":639,"erceus":651,"excusemesir":648,"frost":644,"full_rage":654,"gojo":647,"gojo_shibuya":642,"grabber":644,"greek_gifter":655,"grenadier":645,"guardian":647,"gundevil":650,"hakari":641,"higuruma":657,"hitman":648,"hunter":649,"indominus":652,"inferno":642,"infinity_detector":655,"jogo":651,"kimoi":650,"lane_devil":649,"leesin":646,"leesin_corrupted":655,"magma":647,"mahoraga":654,"makima":646,"marcus":657,"marionettist":647,"medic":645,"memory_patcher":644,"midorini":648,"mocobomb":646,"mogger":639,"naoya":650,"nebula":647,"nebulloid":650,"nonbreath":642,"nytrom":644,"oblivion":653,"obsidian":644,"okinawa":665,"owl":650,"perfect_face":648,"psyker":653,"ragdoller":646,"rainbowking":650,"ranger":1240,"reaper":647,"red_dragon_apocalypse":646,"reguard":645,"reinhard":652,"rewinder":645,"reze":640,"saber":648,"sacrifice":645,"saitama":650,"sans":649,"saptipus":646,"scout":650,"shadow":656,"sheep_eat_human":644,"shield_counter":652,"shironi":647,"shockworld":655,"slasher":1243,"soul_master":642,"spiderman":643,"storm":650,"subaru":642,"sukuna":640,"tank":1243,"toji":639,"tokyo_madness":647,"toxic":1242,"trapper":656,"trickster":650,"vanguard":651,"villain":644,"void_worm":650,"voltrix":644,"warden":653,"warigari":648,"worms":650,"yoin":646,"yokai":642,"yoon_suk_yeol":640,"yoru":646,"yuta":644,"zeropang":646}
 # evo:end
 # 패치마다 맨 앞에 추가: (버전, 라벨, {브롤러: 그 패치 직전 티어})  — 현재 티어(_TL_NOW)도 같이 고치면 ▲▼ 가 자동 표시됨
 _TL_DELTAS = [   # 티어가 실제로 바뀐 버전만 기록 (변동 없는 버전은 넣지 않음)
+    (121, "V113 뒤 다시 잰 1대1 시뮬 39,709판 실측 (6개 모드)", {"avantgarde": "C", "chunram": "C", "denji": "C", "erceus": "B", "full_rage": "A", "higuruma": "C", "hitman": "C", "medic": "B", "mogger": "S", "oblivion": "A", "perfect_face": "A", "sheep_eat_human": "B", "shield_counter": "C", "subaru": "C", "sukuna": "B", "tank": "C", "yokai": "S", "yoru": "B"}),
     (107, "V107 밸런스 2차 뒤 다시 잰 1대1 시뮬 20,601판", {"akani": "B", "aoni": "A", "bunnyhop": "S", "chunram": "B", "denji": "B", "erceus": "C", "frost": "S", "higuruma": "B", "hitman": "B", "magma": "C", "makima": "C", "medic": "C", "midorini": "S", "nebulloid": "S", "nonbreath": "C", "oblivion": "B", "owl": "C", "psyker": "S", "rewinder": "C", "sukuna": "C", "void_worm": "B", "voltrix": "C", "yoon_suk_yeol": "S", "yoru": "C", "yuta": "B"}),
     (102, "V101 상향평준화 뒤 다시 잰 1대1 시뮬 35,660판 실측 (6개 모드)", {"avantgarde": "B", "bad_idol": "S+", "baldwin_iv": "C", "bunnyhop": "A", "gojo_shibuya": "A", "grabber": "B", "grenadier": "C", "higuruma": "C", "hitman": "C", "jogo": "B", "kimoi": "A", "magma": "B", "makima": "B", "medic": "B", "nonbreath": "B", "oblivion": "A", "obsidian": "S", "owl": "B", "ranger": "D", "sans": "S+", "scout": "B", "shadow": "D", "sheep_eat_human": "C", "shield_counter": "B", "shockworld": "S", "spiderman": "A", "sukuna": "B", "trickster": "A", "yuta": "C", "zeropang": "S+"}),
     (100, "V99로 다시 잰 1대1 시뮬 49,607판 실측 (6개 모드)", {"alea": "C", "alphamale": "A", "bibimmyeon": "A", "bunnyhop": "S", "charger": "A", "chunram": "C", "coco": "C", "dragunov": "D", "ember": "C", "frost": "A", "gojo_shibuya": "B", "grabber": "C", "higuruma": "B", "hitman": "B", "indominus": "A", "infinity_detector": "D", "jogo": "C", "mocobomb": "D", "mogger": "S+", "nebulloid": "S+", "nonbreath": "C", "oblivion": "B", "psyker": "S+", "reaper": "S+", "reguard": "D", "reinhard": "A", "reze": "C", "saber": "S", "sacrifice": "C", "saitama": "A", "shield_counter": "C", "shironi": "S", "spiderman": "B", "tank": "B", "toxic": "S", "trickster": "B", "voltrix": "B", "yokai": "S+"}),
@@ -45983,6 +45984,12 @@ def _draw_update_popup(screen, ui):
 
 
 PATCH_NOTES = [      # 최신이 맨 위. 새 빌드마다 맨 앞에 한 덩어리 추가
+    {"ver": 121, "date": "2026-12-29", "title": "보스 러시 · 새 티어표", "items": [
+        ("신규", "보스 러시: 레이드 보스 다섯과 잇달아 싸움. 싸우기 전마다 능력을 하나 고르고, 고른 능력은 팀 모두에게 적용. 팀 목숨은 다음 보스로 이어짐"),
+        ("신규", "업적 '쉬지 않고': 보스 러시에서 다섯 보스를 모두 이기기"),
+        ("변경", "티어표를 1대1 시뮬 39,709판으로 다시 잼. 18명 티어가 바뀜 (풀레이지 S, 몽거 · 요카이 A 등)"),
+        ("성능", "유준볼 경기장 그리기를 가볍게"),
+    ]},
     {"ver": 120, "date": "2026-12-29", "title": "새 레이드 보스 둘", "items": [
         ("신규", "레이드 보스 '심해 크라켄': 벽에서 솟는 촉수, 터지는 물방울, 가운데로 끌어당기는 소용돌이, 틈으로만 지나가는 큰 물결"),
         ("신규", "레이드 보스 '시간의 지배자': 도는 시곗바늘, 발자국 폭발과 되감기, 안전한 칸의 순서를 외워서 피하는 네 칸 폭발"),
@@ -58152,6 +58159,7 @@ def _yb_draw_field(w):
                 pygame.draw.circle(f, col + (255,), (lx, yy), 7)
             bx = pygame.Rect(YB_LINE if tm == 0 else WIDTH - YB_LINE - 215, HEIGHT // 2 - 250, 215, 500)
             pygame.draw.rect(f, (255, 255, 255, 34), bx, 4)
+        f.set_alpha(255, pygame.RLEACCEL)                                         # 대부분 투명한 그림: 투명 부분을 건너뛰어 빠름
         _YB_SPR["field"] = f
     sc.blit(f, (0, 0))
     p = yb["pos"]
@@ -62891,8 +62899,9 @@ def _tw_pick(screen, run):
                     run["reroll"] -= 1
                     run["salt"] = run.get("salt", 0) + 1
                     L = _tw_choices(run, run["salt"])
-                    _tw_rec()["drun" if run.get("daily") else "run"] = run
-                    _pg_save()
+                    if not run.get("rush"):
+                        _tw_rec()["drun" if run.get("daily") else "run"] = run
+                        _pg_save()
                     ui.enter()
                     _sfx("pick", 0.8)
             elif hit is not None and now - t0 > 0.35:                                  # 전투 중 연타가 그대로 눌리지 않게
@@ -62902,8 +62911,8 @@ def _tw_pick(screen, run):
         ui.background(screen)
         _ux_side_put(old_side)
         ui.text(screen, "능력을 하나 고르세요", (WIDTH // 2, 50), 62, (255, 255, 255), center=True)
-        ui.text(screen, "%d층까지 올라왔어요 · 남은 체력 %d%%%s" % (run["floor"] - 1, round(run["hp"] * 100), " · 재도전 1번 남음" if run.get("life") else "") if run["floor"] > 1 else "처음 능력은 공짜예요. 상대를 보고 골라 보세요", (WIDTH // 2, 134), 28, (196, 204, 230), center=True, bold=False)
-        ui.button(screen, back, "← 저장", "tw_back", (52, 54, 66), size=30)
+        ui.text(screen, ("보스 러시 %d/5  ·  고른 능력은 팀 모두에게 적용돼요" % run["floor"]) if run.get("rush") else "%d층까지 올라왔어요 · 남은 체력 %d%%%s" % (run["floor"] - 1, round(run["hp"] * 100), " · 재도전 1번 남음" if run.get("life") else "") if run["floor"] > 1 else "처음 능력은 공짜예요. 상대를 보고 골라 보세요", (WIDTH // 2, 134), 28, (196, 204, 230), center=True, bold=False)
+        ui.button(screen, back, "← 그만" if run.get("rush") else "← 저장", "tw_back", (52, 54, 66), size=30)
         for i, k in enumerate(L):
             nm, ds, rar, mx, col = _TW_AUG[k]
             lv = run["aug"].get(k, 0)
@@ -65089,9 +65098,10 @@ def _rd_world(screen, font, kc, me, kind, lv, sim=False, mate=None):
         hp0 = B.hp
         bk = w._rd["bk"]
         k = w.players.index(attacker) if attacker in w.players else -1                                                          # 한 사람이 1초에 줄 수 있는 피해에 천장 (비율 피해로 순식간에 끝나지 않게)
-        have, at = bk.get(k, (1500.0, w.time))
-        have = min(1500.0, have + (w.time - at) * 750.0)
-        use = min(float(dmg or 0.0), have, 900.0)
+        cp = w._rd.get("cap", 1.0)
+        have, at = bk.get(k, (1500.0 * cp, w.time))
+        have = min(1500.0 * cp, have + (w.time - at) * 750.0 * cp)
+        use = min(float(dmg or 0.0), have, 900.0 * cp)
         if use < 1.0:
             return 0.0
         r = Player.take_damage(B, use, attacker)
@@ -65336,7 +65346,7 @@ def _rd_hud(sc, w, now, t0):
     B = r["boss"]
     k = 1.0
     rc = pygame.Rect(WIDTH // 2 - 430, 132, 860, 34)
-    ui.text(sc, B.name, (rc.x, rc.y - 44), 32, (255, 255, 255))
+    ui.text(sc, B.name + ("  ·  보스 러시 %d/5" % r["rush"] if r.get("rush") else ""), (rc.x, rc.y - 44), 32, (255, 255, 255))
     ui.text(sc, "%d%%" % max(0, math.ceil(B.hp * 100.0 / B.max_hp)), (rc.right - 70, rc.y - 44), 32, (255, 226, 140))
     GLASSUI.bar(sc, rc, max(0.0, B.hp / B.max_hp), _RD_BOSS[r["kind"]][2])
     for f in (0.33, 0.66):
@@ -65359,9 +65369,11 @@ def _rd_rec():
     return d if isinstance(d, dict) else _pg_load().__setitem__("raid", {}) or _pg_load()["raid"]
 
 
-def _rd_fight(screen, font, kc, me, kind, lv):
+def _rd_fight(screen, font, kc, me, kind, lv, run=None):
     """반환: ('win'/'lose'/'quit', 걸린 시간, 표)"""
     w, h, B = _rd_world(screen, font, kc, me, kind, lv)
+    if run is not None:                                                       # 보스 러시: 단계별 세기 · 가진 능력
+        _rs_fight_mod(run)(w, h, B)
     TOUCHUI.in_match = True
     TOUCHUI.release_all()
     clk = pygame.time.Clock()
@@ -65410,6 +65422,8 @@ def _rd_fight(screen, font, kc, me, kind, lv):
                 _ui_for_screen().text(screen, "레이드 성공!" if end[0] == "win" else "레이드 실패", (WIDTH // 2, int(HEIGHT * 0.40)), 120, (255, 228, 120) if end[0] == "win" else (255, 140, 140), center=True)
             pygame.display.flip()
             if end is not None and now - end[1] > 1.8:
+                if run is not None:
+                    run["left"] = w._rd["lives"]
                 return end[0], w.time - w._rd["t0"], [(p.archetype, int(getattr(p, "damage_dealt", 0)), getattr(p, "deaths", 0), p is h) for p in w._rd_party] + [B.hp / B.max_hp]
     finally:
         TOUCHUI.in_match = False
@@ -65488,6 +65502,7 @@ def _rd_home(screen, lv0="norm"):
     ks = list(_RD_BOSS)
     R = [pygame.Rect(WIDTH // 2 - 936 + i * 376, 300, 368, 620) for i in range(len(ks))]
     lv = lv0
+    ru = pygame.Rect(WIDTH - 474, 46, 420, 108)
     LR = [(k, pygame.Rect(WIDTH // 2 - 390 + i * 265, 176, 250, 84)) for i, k in enumerate(_RD_LV)]
     while True:
         clk.tick(60)
@@ -65500,9 +65515,13 @@ def _rd_home(screen, lv0="norm"):
                     return None
                 if pygame.K_1 <= ev.key < pygame.K_1 + len(ks):
                     return ks[ev.key - pygame.K_1], lv
+                if ev.key == pygame.K_r:
+                    return "rush", lv
             if ev.type == pygame.MOUSEBUTTONDOWN and getattr(ev, "button", 1) == 1:
                 if back.collidepoint(ev.pos):
                     return None
+                if ru.collidepoint(ev.pos):
+                    return "rush", lv
                 for k, r in LR:
                     if r.collidepoint(ev.pos):
                         lv = k
@@ -65518,6 +65537,9 @@ def _rd_home(screen, lv0="norm"):
         for k, r in LR:
             ui.button(screen, r, _RD_LV[k][0], "rd_l" + k, (240, 130, 60) if k == lv else (52, 56, 90), size=36)
         rec = _rd_rec()
+        ui.button(screen, ru, "", "rd_rush", (200, 60, 90))
+        ui.text(screen, "보스 러시", (ru.centerx, ru.y + 14), 40, (255, 255, 255), center=True)
+        ui.text(screen, "최고 %d:%02d" % (rec["rst"] // 60, rec["rst"] % 60) if rec.get("rst") else "최고 %d마리" % rec["rs"] if rec.get("rs") else "다섯 보스와 잇달아", (ru.centerx, ru.y + 66), 24, (255, 232, 200), center=True, bold=False)
         for i, k in enumerate(ks):
             nm, ds, col = _RD_BOSS[k]
             r = R[i]
@@ -65551,6 +65573,9 @@ def run_raid(screen, font, key_config=None):
         if q is None:
             return
         kind, lv = q
+        if kind == "rush":
+            run_rush(screen, font, kc)
+            continue
         me = _bs_pick(screen, "레이드 · " + _RD_BOSS[kind][0], "내가 쓸 브롤러를 골라요 · 팀원 둘은 랜덤", random_token=True)
         if me is None:
             continue
@@ -66254,6 +66279,7 @@ _AC = {
     "keall": ("화려한 마무리", "처치 효과 모두 모으기", 0, "멋쟁이", 150, "burn"),
     "ace": ("폭주", "한 경기에 10명 처치", 1, "폭주 기관차", 120, "haste"),
     "raid5": ("다섯 재앙", "레이드 보스 다섯을 모두 쓰러뜨리기", 5, "재앙 수집가", 200, "shield"),
+    "rush": ("쉬지 않고", "보스 러시에서 다섯 보스를 모두 이기기", 5, "러시 마스터", 250, "haste"),
 }
 _AC_ID = list(_AC)
 
@@ -66292,6 +66318,8 @@ def _ac_got(k, n=None):
         if k == "raidh":
             return sum(1 for b in _RD_BOSS if r.get(b + ":hard"))
         return int(any(":" in x and v and v <= 60 for x, v in r.items()))
+    if k == "rush":
+        return int((P.get("raid") or {}).get("rs", 0) or 0)
     if k.startswith("char"):
         return len([a for a, v in (P.get("xp") or {}).items() if v > 0 and a in BRAWLER_KO_NAME])
     if k in ("lv5", "lv10"):
@@ -66875,6 +66903,169 @@ def _nfx_draw(w):
                 q = g["p"] + g["d"] * 190
                 n = vec2(-g["d"].y, g["d"].x)
                 pygame.draw.polygon(sc, (255, 220, 120), [q + g["d"] * 44, q + n * 20, q - n * 20])
+
+
+# ======================= V121: 보스 러시 — 레이드 보스 다섯을 잇달아. 이길 때마다 팀 전체가 능력 하나 =======================
+_RS_STAGES = 5
+
+
+def _rs_scale(i):
+    """(체력, 피해, 피해 천장) 배율: 능력이 쌓이는 만큼 보스도 단단해짐"""
+    return 0.55 + 0.27 * i, 0.95 + 0.25 * i, 1.0 + 0.12 * i
+
+
+def _rs_fight_mod(run):
+    def mod(w, h, B):
+        i = run["floor"] - 1
+        hp, dm, cap = _rs_scale(i)
+        B.max_hp = B.hp = 80000.0 * hp
+        w._rd["dm"] = dm
+        w._rd["cap"] = cap
+        w._rd["lives"] = run["lives"]
+        w._rd["rush"] = i + 1
+        for p in w._rd_party:
+            _tw_apply(p, run["aug"])
+    return mod
+
+
+_rs_strip_prev = _tw_foe_strip
+
+
+def _tw_foe_strip(ui, sc, run, r):
+    if not run.get("rush"):
+        return _rs_strip_prev(ui, sc, run, r)
+    ui.panel(sc, r)
+    ui.text(sc, "다음 보스", (r.x + 40, r.y + 34), 40, (255, 255, 255))
+    ui.text(sc, "팀 목숨 %d" % run["lives"], (r.x + 42, r.y + 98), 30, (150, 255, 190), bold=False)
+    for j, k in enumerate(run["order"]):
+        c = (r.x + 350 + j * 270, r.y + 78)
+        past, now = j < run["floor"] - 1, j == run["floor"] - 1
+        im = _RD_ART.get((k, "rs", past))
+        if im is None:
+            im = pygame.transform.smoothscale(_rd_art(k, 0), (134, 140)).copy()
+            if past:
+                im.set_alpha(70)
+            _RD_ART[(k, "rs", past)] = im
+        if now:
+            pygame.draw.circle(sc, _RD_BOSS[k][2], (c[0], c[1] + 4), 78, 5)
+        sc.blit(im, im.get_rect(center=c))
+        ui.text(sc, "이김" if past else _RD_BOSS[k][0], (c[0], r.y + 142), 24, (150, 255, 190) if past else (255, 226, 130) if now else (190, 198, 226), center=True)
+
+
+def _rs_result(screen, run, tm, best):
+    """반환 True = 다시"""
+    ui = _ui_for_screen()
+    ui.enter()
+    clk = pygame.time.Clock()
+    _bs_music("menu")
+    n = run["floor"] - 1
+    clear = n >= _RS_STAGES
+    pan = pygame.Rect(WIDTH // 2 - 780, 210, 1560, 620)
+    a, b = pygame.Rect(WIDTH // 2 - 430, 880, 410, 110), pygame.Rect(WIDTH // 2 + 20, 880, 410, 110)
+    t0 = _bs_time.time()
+    while True:
+        clk.tick(60)
+        for ev in pygame.event.get():
+            if ev.type == pygame.QUIT:
+                pygame.quit()
+                raise SystemExit
+            if ev.type == pygame.KEYDOWN and ev.key in (pygame.K_ESCAPE, pygame.K_BACKSPACE):
+                return False
+            if ev.type == pygame.KEYDOWN and ev.key == pygame.K_r:
+                return True
+            if ev.type == pygame.MOUSEBUTTONDOWN and getattr(ev, "button", 1) == 1 and _bs_time.time() - t0 > 0.4:
+                if a.collidepoint(ev.pos):
+                    return True
+                if b.collidepoint(ev.pos):
+                    return False
+        ui.update_mouse()
+        ui.background(screen)
+        ui.text(screen, "보스 러시 성공!" if clear else "보스 %d마리를 쓰러뜨렸어요" % n, (WIDTH // 2, 70), 80, (255, 226, 120) if clear else (255, 255, 255), center=True)
+        ui.panel(screen, pan)
+        for j, k in enumerate(run["order"]):
+            c = (pan.x + 170 + j * 305, pan.y + 180)
+            im = _RD_ART.get((k, "rs", j >= n))
+            if im is None:
+                im = pygame.transform.smoothscale(_rd_art(k, 0), (134, 140)).copy()
+                if j >= n:
+                    im.set_alpha(70)
+                _RD_ART[(k, "rs", j >= n)] = im
+            screen.blit(im, im.get_rect(center=c))
+            ui.text(screen, _RD_BOSS[k][0], (c[0], pan.y + 268), 27, (255, 255, 255) if j < n else (150, 158, 190), center=True)
+            ui.text(screen, "이김" if j < n else "-", (c[0], pan.y + 306), 25, (150, 255, 190) if j < n else (150, 158, 190), center=True)
+        ui.text(screen, "걸린 시간 %d:%02d" % (tm // 60, tm % 60) + ("   ·   최고 기록!" if best else ""), (WIDTH // 2, pan.y + 372), 40, (255, 232, 150), center=True)
+        x = WIDTH // 2 - 42 * (len(run["aug"]) - 1)
+        for k, q in run["aug"].items():
+            bd = _tw_badge(k, 64)
+            screen.blit(bd, bd.get_rect(center=(x, pan.y + 474)))
+            ui.text(screen, _TW_AUG[k][0] + (" %d" % q if q > 1 else ""), (x, pan.y + 516), 20, (220, 226, 246), center=True, bold=False)
+            x += 84
+        ui.text(screen, "별가루 +%d" % run["dust"], (WIDTH // 2, pan.y + 560), 30, (255, 232, 150), center=True)
+        ui.button(screen, a, "다시 도전", "rs_again", (49, 130, 246), size=40)
+        ui.button(screen, b, "나가기", "rs_quit", (52, 54, 66), size=40)
+        pygame.display.flip()
+
+
+def run_rush(screen, font, kc):
+    me = _bs_pick(screen, "보스 러시", "보스 다섯과 잇달아 싸워요 · 이길 때마다 팀 모두가 능력을 하나 얻어요", random_token=True)
+    if me is None:
+        return
+    while True:
+        a = random.choice([x for x in BRAWLER_TYPES if x not in ("heist_safe", "sandbag", "random")]) if me == "random" else me
+        _ux_recent(a)
+        order = list(_RD_BOSS)
+        random.shuffle(order)
+        run = {"rush": True, "me": a, "seed": random.randrange(1, 10 ** 6), "floor": 1, "aug": {}, "hp": 1.0, "salt": 0, "reroll": 2, "lives": 5, "order": order[:_RS_STAGES], "dust": 0, "gun": False, "mates": None}
+        tm = 0.0
+        while run["floor"] <= _RS_STAGES:
+            k = _tw_pick(screen, run)
+            if k is None:
+                break
+            run["aug"][k] = run["aug"].get(k, 0) + 1
+            res, t, tb = _rd_fight(screen, font, kc, a, run["order"][run["floor"] - 1], "norm", run)
+            tm += t
+            if res != "win":
+                break
+            run["floor"] += 1
+            run["salt"] = 0
+            run["lives"] = min(6, run["left"] + 1)
+            run["dust"] += 12
+        n = run["floor"] - 1
+        clear = n >= _RS_STAGES
+        run["dust"] += 80 if clear else 0
+        rec = _rd_rec()
+        best = n > int(rec.get("rs", 0) or 0) or (clear and (not rec.get("rst") or tm < rec["rst"]))
+        rec["rs"] = max(int(rec.get("rs", 0) or 0), n)
+        if clear and (not rec.get("rst") or tm < rec["rst"]):
+            rec["rst"] = int(tm)
+        if not rec["rs"]:
+            rec.pop("rs")
+        _mi_data()["dust"] += run["dust"]
+        _ml_gain(a, 25 + 25 * n)
+        _mi_add("chars", arch=a)
+        _mi_add("play")
+        if clear:
+            _mi_add("win")
+        _ac_check()
+        _pg_save()
+        if n == 0 and tm < 1.0:                                                  # 시작 전에 그만둠
+            _bs_music("menu")
+            return
+        if not _rs_result(screen, run, int(tm), best):
+            return
+
+
+_rs_pgclean_prev = _pg_clean
+
+
+def _pg_clean(s):
+    out = _rs_pgclean_prev(s)
+    r = s.get("raid") if isinstance(s.get("raid"), dict) else {}
+    if r.get("rs"):
+        out["raid"]["rs"] = _bk_int(r.get("rs"), 1, _RS_STAGES, 1)
+    if r.get("rst"):
+        out["raid"]["rst"] = _bk_int(r.get("rst"), 1, 99999, 1)
+    return out
 
 
 if __name__ == "__main__":
