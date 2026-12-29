@@ -21,7 +21,7 @@ def _rd_art(kind, ph=0):
         if im is not None:
             im = _RD_ART[(kind, ph)] = pygame.transform.smoothscale(im, (220, 230))
             h = im.copy()
-            h.fill((110, 110, 110, 0), special_flags=pygame.BLEND_RGBA_ADD)
+            h.fill((52, 52, 52, 0), special_flags=pygame.BLEND_RGBA_ADD)
             _RD_ART[(kind, ph, "hit")] = h
     return _RD_ART[(kind, ph)] if _RD_ART[(kind, ph, "3d")] else _zb_art_prev(kind, ph)
 

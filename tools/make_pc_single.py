@@ -29,7 +29,7 @@ for name, sub in (("_EMB", "tier"), ("_BG", "card")):
     out.append('}')
 out.append('_BGI = "%s"' % base64.b64encode(open(os.path.join(ROOT, "game", "assets", "bg", "b0.jpg"), "rb").read()).decode())
 out.append('_PIN = {%s}' % ",".join('%d: "%s"' % (int(f[1:-4]), base64.b64encode(open(os.path.join(ROOT, "game", "assets", "pin", f), "rb").read()).decode()) for f in sorted(os.listdir(os.path.join(ROOT, "game", "assets", "pin")))))
-out.append('_ASSETS = {%s}' % ",".join('"%s/%s": "%s"' % (d, f, base64.b64encode(open(os.path.join(ROOT, "game", "assets", d, f), "rb").read()).decode()) for d in ("hero", "bgm", "sfx") for f in sorted(os.listdir(os.path.join(ROOT, "game", "assets", d)))))
+out.append('_ASSETS = {%s}' % ",".join('"%s/%s": "%s"' % (d, f, base64.b64encode(open(os.path.join(ROOT, "game", "assets", d, f), "rb").read()).decode()) for d in ("hero", "bgm", "sfx", "bg") for f in sorted(os.listdir(os.path.join(ROOT, "game", "assets", d))) if d != "bg" or f.startswith("f_")))
 out.append('''
 _stamp = os.path.join(HERE, "assets", ".stamp")
 try:
