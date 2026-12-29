@@ -1228,6 +1228,17 @@ class _LgWork:
         self.go.set()
 
 
+def _lg_zoom2(zw, src, r, dst, linear):
+    """확대를 위아래로 나눠 두 일꾼이 동시에 (확대하는 동안은 파이썬 잠금이 풀려 있음)"""
+    W, H = dst.get_size()
+    h = r.h // 2
+    if r.h % 2 or not _bs_zoom(src, pygame.Rect(r.x, r.y, 8, 8), dst, False, (0, 0, 8, 8)):
+        return _bs_zoom(src, r, dst, linear)
+    zw.run(lambda: _bs_zoom(src, pygame.Rect(r.x, r.y + h, r.w, h), dst, linear, (0, H // 2, W, H - H // 2)))
+    _bs_zoom(src, pygame.Rect(r.x, r.y, r.w, h), dst, linear, (0, 0, W, H // 2))
+    zw.wait()
+
+
 _LG_KEY = (255, 0, 254)
 
 
@@ -1281,15 +1292,35 @@ def _ai3_plan(self, iv):
 _LG_LAG = [bool(TOUCHUI.ANDROID), 0.012]                                           # [가볍게 그리기, 한 장 그리는 데 걸린 평균 시간]
 
 
+_LG_BIG = [0]
+_lg_fxsurf_prev = _bs_fxsurf
+
+
+def _bs_fxsurf(size, flags=0):
+    """중계에서는 화면 전체를 어둡게 덮는 초대형 이펙트를 빼고 그림 (잘 보이고 가벼움)"""
+    if _LG_BIG[0] and size[0] * size[1] > _LG_BIG[0]:
+        return pygame.Surface((1, 1), pygame.SRCALPHA)
+    return _lg_fxsurf_prev(size, flags)
+
+
 def _lg_wdraw(w, buf, r, slow):
     """경기 화면: 카메라에 보이는 곳만 그림. 느린 기기에서는 겹친 이펙트를 덜 그림 (경기 결과에는 영향 없음)"""
     buf.set_clip(r)
     ke = w.kill_effects
     w.kill_effects = [k for k in ke if r.inflate(200, 200).collidepoint(k["pos"].x, k["pos"].y)][-(1 if slow else 4):]
     fx, hz, dt = w.skill_fx, w.hazards, w.damage_texts
+    D_ = w.__dict__
+    old = {}
+    _LG_BIG[0] = 420000 if slow else 1300000
     w.damage_texts = []                                                            # 글자는 확대한 뒤 또렷하게 따로 씀
     try:
-        if slow:
+        if slow:                                                                   # 안 보이거나 오래된 이펙트·장판·버섯은 건너뜀 (그림만)
+            V = r.inflate(260, 260)
+            for k_, n_, at in (("nfx", 7, "p"), ("warden_inks", 9, "pos"), ("toxic_mushrooms", 14, "pos")):
+                L_ = D_.get(k_)
+                if L_:
+                    old[k_] = L_
+                    D_[k_] = [q for q in L_ if V.collidepoint(q[at].x, q[at].y) and (k_ != "nfx" or w.time - q["t0"] < q["d"])][-n_:]
             hv = _LG_LAG[1] > 0.027                                                 # 아주 버거우면 한 번 더 줄임
             w.skill_fx = fx[-5 if hv else -9:]
             seen, L = {}, []
@@ -1314,8 +1345,12 @@ def _lg_wdraw(w, buf, r, slow):
     finally:
         if slow:
             w.skill_fx, w.hazards = fx, hz
+            D_.update(old)
+            if "nfx" in old:
+                D_["nfx"] = [q for q in old["nfx"] if w.time - q["t0"] < q["d"]]
         w.damage_texts = dt
         w.kill_effects = ke
+        _LG_BIG[0] = 0
         buf.set_clip(None)
 
 
@@ -1360,7 +1395,7 @@ class _LgCam:
         self.z += (tz - self.z) * min(1.0, dt * sp * 0.6)
 
     def rect(self):
-        w, h = int(WIDTH / self.z), int(HEIGHT / self.z)
+        w, h = int(WIDTH / self.z), int(HEIGHT / self.z) & ~1
         return pygame.Rect(int(max(0, min(WIDTH - w, self.x - w / 2))), int(max(0, min(HEIGHT - h, self.y - h / 2))), w, h)
 
     def move(self, dx, dy):
@@ -1809,6 +1844,7 @@ def _lg_play(screen, font, kc, m, cast):
     pause, end, drag, hist = False, None, None, [base]
     acc = 0.0
     gct = _lg_gc(True)
+    zw = _LgWork()
     wk, job, ff = _LgWork(), False, False                                          # 일꾼, 맡긴 계산이 있나, 판 넘기는 중
     swi = sys.getswitchinterval()
     sys.setswitchinterval(0.001)
@@ -1895,7 +1931,7 @@ def _lg_play(screen, font, kc, m, cast):
             if cam.z < 1.01:
                 screen.blit(buf, (0, 0))
             else:
-                _bs_zoom(buf, r, screen, not slow)
+                _lg_zoom2(zw, buf, r, screen, not slow)
             if not pause and not ff and (w.time - rt > 0.048 or w.time < rt) and (end is None or _bs_time.time() - end[1] < 1.5):      # 마지막 순간 뒤까지 담아야 결정타가 안 잘림
                 rt = w.time
                 s = ring.pop(0)[0] if len(ring) >= 60 else pygame.Surface((rw, rh)).convert(screen)
@@ -1972,6 +2008,7 @@ def _lg_play(screen, font, kc, m, cast):
                 break
     finally:
         wk.close()
+        zw.close()
         sys.setswitchinterval(swi)
         _lg_gc(False)
         random.setstate(st)
@@ -2292,7 +2329,9 @@ def _lg_board(screen, m, win, cast, final):
             yy = (y + u * v) % (HEIGHT + 60) if u * v + y > 0 else -20
             q = vec2(12, 0).rotate(u * 300 + x)
             pygame.draw.line(screen, c, (x - q.x, yy - q.y), (x + q.x, yy + q.y), 8)
-        if tab == "rec":
+        if tab == "rec" and final and u > 4.0:
+            _lge_quote_draw(screen, m, mv, win, u)
+        elif tab == "rec":
             cast.draw(screen, 936, 70)
         bt.draw(screen, ui, ([] if final else [("quit", "나가기", False)]) + [(k, x, tab == k) for k, x in (("rec", "기록표"), ("flow", "승률 흐름"), ("dmg", "피해·회복"), ("pk", "밴픽 분석"))] + [("go", "확인" if final else "다음 세트", True)])
         pygame.display.flip()
@@ -2350,6 +2389,7 @@ def _lg_match(screen, font, kc, m):
             _lg_replay(screen, m, m["best"][1], m["best"][3])
             m["rtitle"] = None
         if final:
+            m["bestt"] = m["best"][2] if m.get("best") else ""
             m["best"] = None
         _bs_music("menu" if final else "battle")
         if final:
