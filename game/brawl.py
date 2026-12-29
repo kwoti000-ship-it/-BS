@@ -46046,6 +46046,12 @@ def _draw_update_popup(screen, ui):
 
 
 PATCH_NOTES = [      # 최신이 맨 위. 새 빌드마다 맨 앞에 한 덩어리 추가
+    {"ver": 150, "date": "2026-12-30", "title": "AI 리그 매판 다른 조합", "items": [
+        ("추가", "AI 리그 새 규칙: 판을 이긴 팀은 그 판 피해 1등 캐릭터가 이번 세트에서 쉬고 다른 캐릭터가 나와요. 진 팀의 교체 카드와 합쳐서 판마다 조합이 바뀝니다"),
+        ("추가", "모드 섞기 경기에서 지난 세트를 진 팀이 다음 모드를 직접 골라요"),
+        ("수정", "교체 카드로 밴한 캐릭터가 나올 수 있던 것"),
+        ("수정", "중계 왼쪽 위 fps 글자가 팀 문양과 겹치던 것"),
+    ]},
     {"ver": 149, "date": "2026-12-30", "title": "AI 리그 추격전", "items": [
         ("추가", "AI 리그 추격의 힘: 젬 그랩 · 핫 존 · 유준볼에서 뒤진 팀은 주는 피해가 늘고 받는 피해가 줄어요 (젬 그랩 단계마다 10%, 핫 존 · 유준볼 18%, 최대 두 단계)"),
         ("추가", "맞수 해설: 누가 누구를 몇 번 잡았는지 세서 천적 · 복수 성공 · 동점을 짚어 줘요"),
@@ -72515,6 +72521,7 @@ def _lg_draft(screen, m, cast):
     fl = (m["set"] + m.setdefault("coin", R.randrange(2))) % 2                                                              # 세트마다 먼저 고르는 팀이 바뀜
     ORD = [(k, s ^ fl) for k, s in _LG_ORD]
     bans, picks, pt = [], ([], []), {}
+    m["bans"] = bans
     pool = m["pool"] = _lg_pool(R, mode, T[0], T[1], m["used"])
     out_ = set(_lg_ids()) - pool
     PL = m["plan"] = [_lgh_pick(R, T[0]), _lgh_pick(R, T[1])]                                    # 두 팀의 작전 (세트마다 새로)
@@ -73681,7 +73688,7 @@ def _lg_play(screen, font, kc, m, cast):
                 elif slow and _LG_LAG[1] < 0.007:
                     _LG_LAG[0] = False
             if _LG_SET["hud"] == 2:                                                 # 어디가 느린지 바로 보이게 (작은 글자)
-                _lg_t(screen, "%d fps · 한 장 %dms" % (round(clk.get_fps()), round(_LG_LAG[1] * 1000)), (150, 24), 20, (190, 198, 225), al="l")
+                _lg_t(screen, "%d fps · %dms" % (round(clk.get_fps()), round(_LG_LAG[1] * 1000)), (150, 24), 20, (190, 198, 225), al="l")
             if _bs_time.perf_counter() - gct > 4.0:
                 gct = _bs_time.perf_counter()
                 _lg_gc(None)
@@ -74069,7 +74076,8 @@ def _lg_match(screen, font, kc, m):
     _lg_intro(screen, m)
     while max(m["s"]) < m["need"]:
         if m["want"] not in _LG_MODE:
-            m["mode"] = order[m["set"] % len(order)]
+            left = [k for k in order if k not in [q[0] for q in m["log"]]] or order
+            m["mode"] = _lgw_mode(m, cast, left) if m["log"] and m["ru"] != "king" else left[0]
         m["ru"] = ro[m["set"] % len(ro)] if ru == "mix" else ru
         if m["ru"] == "king":
             m["mode"] = "default"
@@ -75242,7 +75250,7 @@ def _lgb_adjust(m, win):
         mood[win] = 0
     if m["ru"] in ("mirror", "lucky", "king") or m["sub"][lo] <= 0:
         return out
-    un = set(m["pk"][0]) | set(m["pk"][1]) | m["used"]
+    un = set(m["pk"][0]) | set(m["pk"][1]) | m["used"] | set(m.get("bans") or ())
     P = [a for a in (m.get("pool") or _lg_ids()) if a not in un]
     base = _lg_prob(m["pk"][lo], m["pk"][win], md)
     best = None
@@ -76398,6 +76406,46 @@ def _lgk_ring(w, scr, team, x, y, r, a):
         col = (90, 180, 255) if team == 0 else (255, 95, 125)
         for p in L:
             pygame.draw.lines(scr, col, False, p, 3)
+
+
+# ================ V150: 이긴 팀도 조합이 바뀜 + 진 팀이 다음 모드를 고름 ================
+_lgw_adj_prev = _lgb_adjust
+
+
+def _lgw_rest(m, win, out):
+    """이긴 판에서 가장 많이 때린 캐릭터는 이번 세트에서 쉼. 그 자리에 상대를 보고 새 캐릭터"""
+    if m["ru"] in ("mirror", "lucky", "king") or max(m["g"]) >= _LG_G2W[m["mode"]]:
+        return out
+    R, md, D = m["R"], m["mode"], m["last"]
+    j = max(range(3), key=lambda k: D[(win, k)][2])
+    o = m["pk"][win][j]
+    un = set(m["pk"][0]) | set(m["pk"][1]) | m["used"] | {o} | set(m.get("bans") or ())
+    P = [a for a in (m.get("pool") or _lg_ids()) if a not in un] or [a for a in _lg_ids() if a not in un]
+    if not P:
+        return out
+    rest, foe = m["pk"][win][:j] + m["pk"][win][j + 1:], m["pk"][1 - win]
+    sg = _LG_T[m["t"][win]][5].split()
+    a = max(P, key=lambda x: _lg_prob(rest + [x], foe, md) - 0.04 * min(2.0, _LG_SEEN.get(x, 0.0)) + (0.03 if x in sg else 0.0) + R.gauss(0, 0.02))
+    m["pk"][win][j] = a
+    m["used"].add(o)
+    out[win] = ["판 1등 %s 쉬고 %s 등장!" % (_lg_nm(o), _lg_nm(a)), a, o, j]
+    return out
+
+
+def _lgb_adjust(m, win):
+    pk = m["pk"] = [list(m["pk"][0]), list(m["pk"][1])]
+    out = _lgw_adj_prev(m, win)
+    return _lgw_rest(m, win, out)
+
+
+def _lgw_mode(m, cast, left):
+    """지난 세트를 진 팀이 다음 모드를 고름: 자기 장기 캐릭터가 상대보다 유리한 모드"""
+    lo = 1 - m["log"][-1][1]
+    S = [[a for a in _LG_T[t][5].split() if a in BRAWLER_TYPES][:6] for t in m["t"]]
+    k = max(left, key=lambda x: _lg_prob(S[lo], S[1 - lo], x) + m["R"].gauss(0, 0.04))
+    nm = _LG_T[m["t"][lo]][0]
+    cast.talk([("modepick", m["R"].choice(("지난 세트를 진 %s, %s 선택! 자신 있는 모드로 갑니다" % (nm, _LG_MODE[k][0]), "%s 감독이 %s 골랐습니다! 여기서 못 이기면 어렵거든요" % (nm, _LG_MODE[k][0] + ("를" if (ord(_LG_MODE[k][0][-1]) - 0xAC00) % 28 == 0 else "을")))))], 6, 1)
+    return k
 
 
 if __name__ == "__main__":

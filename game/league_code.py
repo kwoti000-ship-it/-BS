@@ -810,6 +810,7 @@ def _lg_draft(screen, m, cast):
     fl = (m["set"] + m.setdefault("coin", R.randrange(2))) % 2                                                              # 세트마다 먼저 고르는 팀이 바뀜
     ORD = [(k, s ^ fl) for k, s in _LG_ORD]
     bans, picks, pt = [], ([], []), {}
+    m["bans"] = bans
     pool = m["pool"] = _lg_pool(R, mode, T[0], T[1], m["used"])
     out_ = set(_lg_ids()) - pool
     PL = m["plan"] = [_lgh_pick(R, T[0]), _lgh_pick(R, T[1])]                                    # 두 팀의 작전 (세트마다 새로)
@@ -1976,7 +1977,7 @@ def _lg_play(screen, font, kc, m, cast):
                 elif slow and _LG_LAG[1] < 0.007:
                     _LG_LAG[0] = False
             if _LG_SET["hud"] == 2:                                                 # 어디가 느린지 바로 보이게 (작은 글자)
-                _lg_t(screen, "%d fps · 한 장 %dms" % (round(clk.get_fps()), round(_LG_LAG[1] * 1000)), (150, 24), 20, (190, 198, 225), al="l")
+                _lg_t(screen, "%d fps · %dms" % (round(clk.get_fps()), round(_LG_LAG[1] * 1000)), (150, 24), 20, (190, 198, 225), al="l")
             if _bs_time.perf_counter() - gct > 4.0:
                 gct = _bs_time.perf_counter()
                 _lg_gc(None)

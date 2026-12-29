@@ -249,7 +249,7 @@ def _lgb_adjust(m, win):
         mood[win] = 0
     if m["ru"] in ("mirror", "lucky", "king") or m["sub"][lo] <= 0:
         return out
-    un = set(m["pk"][0]) | set(m["pk"][1]) | m["used"]
+    un = set(m["pk"][0]) | set(m["pk"][1]) | m["used"] | set(m.get("bans") or ())
     P = [a for a in (m.get("pool") or _lg_ids()) if a not in un]
     base = _lg_prob(m["pk"][lo], m["pk"][win], md)
     best = None
