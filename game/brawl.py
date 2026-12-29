@@ -46046,6 +46046,10 @@ def _draw_update_popup(screen, ui):
 
 
 PATCH_NOTES = [      # 최신이 맨 위. 새 빌드마다 맨 앞에 한 덩어리 추가
+    {"ver": 151, "date": "2026-12-30", "title": "AI 리그 틀어 놓기", "items": [
+        ("추가", "AI 리그 틀어 놓기: 시작 화면에서 켜면 아무것도 안 눌러도 밴픽 · 경기 · 다음 경기 · 다음 시즌까지 계속 이어져요. 다음 단추 위의 노란 줄이 남은 시간이고, 화면을 누르면 다시 셉니다"),
+        ("수정", "경기 결과표에서 피해 숫자와 킬 수가 겹치던 것"),
+    ]},
     {"ver": 150, "date": "2026-12-30", "title": "AI 리그 매판 다른 조합", "items": [
         ("추가", "AI 리그 새 규칙: 판을 이긴 팀은 그 판 피해 1등 캐릭터가 이번 세트에서 쉬고 다른 캐릭터가 나와요. 진 팀의 교체 카드와 합쳐서 판마다 조합이 바뀝니다"),
         ("추가", "모드 섞기 경기에서 지난 세트를 진 팀이 다음 모드를 직접 골라요"),
@@ -74011,11 +74015,11 @@ def _lg_board(screen, m, win, cast, final):
                     screen.blit(f, f.get_rect(midbottom=(q.x + 66, q.bottom - 3)))
                     _lg_t(screen, _LG_T[T[t]][6][j], (q.x + 124, q.y + 8), 32, (255, 232, 140) if (t, j) == mv else (255, 255, 255), al="l", mw=210)
                     _lg_t(screen, _lg_nm(m["pk"][t][j]), (q.x + 124, q.y + 50), 24, (180, 190, 220), al="l", mw=210, sh=False)
-                    b = pygame.Rect(q.x + 346, q.y + 34, 210, 22)
+                    b = pygame.Rect(q.x + 346, q.y + 34, 178, 22)
                     pygame.draw.rect(screen, (6, 8, 20), b, border_radius=11)
                     pygame.draw.rect(screen, c, (b.x, b.y, max(10, int(b.w * v[2] / mx * min(1.0, u / 0.8))), b.h), border_radius=11)
-                    _lg_t(screen, "{:,}".format(int(v[2])), (q.x + 610, q.y + 27), 25)
-                    _lg_t(screen, "%d킬 %d데스" % (v[0], v[1]), (q.right - 104, q.y + 30), 22, (214, 222, 246), al="r", mw=110)
+                    _lg_t(screen, "{:,}".format(int(v[2])), (q.x + 534, q.y + 28), 23, al="l", mw=92)
+                    _lg_t(screen, "%d킬 %d데스" % (v[0], v[1]), (q.right - 104, q.y + 30), 22, (214, 222, 246), al="r", mw=118)
                     sr = stars.get((t, j), 5.0)
                     z = pygame.Rect(q.right - 92, q.y + 16, 80, 58)                 # 평점
                     pygame.draw.rect(screen, (40, 170, 96) if sr >= 8 else (52, 110, 200) if sr >= 6.5 else (120, 110, 60) if sr >= 5 else (150, 62, 70), z, border_radius=16)
@@ -76446,6 +76450,81 @@ def _lgw_mode(m, cast, left):
     nm = _LG_T[m["t"][lo]][0]
     cast.talk([("modepick", m["R"].choice(("지난 세트를 진 %s, %s 선택! 자신 있는 모드로 갑니다" % (nm, _LG_MODE[k][0]), "%s 감독이 %s 골랐습니다! 여기서 못 이기면 어렵거든요" % (nm, _LG_MODE[k][0] + ("를" if (ord(_LG_MODE[k][0][-1]) - 0xAC00) % 28 == 0 else "을")))))], 6, 1)
     return k
+
+
+# ================ V151: 틀어 놓기 — 누르지 않아도 다음 화면·다음 경기로 이어짐 ================
+_LGA = {"cont": False}
+_LG_SET["auto"] = False
+_LGA_R = pygame.Rect(WIDTH // 2 + 290, 950, 372, 84)
+_lga_ev_prev, _lga_bdraw_prev, _lga_home_prev, _lga_hd_prev, _lga_ht_prev = _lg_events, _LgBtns.draw, _lg_home, _lgx_home_draw, _lgx_home_tap
+
+
+def _lga_job(bt):
+    """이 화면에서 대신 누를 단추와 기다릴 시간"""
+    if not _LG_SET["auto"]:
+        return None
+    N = [k for k, _ in bt.L]
+    if "pause" in N or not N or "skip" in N and "man" not in N or "pv" in N or "tm" in N:      # 경기 중 · 다시보기 · 기록실은 그대로
+        return None
+    k = next((x for x in ("next", "go", "new") if x in N), None)
+    if "man" in N:                                                                 # 밴픽
+        return "next", 2.4
+    if k is None:
+        return ("ok", 14.0) if N == ["quit"] else None                             # 토너먼트 우승 화면
+    return k, 16.0 if k == "new" or "rec" in N and "quit" not in N else 10.0 if "rec" in N else 6.0
+
+
+def _lg_events(bt, keys=()):
+    out = _lga_ev_prev(bt, keys)
+    now = _bs_time.time()
+    d = bt.__dict__
+    N = tuple(k for k, _ in bt.L)
+    if out and any(k in ("btn", "down", "wheel") for k, _ in out):
+        d["a0"] = now
+        _LGA["cont"] = False
+    if now - d.get("a1", -9.0) > 1.0 or d.get("aN") != N:                          # 새로 들어온 화면이면 처음부터 셈
+        d["a0"], d["aN"] = now, N
+    d["a1"] = now
+    j = _lga_job(bt)
+    if j is not None and now - d["a0"] >= j[1] / max(1.0, min(2.0, _LG_SET["spd"])):
+        d["a0"] = now
+        _LGA["cont"] = True
+        out.append(("btn", j[0]))
+    return out
+
+
+def _lga_bdraw(self, sc, ui, L, y=None):
+    r = _lga_bdraw_prev(self, sc, ui, L, y)
+    j = _lga_job(self)
+    if j is not None and "a0" in self.__dict__:                                    # 단추 위에 남은 시간 줄
+        q = next((q for k, q in self.L if k == j[0]), None)
+        if q is not None:
+            u = min(1.0, (_bs_time.time() - self.a0) * max(1.0, min(2.0, _LG_SET["spd"])) / j[1])
+            pygame.draw.rect(sc, (255, 226, 120), (q.x + 8, q.y - 4, int((q.w - 16) * (1 - u)), 6), border_radius=3)
+    return r
+
+
+_LgBtns.draw = _lga_bdraw
+
+
+def _lgx_home_draw(screen, ui, st):
+    _lga_hd_prev(screen, ui, st)
+    on = _LG_SET["auto"]
+    ui.button(screen, _LGA_R, "틀어 놓기  켜짐" if on else "틀어 놓기  꺼짐", "lg_auto", (34, 150, 96) if on else (46, 50, 92), size=34)
+
+
+def _lgx_home_tap(st, pos):
+    if _LGA_R.collidepoint(pos):
+        _LG_SET["auto"] = not _LG_SET["auto"]
+        _sfx("tick", 0.8)
+    return _lga_ht_prev(st, pos)
+
+
+def _lg_home(screen, st):
+    c, _LGA["cont"] = _LGA["cont"], False
+    if c and _LG_SET["auto"]:                                                      # 토너먼트·단판이 저절로 끝났으면 바로 새로 시작
+        return True
+    return _lga_home_prev(screen, st)
 
 
 if __name__ == "__main__":
