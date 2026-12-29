@@ -88,7 +88,7 @@ def _tr_data():
 def _cos_mine():
     """온라인으로 보내는 꾸미기 번호 (처치 효과, 발자국)"""
     d = _tr_data()
-    return (_KE_ID.index(d["use"]) if d["use"] in _KE else 0), (_TR_ID.index(d["tuse"]) if d["tuse"] in _TR else 0)
+    return (_KE_ID.index(d["use"]) if d["use"] in _KE else 0), (_TR_ID.index(d["tuse"]) if d["tuse"] in _TR else 0), _sn_no()
 
 
 NETPLAY.COS_MINE = _cos_mine

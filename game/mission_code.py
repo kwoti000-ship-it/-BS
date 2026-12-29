@@ -484,8 +484,9 @@ def _mi_screen(screen, font):
     acb = pygame.Rect(260, 40, 330, 70)
     ks = list(_KE)
     IT, ow, us = _KE, "own", "use"
-    TB = [(q, pygame.Rect(954 + n_ * 222, 190, 210, 66)) for n_, q in enumerate(("처치 효과", "발자국"))]
+    TB = [(q, pygame.Rect(954 + n_ * 186, 190, 176, 66)) for n_, q in enumerate(("처치 효과", "발자국", "겉모습"))]
     _tr_data()
+    _sn_data()
     P = pygame.Rect(70, 170, 820, 850)
     Q = pygame.Rect(930, 170, 980, 850)
     C = {k: pygame.Rect(Q.x + 34 + (i % 3) * 308, Q.y + 110 + (i // 3) * 240, 292, 224) for i, k in enumerate(ks)}
@@ -508,7 +509,7 @@ def _mi_screen(screen, font):
                     break
                 for q, r in TB:
                     if r.collidepoint(ev.pos):
-                        IT, ow, us = (_KE, "own", "use") if q == "처치 효과" else (_TR, "town", "tuse")
+                        IT, ow, us = (_KE, "own", "use") if q == "처치 효과" else (_TR, "town", "tuse") if q == "발자국" else (_SN, "sown", "suse")
                         ks = list(IT)
                         C = {k: v for k, v in zip(ks, C.values())}
                         _sfx("tick", 0.8)
@@ -559,8 +560,8 @@ def _mi_screen(screen, font):
                 pass
         ui.panel(screen, Q)
         for q, r in TB:
-            ui.button(screen, r, q, "mi_t" + q, (90, 110, 230) if (q == "처치 효과") == (IT is _KE) else (46, 50, 92), size=30)
-        ui.text(screen, "쓰러뜨릴 때 나와요 · 친구에게도 보여요" if IT is _KE else "움직일 때 나와요 · 같은 팀 친구에게도 보여요", (Q.x + 476, Q.y + 42), 22, (176, 188, 224), bold=False)
+            ui.button(screen, r, q, "mi_t" + q, (90, 110, 230) if {"처치 효과": _KE, "발자국": _TR, "겉모습": _SN}[q] is IT else (46, 50, 92), size=30)
+        ui.text(screen, "쓰러뜨릴 때 나와요 · 친구에게도 보여요" if IT is _KE else "움직일 때 나와요 · 같은 팀 친구에게도 보여요" if IT is _TR else "모든 캐릭터에 입혀요 · 친구에게도 보여요", (Q.x + 590, Q.y + 44), 20, (176, 188, 224), bold=False)
         for i, k in enumerate(ks):
             r = C[k]
             own, use = k in d[ow], d[us] == k
@@ -568,7 +569,7 @@ def _mi_screen(screen, font):
             if k != "none":
                 old = screen.get_clip()
                 screen.set_clip(r.inflate(-8, -8).clip(old))
-                _tr_preview(screen, k, r, now, i) if IT is _TR else _ke_draw(screen, k, (r.centerx, r.y + (150 if k in ("skull", "gold", "bolt", "heart", "leaf") else 96)), ((now * 0.8 + i * 0.13) % 1.35) if (now * 0.8 + i * 0.13) % 1.35 < 1.0 else 0.999, i + 3)
+                _tr_preview(screen, k, r, now, i) if IT is _TR else _sn_preview(screen, k, r, now) if IT is _SN else _ke_draw(screen, k, (r.centerx, r.y + (150 if k in ("skull", "gold", "bolt", "heart", "leaf") else 96)), ((now * 0.8 + i * 0.13) % 1.35) if (now * 0.8 + i * 0.13) % 1.35 < 1.0 else 0.999, i + 3)
                 screen.set_clip(old)
             else:
                 ui.text(screen, "효과 없음", (r.centerx, r.y + 80), 28, (170, 180, 214), center=True, bold=False)
