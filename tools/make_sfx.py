@@ -47,7 +47,7 @@ def mix(*parts):                                  # (시작초, 소리, 볼륨)
 
 # 종류별 목표 음량(dB, 가장 큰 60ms 구간 기준). 자주 나는 소리일수록 작게
 LEVEL = {"step": -29, "click": -23, "pick": -22, "shot": -19, "h": -19, "hit": -19, "hit_h": -17, "crit": -17, "dash": -20, "spawn": -20,
-         "skq": -17, "ske": -17, "heal": -19, "boom": -16, "ko": -15, "hyper": -15, "win": -15, "lose": -16, "round": -17, "go": -17, "tier": -15, "pin": -20, "vs": -14, "tick": -22, "dodge": -22, "charge": -21, "kick": -16, "goal": -14, "cheer": -18, "whistle": -20, "step_ok": -18}
+         "skq": -17, "ske": -17, "heal": -19, "boom": -16, "ko": -15, "hyper": -15, "win": -15, "lose": -16, "round": -17, "go": -17, "tier": -15, "pin": -20, "vs": -14, "tick": -22, "dodge": -22, "charge": -21, "kick": -16, "goal": -14, "cheer": -18, "heart": -17, "whistle": -20, "step_ok": -18}
 
 
 def loud(x, n=int(0.06 * SR)):
@@ -269,6 +269,7 @@ def extra():
         "goal": mix((0, crowd(1.8), 1.0), (0, brass([392, 494, 587, 784], 0.9), 0.5), (0, thump(0.5, 160, 45, 8), 0.9), (0.2, chord([1175, 1568, 1976], 0.1, 0.8, 4), 0.3)),
         "whistle": (lambda t: np.sin(2 * np.pi * (2350 + 60 * np.sign(np.sin(2 * np.pi * 34 * t))) * t) * np.minimum(1, t / 0.02) * np.minimum(1, (0.42 - t) / 0.05) * 0.6)(T(0.42)),
         "cheer": crowd(2.6),
+        "heart": mix((0.0, thump(0.16, 95, 42, 22), 1.0), (0.17, thump(0.15, 80, 38, 24), 0.7)),
         "step_ok": chord([784, 988, 1319, 1568], 0.06, 0.5, 7),
     }.items():
         if os.environ.get("ONLY") and n != os.environ["ONLY"]:

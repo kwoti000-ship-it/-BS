@@ -8,6 +8,8 @@ _LGB_TRAIT = {    # 성격: (이름, 물러나는 체력, 불리함을 참는 �
     "wild": ("불꽃", 0.20, 1.45, 620.0, 0.46),
     "brain": ("계산기", 0.42, 0.88, 520.0, 0.32),
 }
+_LGB_HP = {"default": 1.5, "gemgrab": 1.5, "hotzone": 1.5, "yujunball": 1.5}      # 체력 배율 (양 팀 똑같이)
+_LGB_BACK = 1.5                                                                   # 부활이 이만큼 늦어짐: 쓰러지는 값이 커짐
 _LGB_SET = [("ace", "calm", "guard"), ("wild", "brain", "guard"), ("ghost", "calm", "ace"), ("brain", "ace", "ghost")]
 
 
@@ -22,10 +24,19 @@ def _lgb_dps(p, d):
     return max(1.0, _a6_at(A, d)) if A is not None else 60.0
 
 
+# 판단 묶음 (시뮬레이션으로 고름): home 아군 쪽으로 빠지는 세기, alone 혼자일 때도 빠지나, press 숫자가 많을 때 몰아치기, grp 뭉치는 거리 배율, sv 저체력 후퇴
+_LGB_V = {1: {"home": 1.0, "alone": 1, "press": 0.0, "grp": 0.8, "sv": 1, "fl": 1},
+          2: {"home": 3.0, "alone": 0, "press": 0.35, "grp": 0.7, "sv": 1, "fl": 1},
+          3: {"home": 3.0, "alone": 0, "press": 0.35, "grp": 0.7, "sv": 0, "fl": 1},
+          4: {"home": 3.0, "alone": 0, "press": 0.35, "grp": 0.7, "sv": 1, "fl": 0},
+          5: {"home": 3.0, "alone": 0, "press": 0.35, "grp": 9.0, "sv": 0, "fl": 0}}
+
+
 def _lgb_think(p, w):
     """반환 (상태, 가고 싶은 방향 또는 None)"""
     t = w.time
     T = p._lgb_t
+    V = _LGB_V[int(w._lgb[p.team])]
     foes = [e for e in w.players if e.alive and e.team != p.team and e.archetype not in ("sandbag", "bruiser_turret")]
     mates = [q for q in w.players if q.alive and q.team == p.team and q is not p and q.__dict__.get("_lg")]
     if not foes:
@@ -49,10 +60,11 @@ def _lgb_think(p, w):
         return "fight", None
     tired = t < p._lgb_brave                                                       # 너무 오래 물러났으면 잠깐은 싸움
     if not tired and F:
-        hurt = hp < T[1] and d0 < max(420.0, float(e0.range) * 1.2) and pw < 2.2
-        swarm = len(F) >= len(M) + 2 and pw < T[2]
-        lose = pw < 0.42 * T[2] and len(F) > len(M)
-        if (hurt or swarm or lose) and (mates or w.mode != "default"):
+        by = [q for q in mates if (q.pos - p.pos).length() < 800]                  # 도와줄 수 있는 아군
+        hurt = V["sv"] and hp < T[1] and d0 < max(420.0, float(e0.range) * 1.2) and pw < 2.2
+        swarm = V["fl"] and len(F) >= len(M) + 2 and pw < T[2]
+        lose = V["fl"] and pw < 0.42 * T[2] and len(F) > len(M)
+        if (hurt or swarm or lose) and (by if not V["alone"] else mates or w.mode != "default"):
             return ("save" if hurt else "fall"), _lgb_away(p, w, foes, mates)
         if not mates and len(F) >= 2 and w.mode == "default":                      # 마지막 한 명: 벽을 끼고 한 명씩
             return "clutch", _lgb_away(p, w, foes, mates, 0.55)
@@ -61,8 +73,14 @@ def _lgb_think(p, w):
         v = q.pos - p.pos
         L = v.length()
         ahead = (q.pos - e0.pos).length() > d0 + 90                                # 내가 아군보다 앞에 나와 있음
-        if L > T[3] * 0.8 and ahead and d0 < 1150 and w.mode != "hotzone":
+        if L > T[3] * V["grp"] and ahead and d0 < 1150 and w.mode != "hotzone":
             return "group", v / L
+    if V["press"] and hp > 0.35 and len(M) + 1 > len(F) >= 1 and len(mates) + 1 > len(foes):      # 수가 많을 때는 회복할 틈을 주지 않음
+        q = min(F, key=lambda e: e.hp)
+        v = q.pos - p.pos
+        L = v.length()
+        if L > p.range * 0.6:
+            return "press", v / L
     return "fight", None
 
 
@@ -87,7 +105,7 @@ def _lgb_away(p, w, foes, mates, keep=0.0):
         if keep:                                                                   # 도망만 치지 않고 내 사거리 끝을 지킴
             s -= abs((near[0].pos - q).length() - p.range * 0.9) / 300.0 * keep
         if mates:
-            s -= min((m.pos - q).length() for m in mates) / 900.0
+            s -= min((m.pos - q).length() for m in mates) / 900.0 * _LGB_V[int(w._lgb[p.team])]["home"]
         if not g.los((q.x, q.y), (near[0].pos.x, near[0].pos.y)):
             s += 0.45
         if gas and (q - c).length() > w.gas_radius * 0.86:
@@ -122,7 +140,7 @@ def _lgb_move(self, dt, grid, input_vec):
                 self._lgb_run = max(0.0, self._lgb_run - 0.06)
         k, v = self._lgb_st
         if v is not None and t >= getattr(self, "frozen_until", 0.0):
-            wt = {"save": 0.92, "fall": 0.8, "clutch": 0.6, "group": 0.75}[k]
+            wt = {"save": 0.92, "fall": 0.8, "clutch": 0.6, "group": 0.75, "press": _LGB_V[int(self.world._lgb[self.team])]["press"]}[k]
             if getattr(self, "_aih_kind", "") == "dodge" and t < getattr(self, "_aih_until", 0.0):
                 wt *= 0.45                                                         # 날아오는 탄은 먼저 피함
             elif k in ("save", "fall"):
@@ -141,12 +159,15 @@ def _lgx_setup(w, m):
     r = _lgb_setup_prev(w, m)
     w._lgb_rg0 = w.time
     if "_lgb" not in w.__dict__:
-        w._lgb = [True, True]
+        w._lgb = [2, 2]
+    hk = _LGB_HP[w.mode]                                                           # 중계 경기는 모두 더 튼튼하게: 한 방 싸움보다 주고받는 싸움
     for p in w.players:
         g = p.__dict__.get("_lg")
         if g:
             p._lgb_tr, p._lgb_at, p._lgb_st, p._lgb_run, p._lgb_brave = _lgb_trait(m["t"][g[0]], g[1]), g[1] * 0.04 + g[0] * 0.02, ("fight", None), 0.0, 0.0
             p._lgb_low = False
+            p.max_hp = int(p.max_hp * hk)
+            p.hp = p.max_hp
             q, k = _LGB_TRAIT[p._lgb_tr], (m.get("mood") or [0, 0])[g[0]]              # 성격 + 이번 판 작전
             p._lgb_t = (q[0], q[1] - 0.09 * k, q[2] + 0.22 * k, q[3] * (1 + 0.15 * k), q[4] + 0.06 * k)
     return r
@@ -155,6 +176,11 @@ def _lgx_setup(w, m):
 def _lgx_tick(w, dt):
     """숨 고르기: 3.5초 동안 안 맞으면 1초에 6%씩 회복 (양 팀 똑같이). 살아 돌아오는 게 의미 있게"""
     for p in w.players:
+        if p.__dict__.get("_lgb_ko") and not p.alive:                              # 부활 시각을 한 번만 늦춤
+            for k in ("respawn_at", "kof_respawn_at"):
+                if float(getattr(p, k, 0.0) or 0.0) > w.time:
+                    setattr(p, k, getattr(p, k) + _LGB_BACK)
+            p._lgb_ko = None
         if p.alive and "_lgb_tr" in p.__dict__ and p.hp < p.max_hp and w.time - float(getattr(p, "last_damage_time", 0.0) or 0.0) > 3.5 and w.time - w._lgb_rg0 > 3.5:
             p.hp = min(p.max_hp, p.hp + p.max_hp * 0.06 * dt)
     return _lgb_tick_prev(w, dt)
@@ -287,3 +313,40 @@ def _lgb_break(screen, m, win, cast):
         cast.draw(screen, 636)
         bt.draw(screen, ui, [("quit", "나가기", False), ("go", "다음 판", True)])
         pygame.display.flip()
+
+
+_lgb_kill_prev = World.on_kill
+
+
+def _lgb_on_kill(self, attacker, victim):
+    r = _lgb_kill_prev(self, attacker, victim)
+    if "_lgb" in self.__dict__ and "_lgb_tr" in victim.__dict__ and self.mode != "default":
+        victim._lgb_ko = self.time
+    return r
+
+
+World.on_kill = _lgb_on_kill
+
+
+# ---- 벼랑 끝: 섬멸전에서 수가 모자란 팀은 한 명 차이마다 주는 피해가 늘고 받는 피해가 줄어듦 ----
+_LGB_EDGE = [1.5]                                                                # 측정: 첫 처치 팀이 이기는 비율 87% → 68%, 1대2 이상 뒤집기 6% → 16%
+_lgb_take_prev = Player.take_damage
+
+
+def _lgb_take(self, dmg, attacker, *a, **k):
+    w = self.world
+    if "_lgb" in w.__dict__ and w.mode == "default" and self.team in (0, 1):
+        g = w.__dict__.get("_lgb_gap")
+        if g is None or g[0] != w.time:
+            n = [0, 0]
+            for p in w.players:
+                if p.alive and "_lgb_tr" in p.__dict__:
+                    n[p.team] += 1
+            g = w._lgb_gap = (w.time, n[0] - n[1])
+        d = g[1] if self.team == 0 else -g[1]                                      # 내 팀이 몇 명 더 많은가
+        if d and getattr(attacker, "team", None) == 1 - self.team:
+            dmg = dmg * _LGB_EDGE[0] ** d
+    return _lgb_take_prev(self, dmg, attacker, *a, **k)
+
+
+Player.take_damage = _lgb_take
