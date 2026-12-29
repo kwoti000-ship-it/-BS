@@ -41,6 +41,7 @@ _AC = {
     "adv45": ("별 수집가", "모험에서 별 45개 모으기", 45, "별을 쥔 자", 400, "focus"),
     "advn": ("악몽의 끝", "모험 악몽 15단계를 모두 깨기", 15, "악몽 사냥꾼", 500, "berserk"),
     "daily7": ("날마다 도전", "오늘의 도전 7번 성공", 7, "도전자", 150, "haste"),
+    "im5": ("진짜 최종 보스", "내가 보스에서 다섯 팀 막기", 5, "최종 보스", 200, "vital"),
 }
 _AC_ID = list(_AC)
 
@@ -85,6 +86,8 @@ def _ac_got(k, n=None):
         return _av_total(False)
     if k == "advn":
         return sum(1 for i in range(len(_AV)) if _av_stars(i, True))
+    if k == "im5":
+        return max([int(_im_rec().get(b, 0) or 0) for b in _RD_BOSS])
     if k == "daily7":
         return int(_dy_rec()["n"])
     if k.startswith("surv"):

@@ -481,7 +481,7 @@ def _rd_tick(w, dt):
         r["ev"], r["tg"] = [], []
         r["next"] = t + 1.8
         r["mv"] = None
-        r["msg"] = ("%s 이(가) 분노했다!" % B.name if ph == 1 else "마지막 단계!", t)
+        r["msg"] = ("%s의 분노!" % B.name if ph == 1 else "마지막 단계!", t)
         for q in range(4):
             _nfx(w, "ring", vec2(B.pos), 0.7 + q * 0.1, r0=30, r1=220 + q * 90, c=_RD_BOSS[r["kind"]][2])
         for b in w.bullets:
@@ -501,7 +501,7 @@ def _rd_tick(w, dt):
         r["pos"] = a + (b - a) * k
         if k >= 1.0:
             r["mv"] = None
-    elif t < r["next"] or not r["ev"]:                                           # 천천히 다가감
+    elif not w.__dict__.get("_im") and (t < r["next"] or not r["ev"]):                                           # 천천히 다가감
         L = _rd_team(w)
         if L:
             q = min(L, key=lambda p: (p.pos - r["pos"]).length_squared()).pos - r["pos"]
@@ -835,6 +835,7 @@ def _rd_home(screen, lv0="norm"):
     R = [pygame.Rect(WIDTH // 2 - 936 + i * 376, 300, 368, 620) for i in range(len(ks))]
     lv = lv0
     ru = pygame.Rect(WIDTH - 474, 46, 420, 108)
+    im_ = pygame.Rect(262, 46, 400, 108)
     LR = [(k, pygame.Rect(WIDTH // 2 - 390 + i * 265, 176, 250, 84)) for i, k in enumerate(_RD_LV)]
     while True:
         clk.tick(60)
@@ -854,6 +855,8 @@ def _rd_home(screen, lv0="norm"):
                     return None
                 if ru.collidepoint(ev.pos):
                     return "rush", lv
+                if im_.collidepoint(ev.pos):
+                    return "im", lv
                 for k, r in LR:
                     if r.collidepoint(ev.pos):
                         lv = k
@@ -870,6 +873,10 @@ def _rd_home(screen, lv0="norm"):
             ui.button(screen, r, _RD_LV[k][0], "rd_l" + k, (240, 130, 60) if k == lv else (52, 56, 90), size=36)
         rec = _rd_rec()
         ui.button(screen, ru, "", "rd_rush", (200, 60, 90))
+        ui.button(screen, im_, "", "rd_im", (120, 70, 220))
+        ui.text(screen, "내가 보스", (im_.centerx, im_.y + 14), 40, (255, 255, 255), center=True)
+        n_ = max([int(_im_rec().get(k, 0) or 0) for k in ks])
+        ui.text(screen, "최고 %d팀 막음" % n_ if n_ else "보스가 되어 도전자를 막기", (im_.centerx, im_.y + 66), 24, (232, 218, 255), center=True, bold=False)
         ui.text(screen, "보스 러시", (ru.centerx, ru.y + 14), 40, (255, 255, 255), center=True)
         ui.text(screen, "최고 %d:%02d" % (rec["rst"] // 60, rec["rst"] % 60) if rec.get("rst") else "최고 %d마리" % rec["rs"] if rec.get("rs") else "다섯 보스와 잇달아", (ru.centerx, ru.y + 66), 24, (255, 232, 200), center=True, bold=False)
         for i, k in enumerate(ks):
@@ -907,6 +914,9 @@ def run_raid(screen, font, key_config=None):
         kind, lv = q
         if kind == "rush":
             run_rush(screen, font, kc)
+            continue
+        if kind == "im":
+            run_im(screen, font, kc)
             continue
         me = _bs_pick(screen, "레이드 · " + _RD_BOSS[kind][0], "내가 쓸 브롤러를 골라요 · 팀원 둘은 랜덤", random_token=True)
         if me is None:
