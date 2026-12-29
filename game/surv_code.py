@@ -331,7 +331,8 @@ def _tw_foe_strip(ui, sc, run, r):
     w_._rd_party = [me]
     for j, k in enumerate(ks):
         p = O()
-        p.alive, p._svk, p.pos, p.radius, p._svb, p.hp, p.max_hp = True, k, vec2(r.x + 560 + j * 200, r.y + 76), min(40, _SV_KIND[k][3] * 1.6), j, 1, 1
+        p.alive, p._svk, p.pos, p.radius, p._svb, p.hp, p.max_hp = True, k, vec2(r.x + 560 + j * 200, r.y + 76), min(36, _SV_KIND[k][3] * 1.35), j, 1, 1
+        p._flat = True
         _sv_draw(w_, p, sc)
         ui.text(sc, _SV_KIND[k][0], (int(p.pos.x), r.y + 128), 24, (255, 226, 130) if new.get(n) == k else (214, 222, 246), center=True)
 
