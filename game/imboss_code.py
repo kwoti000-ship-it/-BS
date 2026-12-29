@@ -61,15 +61,8 @@ def _im_team(w, n):
     r["msg"] = ("%d번째 도전자들!" % n, w.time)
 
 
-def _im_world(screen, font, kc, kind, sim=False):
-    w, h, B = _rd_world(screen, font, kc, "ranger", kind, "norm", sim=sim)
-    w._im = {"n": 1, "t": w.time, "dm": 1.35, "cd": 1.0, "sp": 1.0, "at": 0, "eat": 0, "sh": 0.0, "d": 0.0, "aim": vec2(-1, 0), "kill": 0}
-    w._rd["lives"] = 0
-    w._rd["next"] = 1e12
-    B.max_hp = B.hp = 70000.0
-    B.is_human, B.control = True, "wasd"
-    w.humans, w.human = [B], B
-    w.is_duel_mode = False
+def _im_wire(w, B, kind):
+    """보스 몸의 이동·평타·스킬 입력을 보스 공격으로 바꿈"""
     s = _IM_K[kind]
     for sk, q in ((B.skill_q, s[0]), (B.skill_e, s[1])):
         sk.cooldown, sk.ready_at = q[2], 0.0
@@ -88,7 +81,7 @@ def _im_world(screen, font, kc, kind, sim=False):
             if d is not None and d.length_squared() > 0:
                 m["aim"] = d.normalize()
             if j == 2 and r["ph"] < 1:
-                if t - m.get("tip", -9) > 1.5:
+                if t - m.get("tip", -9) > 1.5 and not w.__dict__.get("_rd_net"):
                     m["tip"] = t
                     r["msg"] = ("체력이 66% 아래면 쓸 수 있어요", t)
                 return False
@@ -103,6 +96,18 @@ def _im_world(screen, font, kc, kind, sim=False):
         return f
     B.move, B.fire, B.blink = move, lambda t, d: _im_shoot(w, B, t, d), cast(2)
     B.cast_skill_q, B.cast_skill_e = cast(0), cast(1)
+
+
+def _im_world(screen, font, kc, kind, sim=False):
+    w, h, B = _rd_world(screen, font, kc, "ranger", kind, "norm", sim=sim)
+    w._im = {"n": 1, "t": w.time, "dm": 1.35, "cd": 1.0, "sp": 1.0, "at": 0, "eat": 0, "sh": 0.0, "d": 0.0, "aim": vec2(-1, 0), "kill": 0}
+    w._rd["lives"] = 0
+    w._rd["next"] = 1e12
+    B.max_hp = B.hp = 70000.0
+    B.is_human, B.control = True, "wasd"
+    w.humans, w.human = [B], B
+    w.is_duel_mode = False
+    _im_wire(w, B, kind)
     _im_team(w, 1)
     return w, B
 

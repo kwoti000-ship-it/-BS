@@ -969,7 +969,7 @@ def _rd_draw(self, *a, **k):
             _rd_hud(sc, self, self.time, self._rd["t0"])
             e = self._rd["end"]
             if e is not None:
-                _ui_for_screen().text(sc, "모두 쓰러졌어요" if self.__dict__.get("_sv") else "레이드 성공!" if e[0] == 0 else "레이드 실패", (WIDTH // 2, int(HEIGHT * 0.40)), 120, (255, 228, 120) if e[0] == 0 else (255, 140, 140), center=True)
+                _ui_for_screen().text(sc, _vs_title(self, e[0]) if self.__dict__.get("_im") else "모두 쓰러졌어요" if self.__dict__.get("_sv") else "레이드 성공!" if e[0] == 0 else "레이드 실패", (WIDTH // 2, int(HEIGHT * 0.40)), 120, (255, 228, 120) if e[0] == 0 else (255, 140, 140), center=True)
         except Exception:
             pass
     return r
@@ -991,8 +991,8 @@ def _ui95_match_over(self):
     win = self.match_winner == 0
     tm = (r["end"] or (0, 0, 0))[2]
     sv = self.__dict__.get("_sv")
-    ui.text(sc, "물결 %d번 막음" % (r["sv"]["n"] - 1) if sv else "레이드 성공!" if win else "아쉬워요", (WIDTH // 2, 70), 96, (255, 228, 120) if win else (255, 170, 160), center=True)
-    ui.text(sc, "처치 %d   ·   둘이서 최고 %d" % (r["sv"]["kill"], max(int(_sv_rec().get("duo", 0) or 0), r["sv"]["n"] - 1)) if sv else "%s · %s  ·  %s" % (_RD_BOSS[r["kind"]][0], "보스 러시 %d/5" % r["rush"] if r.get("rn") else _RD_LV[r["lv"]][0], "%d분 %02d초" % (tm // 60, tm % 60) if win else "보스 체력 %d%% 남음" % max(1, math.ceil(100 * r["boss"].hp / r["boss"].max_hp))),
+    ui.text(sc, "물결 %d번 막음" % (r["sv"]["n"] - 1) if sv else _vs_title(self, self.match_winner) if self.__dict__.get("_im") else "레이드 성공!" if win else "아쉬워요", (WIDTH // 2, 70), 96, (255, 228, 120) if win else (255, 170, 160), center=True)
+    ui.text(sc, "처치 %d   ·   둘이서 최고 %d" % (r["sv"]["kill"], max(int(_sv_rec().get("duo", 0) or 0), r["sv"]["n"] - 1)) if sv else "%s · %s  ·  %s" % (_RD_BOSS[r["kind"]][0], "보스 러시 %d/5" % r["rush"] if r.get("rn") else "보스 대결" if self.__dict__.get("_im") else _RD_LV[r["lv"]][0], "%d분 %02d초" % (tm // 60, tm % 60) if win else "보스 체력 %d%% 남음" % max(1, math.ceil(100 * r["boss"].hp / r["boss"].max_hp))),
             (WIDTH // 2, 206), 36, (226, 232, 250), center=True)
     me = _rd_me(self)
     mx = max([1.0] + [p.damage_dealt for p in self._rd_party])
@@ -1034,7 +1034,7 @@ def _rd_setup(screen, sess, what="raid"):
     cards = deal()
     raid = what == "raid"
     OPT = {k: (v[0], v[2]) for k, v in _RD_BOSS.items()} if raid else _CO_MODE            # 윗줄: 보스 또는 모드
-    LVS = dict(_RD_LV, rush=_RN_LV, surv=("서바이벌",)) if raid else _CO_LV
+    LVS = dict(_RD_LV, rush=_RN_LV, surv=("서바이벌",), vs=("보스 대결",)) if raid else _CO_LV
     st = {"a": None, "k": R0.choice(list(OPT)), "l": "norm" if raid else "plain", "ok": False, "r": int(sess.epoch)}
     ot = {}
     t0 = _bs_time.time()
@@ -1117,7 +1117,7 @@ def _rd_setup(screen, sess, what="raid"):
                 ui.text(screen, nm, (r.centerx, r.y + 96), 30, (255, 255, 255), center=True)
         for k, r in LR:
             ui.button(screen, r, LVS[k][0], "rs_l" + k, (240, 130, 60) if view["l"] == k else (52, 56, 90), size=30)
-        ui.text(screen, "보스 다섯과 잇달아 싸워요. 사이마다 발판을 밟아 팀 능력을 골라요 (보스 순서는 랜덤)" if raid and view["l"] == "rush" else "둘이서 괴물 떼를 막아요. 쓰러져도 이번 물결을 막으면 돌아와요" if raid and view["l"] == "surv" else _RD_BOSS[view["k"]][1] if raid else "친구와 한 팀! AI 한 명을 더해 AI 셋과 싸워요 · 2번 먼저 이기면 승리" + (" · 규칙 카드 2장은 시작할 때 나와요" if view["l"] == "rule" else ""), (70, 346), 26, (222, 228, 250), bold=False)
+        ui.text(screen, "보스 다섯과 잇달아 싸워요. 사이마다 발판을 밟아 팀 능력을 골라요 (보스 순서는 랜덤)" if raid and view["l"] == "rush" else "둘이서 괴물 떼를 막아요. 쓰러져도 이번 물결을 막으면 돌아와요" if raid and view["l"] == "surv" else "친구끼리 대결! 이번 보스는 %s. 보스가 고른 브롤러는 AI로 도전자 편에 서요 (판마다 번갈아 보스)" % ("나" if (sess.epoch % 2 == 0) == host else "친구") if raid and view["l"] == "vs" else _RD_BOSS[view["k"]][1] if raid else "친구와 한 팀! AI 한 명을 더해 AI 셋과 싸워요 · 2번 먼저 이기면 승리" + (" · 규칙 카드 2장은 시작할 때 나와요" if view["l"] == "rule" else ""), (70, 346), 26, (222, 228, 250), bold=False)
         ui.text(screen, "내 브롤러" + (" · " + _tl_name(st["a"]) if st["a"] else " · 하나를 고르세요"), (70, 414), 32, (255, 232, 150))
         fr = ot.get("a")
         ui.text(screen, "친구: " + ((_tl_name(fr) if fr else "고르는 중") + ("  (준비 완료)" if ot.get("ok") else "")), (1370, 414), 32, (150, 255, 190) if ot.get("ok") else (200, 208, 236))
@@ -1156,6 +1156,8 @@ def run_raid_online(screen, font, kc, sess):
         pass
     if lv == "surv":
         return _run_surv_duo(screen, font, kc, sess, a, b, mine)
+    if lv == "vs":
+        return _run_vs(screen, font, kc, sess, a, b, mine, kind)
     rush = lv == "rush"
     if rush:
         lv = "norm"

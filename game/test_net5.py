@@ -36,6 +36,8 @@ def mkworld(sess):
         w=B._sd_world(screen,font,B.load_key_config(),a_,b_,sess.seed&0xFFFFF); sess.intro_until=0; hp_=float(os.environ.get('RSH','1'))
         for p in w._rd_party: p._tw_dm=1.0/hp_
         print([p.archetype for p in w.players]); return w
+    if TM=='vs':
+        random.seed(sess.seed^0x7A1D); ids_=[x for x in B.BRAWLER_TYPES if x not in ('heist_safe','sandbag','random')]; a,b=random.sample(ids_,2); w,h,bo=B._vs_world(screen,font,B.load_key_config(),a,b,os.environ.get('RK','golem'),sess.seed%2==0); sess.intro_until=0; bo.hp=bo.max_hp*float(os.environ.get('RH','1')); print([p.archetype for p in w.players]); return w
     if TM=='raid':
         random.seed(sess.seed^0x7A1D); ids_=[x for x in B.BRAWLER_TYPES if x not in ('heist_safe','sandbag','random')]
         a,b=random.sample(ids_,2); w,h,bo=B._rd_world(screen,font,B.load_key_config(),a,os.environ.get('RK','golem'),os.environ.get('RV','norm'),mate=b); w._rd_net=True; sess.intro_until=0

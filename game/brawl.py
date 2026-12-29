@@ -46022,6 +46022,10 @@ def _draw_update_popup(screen, ui):
 
 
 PATCH_NOTES = [      # 최신이 맨 위. 새 빌드마다 맨 앞에 한 덩어리 추가
+    {"ver": 132, "date": "2026-12-29", "title": "온라인 보스 대결", "items": [
+        ("추가", "온라인 '협동 레이드' 방에 '보스 대결' 추가: 한 명은 레이드 보스를 직접 움직이고, 친구는 AI 둘과 도전자가 되어 싸움. 판마다 번갈아 보스"),
+        ("추가", "도전자 목숨은 셋. 2분 30초가 지나면 보스 체력이 저절로 닳아 끝없이 이어지지 않음. 이기면 별가루 40"),
+    ]},
     {"ver": 131, "date": "2026-12-29", "title": "내가 보스", "items": [
         ("추가", "레이드 화면에 '내가 보스': 다섯 보스 중 하나를 직접 움직여 AI 도전자 셋씩 막아 내는 모드. 평타 · Q · E · 대시가 보스 공격이 되고, 다칠수록 단계가 올라 세짐"),
         ("추가", "한 팀을 막을 때마다 강화 여섯 가지 중 하나를 고름. 팀은 갈수록 세지고 여섯 번째 팀부터 네 명, 열한 번째 팀부터 다섯 명"),
@@ -65768,7 +65772,7 @@ def _rd_draw(self, *a, **k):
             _rd_hud(sc, self, self.time, self._rd["t0"])
             e = self._rd["end"]
             if e is not None:
-                _ui_for_screen().text(sc, "모두 쓰러졌어요" if self.__dict__.get("_sv") else "레이드 성공!" if e[0] == 0 else "레이드 실패", (WIDTH // 2, int(HEIGHT * 0.40)), 120, (255, 228, 120) if e[0] == 0 else (255, 140, 140), center=True)
+                _ui_for_screen().text(sc, _vs_title(self, e[0]) if self.__dict__.get("_im") else "모두 쓰러졌어요" if self.__dict__.get("_sv") else "레이드 성공!" if e[0] == 0 else "레이드 실패", (WIDTH // 2, int(HEIGHT * 0.40)), 120, (255, 228, 120) if e[0] == 0 else (255, 140, 140), center=True)
         except Exception:
             pass
     return r
@@ -65790,8 +65794,8 @@ def _ui95_match_over(self):
     win = self.match_winner == 0
     tm = (r["end"] or (0, 0, 0))[2]
     sv = self.__dict__.get("_sv")
-    ui.text(sc, "물결 %d번 막음" % (r["sv"]["n"] - 1) if sv else "레이드 성공!" if win else "아쉬워요", (WIDTH // 2, 70), 96, (255, 228, 120) if win else (255, 170, 160), center=True)
-    ui.text(sc, "처치 %d   ·   둘이서 최고 %d" % (r["sv"]["kill"], max(int(_sv_rec().get("duo", 0) or 0), r["sv"]["n"] - 1)) if sv else "%s · %s  ·  %s" % (_RD_BOSS[r["kind"]][0], "보스 러시 %d/5" % r["rush"] if r.get("rn") else _RD_LV[r["lv"]][0], "%d분 %02d초" % (tm // 60, tm % 60) if win else "보스 체력 %d%% 남음" % max(1, math.ceil(100 * r["boss"].hp / r["boss"].max_hp))),
+    ui.text(sc, "물결 %d번 막음" % (r["sv"]["n"] - 1) if sv else _vs_title(self, self.match_winner) if self.__dict__.get("_im") else "레이드 성공!" if win else "아쉬워요", (WIDTH // 2, 70), 96, (255, 228, 120) if win else (255, 170, 160), center=True)
+    ui.text(sc, "처치 %d   ·   둘이서 최고 %d" % (r["sv"]["kill"], max(int(_sv_rec().get("duo", 0) or 0), r["sv"]["n"] - 1)) if sv else "%s · %s  ·  %s" % (_RD_BOSS[r["kind"]][0], "보스 러시 %d/5" % r["rush"] if r.get("rn") else "보스 대결" if self.__dict__.get("_im") else _RD_LV[r["lv"]][0], "%d분 %02d초" % (tm // 60, tm % 60) if win else "보스 체력 %d%% 남음" % max(1, math.ceil(100 * r["boss"].hp / r["boss"].max_hp))),
             (WIDTH // 2, 206), 36, (226, 232, 250), center=True)
     me = _rd_me(self)
     mx = max([1.0] + [p.damage_dealt for p in self._rd_party])
@@ -65833,7 +65837,7 @@ def _rd_setup(screen, sess, what="raid"):
     cards = deal()
     raid = what == "raid"
     OPT = {k: (v[0], v[2]) for k, v in _RD_BOSS.items()} if raid else _CO_MODE            # 윗줄: 보스 또는 모드
-    LVS = dict(_RD_LV, rush=_RN_LV, surv=("서바이벌",)) if raid else _CO_LV
+    LVS = dict(_RD_LV, rush=_RN_LV, surv=("서바이벌",), vs=("보스 대결",)) if raid else _CO_LV
     st = {"a": None, "k": R0.choice(list(OPT)), "l": "norm" if raid else "plain", "ok": False, "r": int(sess.epoch)}
     ot = {}
     t0 = _bs_time.time()
@@ -65916,7 +65920,7 @@ def _rd_setup(screen, sess, what="raid"):
                 ui.text(screen, nm, (r.centerx, r.y + 96), 30, (255, 255, 255), center=True)
         for k, r in LR:
             ui.button(screen, r, LVS[k][0], "rs_l" + k, (240, 130, 60) if view["l"] == k else (52, 56, 90), size=30)
-        ui.text(screen, "보스 다섯과 잇달아 싸워요. 사이마다 발판을 밟아 팀 능력을 골라요 (보스 순서는 랜덤)" if raid and view["l"] == "rush" else "둘이서 괴물 떼를 막아요. 쓰러져도 이번 물결을 막으면 돌아와요" if raid and view["l"] == "surv" else _RD_BOSS[view["k"]][1] if raid else "친구와 한 팀! AI 한 명을 더해 AI 셋과 싸워요 · 2번 먼저 이기면 승리" + (" · 규칙 카드 2장은 시작할 때 나와요" if view["l"] == "rule" else ""), (70, 346), 26, (222, 228, 250), bold=False)
+        ui.text(screen, "보스 다섯과 잇달아 싸워요. 사이마다 발판을 밟아 팀 능력을 골라요 (보스 순서는 랜덤)" if raid and view["l"] == "rush" else "둘이서 괴물 떼를 막아요. 쓰러져도 이번 물결을 막으면 돌아와요" if raid and view["l"] == "surv" else "친구끼리 대결! 이번 보스는 %s. 보스가 고른 브롤러는 AI로 도전자 편에 서요 (판마다 번갈아 보스)" % ("나" if (sess.epoch % 2 == 0) == host else "친구") if raid and view["l"] == "vs" else _RD_BOSS[view["k"]][1] if raid else "친구와 한 팀! AI 한 명을 더해 AI 셋과 싸워요 · 2번 먼저 이기면 승리" + (" · 규칙 카드 2장은 시작할 때 나와요" if view["l"] == "rule" else ""), (70, 346), 26, (222, 228, 250), bold=False)
         ui.text(screen, "내 브롤러" + (" · " + _tl_name(st["a"]) if st["a"] else " · 하나를 고르세요"), (70, 414), 32, (255, 232, 150))
         fr = ot.get("a")
         ui.text(screen, "친구: " + ((_tl_name(fr) if fr else "고르는 중") + ("  (준비 완료)" if ot.get("ok") else "")), (1370, 414), 32, (150, 255, 190) if ot.get("ok") else (200, 208, 236))
@@ -65955,6 +65959,8 @@ def run_raid_online(screen, font, kc, sess):
         pass
     if lv == "surv":
         return _run_surv_duo(screen, font, kc, sess, a, b, mine)
+    if lv == "vs":
+        return _run_vs(screen, font, kc, sess, a, b, mine, kind)
     rush = lv == "rush"
     if rush:
         lv = "norm"
@@ -69821,15 +69827,8 @@ def _im_team(w, n):
     r["msg"] = ("%d번째 도전자들!" % n, w.time)
 
 
-def _im_world(screen, font, kc, kind, sim=False):
-    w, h, B = _rd_world(screen, font, kc, "ranger", kind, "norm", sim=sim)
-    w._im = {"n": 1, "t": w.time, "dm": 1.35, "cd": 1.0, "sp": 1.0, "at": 0, "eat": 0, "sh": 0.0, "d": 0.0, "aim": vec2(-1, 0), "kill": 0}
-    w._rd["lives"] = 0
-    w._rd["next"] = 1e12
-    B.max_hp = B.hp = 70000.0
-    B.is_human, B.control = True, "wasd"
-    w.humans, w.human = [B], B
-    w.is_duel_mode = False
+def _im_wire(w, B, kind):
+    """보스 몸의 이동·평타·스킬 입력을 보스 공격으로 바꿈"""
     s = _IM_K[kind]
     for sk, q in ((B.skill_q, s[0]), (B.skill_e, s[1])):
         sk.cooldown, sk.ready_at = q[2], 0.0
@@ -69848,7 +69847,7 @@ def _im_world(screen, font, kc, kind, sim=False):
             if d is not None and d.length_squared() > 0:
                 m["aim"] = d.normalize()
             if j == 2 and r["ph"] < 1:
-                if t - m.get("tip", -9) > 1.5:
+                if t - m.get("tip", -9) > 1.5 and not w.__dict__.get("_rd_net"):
                     m["tip"] = t
                     r["msg"] = ("체력이 66% 아래면 쓸 수 있어요", t)
                 return False
@@ -69863,6 +69862,18 @@ def _im_world(screen, font, kc, kind, sim=False):
         return f
     B.move, B.fire, B.blink = move, lambda t, d: _im_shoot(w, B, t, d), cast(2)
     B.cast_skill_q, B.cast_skill_e = cast(0), cast(1)
+
+
+def _im_world(screen, font, kc, kind, sim=False):
+    w, h, B = _rd_world(screen, font, kc, "ranger", kind, "norm", sim=sim)
+    w._im = {"n": 1, "t": w.time, "dm": 1.35, "cd": 1.0, "sp": 1.0, "at": 0, "eat": 0, "sh": 0.0, "d": 0.0, "aim": vec2(-1, 0), "kill": 0}
+    w._rd["lives"] = 0
+    w._rd["next"] = 1e12
+    B.max_hp = B.hp = 70000.0
+    B.is_human, B.control = True, "wasd"
+    w.humans, w.human = [B], B
+    w.is_duel_mode = False
+    _im_wire(w, B, kind)
     _im_team(w, 1)
     return w, B
 
@@ -70157,6 +70168,141 @@ def _pg_clean(s):
     r = s.get("imb") if isinstance(s.get("imb"), dict) else {}
     out["imb"] = {k: _bk_int(r.get(k), 0, 999, 0) for k in _RD_BOSS if r.get(k)}
     return out
+
+
+# ======================= V132: 온라인 보스 대결 (협동 레이드 방의 여섯째 난이도) — 한 명은 보스, 한 명은 AI 둘과 도전자 =======================
+_VS_T = 150.0               # 이 뒤로는 보스 체력이 저절로 닳음
+
+
+def _vs_world(screen, font, kc, a, b, kind, boss0):
+    """a/b = 첫째(방장)/둘째 사람이 고른 캐릭터, boss0 = 방장이 보스인지"""
+    hero, ally = (b, a) if boss0 else (a, b)
+    if ally == "tank" or ally == hero:                                             # 보스 몸이 쓰는 이름과 안 겹치게
+        ally = "ranger" if hero != "ranger" else "medic"
+    w, h, B = _rd_world(screen, font, kc, hero, kind, "norm", mate=ally)
+    q = w._rd_party[1]
+    q.is_human, q.control = False, None
+    h.control, B.control = ("arrows", "wasd") if boss0 else ("wasd", "arrows")
+    B.is_human = True
+    if boss0:
+        h.name = str(h.name).replace("(P1)", "(P2)")
+    w.humans = [B, h] if boss0 else [h, B]
+    w.human = w.humans[0]
+    w._im = {"n": 1, "t": w.time, "dm": 1.0, "cd": 1.0, "sp": 1.0, "at": 0, "eat": 0, "sh": 0.0, "d": 0.0, "aim": vec2(-1, 0), "kill": 0, "tip": -9.0}
+    w._rd.update(lives=3, next=1e12, dm=1.0 if kind == "lord" else 1.15)
+    w._rd_net = True
+    B.max_hp = B.hp = 70000.0
+    for p in w._rd_party:
+        p._tw, p._tw_dm = {}, 0.8 if p is h else 0.55
+        p._bs_force_pro = not p.is_human
+    _im_wire(w, B, kind)
+    return w, h, B
+
+
+_vs_tick_prev = _rd_tick
+
+
+def _rd_tick(w, dt):
+    if w.__dict__.get("_im") and w.__dict__.get("_rd_net"):
+        r, B = w._rd, w._rd["boss"]
+        t = w.time - r["t0"]
+        if t > _VS_T and B.alive and r["end"] is None:
+            if t - dt <= _VS_T:
+                r["msg"] = ("보스의 힘이 빠져나간다!", w.time)
+            B.hp = max(1.0, B.hp - B.max_hp * 0.012 * dt)
+        w.time_in_round = min(w.time_in_round, 100.0)
+        w.remaining = max(w.remaining, 60.0)
+        if getattr(B, "net_ai", False) and B.alive and r["end"] is None:              # 친구가 나가면 보스를 AI 가 이어받음
+            e = _rd_target(w)
+            if e is not None:
+                d = e.pos - B.pos
+                if d.length() > 260:
+                    B.move(dt, w.grid, d)
+                B.fire(w.time, d)
+                if int(w.time * 60) % 20 == 0:
+                    B.cast_skill_q(w.time, d) or B.cast_skill_e(w.time, d) or B.blink(w.time)
+    _vs_tick_prev(w, dt)
+
+
+_vs_me_prev = _rd_me
+
+
+def _rd_me(w):
+    if w.__dict__.get("_im"):
+        B = w._rd["boss"]
+        c = getattr(w, "cam_control", None) or "wasd"
+        return B if B.control == c else next((p for p in w._rd_party if p.control == c), None) or w.human
+    return _vs_me_prev(w)
+
+
+def _vs_title(w, win):
+    me = _rd_me(w) is w._rd["boss"]
+    if me:
+        return "도전자들을 막았다!" if win == 1 else "보스가 쓰러졌다…"
+    return "보스를 쓰러뜨렸다!" if win == 0 else "보스에게 졌어요"
+
+
+_vs_team_prev = _mi_team
+
+
+def _mi_team(w):
+    if w.__dict__.get("_im") and w.__dict__.get("_rd_net"):
+        return 1 if _rd_me(w) is w._rd["boss"] else 0
+    return _vs_team_prev(w)
+
+
+_vs_hud_prev = _rd_hud
+
+
+def _rd_hud(sc, w, now, t0):
+    if not (w.__dict__.get("_im") and w.__dict__.get("_rd_net")):
+        return _vs_hud_prev(sc, w, now, t0)
+    ui, r, m = _ui_for_screen(), w._rd, w._im
+    B, me = r["boss"], _rd_me(w)
+    _vs_hud_prev(sc, w, now, now - 99)
+    x = WIDTH // 2 + 430 + 22
+    if me is B:
+        s, lf = _IM_K[r["kind"]][2], m["d"] - w.time
+        ui.text(sc, "%s: %s" % (s[0], "잠김" if r["ph"] < 1 else "%d초" % math.ceil(lf) if lf > 0 else "준비됨"), (x, 172), 28, (170, 180, 214) if r["ph"] < 1 or lf > 0 else (150, 255, 190))
+    if now - t0 < 6:
+        ui.text(sc, "내가 보스! 평타와 Q · E · 대시로 도전자 셋을 막아요. 도전자 목숨은 3개" if me is B else "친구가 보스예요! AI 둘과 함께 쓰러뜨려요. 빨간 바닥을 피하세요", (WIDTH // 2, int(HEIGHT * 0.76)), 36, (236, 240, 255), center=True)
+
+
+def _run_vs(screen, font, kc, sess, a, b, mine, kind):
+    boss0 = sess.epoch % 2 == 0
+    w, h, B = _vs_world(screen, font, kc, a, b, kind, boss0)
+    mb = bool(sess.host) == boss0
+    sess.intro_until = 0
+    clk = pygame.time.Clock()
+    nm0, ko0 = BRAWLER_SKILL_NAMES["tank"], BRAWLER_KO_NAME["tank"]
+    if mb:
+        BRAWLER_SKILL_NAMES["tank"] = dict(nm0, Q=_IM_K[kind][0][0], E=_IM_K[kind][1][0], DASH=_IM_K[kind][2][0])
+        BRAWLER_KO_NAME["tank"] = _RD_BOSS[kind][0]
+        _IM_ON[0] = kind
+    TOUCHUI.in_match = True
+    TOUCHUI.release_all()
+    _bs_music("clutch")
+    try:
+        while NETPLAY.run_frame(sess, w, screen, font, clk) == "run":
+            pass
+    finally:
+        TOUCHUI.in_match = False
+        TOUCHUI.release_all()
+        BRAWLER_SKILL_NAMES["tank"], BRAWLER_KO_NAME["tank"] = nm0, ko0
+        _IM_ON[0] = None
+    e = w._rd["end"]
+    if e is not None:
+        win = (e[0] == 1) == mb
+        d = 40 if win else 12
+        _mi_data()["dust"] += d
+        if not mb:
+            _ml_gain(mine, 60 if win else 25)
+        _mi_say(("이겼어요!" if win else "졌어요") + "  ·  별가루 +%d" % d)
+        _ac_check()
+        _pg_save()
+    if getattr(sess, "rematch_ok", False):
+        sess.rematch_ok = False
+        _REMATCH[0] = sess
 
 
 if __name__ == "__main__":
