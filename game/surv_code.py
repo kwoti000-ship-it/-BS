@@ -49,11 +49,11 @@ def _sv_world(screen, font, kc, me, sim=False):
 
 def _sv_spawn(w, k, n, q=None):
     nm, hp, sp, rad, col = _SV_KIND[k]
-    h = w._rd_party[0]
+    h = _sv_near(w, vec2(WIDTH / 2, HEIGHT / 2)) or w._rd_party[0]
     if q is None:                                                                 # 벽 가까이, 나에게서 떨어진 곳
         for _ in range(12):
             q = random.choice((vec2(random.uniform(90, WIDTH - 90), random.choice((80, HEIGHT - 80))), vec2(random.choice((80, WIDTH - 80)), random.uniform(90, HEIGHT - 90))))
-            if (q - h.pos).length() > 420:
+            if all((q - o.pos).length() > 420 for o in w._rd_party if o.alive):
                 break
     p = w.create_player(nm, 1, vec2(q), "ranger", is_human=False)
     p.pos = vec2(q)
@@ -61,17 +61,40 @@ def _sv_spawn(w, k, n, q=None):
     p.is_minion = True
     p.last_pain_voice = 1e12                                                      # 괴물은 사람 대사를 안 함
     p.radius = rad
-    p.max_hp = p.hp = 430.0 * hp * 1.155 ** (n - 1) * 1.05 ** max(0, n - 10)
+    p.max_hp = p.hp = (430.0 if len(w._rd_party) == 1 else 640.0) * hp * 1.155 ** (n - 1) * 1.05 ** max(0, n - 10)
     p._svk = k
+    p._svx, p._svd, p._svm, p._svw, p._svc, p._svgone = False, None, None, 0.0, 0.0, None     # 늘 있어야 온라인 복구 때 남은 값이 안 섞임
     p._svt = w.time + random.uniform(0.8, 1.8)
     p._svs = sp * min(1.45, 1.0 + 0.018 * n)
     p._svb = w.time
-    p.update_ai = lambda dt: None
-    p.fire = lambda *a, **kk: None
-    p.draw = lambda surf, p=p: _sv_draw(w, p, surf)
     w.players.append(p)
     _nfx(w, "ring", vec2(q), 0.4, r0=8, r1=rad * 2.4, c=col)
     return p
+
+
+def _sv_near(w, q):
+    """살아 있는 사람 중 가장 가까운 사람"""
+    L = [p for p in w._rd_party if p.alive]
+    return min(L, key=lambda p: (p.pos - q).length_squared()) if L else None
+
+
+# 괴물은 Player 의 AI · 발사 · 그리기 대신 이쪽 것을 씀 (객체마다 함수를 달면 온라인 상태 복구 때 엉킴)
+_sv_ai_prev, _sv_fire_prev, _sv_pdraw_prev = Player.update_ai, Player.fire, Player.draw
+
+
+def _sv_ai(self, *a, **k):
+    return None if "_svk" in self.__dict__ else _sv_ai_prev(self, *a, **k)
+
+
+def _sv_fire(self, *a, **k):
+    return None if "_svk" in self.__dict__ else _sv_fire_prev(self, *a, **k)
+
+
+def _sv_pdraw(self, surf, *a, **k):
+    return _sv_draw(self.world, self, surf) if "_svk" in self.__dict__ else _sv_pdraw_prev(self, surf, *a, **k)
+
+
+Player.update_ai, Player.fire, Player.draw = _sv_ai, _sv_fire, _sv_pdraw
 
 
 def _sv_tick(w, dt):
@@ -81,16 +104,14 @@ def _sv_tick(w, dt):
     n = s["n"]
     E = [p for p in w.players if p.team == 1 and p.alive]
     if len(w.players) > 40:                                                       # 쓰러진 괴물은 목록에서 뺌
-        w.players[:] = [p for p in w.players if p.team == 0 or p.alive]
+        for p in w.players:                                                       # 쏜 탄이 다 사라진 뒤에 (탄이 주인을 가리킴)
+            if p.team == 1 and not p.alive and p.__dict__.get("_svgone") is None:
+                p._svgone = t + 3.5
+        w.players[:] = [p for p in w.players if p.team == 0 or p.alive or t < (p.__dict__.get("_svgone") or 0.0)]
     if s["q"] and t >= s["next"] and len(E) < _SV_MAX:
         for _ in range(min(3, len(s["q"]), _SV_MAX - len(E))):
             E.append(_sv_spawn(w, s["q"].pop(0), n))
         s["next"] = t + 1.5
-    due = [e for e in r["ev"] if t >= e[0]]
-    r["ev"] = [e for e in r["ev"] if t < e[0]]
-    for e in due:
-        if e[1] == "dash" and e[2][0].alive:
-            e[2][0]._svm = (vec2(e[2][0].pos), vec2(e[2][1]), t, 0.32)
     dm = (1.0 + 0.055 * n) * 1.09 ** max(0, n - 10)                               # 10번째 물결부터 가파르게
     for p in E:
         k = p._svk
@@ -99,6 +120,13 @@ def _sv_tick(w, dt):
             continue
         if t < getattr(p, "slow_until", 0.0):
             sp *= max(0.25, 1.0 - getattr(p, "slow_amount", 0.3))
+        h = _sv_near(w, p.pos)
+        if h is None:                                                             # 모두 쓰러짐
+            break
+        g = p.__dict__.get("_svd")
+        if g is not None and t >= g[0]:                                           # 예고가 끝나 돌진 시작
+            p._svd = None
+            p._svm = (vec2(p.pos), vec2(g[1]), t, 0.32)
         m = p.__dict__.get("_svm")
         if m is not None:                                                         # 돌진 중
             u = min(1.0, (t - m[2]) / m[3])
@@ -125,7 +153,7 @@ def _sv_tick(w, dt):
             g = p.pos + d * min(560.0, L + 160)
             g.x, g.y = max(80, min(WIDTH - 80, g.x)), max(80, min(HEIGHT - 80, g.y))
             _rd_tele(w, "line", p.pos, 0.75, 0.20 * dm, d=d, len=max(60.0, (g - p.pos).length()), w=62)
-            r["ev"].append([t + 0.75, "dash", (p, vec2(g))])
+            p._svd = (t + 0.75, vec2(g))
         elif k == "bomb" and L < 92:
             _rd_tele(w, "circle", p.pos, 0.6, 0.22 * dm, r=118)
             p._svw = t + 9.0
@@ -156,19 +184,20 @@ def _sv_tick(w, dt):
         p.vel = go * sp
         if L < p.radius + h.radius + 6 and t >= p.__dict__.get("_svc", 0.0) and h.alive:
             p._svc = t + 0.8
-            _sv_hurt(w, p, {"king": 0.14, "bat": 0.045}.get(k, 0.065) * dm)
+            _sv_hurt(w, p, {"king": 0.14, "bat": 0.045}.get(k, 0.065) * dm, h)
     for g in list(r["tg"]):
         if t >= g["t1"]:
             r["tg"].remove(g)
-            if h.alive and _rd_inside(g, h.pos):
-                _sv_hurt(w, None, g["dmg"])
+            for o in w._rd_party:
+                if o.alive and _rd_inside(g, o.pos):
+                    _sv_hurt(w, None, g["dmg"], o)
             g["done"] = t
             w.__dict__.setdefault("_rd_done", []).append(g)
             _sfx("boom", 0.6, g["p"] if g["k"] == "circle" else None, w)
 
 
-def _sv_hurt(w, src, f):
-    h = w._rd_party[0]
+def _sv_hurt(w, src, f, h=None):
+    h = h or w._rd_party[0]
     a = src or next((p for p in w.players if p.team == 1), None)
     h.take_damage(_rd_base(h) * f, a)
 
@@ -221,7 +250,7 @@ def _sv_draw(w, p, sf):
     if getattr(p, "hit_flash_until", 0.0) > t or t - getattr(p, "_tw_ht", -9.0) < 0.06:
         c = (255, 255, 255)
     ph = t * 7 + p._svb * 5
-    look = (w._rd_party[0].pos - p.pos)
+    look = (min((o.pos for o in w._rd_party), key=lambda v: (v - p.pos).length_squared()) - p.pos)
     look = look.normalize() * r * 0.16 if look.length_squared() > 1 else vec2()
     pygame.draw.ellipse(sf, (10, 12, 20), (x - r, y + r * 0.62, r * 2, r * 0.6))
     if k in ("slime", "king"):
@@ -484,5 +513,5 @@ _sv_pgclean_prev = _pg_clean
 def _pg_clean(s):
     out = _sv_pgclean_prev(s)
     r = s.get("surv") if isinstance(s.get("surv"), dict) else {}
-    out["surv"] = {k: _bk_int(r.get(k), 0, 10 ** 7, 0) for k in ("best", "kill") if r.get(k)}
+    out["surv"] = {k: _bk_int(r.get(k), 0, 10 ** 7, 0) for k in ("best", "kill", "duo") if r.get(k)}
     return out

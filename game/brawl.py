@@ -45985,6 +45985,11 @@ def _draw_update_popup(screen, ui):
 
 
 PATCH_NOTES = [      # 최신이 맨 위. 새 빌드마다 맨 앞에 한 덩어리 추가
+    {"ver": 124, "date": "2026-12-29", "title": "협동 서바이벌", "items": [
+        ("신규", "온라인 협동 서바이벌: 협동 레이드 방에서 '서바이벌'을 고르면 친구와 둘이 괴물 떼를 막음. 쓰러져도 친구가 물결을 막으면 돌아옴"),
+        ("신규", "물결 사이마다 바닥의 발판을 밟아 둘의 능력을 같이 고름. 둘이서 최고 기록 따로 저장"),
+        ("개선", "서바이벌 괴물이 가장 가까운 사람을 쫓음"),
+    ]},
     {"ver": 123, "date": "2026-12-29", "title": "서바이벌 · 발자국 효과", "items": [
         ("신규", "새 모드 '서바이벌': 슬라임 · 박쥐 · 눈알 · 폭탄이 · 돌진뿔이 몰려오는 물결을 혼자 막음. 5번째 물결마다 왕슬라임"),
         ("신규", "물결마다 능력을 하나 골라 점점 강해짐. 10번째 물결부터는 훨씬 어려워짐. 최고 기록 저장"),
@@ -65660,7 +65665,7 @@ def _rd_draw(self, *a, **k):
             _rd_hud(sc, self, self.time, self._rd["t0"])
             e = self._rd["end"]
             if e is not None:
-                _ui_for_screen().text(sc, "레이드 성공!" if e[0] == 0 else "레이드 실패", (WIDTH // 2, int(HEIGHT * 0.40)), 120, (255, 228, 120) if e[0] == 0 else (255, 140, 140), center=True)
+                _ui_for_screen().text(sc, "모두 쓰러졌어요" if self.__dict__.get("_sv") else "레이드 성공!" if e[0] == 0 else "레이드 실패", (WIDTH // 2, int(HEIGHT * 0.40)), 120, (255, 228, 120) if e[0] == 0 else (255, 140, 140), center=True)
         except Exception:
             pass
     return r
@@ -65681,8 +65686,9 @@ def _ui95_match_over(self):
     r = self._rd
     win = self.match_winner == 0
     tm = (r["end"] or (0, 0, 0))[2]
-    ui.text(sc, "레이드 성공!" if win else "아쉬워요", (WIDTH // 2, 70), 96, (255, 228, 120) if win else (255, 170, 160), center=True)
-    ui.text(sc, "%s · %s  ·  %s" % (_RD_BOSS[r["kind"]][0], "보스 러시 %d/5" % r["rush"] if r.get("rn") else _RD_LV[r["lv"]][0], "%d분 %02d초" % (tm // 60, tm % 60) if win else "보스 체력 %d%% 남음" % max(1, math.ceil(100 * r["boss"].hp / r["boss"].max_hp))),
+    sv = self.__dict__.get("_sv")
+    ui.text(sc, "물결 %d번 막음" % (r["sv"]["n"] - 1) if sv else "레이드 성공!" if win else "아쉬워요", (WIDTH // 2, 70), 96, (255, 228, 120) if win else (255, 170, 160), center=True)
+    ui.text(sc, "처치 %d   ·   둘이서 최고 %d" % (r["sv"]["kill"], max(int(_sv_rec().get("duo", 0) or 0), r["sv"]["n"] - 1)) if sv else "%s · %s  ·  %s" % (_RD_BOSS[r["kind"]][0], "보스 러시 %d/5" % r["rush"] if r.get("rn") else _RD_LV[r["lv"]][0], "%d분 %02d초" % (tm // 60, tm % 60) if win else "보스 체력 %d%% 남음" % max(1, math.ceil(100 * r["boss"].hp / r["boss"].max_hp))),
             (WIDTH // 2, 206), 36, (226, 232, 250), center=True)
     me = _rd_me(self)
     mx = max([1.0] + [p.damage_dealt for p in self._rd_party])
@@ -65724,7 +65730,7 @@ def _rd_setup(screen, sess, what="raid"):
     cards = deal()
     raid = what == "raid"
     OPT = {k: (v[0], v[2]) for k, v in _RD_BOSS.items()} if raid else _CO_MODE            # 윗줄: 보스 또는 모드
-    LVS = dict(_RD_LV, rush=_RN_LV) if raid else _CO_LV
+    LVS = dict(_RD_LV, rush=_RN_LV, surv=("서바이벌",)) if raid else _CO_LV
     st = {"a": None, "k": R0.choice(list(OPT)), "l": "norm" if raid else "plain", "ok": False, "r": int(sess.epoch)}
     ot = {}
     t0 = _bs_time.time()
@@ -65732,7 +65738,7 @@ def _rd_setup(screen, sess, what="raid"):
     fin = None
     G = [pygame.Rect(70 + (i % 6) * 308, 470 + (i // 6) * 200, 292, 184) for i in range(12)]
     BR = [(k, pygame.Rect(70 + i * (194 if raid else 262), 180, 186 if raid else 250, 150)) for i, k in enumerate(OPT)]
-    LR = [(k, pygame.Rect((1050 if raid else 1150) + (i % 2 if raid else i) * (218 if raid else 266), (180 + i // 2 * 80) if raid else 210, 208 if raid else 250, 70 if raid else 90)) for i, k in enumerate(LVS)]
+    LR = [(k, pygame.Rect((1050 if raid else 1150) + (i * 146 if raid and i < 3 else (i - 3) * 219 if raid else i * 266), (180 + i // 3 * 80) if raid else 210, (138 if i < 3 else 211) if raid else 250, 70 if raid else 90)) for i, k in enumerate(LVS)]
     mix = pygame.Rect(70, 890, 330, 100)
     go = pygame.Rect(1370, 890, 540, 100)
     while True:
@@ -65806,8 +65812,8 @@ def _rd_setup(screen, sess, what="raid"):
                 _dy._ic(screen, "m_" + ("knockout" if k == "default" else k), b, now)
                 ui.text(screen, nm, (r.centerx, r.y + 96), 30, (255, 255, 255), center=True)
         for k, r in LR:
-            ui.button(screen, r, LVS[k][0], "rs_l" + k, (240, 130, 60) if view["l"] == k else (52, 56, 90), size=34)
-        ui.text(screen, "보스 다섯과 잇달아 싸워요. 사이마다 발판을 밟아 팀 능력을 골라요 (보스 순서는 랜덤)" if raid and view["l"] == "rush" else _RD_BOSS[view["k"]][1] if raid else "친구와 한 팀! AI 한 명을 더해 AI 셋과 싸워요 · 2번 먼저 이기면 승리" + (" · 규칙 카드 2장은 시작할 때 나와요" if view["l"] == "rule" else ""), (70, 346), 26, (222, 228, 250), bold=False)
+            ui.button(screen, r, LVS[k][0], "rs_l" + k, (240, 130, 60) if view["l"] == k else (52, 56, 90), size=30)
+        ui.text(screen, "보스 다섯과 잇달아 싸워요. 사이마다 발판을 밟아 팀 능력을 골라요 (보스 순서는 랜덤)" if raid and view["l"] == "rush" else "둘이서 괴물 떼를 막아요. 쓰러져도 이번 물결을 막으면 돌아와요" if raid and view["l"] == "surv" else _RD_BOSS[view["k"]][1] if raid else "친구와 한 팀! AI 한 명을 더해 AI 셋과 싸워요 · 2번 먼저 이기면 승리" + (" · 규칙 카드 2장은 시작할 때 나와요" if view["l"] == "rule" else ""), (70, 346), 26, (222, 228, 250), bold=False)
         ui.text(screen, "내 브롤러" + (" · " + _tl_name(st["a"]) if st["a"] else " · 하나를 고르세요"), (70, 414), 32, (255, 232, 150))
         fr = ot.get("a")
         ui.text(screen, "친구: " + ((_tl_name(fr) if fr else "고르는 중") + ("  (준비 완료)" if ot.get("ok") else "")), (1370, 414), 32, (150, 255, 190) if ot.get("ok") else (200, 208, 236))
@@ -65844,6 +65850,8 @@ def run_raid_online(screen, font, kc, sess):
     random.seed(sess.seed ^ 0x7A1D)
     if a == b:                                                                    # 같은 캐릭터면 둘째는 능력이 헷갈리지 않게 그대로 둠 (이름표로 구분)
         pass
+    if lv == "surv":
+        return _run_surv_duo(screen, font, kc, sess, a, b, mine)
     rush = lv == "rush"
     if rush:
         lv = "norm"
@@ -67562,11 +67570,11 @@ def _sv_world(screen, font, kc, me, sim=False):
 
 def _sv_spawn(w, k, n, q=None):
     nm, hp, sp, rad, col = _SV_KIND[k]
-    h = w._rd_party[0]
+    h = _sv_near(w, vec2(WIDTH / 2, HEIGHT / 2)) or w._rd_party[0]
     if q is None:                                                                 # 벽 가까이, 나에게서 떨어진 곳
         for _ in range(12):
             q = random.choice((vec2(random.uniform(90, WIDTH - 90), random.choice((80, HEIGHT - 80))), vec2(random.choice((80, WIDTH - 80)), random.uniform(90, HEIGHT - 90))))
-            if (q - h.pos).length() > 420:
+            if all((q - o.pos).length() > 420 for o in w._rd_party if o.alive):
                 break
     p = w.create_player(nm, 1, vec2(q), "ranger", is_human=False)
     p.pos = vec2(q)
@@ -67574,17 +67582,40 @@ def _sv_spawn(w, k, n, q=None):
     p.is_minion = True
     p.last_pain_voice = 1e12                                                      # 괴물은 사람 대사를 안 함
     p.radius = rad
-    p.max_hp = p.hp = 430.0 * hp * 1.155 ** (n - 1) * 1.05 ** max(0, n - 10)
+    p.max_hp = p.hp = (430.0 if len(w._rd_party) == 1 else 640.0) * hp * 1.155 ** (n - 1) * 1.05 ** max(0, n - 10)
     p._svk = k
+    p._svx, p._svd, p._svm, p._svw, p._svc, p._svgone = False, None, None, 0.0, 0.0, None     # 늘 있어야 온라인 복구 때 남은 값이 안 섞임
     p._svt = w.time + random.uniform(0.8, 1.8)
     p._svs = sp * min(1.45, 1.0 + 0.018 * n)
     p._svb = w.time
-    p.update_ai = lambda dt: None
-    p.fire = lambda *a, **kk: None
-    p.draw = lambda surf, p=p: _sv_draw(w, p, surf)
     w.players.append(p)
     _nfx(w, "ring", vec2(q), 0.4, r0=8, r1=rad * 2.4, c=col)
     return p
+
+
+def _sv_near(w, q):
+    """살아 있는 사람 중 가장 가까운 사람"""
+    L = [p for p in w._rd_party if p.alive]
+    return min(L, key=lambda p: (p.pos - q).length_squared()) if L else None
+
+
+# 괴물은 Player 의 AI · 발사 · 그리기 대신 이쪽 것을 씀 (객체마다 함수를 달면 온라인 상태 복구 때 엉킴)
+_sv_ai_prev, _sv_fire_prev, _sv_pdraw_prev = Player.update_ai, Player.fire, Player.draw
+
+
+def _sv_ai(self, *a, **k):
+    return None if "_svk" in self.__dict__ else _sv_ai_prev(self, *a, **k)
+
+
+def _sv_fire(self, *a, **k):
+    return None if "_svk" in self.__dict__ else _sv_fire_prev(self, *a, **k)
+
+
+def _sv_pdraw(self, surf, *a, **k):
+    return _sv_draw(self.world, self, surf) if "_svk" in self.__dict__ else _sv_pdraw_prev(self, surf, *a, **k)
+
+
+Player.update_ai, Player.fire, Player.draw = _sv_ai, _sv_fire, _sv_pdraw
 
 
 def _sv_tick(w, dt):
@@ -67594,16 +67625,14 @@ def _sv_tick(w, dt):
     n = s["n"]
     E = [p for p in w.players if p.team == 1 and p.alive]
     if len(w.players) > 40:                                                       # 쓰러진 괴물은 목록에서 뺌
-        w.players[:] = [p for p in w.players if p.team == 0 or p.alive]
+        for p in w.players:                                                       # 쏜 탄이 다 사라진 뒤에 (탄이 주인을 가리킴)
+            if p.team == 1 and not p.alive and p.__dict__.get("_svgone") is None:
+                p._svgone = t + 3.5
+        w.players[:] = [p for p in w.players if p.team == 0 or p.alive or t < (p.__dict__.get("_svgone") or 0.0)]
     if s["q"] and t >= s["next"] and len(E) < _SV_MAX:
         for _ in range(min(3, len(s["q"]), _SV_MAX - len(E))):
             E.append(_sv_spawn(w, s["q"].pop(0), n))
         s["next"] = t + 1.5
-    due = [e for e in r["ev"] if t >= e[0]]
-    r["ev"] = [e for e in r["ev"] if t < e[0]]
-    for e in due:
-        if e[1] == "dash" and e[2][0].alive:
-            e[2][0]._svm = (vec2(e[2][0].pos), vec2(e[2][1]), t, 0.32)
     dm = (1.0 + 0.055 * n) * 1.09 ** max(0, n - 10)                               # 10번째 물결부터 가파르게
     for p in E:
         k = p._svk
@@ -67612,6 +67641,13 @@ def _sv_tick(w, dt):
             continue
         if t < getattr(p, "slow_until", 0.0):
             sp *= max(0.25, 1.0 - getattr(p, "slow_amount", 0.3))
+        h = _sv_near(w, p.pos)
+        if h is None:                                                             # 모두 쓰러짐
+            break
+        g = p.__dict__.get("_svd")
+        if g is not None and t >= g[0]:                                           # 예고가 끝나 돌진 시작
+            p._svd = None
+            p._svm = (vec2(p.pos), vec2(g[1]), t, 0.32)
         m = p.__dict__.get("_svm")
         if m is not None:                                                         # 돌진 중
             u = min(1.0, (t - m[2]) / m[3])
@@ -67638,7 +67674,7 @@ def _sv_tick(w, dt):
             g = p.pos + d * min(560.0, L + 160)
             g.x, g.y = max(80, min(WIDTH - 80, g.x)), max(80, min(HEIGHT - 80, g.y))
             _rd_tele(w, "line", p.pos, 0.75, 0.20 * dm, d=d, len=max(60.0, (g - p.pos).length()), w=62)
-            r["ev"].append([t + 0.75, "dash", (p, vec2(g))])
+            p._svd = (t + 0.75, vec2(g))
         elif k == "bomb" and L < 92:
             _rd_tele(w, "circle", p.pos, 0.6, 0.22 * dm, r=118)
             p._svw = t + 9.0
@@ -67669,19 +67705,20 @@ def _sv_tick(w, dt):
         p.vel = go * sp
         if L < p.radius + h.radius + 6 and t >= p.__dict__.get("_svc", 0.0) and h.alive:
             p._svc = t + 0.8
-            _sv_hurt(w, p, {"king": 0.14, "bat": 0.045}.get(k, 0.065) * dm)
+            _sv_hurt(w, p, {"king": 0.14, "bat": 0.045}.get(k, 0.065) * dm, h)
     for g in list(r["tg"]):
         if t >= g["t1"]:
             r["tg"].remove(g)
-            if h.alive and _rd_inside(g, h.pos):
-                _sv_hurt(w, None, g["dmg"])
+            for o in w._rd_party:
+                if o.alive and _rd_inside(g, o.pos):
+                    _sv_hurt(w, None, g["dmg"], o)
             g["done"] = t
             w.__dict__.setdefault("_rd_done", []).append(g)
             _sfx("boom", 0.6, g["p"] if g["k"] == "circle" else None, w)
 
 
-def _sv_hurt(w, src, f):
-    h = w._rd_party[0]
+def _sv_hurt(w, src, f, h=None):
+    h = h or w._rd_party[0]
     a = src or next((p for p in w.players if p.team == 1), None)
     h.take_damage(_rd_base(h) * f, a)
 
@@ -67734,7 +67771,7 @@ def _sv_draw(w, p, sf):
     if getattr(p, "hit_flash_until", 0.0) > t or t - getattr(p, "_tw_ht", -9.0) < 0.06:
         c = (255, 255, 255)
     ph = t * 7 + p._svb * 5
-    look = (w._rd_party[0].pos - p.pos)
+    look = (min((o.pos for o in w._rd_party), key=lambda v: (v - p.pos).length_squared()) - p.pos)
     look = look.normalize() * r * 0.16 if look.length_squared() > 1 else vec2()
     pygame.draw.ellipse(sf, (10, 12, 20), (x - r, y + r * 0.62, r * 2, r * 0.6))
     if k in ("slime", "king"):
@@ -67997,8 +68034,178 @@ _sv_pgclean_prev = _pg_clean
 def _pg_clean(s):
     out = _sv_pgclean_prev(s)
     r = s.get("surv") if isinstance(s.get("surv"), dict) else {}
-    out["surv"] = {k: _bk_int(r.get(k), 0, 10 ** 7, 0) for k in ("best", "kill") if r.get(k)}
+    out["surv"] = {k: _bk_int(r.get(k), 0, 10 ** 7, 0) for k in ("best", "kill", "duo") if r.get(k)}
     return out
+
+
+# ======================= V124: 협동 서바이벌 (온라인 협동 레이드 방의 다섯째 난이도) =======================
+# 물결 사이에 바닥 발판으로 능력을 고름. 전부 시뮬 안에서 정해지므로 두 기기가 같음
+
+
+def _sd_world(screen, font, kc, a, b, seed):
+    w, h, B = _rd_world(screen, font, kc, a, "golem", "easy", mate=b)
+    H = [p for p in w._rd_party if p.is_human]
+    w.players[:] = H
+    w.humans = list(H)
+    w._rd_party = H
+    w._rd = {"kind": "sv", "boss": H[0], "tg": [], "ev": [], "ph": 0, "dm": 1.0, "msg": None, "lv": "norm", "lives": 1, "mv": None, "pos": vec2(WIDTH / 2, HEIGHT / 2), "t0": w.time, "end": None,
+             "sv": {"n": 0, "q": [], "next": 0.0, "kill": 0, "t0": w.time}, "rush": 1,
+             "rn": {"order": [], "run": {"sv": True, "rush": True, "me": "", "seed": int(seed), "floor": 1, "aug": {}, "gun": False}, "pick": None, "vote": None}}
+    w._rd_net = w._sv = w._tw_on = True
+    for i, p in enumerate(H):
+        p._tw = {}
+        p._tw_dm = 1.0
+        p.pos = vec2(WIDTH * (0.42 + 0.16 * i), HEIGHT * 0.78)
+    _sd_open(w)
+    return w
+
+
+def _sd_open(w):
+    """물결 사이: 쓰러진 사람도 일어나 능력을 고름"""
+    r = w._rd
+    rn = r["rn"]
+    r["tg"] = []
+    for b in w.bullets:
+        if getattr(b.owner, "team", 0) == 1:
+            b.alive = False
+    for i, p in enumerate(w._rd_party):
+        if not p.alive:
+            p.alive = True
+            p.pos = vec2(WIDTH * (0.42 + 0.16 * i), HEIGHT * 0.78)
+            p.hp = max(1.0, p.max_hp * 0.5)
+        p.frozen_until = 0.0
+        p.shield_until = max(getattr(p, "shield_until", 0.0), w.time + 1.0)
+    rn["run"]["floor"] = r["sv"]["n"] + 1
+    rn["pick"] = [_tw_choices(rn["run"]), w.time + 10.0]
+    rn["vote"] = None
+
+
+def _sd_go(w, k):
+    r = w._rd
+    run = r["rn"]["run"]
+    aug = run["aug"]
+    aug[k] = aug.get(k, 0) + 1
+    n = r["sv"]["n"] = run["floor"]
+    r["rn"]["pick"] = None
+    for p in w._rd_party:
+        _rn_add(p, aug, k)
+        keep = p.hp
+        _rn_ready(p, aug)
+        p.hp = min(p.max_hp, keep + p.max_hp * 0.30)
+        _nfx(w, "ring", vec2(p.pos), 0.6, r0=10, r1=130, c=_TW_AUG[k][4])
+    q = _sv_wave(n, random.Random(run["seed"] * 131 + n * 7))
+    r["sv"].update(q=q + [x for x in q if x != "king"][: len(q) // 3], next=w.time + 1.0, t0=w.time)
+    w._tw_t0 = w.time
+    _sfx("hyper", 0.8)
+
+
+_sd_tick_prev = _rd_tick
+
+
+def _rd_tick(w, dt):
+    r = w._rd
+    if not w.__dict__.get("_sv") or r.get("rn") is None:
+        return _sd_tick_prev(w, dt)
+    t, rn, s = w.time, r["rn"], r["sv"]
+    if r["end"] is not None:
+        if t - r["end"][1] > 1.6:
+            w.match_winner = r["end"][0]
+            w.state = "match_over"
+        return
+    if rn["pick"] is None:
+        _sd_tick_prev(w, dt)
+        if not any(p.alive for p in w._rd_party):
+            r["end"] = (1, t, t - r["t0"])
+        elif not s["q"] and not any(p.team == 1 and p.alive for p in w.players):
+            _sfx("win", 0.8)
+            _sd_open(w)
+        return
+    w.time_in_round = min(w.time_in_round, 100.0)
+    L, end = rn["pick"]
+    P = _rn_pads()
+    v = [next((i for i, q in enumerate(P[:len(L)]) if (p.pos - q).length() < _RN_PAD), None) for p in w._rd_party]
+    got = [i for i in v if i is not None]
+    if len(got) == len(v):
+        if rn["vote"] is None or rn["vote"][0] != v:
+            rn["vote"] = [v, t]
+        elif t - rn["vote"][1] > 1.2:
+            return _sd_go(w, L[got[0] if len(set(got)) == 1 else random.choice(got)])
+    else:
+        rn["vote"] = None
+    if t >= end:
+        _sd_go(w, L[random.choice(got)] if got else random.choice(L))
+
+
+_sd_ov_prev = _rn_overlay
+
+
+def _rn_overlay(sc, w):
+    if not w.__dict__.get("_sv"):
+        return _sd_ov_prev(sc, w)
+    ui = _ui_for_screen()
+    r = w._rd
+    rn = r["rn"]
+    L, end = rn["pick"]
+    n = rn["run"]["floor"]
+    ui.text(sc, "%d번째 물결%s" % (n, "  ·  왕슬라임이 나와요!" if n % 5 == 0 else ""), (WIDTH // 2, 112), 40, (255, 255, 255), center=True)
+    ui.text(sc, "발판을 밟아 능력을 고르세요  ·  %d초" % max(0, math.ceil(end - w.time)), (WIDTH // 2, 168), 32, (255, 226, 140), center=True)
+    for i, q in enumerate(_rn_pads()[:len(L)]):
+        k = L[i]
+        have = rn["run"]["aug"].get(k, 0)
+        ui.text(sc, _TW_AUG[k][0] + (" %d" % (have + 1) if have else ""), (int(q.x), int(q.y) - 206), 40, (255, 255, 255), center=True)
+        ui.text(sc, _TW_AUG[k][1](have + 1), (int(q.x), int(q.y) - 158), 23, (226, 232, 250), center=True, bold=False)
+        m = sum(1 for p in w._rd_party if (p.pos - q).length() < _RN_PAD)
+        if m:
+            ui.text(sc, "%d명" % m, (int(q.x), int(q.y) + 134), 32, (150, 255, 190), center=True)
+
+
+_sd_hud_prev = _rd_hud
+
+
+def _rd_hud(sc, w, now, t0):
+    if not w.__dict__.get("_sv"):
+        return _sd_hud_prev(sc, w, now, t0)
+    rn = w._rd.get("rn")
+    if rn is None:
+        return
+    if rn["pick"] is not None:
+        return _rn_overlay(sc, w)
+    _sv_hud(sc, w, rn["run"])
+    me = _rd_me(w)
+    if me is not None and not me.alive and w._rd["end"] is None:
+        _ui_for_screen().text(sc, "쓰러졌어요. 친구가 이번 물결을 막으면 돌아와요", (WIDTH // 2, int(HEIGHT * 0.62)), 44, (255, 255, 255), center=True)
+
+
+def _run_surv_duo(screen, font, kc, sess, a, b, mine):
+    w = _sd_world(screen, font, kc, a, b, sess.seed & 0xFFFFF)
+    sess.intro_until = 0
+    clk = pygame.time.Clock()
+    TOUCHUI.in_match = True
+    TOUCHUI.release_all()
+    _bs_music("battle")
+    try:
+        while NETPLAY.run_frame(sess, w, screen, font, clk) == "run":
+            pass
+    finally:
+        TOUCHUI.in_match = False
+        TOUCHUI.release_all()
+    n = max(0, w._rd["sv"]["n"] - (1 if w._rd["rn"]["pick"] is None else 0))
+    if w._rd["sv"]["n"]:
+        rec = _sv_rec()
+        best = n > int(rec.get("duo", 0) or 0)
+        if best:
+            rec["duo"] = n
+        d = 7 * n + (20 if best else 0)
+        _mi_data()["dust"] += d
+        _ml_gain(mine, 15 + 9 * n)
+        _mi_say("물결 %d번 막음  ·  별가루 +%d" % (n, d))
+        if n >= 5:
+            _ac_add("coop5")
+        _ac_check()
+        _pg_save()
+    if getattr(sess, "rematch_ok", False):
+        sess.rematch_ok = False
+        _REMATCH[0] = sess
 
 
 if __name__ == "__main__":

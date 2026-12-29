@@ -31,6 +31,11 @@ def mkworld(sess):
         w=B.World(screen,font,mode=md,two_players=True,practice_pair=None,competitive_lineups=None,competitive_loadouts=None,key_config=B.load_key_config(),is_3p=False,is_training=False,training_brawler=None)
         w.grid=B.GridMap(mode=md,map_data=mp); B._bs_relocate(w); w.is_duel_mode=False; w._co=True; sess.intro_until=0; B._RL[0]=None
         print([(p.archetype,p.team,p.control if p.is_human else 'AI') for p in w.players]); assert [p.team for p in w.humans]==[0,0]; return w
+    if TM=='surv':
+        ids_=[x for x in B.BRAWLER_TYPES if x not in ('heist_safe','sandbag','random')]; random.seed(sess.seed^5); a_,b_=random.sample(ids_,2)
+        w=B._sd_world(screen,font,B.load_key_config(),a_,b_,sess.seed&0xFFFFF); sess.intro_until=0; hp_=float(os.environ.get('RSH','1'))
+        for p in w._rd_party: p._tw_dm=1.0/hp_
+        print([p.archetype for p in w.players]); return w
     if TM=='raid':
         random.seed(sess.seed^0x7A1D); ids_=[x for x in B.BRAWLER_TYPES if x not in ('heist_safe','sandbag','random')]
         a,b=random.sample(ids_,2); w,h,bo=B._rd_world(screen,font,B.load_key_config(),a,os.environ.get('RK','golem'),os.environ.get('RV','norm'),mate=b); w._rd_net=True; sess.intro_until=0
@@ -78,7 +83,7 @@ nxt=[0]*n; Dlog=[]
 end=time.time()+secs
 while time.time()<end:
     for i,s in enumerate(ss):
-        s.pump(); k=0
+        s.pump(); s.service_resync(ws[i]); s.apply_resync(ws[i]); k=0
         if time.time()>=nxt[i]:
             nxt[i]=time.time()+0.25; s._tx(b'P',struct.pack('<d',time.time()))
         s.adapt(False)
@@ -86,7 +91,7 @@ while time.time()<end:
         while k<4:
             if not s.advance(bits(i,s.tick)): break
             random.setstate(st[i]); N.step_world(s,ws[i]); st[i]=random.getstate(); k+=1
-            if os.environ.get('DRIFT') and i==1 and s.tick%97==0: ws[1].players[0].pos.x+=float(os.environ['DRIFT']); ws[1].players[1].hp-=float(os.environ['DRIFT'])
+            if os.environ.get('DRIFT') and i==1 and s.tick%int(os.environ.get('DN','97'))==0: ws[1].players[0].pos.x+=float(os.environ['DRIFT']); ws[1].players[1].hp-=float(os.environ['DRIFT'])
     time.sleep(0.004)
 print("ticks",[s.tick for s in ss],"desync",[s.desync_at for s in ss])
 common=set(ss[0].hashes)
@@ -96,6 +101,7 @@ print("common",len(common),"all equal:",all(len({s.hashes[t] for s in ss})==1 fo
 print('hash tail equal', all(len({s.hashes[t] for s in ss})==1 for t in sorted(common)[-20:]) if common else None)
 print('final D',[s.D for s in ss],'history(host)',Dlog)
 
+print('resyncs',[s.resyncs for s in ss])
 print('fixes',[getattr(x,'fixes',0) for x in ss],'bad',[getattr(x,'bad_total',0) for x in ss])
 
 w=ws[0]; print('mode',w.mode,'round',w.round,'won',dict(w.rounds_won),'t %.1f'%w.time,'yb',(w.yb and (dict(w.yb['score']),round(w.yb['clock'],1),w.yb['own'] is not None)))

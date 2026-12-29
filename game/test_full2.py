@@ -94,7 +94,7 @@ threading.Thread(target=poster,daemon=True).start()
 def clicker():
     while holder.get('s') is None: time.sleep(0.05)
     time.sleep(1.2 if role=='h' else 2.2)
-    for x,y in (((1370,295),) if os.environ.get('RSL') and role=='h' else ())+((200,560),(1640,940)):
+    for x,y in ((((1370,295),) if os.environ.get('SVD') else ((1150,295),) if os.environ.get('RSL') else ()) if role=='h' else ())+((200,560),(1640,940)):
         pygame.event.post(pygame.event.Event(pygame.MOUSEBUTTONDOWN,button=1,pos=(x+(320 if role=='g' and y<700 else 0),y))); time.sleep(0.4)
 if os.environ.get('COMP') in ('7','8'): threading.Thread(target=clicker,daemon=True).start()
 _of=pygame.display.flip; _t0=[None]; _n=[0]
