@@ -273,7 +273,7 @@ def extra():
         save(n + "_1", x, 0.16)
 
 
-HERO2 = "grabber:gear nebulloid:shard psyker:shard rewinder:bomb bunnyhop:bomb sacrifice:dagger shockworld:glove nytrom:bolt despair:flask chunram:wave reguard:gear okinawa:wave perfect_face:shard infinity_detector:bolt mogger:gear oblivion:flask red_dragon_apocalypse:flame cheater:bullet nebula:shard warigari:bolt marionettist:dagger sheep_eat_human:glove corrupted_toxic:flask coco:gear inferno:flame charger:wave yoin:bullet full_rage:bullet tokyo_madness:wave villain:bolt alphamale:glove shield_counter:axe death_creator:dagger hitman:shell avantgarde:flask eclipse:wave slasher:axe ragdoller:bomb nonbreath:wave bibimmyeon:flask memory_patcher:bolt saptipus:shell marcus:dagger excusemesir:shard void_worm:claw lane_devil:claw greek_gifter:bomb obsidian:shard bad_idol:wave chaos_rand:gear death_deal:bullet dragunov:shell kimoi:flask hunter:dagger worms:claw owl:claw baduk:gear"
+HERO2 = "grabber:gear nebulloid:shard psyker:shard rewinder:bomb bunnyhop:bomb sacrifice:dagger shockworld:glove nytrom:bolt despair:flask chunram:wave reguard:gear okinawa:wave perfect_face:shard infinity_detector:bolt mogger:gear oblivion:flask red_dragon_apocalypse:flame cheater:bullet nebula:shard warigari:bolt marionettist:dagger sheep_eat_human:glove corrupted_toxic:flask coco:gear inferno:flame charger:wave yoin:bullet full_rage:bullet tokyo_madness:wave villain:bolt alphamale:glove shield_counter:axe death_creator:dagger hitman:shell avantgarde:flask eclipse:wave slasher:axe ragdoller:bomb nonbreath:wave bibimmyeon:flask memory_patcher:bolt saptipus:shell marcus:dagger excusemesir:shard void_worm:claw lane_devil:claw greek_gifter:bomb obsidian:shard bad_idol:wave chaos_rand:gear death_deal:bullet dragunov:shell kimoi:flask hunter:dagger worms:claw owl:claw baduk:gear samul:drum"
 
 
 def heroes2():
@@ -295,6 +295,7 @@ def heroes2():
             "flame": lambda: mix((0, noise(0.24, 220, 2800, 12), 0.9), (0, thump(0.15, 210, 65, 22), 0.6), (0.02, whoosh(0.17, 1300, 7000), 0.3)),
             "shard": lambda: mix((0, whoosh(0.1, 2800, 12000), 0.5), (0.01, bell(f * 2, 0.2, 17), 0.45), (0.05, bell(f * 3, 0.15, 24), 0.2)),
             "bolt": lambda: mix((0, zap(0.16), 0.6), (0.02, sweep(0.12, f, f * 2.2, 14) * np.exp(-T(0.12) * 22), 0.4)),
+            "drum": lambda: mix((0, thump(0.26, 190, 72, 13), 1.2), (0, noise(0.02, 1800, 7000, 120), 0.35), (0.0, bell(f * 0.5, 0.12, 26), 0.25)),
             "claw": lambda: mix(*[(j * 0.03, whoosh(0.08, 1800 + 500 * j, 10000), 0.7) for j in range(3)], (0.06, thump(0.12, 300, 95, 28), 0.6)),
         }[k]()
         for v, p in enumerate((0.94, 1.0, 1.07)):

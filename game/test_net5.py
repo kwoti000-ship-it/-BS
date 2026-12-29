@@ -46,6 +46,7 @@ def mkworld(sess):
     dm='knockout' if TM=='mirror' else random.choice(['knockout','gemgrab','hotzone','heist','yujunball']) if TM=='rule' else TM
     nm,mp=B.pick_map(dm)
     pool=[x for x in B.BRAWLER_TYPES if x not in ('heist_safe','sandbag','random')]; random.shuffle(pool)
+    pin=[x for x in os.environ.get('PIN','').split(',') if x]; pool=pin+[x for x in pool if x not in pin]
     a=[pool.pop(0) for _ in range(3)]; b=[pool.pop(0) for _ in range(3)]
     loads={0:[B.random_loadout_for_brawler(x) for x in a],1:[B.random_loadout_for_brawler(x) for x in b]}
     lu=(a,b)

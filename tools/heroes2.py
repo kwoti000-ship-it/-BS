@@ -1,5 +1,6 @@
 """3D 캐릭터 2차분 (직접 디자인한 것만). render_heroes.py 가 불러 씀. 유명 작품 캐릭터·실존 인물은 만들지 않음"""
 import math
+from mathutils import Vector
 import render_heroes as H
 from render_heroes import (ball, cyl, cone, box, body, hand, helmet, horns, slab_shield, K, RIG, SKIN, INK, WHITE, STEEL, DARK, GOLD, WOOD)
 from render_pins import slab
@@ -629,6 +630,35 @@ def baduk():                                                   # 바둑기사: �
     hand(-0.62, -0.62, 0.95); ball(-0.6, -0.8, 1.12, 0.2, (250, 250, 252), (1, 1, 0.55), rough=0.08)
 
 
+def chain(P, r0, r1, col, rough=0.3):
+    """점들을 부드럽게 잇는, 굵기가 줄어드는 관"""
+    n, V = len(P), [Vector(p) for p in P]
+    m = max(1, int(sum((q - p).length for p, q in zip(V, V[1:])) / max(.03, min(r0, r1 + .05) * .45) / (n - 1)) + 1)
+    for i in range(n - 1):
+        p0, p1, p2, p3 = V[max(0, i - 1)], V[i], V[i + 1], V[min(n - 1, i + 2)]
+        for j in range(m + (i == n - 2)):
+            t = j / m
+            q = 0.5 * ((2 * p1) + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t ** 3)
+            ball(q.x, q.y, q.z, r0 + (r1 - r0) * (i + t) / (n - 1), col, rough=rough)
+
+
+def samul():                                                   # 장단이: 상모를 쓰고 장구를 멘 사물놀이 꼬마
+    body((246, 246, 250), legs=(246, 246, 250), skin=SKIN)
+    ball(.66, -.62, 1.86, .14, (255, 140, 130), (1, .4, .8)); ball(-.12, -.8, 1.86, .14, (255, 140, 130), (1, .4, .8))
+    for c, a, b in (((220, 50, 60), (-.55, -.32, 1.5), (.45, -.52, .82)), ((250, 200, 50), (.6, -.3, 1.5), (-.35, -.55, .82))):
+        chain([a, ((a[0] + b[0]) / 2, -.66, 1.2), b], .11, .11, c)
+    cyl((-.02, 0, .82), (-.02, 0, 1.0), .66, (50, 100, 215))
+    ball(-.05, .06, 2.42, .86, INK, (1, .97, .62), rough=.5)     # 전립
+    cyl((0, 0, 2.6), (0, 0, 2.68), 1.12, (34, 32, 46)); ball(0, .02, 2.72, .62, (38, 36, 52), (1, 1, .75)); cyl((0, .02, 2.66), (0, .02, 2.78), .64, (220, 50, 60))
+    ball(0, .02, 3.22, .13, (250, 200, 50), rough=.15)
+    chain([(0, .02, 3.3), (-.3, .1, 3.62), (-.85, .15, 3.6), (-1.2, .2, 3.2), (-1.25, .15, 2.6), (-1.0, .05, 2.2), (-1.3, 0, 1.7)], .075, .055, WHITE)
+    for sx, c in ((-1, (232, 196, 140)), (1, (246, 226, 180))):  # 장구
+        cone((.2 + sx * .12, -.86, .98), (.2 + sx * .62, -.9, .98), .16, (190, 60, 50)); cyl((.2 + sx * .3, -.88, .98), (.2 + sx * .62, -.9, .98), .37, (200, 64, 54)); cyl((.2 + sx * .6, -.9, .98), (.2 + sx * .68, -.9, .98), .42, c)
+    ball(.2, -.88, .98, .2, (190, 60, 50))
+    hand(1.15, -.9, 1.35); chain([(1.15, -1.0, 1.4), (1.0, -1.15, 1.15), (.92, -1.2, .98)], .05, .04, (240, 214, 150)); ball(.92, -1.2, .96, .1, (220, 50, 60))
+    hand(-.72, -.85, 1.3)
+
+
 # 무기 종류별 기본 공격 동작 (준비 → 타격 → 마무리)
 SHOOT = [K(T=(.05, -.05, .08), H=(.05, -.03, .08), R=(.08, .08, 0)), K(T=(-.14, -.04, -.13), H=(-.05, 0, -.08), R=(-.3, .14, -.24)), K(T=(-.05, -.02, -.05), R=(-.12, .06, -.08))]
 SWING = [K(T=(-.18, .06, -.22), H=(-.03, 0, -.1), R=(-.75, .85, -1.1), L=(.3, .25, 0)), K(T=(.3, -.18, .3), H=(.05, 0, .12), R=(.38, .08, .95), L=(-.35, .1, 0)), K(T=(.17, -.12, .18), R=(.22, -.05, 1.2))]
@@ -647,7 +677,7 @@ _C = {
     "eclipse": (SWING, (-.2, .5, -.5)), "slasher": (THROW, (-.1, .3, .5)), "ragdoller": (THROW, (0, .5, .3)), "nonbreath": (SING, (-.05, .1, -.15)), "bibimmyeon": (SWING, (-.2, .4, -.5)),
     "memory_patcher": (SHOOT, (0, .35, .2)), "saptipus": (SWING, (-.1, .2, .3)), "marcus": (THROW, (-.1, .4, .15)), "excusemesir": (SWING, (0, .3, -.15)), "void_worm": (CAST, (0, .4, 0)),
     "lane_devil": (SWING, (-.2, .4, -.8)), "greek_gifter": (THROW, (0, .5, 0)), "obsidian": (PUNCH, (-.2, .35, 0)), "bad_idol": (SING, (-.3, .55, -.5)), "chaos_rand": (THROW, (-.1, .7, 1.4)),
-    "death_deal": (SHOOT, (-.1, .4, -2.4)), "dragunov": (SHOOT, (0, .15, -.1)), "kimoi": (CAST, (0, .3, .3)), "hunter": (SHOOT, (0, .2, -.2)), "worms": (THROW, (0, .3, 0)), "owl": (PUNCH, (-.1, .4, .4)), "baduk": (THROW, (-.1, .5, .25)),
+    "death_deal": (SHOOT, (-.1, .4, -2.4)), "dragunov": (SHOOT, (0, .15, -.1)), "kimoi": (CAST, (0, .3, .3)), "hunter": (SHOOT, (0, .2, -.2)), "worms": (THROW, (0, .3, 0)), "owl": (PUNCH, (-.1, .4, .4)), "baduk": (THROW, (-.1, .5, .25)), "samul": (PUNCH, (-.1, .4, .2)),
 }
 _DUAL = ("sacrifice", "shockworld", "reguard", "red_dragon_apocalypse", "charger", "yoin", "alphamale", "shield_counter", "avantgarde", "slasher", "lane_devil", "obsidian")
 HEROES2 = list(_C)
