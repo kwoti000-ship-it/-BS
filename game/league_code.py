@@ -517,6 +517,11 @@ def _lg_logo(t, s):
 def _lg_face(a, s):
     k = ("f", a, s)
     if k not in _LG_ART:
+        F = [q for q in _LG_ART if q[0] == "f"]
+        if len(F) > 110:                                                           # 시즌을 오래 봐도 메모리가 안 쌓이게 오래된 얼굴부터 버림
+            for q in F[:55]:
+                _LG_ART.pop(q, None)
+                _HERO_IMG.pop((q[1], q[2], False), None)
         _LG_ART[k] = _hero(a, s) or _v100_face(a, int(s * 0.86), False)
     return _LG_ART[k]
 
@@ -531,7 +536,7 @@ def _lg_t(sc, s, pos, size, col=(255, 255, 255), al="c", mw=None, sh=True):
     im = _LG_ART.get(k)
     if im is None:
         if len(_LG_ART) > 900:
-            for q in [q for q in _LG_ART if q[0] == "t"]:
+            for q in [q for q in _LG_ART if q[0] == "t"][:400]:
                 del _LG_ART[q]
         f = _ui_font_big(size)
         a = f.render(s, True, col)
@@ -704,7 +709,7 @@ def _lg_intro(screen, m):
             q = _lg_logo(t, 330)
             screen.blit(q, q.get_rect(center=(x, 330 + int(8 * math.sin(now * 2 + i)))))
             _lg_t(screen, nm, (x, 506), 72)
-            _lg_t(screen, ds, (x, 600), 32, (240, 240, 250))
+            _lg_t(screen, "%s   대표 작전: %s" % (ds, _LG_PLAN[_lgh_plan(t)][0]), (x, 600), 29, (240, 240, 250))
             _lg_t(screen, "    ".join("%s (%s)" % (q, _LGB_TRAIT[_lgb_trait(t, j)][0]) for j, q in enumerate(pl)), (x, 660), 29, tuple(min(255, c + 70) for c in col))
             c = int(_lg_rec()["cup"].get(tag, 0) or 0)
             if c:
@@ -807,7 +812,7 @@ def _lg_draft(screen, m, cast):
     bans, picks, pt = [], ([], []), {}
     pool = m["pool"] = _lg_pool(R, mode, T[0], T[1], m["used"])
     out_ = set(_lg_ids()) - pool
-    PL = m["plan"] = R.sample(sorted(_LG_PLAN), 2)                                    # 두 팀의 작전 (세트마다 새로)
+    PL = m["plan"] = [_lgh_pick(R, T[0]), _lgh_pick(R, T[1])]                                    # 두 팀의 작전 (세트마다 새로)
     _bs_music("battle")
     i, clock, skip = 0, 0.0, False
     think = 0.9 if _LG_SET["man"] else 1.5
@@ -1392,7 +1397,7 @@ class _LgCam:
                     pts = [(p.pos.x, p.pos.y) for p in P if (p.pos - c).length() < 620] + [(a.pos.x, a.pos.y), (b.pos.x, b.pos.y)]
             x0, x1, y0, y1 = min(q[0] for q in pts), max(q[0] for q in pts), min(q[1] for q in pts), max(q[1] for q in pts)
             tx, ty = (x0 + x1) / 2, (y0 + y1) / 2
-            tz = max((1.6 if _LG_LAG[1] > 0.03 else 1.45) if _LG_LAG[0] else 1.0, min(1.65, WIDTH / max(1.0, x1 - x0 + 700), HEIGHT / max(1.0, y1 - y0 + 420)))
+            tz = max((1.6 if _LG_LAG[1] > 0.03 else 1.45) if _LG_LAG[0] else 1.0, min(1.65 + 0.35 * w.__dict__.get("_lgc", {}).get("v", 0.0), WIDTH / max(1.0, x1 - x0 + 700), HEIGHT / max(1.0, y1 - y0 + 420)))
         k = min(1.0, dt * sp)
         self.x += (tx - self.x) * k
         self.y += (ty - self.y) * k
@@ -2365,6 +2370,9 @@ def _lg_match(screen, font, kc, m):
             m["mode"] = "default"
         m["map"] = m["R"].choice(MAP_DATA_DICT["knockout" if m["mode"] == "default" else m["mode"]])
         m["g"], m["game"], m["st"], m["dur"] = [0, 0], 0, {}, 0.0
+        if sum(v.get_width() * v.get_height() for D_ in (_SHOT_IMG, _ANIM_IMG) for v in D_.values() if isinstance(v, pygame.Surface)) > 9000000:      # 지난 경기 그림 비우기
+            _SHOT_IMG.clear()
+            _ANIM_IMG.clear()
         m["dr"], m["sub"], m["mood"] = [], [2, 2] if _LG_G2W[m["mode"]] > 2 else [1, 1], [0, 0]
         mps = list(MAP_DATA_DICT["knockout" if m["mode"] == "default" else m["mode"]])
         m["R"].shuffle(mps)
@@ -2417,7 +2425,7 @@ def _lg_quick(c, a, b):
     un = set()
     while max(s) < c["need"]:
         md = md0 = R.choice(list(_LG_MODE)) if c["want"] not in _LG_MODE else c["want"]
-        pn = R.sample(sorted(_LG_PLAN), 2)
+        pn = [_lgh_pick(R, a), _lgh_pick(R, b)]
         out_ = set(_lg_ids()) - _lg_pool(R, md0, a, b, un)
         pk, bn = ([], []), set(out_)
         for i_, (k, t) in enumerate(_LG_ORD):

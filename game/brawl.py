@@ -46043,6 +46043,11 @@ def _draw_update_popup(screen, ui):
 
 
 PATCH_NOTES = [      # 최신이 맨 위. 새 빌드마다 맨 앞에 한 덩어리 추가
+    {"ver": 147, "date": "2026-12-30", "title": "팀 색깔", "items": [
+        ("추가", "AI 리그 40팀마다 대표 작전이 생김: 돌격 · 원거리 견제 · 철벽 · 땅따먹기 · 균형 · 깜짝. 밴픽과 초반 움직임이 팀마다 다르고, 가끔 변화구를 던짐"),
+        ("추가", "승부처 음악: 1대1이나 매치 포인트처럼 숨 막히는 순간에 음악이 바뀌고 카메라가 더 다가감"),
+        ("변경", "시즌을 오래 이어 봐도 메모리가 계속 쌓이지 않게 정리 (중계 최적화)"),
+    ]},
     {"ver": 146, "date": "2026-12-30", "title": "초반 작전", "items": [
         ("추가", "중계 섬멸전 초반 작전 6가지: 정면 돌파 · 위로/아래로 돌기 · 양쪽 감싸기 · 매복 · 미끼. 판마다 시작이 달라짐"),
         ("변경", "밴픽 첫 픽을 두 팀이 동시에 공개. 먼저 고르는 팀이 불리하던 문제를 없앰 (모의 경기에서 먼저 고른 팀 승률 33% → 53%)"),
@@ -72202,6 +72207,11 @@ def _lg_logo(t, s):
 def _lg_face(a, s):
     k = ("f", a, s)
     if k not in _LG_ART:
+        F = [q for q in _LG_ART if q[0] == "f"]
+        if len(F) > 110:                                                           # 시즌을 오래 봐도 메모리가 안 쌓이게 오래된 얼굴부터 버림
+            for q in F[:55]:
+                _LG_ART.pop(q, None)
+                _HERO_IMG.pop((q[1], q[2], False), None)
         _LG_ART[k] = _hero(a, s) or _v100_face(a, int(s * 0.86), False)
     return _LG_ART[k]
 
@@ -72216,7 +72226,7 @@ def _lg_t(sc, s, pos, size, col=(255, 255, 255), al="c", mw=None, sh=True):
     im = _LG_ART.get(k)
     if im is None:
         if len(_LG_ART) > 900:
-            for q in [q for q in _LG_ART if q[0] == "t"]:
+            for q in [q for q in _LG_ART if q[0] == "t"][:400]:
                 del _LG_ART[q]
         f = _ui_font_big(size)
         a = f.render(s, True, col)
@@ -72389,7 +72399,7 @@ def _lg_intro(screen, m):
             q = _lg_logo(t, 330)
             screen.blit(q, q.get_rect(center=(x, 330 + int(8 * math.sin(now * 2 + i)))))
             _lg_t(screen, nm, (x, 506), 72)
-            _lg_t(screen, ds, (x, 600), 32, (240, 240, 250))
+            _lg_t(screen, "%s   대표 작전: %s" % (ds, _LG_PLAN[_lgh_plan(t)][0]), (x, 600), 29, (240, 240, 250))
             _lg_t(screen, "    ".join("%s (%s)" % (q, _LGB_TRAIT[_lgb_trait(t, j)][0]) for j, q in enumerate(pl)), (x, 660), 29, tuple(min(255, c + 70) for c in col))
             c = int(_lg_rec()["cup"].get(tag, 0) or 0)
             if c:
@@ -72492,7 +72502,7 @@ def _lg_draft(screen, m, cast):
     bans, picks, pt = [], ([], []), {}
     pool = m["pool"] = _lg_pool(R, mode, T[0], T[1], m["used"])
     out_ = set(_lg_ids()) - pool
-    PL = m["plan"] = R.sample(sorted(_LG_PLAN), 2)                                    # 두 팀의 작전 (세트마다 새로)
+    PL = m["plan"] = [_lgh_pick(R, T[0]), _lgh_pick(R, T[1])]                                    # 두 팀의 작전 (세트마다 새로)
     _bs_music("battle")
     i, clock, skip = 0, 0.0, False
     think = 0.9 if _LG_SET["man"] else 1.5
@@ -73077,7 +73087,7 @@ class _LgCam:
                     pts = [(p.pos.x, p.pos.y) for p in P if (p.pos - c).length() < 620] + [(a.pos.x, a.pos.y), (b.pos.x, b.pos.y)]
             x0, x1, y0, y1 = min(q[0] for q in pts), max(q[0] for q in pts), min(q[1] for q in pts), max(q[1] for q in pts)
             tx, ty = (x0 + x1) / 2, (y0 + y1) / 2
-            tz = max((1.6 if _LG_LAG[1] > 0.03 else 1.45) if _LG_LAG[0] else 1.0, min(1.65, WIDTH / max(1.0, x1 - x0 + 700), HEIGHT / max(1.0, y1 - y0 + 420)))
+            tz = max((1.6 if _LG_LAG[1] > 0.03 else 1.45) if _LG_LAG[0] else 1.0, min(1.65 + 0.35 * w.__dict__.get("_lgc", {}).get("v", 0.0), WIDTH / max(1.0, x1 - x0 + 700), HEIGHT / max(1.0, y1 - y0 + 420)))
         k = min(1.0, dt * sp)
         self.x += (tx - self.x) * k
         self.y += (ty - self.y) * k
@@ -74050,6 +74060,9 @@ def _lg_match(screen, font, kc, m):
             m["mode"] = "default"
         m["map"] = m["R"].choice(MAP_DATA_DICT["knockout" if m["mode"] == "default" else m["mode"]])
         m["g"], m["game"], m["st"], m["dur"] = [0, 0], 0, {}, 0.0
+        if sum(v.get_width() * v.get_height() for D_ in (_SHOT_IMG, _ANIM_IMG) for v in D_.values() if isinstance(v, pygame.Surface)) > 9000000:      # 지난 경기 그림 비우기
+            _SHOT_IMG.clear()
+            _ANIM_IMG.clear()
         m["dr"], m["sub"], m["mood"] = [], [2, 2] if _LG_G2W[m["mode"]] > 2 else [1, 1], [0, 0]
         mps = list(MAP_DATA_DICT["knockout" if m["mode"] == "default" else m["mode"]])
         m["R"].shuffle(mps)
@@ -74102,7 +74115,7 @@ def _lg_quick(c, a, b):
     un = set()
     while max(s) < c["need"]:
         md = md0 = R.choice(list(_LG_MODE)) if c["want"] not in _LG_MODE else c["want"]
-        pn = R.sample(sorted(_LG_PLAN), 2)
+        pn = [_lgh_pick(R, a), _lgh_pick(R, b)]
         out_ = set(_lg_ids()) - _lg_pool(R, md0, a, b, un)
         pk, bn = ([], []), set(out_)
         for i_, (k, t) in enumerate(_LG_ORD):
@@ -75227,7 +75240,7 @@ def _lgb_break(screen, m, win, cast):
     p = _lg_prob(m["pk"][0], m["pk"][1], m["mode"])
     _sfx("round", 0.8)
     if ad[1 - win][1]:
-        cast.talk([("sub", "%s, 교체 카드를 씁니다! %s!" % (_LG_T[T[1 - win]][0], ad[1 - win][0]))], 6, 1)
+        cast.talk([("sub", "%s, 교체 카드를 씁니다! %s" % (_LG_T[T[1 - win]][0], ad[1 - win][0]))], 6, 1)
     while True:
         clk.tick(60)
         now = _bs_time.time()
@@ -75386,6 +75399,9 @@ def _lgx_hud(sc, w):
     if v:
         c["why"] = why
     x = c["v"]
+    if x > 0.62 and not c.get("mus"):                                              # 승부처 음악 (한 판에 한 번)
+        c["mus"] = True
+        _bs_music("clutch")
     if x > 0.28:
         now = _bs_time.time()
         gap = 0.95 - 0.5 * x
@@ -76024,6 +76040,61 @@ def _fxa_get(c, el, r, a):
             a = a * max(0.42, 1.0 - (r - 70) / 210.0)
             r = max(4, (r + 4) // 8 * 8)                                           # 크기가 조금씩 변할 때마다 새로 만들지 않게
     return _lgo_fxa_prev(c, el, r, a)
+
+
+# ================ V147: 팀 색깔 — 팀마다 잘하는 작전이 있고 그걸 자주 씀 ================
+_LGH_STY = ["rush", "wild", "wall", "area", "area", "poke", "mix", "wild"]           # 처음 8팀의 성향 순서와 같음
+_LGH_MORE = ("rush mix wild wall wall poke mix rush poke area wall wall rush poke area poke area mix wall rush wall rush poke wild rush mix wall area area poke wild area").split()
+_LGH_OPEN = {"rush": ("mid", "split"), "poke": ("hide", "bot"), "wall": ("mid", "bait"), "area": ("hide", "top"), "mix": ("top", "bot", "split"), "wild": ("bait", "split")}
+
+
+def _lgh_plan(t):
+    """팀의 대표 작전"""
+    if t < 8:
+        return _LGH_STY[t]
+    return _LGH_MORE[t - 8]
+
+
+def _lgh_pick(R, t):
+    """이번 세트 작전: 55%는 대표 작전, 나머지는 변화구"""
+    h = _lgh_plan(t)
+    return h if R.random() < 0.55 else R.choice([k for k in _LG_PLAN if k != h])
+
+
+_lgh_plan_prev, _lgh_read_prev = _lgo_plan, _lg_read
+
+
+def _lgo_plan(w, m):
+    """초반 작전도 팀 색깔을 따라감 (45%). 바로 전에 쓴 건 여전히 피함"""
+    R, keep = w._lgx["R"], w._lgx["R"].choice
+
+    def ch(L):
+        if L and isinstance(L[0], str) and L[0] in _LGO:
+            t = ch.t
+            ch.t += 1
+            F = [k for k in _LGH_OPEN[_lgh_plan(m["t"][t])] if k in L] if t < 2 else []
+            if F and R.random() < 0.45:
+                return keep(F)
+        return keep(L)
+    ch.t = 0
+    R.choice = ch
+    try:
+        return _lgh_plan_prev(w, m)
+    finally:
+        del R.choice
+
+
+def _lg_read(w, m):
+    out = _lgh_read_prev(w, m)
+    P = m.get("plan")
+    if P and w.time_in_round < 14 and m["ru"] not in ("mirror", "lucky"):
+        for t in (0, 1):
+            h, nm = _lgh_plan(m["t"][t]), _LG_T[m["t"][t]][0]
+            if P[t] == h:
+                out.append(("pl%d" % t, R_VIS.choice(["%s 하면 역시 %s! 오늘도 자기 색깔 그대로입니다", "%s, 이번에도 %s를 들고 나왔습니다. 알고도 막기 어려워요"]) % (nm, _LG_PLAN[h][0])))
+            else:
+                out.append(("pl%d" % t, "%s, 오늘은 평소와 다르게 %s를 꺼냈습니다!" % (nm, _LG_PLAN[P[t]][0])))
+    return out
 
 
 if __name__ == "__main__":

@@ -267,7 +267,7 @@ def _lgb_break(screen, m, win, cast):
     p = _lg_prob(m["pk"][0], m["pk"][1], m["mode"])
     _sfx("round", 0.8)
     if ad[1 - win][1]:
-        cast.talk([("sub", "%s, 교체 카드를 씁니다! %s!" % (_LG_T[T[1 - win]][0], ad[1 - win][0]))], 6, 1)
+        cast.talk([("sub", "%s, 교체 카드를 씁니다! %s" % (_LG_T[T[1 - win]][0], ad[1 - win][0]))], 6, 1)
     while True:
         clk.tick(60)
         now = _bs_time.time()

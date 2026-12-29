@@ -72,6 +72,9 @@ def _lgx_hud(sc, w):
     if v:
         c["why"] = why
     x = c["v"]
+    if x > 0.62 and not c.get("mus"):                                              # 승부처 음악 (한 판에 한 번)
+        c["mus"] = True
+        _bs_music("clutch")
     if x > 0.28:
         now = _bs_time.time()
         gap = 0.95 - 0.5 * x
