@@ -1,0 +1,10 @@
+# -*- coding: utf-8 -*-
+# V135: 신캐 연돌이 (kite_code.py)
+rep('    "samul",\n]\nBRAWLER_SKILL_NAMES', '    "samul",\n    "kite",\n]\nBRAWLER_SKILL_NAMES')
+rep('    "samul": {"Q": "네 박자",', '    "kite": {"Q": "얼레 돌리기", "E": "연 타기", "DASH": "바람 타기"},\n    "samul": {"Q": "네 박자",')
+rep('    "samul": "장단이",\n', '    "samul": "장단이",\n    "kite": "연돌이",\n')
+rep('    "samul": "marksman",\n', '    "samul": "marksman",\n    "kite": "marksman",\n', 2)
+rep('    "samul": (1900, 120, 0.3, 470, 240),', '    "samul": (1900, 120, 0.3, 470, 240),\n    "kite": (1700, 190, 0.6, 460, 240),')
+rep('        elif self.archetype == "samul":\n            self.max_hp = 1900\n', '        elif self.archetype == "kite":\n            self.max_hp = 1700\n            self.speed = 240\n            self.damage = 190\n            self.fire_rate = 0.6\n            self.range = 460\n            self.bullet_speed = 1500\n        elif self.archetype == "samul":\n            self.max_hp = 1900\n')
+rep('        if self.archetype == "samul":\n            self.skill_q = Skill(9.0)\n', '        if self.archetype == "kite":\n            self.skill_q = Skill(8.0)\n            self.skill_q.mode = "q"\n            self.skill_e = Skill(11.0)\n            self.skill_e.mode = "e"\n            self.skill = self.skill_q\n        if self.archetype == "samul":\n            self.skill_q = Skill(9.0)\n')
+rep('if __name__ == "__main__":', open("kite_code.py", encoding="utf-8").read() + '\n\nif __name__ == "__main__":')

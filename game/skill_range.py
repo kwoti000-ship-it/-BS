@@ -1,5 +1,6 @@
 # tools/measure_skills.py 가 잰 값: (모양, 거리, 크기)
 _SK_RANGE = {
+    'kite': (('self', 310, 0), ('point', 460, 135)),
     'samul': (('self', 330, 0), ('self', 290, 0)),
     'baduk': (('point', 520, 84), ('self', 400, 0)),
     'ranger': (('shot', 900, 16, (0,)), ('shot', 900, 8, (-15, -6, 0, 6, 15))),

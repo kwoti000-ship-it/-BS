@@ -116,7 +116,7 @@ def _bd_update(self, *a, **k):
                 _rwf(self, 'bd_slam', p.bd_st[-1][0], 0.45)
                 for e in _rw_foes(p):
                     if (e.pos - q).length() < 84 + e.radius:
-                        e.take_damage(170, p)
+                        e.take_damage(195, p)
         self.bd_drop = [x for x in D if t < x[2]]
     for p in self.players:
         if p.archetype != 'baduk':
@@ -136,7 +136,7 @@ def _bd_update(self, *a, **k):
             for e in _rw_foes(p):
                 if _bd_in(g['H'], e.pos, 14):
                     hit += 1
-                    e.take_damage(240 + 45 * g['n'], p)
+                    e.take_damage(290 + 45 * g['n'], p)
                     e.slow_until, e.slow_amount = max(getattr(e, 'slow_until', 0.0), t + 2.0), 0.5
             _rwf(self, 'bd_house', p.pos, 0.95, H=g['H'], n=max(1, int(_bd_area(g['H']) / 3600.0)), hit=hit)
             p.bd_st = []

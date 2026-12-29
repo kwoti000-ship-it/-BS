@@ -566,6 +566,7 @@ BRAWLER_TYPES = [
     "owl",
     "baduk",
     "samul",
+    "kite",
 ]
 BRAWLER_SKILL_NAMES = {
     "ranger": {"Q": "정밀 사격 / 블러드 샷", "E": "후퇴 사격 / 앵커리지 샷", "DASH": "구르기"},
@@ -679,6 +680,7 @@ BRAWLER_SKILL_NAMES = {
     "chaos_rand": {"Q": "혼돈의 룰렛", "E": "아무데나 순간이동", "DASH": "갈지자 걸음"},
     "death_deal": {"Q": "패닝", "E": "죽음의 거래", "DASH": "결투 스텝"},
     "dragunov": {"Q": "거치 사격", "E": "연막탄", "DASH": "포복 이동"},
+    "kite": {"Q": "얼레 돌리기", "E": "연 타기", "DASH": "바람 타기"},
     "samul": {"Q": "네 박자", "E": "휘모리", "DASH": "자반뒤집기"},
     "baduk": {"Q": "착수", "E": "계가", "DASH": "한 수 물리기"},
     "owl": {"Q": "고개 270도", "E": "낚아채기", "DASH": "활공"},
@@ -810,6 +812,7 @@ BRAWLER_KO_NAME = {
     "owl": "부엉이",
     "baduk": "바둑기사",
     "samul": "장단이",
+    "kite": "연돌이",
     "shield_counter": "무적쉴드 개같아서 카운터 치려고 만들어진 브롤러",
     "random": "랜덤",
 }
@@ -903,6 +906,7 @@ ARCHETYPE_ROLE = {
     "owl": "assassin",
     "baduk": "marksman",
     "samul": "marksman",
+    "kite": "marksman",
     "shield_counter": "special",
 }
 
@@ -16605,6 +16609,13 @@ class Player:
             self.fire_rate = 0.6
             self.range = 560
             self.bullet_speed = 620
+        elif self.archetype == "kite":
+            self.max_hp = 1700
+            self.speed = 240
+            self.damage = 190
+            self.fire_rate = 0.6
+            self.range = 460
+            self.bullet_speed = 1500
         elif self.archetype == "samul":
             self.max_hp = 1900
             self.speed = 240
@@ -16613,9 +16624,9 @@ class Player:
             self.range = 470
             self.bullet_speed = 820
         elif self.archetype == "baduk":
-            self.max_hp = 1900
+            self.max_hp = 2050
             self.speed = 232
-            self.damage = 205
+            self.damage = 225
             self.fire_rate = 0.42
             self.range = 540
             self.bullet_speed = 860
@@ -18045,6 +18056,12 @@ class Player:
             self.skill_q = Skill(8.0)
             self.skill_q.mode = "q"
             self.skill_e = Skill(12.0)
+            self.skill_e.mode = "e"
+            self.skill = self.skill_q
+        if self.archetype == "kite":
+            self.skill_q = Skill(8.0)
+            self.skill_q.mode = "q"
+            self.skill_e = Skill(11.0)
             self.skill_e.mode = "e"
             self.skill = self.skill_q
         if self.archetype == "samul":
@@ -41553,6 +41570,7 @@ _DR_ROLE_OVERRIDE = {
     "owl": "assassin",
     "baduk": "marksman",
     "samul": "marksman",
+    "kite": "marksman",
     "shield_counter": "melee",
 }
 
@@ -46023,6 +46041,13 @@ def _draw_update_popup(screen, ui):
 
 
 PATCH_NOTES = [      # 최신이 맨 위. 새 빌드마다 맨 앞에 한 덩어리 추가
+    {"ver": 135, "date": "2026-12-29", "title": "신캐 연돌이", "items": [
+        ("추가", "신캐 연돌이: 평타로 연을 날려 내리꽂고, 연과 나를 잇는 연줄에 닿은 적도 베임. 연은 벽 위로 다님"),
+        ("추가", "연돌이 Q 얼레 돌리기: 연을 크게 두 바퀴 돌려 줄에 닿은 적을 계속 베고 느리게 함"),
+        ("추가", "연돌이 E 연 타기: 연이 있는 곳으로 날아가 내려찍음. 나는 동안 안 맞고 벽도 넘음"),
+        ("상향", "바둑기사: 클라우드 시뮬 643판에서 승률 31%로 약하게 나와 체력 1900 → 2050, 평타 205 → 225, 착수 170 → 195, 계가 기본 240 → 290"),
+        ("변경", "연돌이 1대1 시뮬 승률 45% (60판)"),
+    ]},
     {"ver": 134, "date": "2026-12-29", "title": "컵 대회", "items": [
         ("추가", "메인 화면에 '컵 대회': 캐릭터 셋을 들고 나가 여덟 명이 겨루는 토너먼트 (8강 · 4강 · 결승, 세 판 두 승)"),
         ("추가", "판마다 상대가 가진 캐릭터를 보고 누구를 내보낼지 고름. 한 번 나온 캐릭터는 그 경기에서 다시 못 나옴"),
@@ -48427,9 +48452,9 @@ _SHOT_KIND = {"ranger": "bullet", "tank": "wave", "assassin": "dagger", "medic":
               "shironi": "shard", "midorini": "flask", "soul_master": "bolt", "magma": "flame"}
 
 # ── 3D 2차분 56명 (tools/heroes2.py) ──
-_HERO_FX.update({"samul": (255, 190, 80), "baduk": (170, 200, 255), "grabber": (255, 170, 60), "nebulloid": (200, 120, 255), "psyker": (225, 110, 255), "rewinder": (255, 90, 70), "bunnyhop": (255, 150, 190), "sacrifice": (255, 60, 90), "shockworld": (90, 220, 255), "nytrom": (255, 110, 50), "despair": (130, 110, 240), "chunram": (110, 190, 255), "reguard": (80, 230, 255), "okinawa": (80, 220, 235), "perfect_face": (235, 225, 255), "infinity_detector": (90, 255, 220), "mogger": (255, 200, 70), "oblivion": (170, 110, 255), "red_dragon_apocalypse": (255, 90, 40), "cheater": (80, 255, 130), "nebula": (255, 160, 235), "warigari": (255, 80, 180), "marionettist": (220, 60, 120), "sheep_eat_human": (245, 240, 250), "corrupted_toxic": (200, 100, 255), "coco": (190, 120, 80), "inferno": (255, 130, 30), "charger": (230, 150, 90), "yoin": (200, 205, 225), "full_rage": (255, 60, 120), "tokyo_madness": (255, 80, 170), "villain": (255, 50, 80), "alphamale": (255, 190, 140), "shield_counter": (255, 140, 60), "death_creator": (120, 255, 160), "hitman": (220, 220, 235), "avantgarde": (255, 90, 130), "eclipse": (255, 200, 80), "slasher": (230, 80, 70), "ragdoller": (240, 190, 110), "nonbreath": (255, 220, 110), "bibimmyeon": (255, 110, 60), "memory_patcher": (90, 255, 170), "saptipus": (200, 160, 100), "marcus": (235, 225, 200), "excusemesir": (100, 150, 240), "void_worm": (130, 255, 205), "lane_devil": (255, 80, 110), "greek_gifter": (240, 205, 120), "obsidian": (255, 140, 60), "bad_idol": (255, 60, 100), "chaos_rand": (255, 210, 60), "death_deal": (255, 190, 90), "dragunov": (200, 210, 150), "kimoi": (250, 235, 90), "hunter": (190, 230, 90), "worms": (255, 150, 150), "owl": (230, 190, 120)})
-_ATK_LEAN.update({'samul': (-0.2, 0.42, 0.18), 'baduk': (-0.25, 0.4, 0.2), 'grabber': (-0.3, 0.35, 0.25), 'nebulloid': (-0.2, 0.33, 0.1), 'psyker': (-0.21, 0.36, 0.11), 'rewinder': (-0.37, 0.43, 0.31), 'bunnyhop': (-0.39, 0.46, 0.34), 'sacrifice': (-0.31, 0.46, 0.27), 'shockworld': (-0.25, 0.51, 0.26), 'nytrom': (0.11, -0.24, -0.09), 'despair': (-0.23, 0.39, 0.12), 'chunram': (-0.41, 0.62, 0.36), 'reguard': (-0.23, 0.47, 0.24), 'okinawa': (-0.33, 0.5, 0.29), 'perfect_face': (-0.21, 0.36, 0.11), 'infinity_detector': (0.12, -0.26, -0.1), 'mogger': (-0.31, 0.62, 0.32), 'oblivion': (-0.18, 0.31, 0.09), 'red_dragon_apocalypse': (-0.25, 0.51, 0.26), 'cheater': (0.11, -0.24, -0.09), 'nebula': (-0.23, 0.39, 0.12), 'warigari': (0.13, -0.28, -0.1), 'marionettist': (-0.18, 0.31, 0.09), 'sheep_eat_human': (-0.25, 0.51, 0.26), 'corrupted_toxic': (-0.35, 0.4, 0.29), 'coco': (-0.37, 0.43, 0.31), 'inferno': (-0.24, 0.41, 0.12), 'charger': (-0.23, 0.47, 0.24), 'yoin': (0.11, -0.23, -0.08), 'full_rage': (0.11, -0.24, -0.09), 'tokyo_madness': (-0.22, 0.31, 0.09), 'villain': (-0.24, 0.41, 0.12), 'alphamale': (-0.23, 0.47, 0.24), 'shield_counter': (-0.33, 0.5, 0.29), 'death_creator': (-0.21, 0.36, 0.11), 'hitman': (0.12, -0.26, -0.1), 'avantgarde': (-0.41, 0.62, 0.36), 'eclipse': (-0.31, 0.46, 0.27), 'slasher': (-0.32, 0.38, 0.27), 'ragdoller': (-0.35, 0.4, 0.29), 'nonbreath': (-0.22, 0.31, 0.09), 'bibimmyeon': (-0.41, 0.62, 0.36), 'memory_patcher': (0.1, -0.21, -0.08), 'saptipus': (-0.33, 0.5, 0.29), 'marcus': (-0.35, 0.4, 0.29), 'excusemesir': (-0.38, 0.58, 0.34), 'void_worm': (-0.24, 0.41, 0.12), 'lane_devil': (-0.31, 0.46, 0.27), 'greek_gifter': (-0.32, 0.38, 0.27), 'obsidian': (-0.27, 0.55, 0.28), 'bad_idol': (-0.22, 0.31, 0.09), 'chaos_rand': (-0.39, 0.46, 0.34), 'death_deal': (0.1, -0.21, -0.08), 'dragunov': (0.11, -0.23, -0.08), 'kimoi': (-0.21, 0.36, 0.11), 'hunter': (0.12, -0.26, -0.1), 'worms': (-0.39, 0.46, 0.34), 'owl': (-0.23, 0.47, 0.24)})
-_SHOT_KIND.update({"samul": "wave", "baduk": "shell", "grabber": "gear", "nebulloid": "shard", "psyker": "shard", "rewinder": "bomb", "bunnyhop": "bomb", "sacrifice": "dagger", "shockworld": "glove", "nytrom": "bolt", "despair": "flask", "chunram": "wave", "reguard": "gear", "okinawa": "wave", "perfect_face": "shard", "infinity_detector": "bolt", "mogger": "gear", "oblivion": "flask", "red_dragon_apocalypse": "flame", "cheater": "bullet", "nebula": "shard", "warigari": "bolt", "marionettist": "dagger", "sheep_eat_human": "glove", "corrupted_toxic": "flask", "coco": "gear", "inferno": "flame", "charger": "wave", "yoin": "bullet", "full_rage": "bullet", "tokyo_madness": "wave", "villain": "bolt", "alphamale": "glove", "shield_counter": "axe", "death_creator": "dagger", "hitman": "shell", "avantgarde": "flask", "eclipse": "wave", "slasher": "axe", "ragdoller": "bomb", "nonbreath": "wave", "bibimmyeon": "flask", "memory_patcher": "bolt", "saptipus": "shell", "marcus": "dagger", "excusemesir": "shard", "void_worm": "claw", "lane_devil": "claw", "greek_gifter": "bomb", "obsidian": "shard", "bad_idol": "wave", "chaos_rand": "gear", "death_deal": "bullet", "dragunov": "shell", "kimoi": "flask", "hunter": "dagger", "worms": "claw", "owl": "claw"})
+_HERO_FX.update({"kite": (130, 210, 255), "samul": (255, 190, 80), "baduk": (170, 200, 255), "grabber": (255, 170, 60), "nebulloid": (200, 120, 255), "psyker": (225, 110, 255), "rewinder": (255, 90, 70), "bunnyhop": (255, 150, 190), "sacrifice": (255, 60, 90), "shockworld": (90, 220, 255), "nytrom": (255, 110, 50), "despair": (130, 110, 240), "chunram": (110, 190, 255), "reguard": (80, 230, 255), "okinawa": (80, 220, 235), "perfect_face": (235, 225, 255), "infinity_detector": (90, 255, 220), "mogger": (255, 200, 70), "oblivion": (170, 110, 255), "red_dragon_apocalypse": (255, 90, 40), "cheater": (80, 255, 130), "nebula": (255, 160, 235), "warigari": (255, 80, 180), "marionettist": (220, 60, 120), "sheep_eat_human": (245, 240, 250), "corrupted_toxic": (200, 100, 255), "coco": (190, 120, 80), "inferno": (255, 130, 30), "charger": (230, 150, 90), "yoin": (200, 205, 225), "full_rage": (255, 60, 120), "tokyo_madness": (255, 80, 170), "villain": (255, 50, 80), "alphamale": (255, 190, 140), "shield_counter": (255, 140, 60), "death_creator": (120, 255, 160), "hitman": (220, 220, 235), "avantgarde": (255, 90, 130), "eclipse": (255, 200, 80), "slasher": (230, 80, 70), "ragdoller": (240, 190, 110), "nonbreath": (255, 220, 110), "bibimmyeon": (255, 110, 60), "memory_patcher": (90, 255, 170), "saptipus": (200, 160, 100), "marcus": (235, 225, 200), "excusemesir": (100, 150, 240), "void_worm": (130, 255, 205), "lane_devil": (255, 80, 110), "greek_gifter": (240, 205, 120), "obsidian": (255, 140, 60), "bad_idol": (255, 60, 100), "chaos_rand": (255, 210, 60), "death_deal": (255, 190, 90), "dragunov": (200, 210, 150), "kimoi": (250, 235, 90), "hunter": (190, 230, 90), "worms": (255, 150, 150), "owl": (230, 190, 120)})
+_ATK_LEAN.update({'kite': (-0.25, 0.4, 0.2), 'samul': (-0.2, 0.42, 0.18), 'baduk': (-0.25, 0.4, 0.2), 'grabber': (-0.3, 0.35, 0.25), 'nebulloid': (-0.2, 0.33, 0.1), 'psyker': (-0.21, 0.36, 0.11), 'rewinder': (-0.37, 0.43, 0.31), 'bunnyhop': (-0.39, 0.46, 0.34), 'sacrifice': (-0.31, 0.46, 0.27), 'shockworld': (-0.25, 0.51, 0.26), 'nytrom': (0.11, -0.24, -0.09), 'despair': (-0.23, 0.39, 0.12), 'chunram': (-0.41, 0.62, 0.36), 'reguard': (-0.23, 0.47, 0.24), 'okinawa': (-0.33, 0.5, 0.29), 'perfect_face': (-0.21, 0.36, 0.11), 'infinity_detector': (0.12, -0.26, -0.1), 'mogger': (-0.31, 0.62, 0.32), 'oblivion': (-0.18, 0.31, 0.09), 'red_dragon_apocalypse': (-0.25, 0.51, 0.26), 'cheater': (0.11, -0.24, -0.09), 'nebula': (-0.23, 0.39, 0.12), 'warigari': (0.13, -0.28, -0.1), 'marionettist': (-0.18, 0.31, 0.09), 'sheep_eat_human': (-0.25, 0.51, 0.26), 'corrupted_toxic': (-0.35, 0.4, 0.29), 'coco': (-0.37, 0.43, 0.31), 'inferno': (-0.24, 0.41, 0.12), 'charger': (-0.23, 0.47, 0.24), 'yoin': (0.11, -0.23, -0.08), 'full_rage': (0.11, -0.24, -0.09), 'tokyo_madness': (-0.22, 0.31, 0.09), 'villain': (-0.24, 0.41, 0.12), 'alphamale': (-0.23, 0.47, 0.24), 'shield_counter': (-0.33, 0.5, 0.29), 'death_creator': (-0.21, 0.36, 0.11), 'hitman': (0.12, -0.26, -0.1), 'avantgarde': (-0.41, 0.62, 0.36), 'eclipse': (-0.31, 0.46, 0.27), 'slasher': (-0.32, 0.38, 0.27), 'ragdoller': (-0.35, 0.4, 0.29), 'nonbreath': (-0.22, 0.31, 0.09), 'bibimmyeon': (-0.41, 0.62, 0.36), 'memory_patcher': (0.1, -0.21, -0.08), 'saptipus': (-0.33, 0.5, 0.29), 'marcus': (-0.35, 0.4, 0.29), 'excusemesir': (-0.38, 0.58, 0.34), 'void_worm': (-0.24, 0.41, 0.12), 'lane_devil': (-0.31, 0.46, 0.27), 'greek_gifter': (-0.32, 0.38, 0.27), 'obsidian': (-0.27, 0.55, 0.28), 'bad_idol': (-0.22, 0.31, 0.09), 'chaos_rand': (-0.39, 0.46, 0.34), 'death_deal': (0.1, -0.21, -0.08), 'dragunov': (0.11, -0.23, -0.08), 'kimoi': (-0.21, 0.36, 0.11), 'hunter': (0.12, -0.26, -0.1), 'worms': (-0.39, 0.46, 0.34), 'owl': (-0.23, 0.47, 0.24)})
+_SHOT_KIND.update({"kite": "wave", "samul": "wave", "baduk": "shell", "grabber": "gear", "nebulloid": "shard", "psyker": "shard", "rewinder": "bomb", "bunnyhop": "bomb", "sacrifice": "dagger", "shockworld": "glove", "nytrom": "bolt", "despair": "flask", "chunram": "wave", "reguard": "gear", "okinawa": "wave", "perfect_face": "shard", "infinity_detector": "bolt", "mogger": "gear", "oblivion": "flask", "red_dragon_apocalypse": "flame", "cheater": "bullet", "nebula": "shard", "warigari": "bolt", "marionettist": "dagger", "sheep_eat_human": "glove", "corrupted_toxic": "flask", "coco": "gear", "inferno": "flame", "charger": "wave", "yoin": "bullet", "full_rage": "bullet", "tokyo_madness": "wave", "villain": "bolt", "alphamale": "glove", "shield_counter": "axe", "death_creator": "dagger", "hitman": "shell", "avantgarde": "flask", "eclipse": "wave", "slasher": "axe", "ragdoller": "bomb", "nonbreath": "wave", "bibimmyeon": "flask", "memory_patcher": "bolt", "saptipus": "shell", "marcus": "dagger", "excusemesir": "shard", "void_worm": "claw", "lane_devil": "claw", "greek_gifter": "bomb", "obsidian": "shard", "bad_idol": "wave", "chaos_rand": "gear", "death_deal": "bullet", "dragunov": "shell", "kimoi": "flask", "hunter": "dagger", "worms": "claw", "owl": "claw"})
 _SHOT_KIND.pop("death_creator", None); _HERO_FX.pop("death_creator", None)          # 머리·몸통·꼬리가 따로 맞는 캐릭터라 부위가 보이는 원래 그림을 씀
 _SHOT_IMG = {}
 
@@ -49515,8 +49540,9 @@ _BRAWLER_STATIC_STATS = {
     "hunter": (2200, 170, 0.8, 520, 240),
     "worms": (2600, 110, 0.65, 420, 245),
     "owl": (1400, 185, 0.6, 500, 230),
-    "baduk": (1900, 205, 0.42, 540, 232),
+    "baduk": (2050, 225, 0.42, 540, 232),
     "samul": (1900, 120, 0.3, 470, 240),
+    "kite": (1700, 190, 0.6, 460, 240),
     "shield_counter": (1050, 150, 0.45, 540, 185),
     "coco": (560, 135, 0.50, 540, 205),
     "inferno": (640, 145, 0.58, 640, 195),
@@ -58614,9 +58640,10 @@ def select_play_mode(screen, title, sub, keys):
         pygame.display.flip()
 
 
-_SU = __import__("json").loads(r'''{"ranger":{"i":["shot","move"],"r":[["c",400],["c",680]]},"tank":{"i":["cc","shield"],"r":[["l",380],["c",220]]},"assassin":{"i":["attack","invis"],"r":[["l",380],["m",421]]},"toji":{"i":["buff","blink"],"r":[null,null]},"medic":{"i":["heal","heal"],"r":[null,["c",200]]},"grenadier":{"i":["aoe","trap"],"r":[["l",380],["l",300]]},"guardian":{"i":["shield","aoe"],"r":[null,["c",680]]},"artillery":{"i":["aoe","shot"],"r":[["c",1100],["l",740]]},"vanguard":{"i":["buff","aoe"],"r":[["c",800],["l",460]]},"trapper":{"i":["trap","trap"],"r":[["l",440],["l",300]]},"storm":{"i":["stun","aoe"],"r":[["c",340],["c",535]]},"scout":{"i":["buff","attack"],"r":[null,null]},"bruiser":{"i":["aoe","buff"],"r":[["c",620],["c",180]]},"toxic":{"i":["aoe","trap"],"r":[["l",1100],["l",440]]},"frost":{"i":["cc","cc"],"r":[["c",240],["l",770]]},"warden":{"i":["attack","shield"],"r":[null,null]},"ember":{"i":["shot","aoe"],"r":[["c",800],["l",620]]},"zeropang":{"i":["aoe","trap"],"r":[["l",400],["c",1100]]},"voltrix":{"i":["stun","buff"],"r":[["c",837],["c",1100]]},"spiderman":{"i":["pull","move"],"r":[["c",875],["l",987]]},"mocobomb":{"i":["aoe","aoe"],"r":[["l",1100],["l",510]]},"crashno":{"i":["attack","aoe"],"r":[["l",875],["m",600]]},"nebulloid":{"i":["shot","pull"],"r":[["c",1100],["c",485]]},"gojo":{"i":["shot","attack"],"r":[["l",1025],["l",320]]},"sukuna":{"i":["attack","ult"],"r":[["l",770],["c",837]]},"reaper":{"i":["heal","attack"],"r":[["l",875],["c",340]]},"leesin":{"i":["shot","shield"],"r":[["l",912],null]},"psyker":{"i":["stun","aoe"],"r":[["l",420],["c",240]]},"higuruma":{"i":["cc","attack"],"r":[["t",460],["c",150]]},"hakari":{"i":["ult","buff"],"r":[["l",912],null]},"grabber":{"i":["pull","aoe"],"r":[["l",950],null]},"rewinder":{"i":["blink","buff"],"r":[null,null]},"bunnyhop":{"i":["aoe","aoe"],"r":[["l",912],["l",510]]},"sacrifice":{"i":["buff","shot"],"r":[null,["l",160]]},"shockworld":{"i":["stun","aoe"],"r":[["l",1100],["c",680]]},"reze":{"i":["aoe","skull"],"r":[["c",220],["c",300]]},"nytrom":{"i":["buff","aoe"],"r":[["m",190],["c",220]]},"magma":{"i":["shot","aoe"],"r":[["l",912],["l",680]]},"despair":{"i":["shot","aoe"],"r":[["l",650],["c",320]]},"chunram":{"i":["attack","aoe"],"r":[["c",710],["l",485]]},"mahoraga":{"i":["buff","attack"],"r":[["l",220],null]},"jogo":{"i":["shot","aoe"],"r":[["l",620],["c",560]]},"makima":{"i":["cc","shot"],"r":[null,null]},"naoya":{"i":["move","buff"],"r":[["c",160],["c",485]]},"yuta":{"i":["buff","summon"],"r":[["l",590],null]},"erceus":{"i":["aoe","ult"],"r":[["l",1100],null]},"denji":{"i":["buff","buff"],"r":[["l",300],null]},"reinhard":{"i":["shield","attack"],"r":[["l",1100],["c",200]]},"shadow":{"i":["attack","aoe"],"r":[["l",380],["c",1100]]},"aizen":{"i":["blink","trap"],"r":[["c",1100],["c",340]]},"gundevil":{"i":["shot","aoe"],"r":[["c",560],null]},"yokai":{"i":["summon","blink"],"r":[["c",875],["l",460]]},"reguard":{"i":["shield","trap"],"r":[["c",140],["l",1100]]},"okinawa":{"i":["aoe","attack"],"r":[["l",950],["l",460]]},"perfect_face":{"i":["buff","blink"],"r":[null,["l",300]]},"subaru":{"i":["buff","aoe"],"r":[null,null]},"infinity_detector":{"i":["buff","cc"],"r":[["l",650],["c",380]]},"mogger":{"i":["attack","move"],"r":[["c",380],["l",460]]},"oblivion":{"i":["aoe","blink"],"r":[["l",510],["l",380]]},"red_dragon_apocalypse":{"i":["aoe","ult"],"r":[["l",400],["c",300]]},"trickster":{"i":["blink","trap"],"r":[["c",875],null]},"cheater":{"i":["buff","trap"],"r":[null,null]},"aizo":{"i":["cc","blink"],"r":[["l",510],["l",360]]},"nebula":{"i":["shot","move"],"r":[["c",340],["l",340]]},"soul_master":{"i":["summon","aoe"],"r":[["c",460],null]},"warigari":{"i":["blink","summon"],"r":[["m",192],["c",987]]},"alea":{"i":["buff","buff"],"r":[null,["l",160]]},"aoni":{"i":["move","attack"],"r":[["c",440],["c",160]]},"akani":{"i":["buff","shield"],"r":[["c",220],null]},"midorini":{"i":["trap","cc"],"r":[["l",535],["c",535]]},"shironi":{"i":["shield","cc"],"r":[null,["c",510]]},"marionettist":{"i":["buff","cc"],"r":[["l",340],["c",650]]},"sheep_eat_human":{"i":["pull","summon"],"r":[["l",240],["m",180]]},"baldwin_iv":{"i":["move","shield"],"r":[["l",320],["c",220]]},"corrupted_toxic":{"i":["trap","trap"],"r":[["l",590],["c",240]]},"leesin_corrupted":{"i":["shot","shield"],"r":[["l",1100],["c",320]]},"gojo_shibuya":{"i":["shot","heal"],"r":[["c",680],null]},"saitama":{"i":["attack","move"],"r":[["l",420],["l",600]]},"coco":{"i":["cc","shield"],"r":[["l",460],["c",140]]},"inferno":{"i":["aoe","aoe"],"r":[["l",510],["c",360]]},"charger":{"i":["attack","shield"],"r":[["l",987],["c",160]]},"yoin":{"i":["invis","shot"],"r":[["c",987],["t",480]]},"sans":{"i":["shot","cc"],"r":[["l",950],["c",440]]},"full_rage":{"i":["aoe","buff"],"r":[["c",240],null]},"tokyo_madness":{"i":["stun","cc"],"r":[["l",560],["c",140]]},"yoru":{"i":["summon","buff"],"r":[["c",912],["l",740]]},"yoon_suk_yeol":{"i":["heal","summon"],"r":[null,["c",1100]]},"villain":{"i":["shot","blink"],"r":[["l",800],["c",70]]},"alphamale":{"i":["buff","stun"],"r":[null,["c",180]]},"shield_counter":{"i":["attack","shield"],"r":[["l",837],["c",280]]},"death_creator":{"i":["summon","aoe"],"r":[["c",510],["l",560]]},"hitman":{"i":["shot","invis"],"r":[["l",1100],null]},"avantgarde":{"i":["trap","ult"],"r":[["c",105],["l",420]]},"indominus":{"i":["stun","attack"],"r":[["c",320],["l",510]]},"saber":{"i":["shield","attack"],"r":[null,["l",340]]},"claude":{"i":["buff","cc"],"r":[null,["l",680]]},"eclipse":{"i":["ult","move"],"r":[null,["c",460]]},"slasher":{"i":["pull","invis"],"r":[["l",560],null]},"ragdoller":{"i":["shot","trap"],"r":[["l",1100],["l",220]]},"nonbreath":{"i":["buff","aoe"],"r":[["c",300],["l",740]]},"bibimmyeon":{"i":["aoe","heal"],"r":[["l",460],["l",535]]},"rainbowking":{"i":["move","cc"],"r":[["l",1100],["c",380]]},"memory_patcher":{"i":["cc","heal"],"r":[["l",650],null]},"saptipus":{"i":["trap","trap"],"r":[["l",400],["l",402]]},"marcus":{"i":["shield","move"],"r":[null,["l",400]]},"excusemesir":{"i":["stun","shield"],"r":[["t",300],null]},"void_worm":{"i":["move","pull"],"r":[["c",140],["l",422]]},"lane_devil":{"i":["buff","attack"],"r":[null,["l",220]]},"greek_gifter":{"i":["summon","summon"],"r":[["l",380],null]},"obsidian":{"i":["cc","trap"],"r":[["c",140],["l",710]]},"bad_idol":{"i":["buff","aoe"],"r":[null,["c",620]]},"chaos_rand":{"i":["ult","blink"],"r":[["c",1100],["m",206]]},"death_deal":{"i":["shot","skull"],"r":[["l",620],null]},"dragunov":{"i":["buff","trap"],"r":[null,["l",560]]},"kimoi":{"i":["cc","summon"],"r":[["t",300],null]},"hunter":{"i":["cc","shield"],"r":[["l",380],["c",190]]},"worms":{"i":["summon","move"],"r":[["t",480],["t",620]]},"owl":{"i":["attack","move"],"r":[["c",470],["t",650]]},"baduk":{"i":["trap","ult"],"r":[["c",560],null]},"samul":{"i":["aoe","buff"],"r":[["c",330],["c",290]]}}''')
+_SU = __import__("json").loads(r'''{"ranger":{"i":["shot","move"],"r":[["c",400],["c",680]]},"tank":{"i":["cc","shield"],"r":[["l",380],["c",220]]},"assassin":{"i":["attack","invis"],"r":[["l",380],["m",421]]},"toji":{"i":["buff","blink"],"r":[null,null]},"medic":{"i":["heal","heal"],"r":[null,["c",200]]},"grenadier":{"i":["aoe","trap"],"r":[["l",380],["l",300]]},"guardian":{"i":["shield","aoe"],"r":[null,["c",680]]},"artillery":{"i":["aoe","shot"],"r":[["c",1100],["l",740]]},"vanguard":{"i":["buff","aoe"],"r":[["c",800],["l",460]]},"trapper":{"i":["trap","trap"],"r":[["l",440],["l",300]]},"storm":{"i":["stun","aoe"],"r":[["c",340],["c",535]]},"scout":{"i":["buff","attack"],"r":[null,null]},"bruiser":{"i":["aoe","buff"],"r":[["c",620],["c",180]]},"toxic":{"i":["aoe","trap"],"r":[["l",1100],["l",440]]},"frost":{"i":["cc","cc"],"r":[["c",240],["l",770]]},"warden":{"i":["attack","shield"],"r":[null,null]},"ember":{"i":["shot","aoe"],"r":[["c",800],["l",620]]},"zeropang":{"i":["aoe","trap"],"r":[["l",400],["c",1100]]},"voltrix":{"i":["stun","buff"],"r":[["c",837],["c",1100]]},"spiderman":{"i":["pull","move"],"r":[["c",875],["l",987]]},"mocobomb":{"i":["aoe","aoe"],"r":[["l",1100],["l",510]]},"crashno":{"i":["attack","aoe"],"r":[["l",875],["m",600]]},"nebulloid":{"i":["shot","pull"],"r":[["c",1100],["c",485]]},"gojo":{"i":["shot","attack"],"r":[["l",1025],["l",320]]},"sukuna":{"i":["attack","ult"],"r":[["l",770],["c",837]]},"reaper":{"i":["heal","attack"],"r":[["l",875],["c",340]]},"leesin":{"i":["shot","shield"],"r":[["l",912],null]},"psyker":{"i":["stun","aoe"],"r":[["l",420],["c",240]]},"higuruma":{"i":["cc","attack"],"r":[["t",460],["c",150]]},"hakari":{"i":["ult","buff"],"r":[["l",912],null]},"grabber":{"i":["pull","aoe"],"r":[["l",950],null]},"rewinder":{"i":["blink","buff"],"r":[null,null]},"bunnyhop":{"i":["aoe","aoe"],"r":[["l",912],["l",510]]},"sacrifice":{"i":["buff","shot"],"r":[null,["l",160]]},"shockworld":{"i":["stun","aoe"],"r":[["l",1100],["c",680]]},"reze":{"i":["aoe","skull"],"r":[["c",220],["c",300]]},"nytrom":{"i":["buff","aoe"],"r":[["m",190],["c",220]]},"magma":{"i":["shot","aoe"],"r":[["l",912],["l",680]]},"despair":{"i":["shot","aoe"],"r":[["l",650],["c",320]]},"chunram":{"i":["attack","aoe"],"r":[["c",710],["l",485]]},"mahoraga":{"i":["buff","attack"],"r":[["l",220],null]},"jogo":{"i":["shot","aoe"],"r":[["l",620],["c",560]]},"makima":{"i":["cc","shot"],"r":[null,null]},"naoya":{"i":["move","buff"],"r":[["c",160],["c",485]]},"yuta":{"i":["buff","summon"],"r":[["l",590],null]},"erceus":{"i":["aoe","ult"],"r":[["l",1100],null]},"denji":{"i":["buff","buff"],"r":[["l",300],null]},"reinhard":{"i":["shield","attack"],"r":[["l",1100],["c",200]]},"shadow":{"i":["attack","aoe"],"r":[["l",380],["c",1100]]},"aizen":{"i":["blink","trap"],"r":[["c",1100],["c",340]]},"gundevil":{"i":["shot","aoe"],"r":[["c",560],null]},"yokai":{"i":["summon","blink"],"r":[["c",875],["l",460]]},"reguard":{"i":["shield","trap"],"r":[["c",140],["l",1100]]},"okinawa":{"i":["aoe","attack"],"r":[["l",950],["l",460]]},"perfect_face":{"i":["buff","blink"],"r":[null,["l",300]]},"subaru":{"i":["buff","aoe"],"r":[null,null]},"infinity_detector":{"i":["buff","cc"],"r":[["l",650],["c",380]]},"mogger":{"i":["attack","move"],"r":[["c",380],["l",460]]},"oblivion":{"i":["aoe","blink"],"r":[["l",510],["l",380]]},"red_dragon_apocalypse":{"i":["aoe","ult"],"r":[["l",400],["c",300]]},"trickster":{"i":["blink","trap"],"r":[["c",875],null]},"cheater":{"i":["buff","trap"],"r":[null,null]},"aizo":{"i":["cc","blink"],"r":[["l",510],["l",360]]},"nebula":{"i":["shot","move"],"r":[["c",340],["l",340]]},"soul_master":{"i":["summon","aoe"],"r":[["c",460],null]},"warigari":{"i":["blink","summon"],"r":[["m",192],["c",987]]},"alea":{"i":["buff","buff"],"r":[null,["l",160]]},"aoni":{"i":["move","attack"],"r":[["c",440],["c",160]]},"akani":{"i":["buff","shield"],"r":[["c",220],null]},"midorini":{"i":["trap","cc"],"r":[["l",535],["c",535]]},"shironi":{"i":["shield","cc"],"r":[null,["c",510]]},"marionettist":{"i":["buff","cc"],"r":[["l",340],["c",650]]},"sheep_eat_human":{"i":["pull","summon"],"r":[["l",240],["m",180]]},"baldwin_iv":{"i":["move","shield"],"r":[["l",320],["c",220]]},"corrupted_toxic":{"i":["trap","trap"],"r":[["l",590],["c",240]]},"leesin_corrupted":{"i":["shot","shield"],"r":[["l",1100],["c",320]]},"gojo_shibuya":{"i":["shot","heal"],"r":[["c",680],null]},"saitama":{"i":["attack","move"],"r":[["l",420],["l",600]]},"coco":{"i":["cc","shield"],"r":[["l",460],["c",140]]},"inferno":{"i":["aoe","aoe"],"r":[["l",510],["c",360]]},"charger":{"i":["attack","shield"],"r":[["l",987],["c",160]]},"yoin":{"i":["invis","shot"],"r":[["c",987],["t",480]]},"sans":{"i":["shot","cc"],"r":[["l",950],["c",440]]},"full_rage":{"i":["aoe","buff"],"r":[["c",240],null]},"tokyo_madness":{"i":["stun","cc"],"r":[["l",560],["c",140]]},"yoru":{"i":["summon","buff"],"r":[["c",912],["l",740]]},"yoon_suk_yeol":{"i":["heal","summon"],"r":[null,["c",1100]]},"villain":{"i":["shot","blink"],"r":[["l",800],["c",70]]},"alphamale":{"i":["buff","stun"],"r":[null,["c",180]]},"shield_counter":{"i":["attack","shield"],"r":[["l",837],["c",280]]},"death_creator":{"i":["summon","aoe"],"r":[["c",510],["l",560]]},"hitman":{"i":["shot","invis"],"r":[["l",1100],null]},"avantgarde":{"i":["trap","ult"],"r":[["c",105],["l",420]]},"indominus":{"i":["stun","attack"],"r":[["c",320],["l",510]]},"saber":{"i":["shield","attack"],"r":[null,["l",340]]},"claude":{"i":["buff","cc"],"r":[null,["l",680]]},"eclipse":{"i":["ult","move"],"r":[null,["c",460]]},"slasher":{"i":["pull","invis"],"r":[["l",560],null]},"ragdoller":{"i":["shot","trap"],"r":[["l",1100],["l",220]]},"nonbreath":{"i":["buff","aoe"],"r":[["c",300],["l",740]]},"bibimmyeon":{"i":["aoe","heal"],"r":[["l",460],["l",535]]},"rainbowking":{"i":["move","cc"],"r":[["l",1100],["c",380]]},"memory_patcher":{"i":["cc","heal"],"r":[["l",650],null]},"saptipus":{"i":["trap","trap"],"r":[["l",400],["l",402]]},"marcus":{"i":["shield","move"],"r":[null,["l",400]]},"excusemesir":{"i":["stun","shield"],"r":[["t",300],null]},"void_worm":{"i":["move","pull"],"r":[["c",140],["l",422]]},"lane_devil":{"i":["buff","attack"],"r":[null,["l",220]]},"greek_gifter":{"i":["summon","summon"],"r":[["l",380],null]},"obsidian":{"i":["cc","trap"],"r":[["c",140],["l",710]]},"bad_idol":{"i":["buff","aoe"],"r":[null,["c",620]]},"chaos_rand":{"i":["ult","blink"],"r":[["c",1100],["m",206]]},"death_deal":{"i":["shot","skull"],"r":[["l",620],null]},"dragunov":{"i":["buff","trap"],"r":[null,["l",560]]},"kimoi":{"i":["cc","summon"],"r":[["t",300],null]},"hunter":{"i":["cc","shield"],"r":[["l",380],["c",190]]},"worms":{"i":["summon","move"],"r":[["t",480],["t",620]]},"owl":{"i":["attack","move"],"r":[["c",470],["t",650]]},"baduk":{"i":["trap","ult"],"r":[["c",560],null]},"samul":{"i":["aoe","buff"],"r":[["c",330],["c",290]]},"kite":{"i":["aoe","move"],"r":[["c",310],["c",460]]}}''')
 # tools/measure_skills.py 가 잰 값: (모양, 거리, 크기)
 _SK_RANGE = {
+    'kite': (('self', 310, 0), ('point', 460, 135)),
     'samul': (('self', 330, 0), ('self', 290, 0)),
     'baduk': (('point', 520, 84), ('self', 400, 0)),
     'ranger': (('shot', 900, 16, (0,)), ('shot', 900, 8, (-15, -6, 0, 6, 15))),
@@ -58736,6 +58763,7 @@ _SK_RANGE = {
 }
 # tools/measure_attacks.py 가 잰 평타 탄 길 (조준 방향이 +x): (점들, 굵기, 분열 여부)들, 맞았을 때 갈라지는 탄, 그때 적 거리, 벽 넘기
 _ATK_PATH = {
+    'kite': ([(((20, 0), (460, 0)), 12, 0)], [], 300, 0),
     'samul': ([(((20, 0), (490, 0)), 12, 0)], [], 240, 0),
     'baduk': ([(((20, 0), (560, 0)), 10, 0)], [], 306, 0),
     'ranger': ([(((20, 0), (919, 0)), 10, 0)], [], 350, 0),
@@ -59540,6 +59568,7 @@ Player.cast_skill_e = _w5_cast(Player.cast_skill_e, 1)
 # tools/measure_dps.py 가 잰 값: 좌우로 움직이는 상대에게 넣은 초당 평타 피해 (거리 _DPS_D 마다)
 _DPS_D = (36, 55, 90, 130, 180, 240, 310, 390, 480, 580, 700, 840, 1000)
 _DPS_T = {
+    'kite': (400, 400, 400, 390, 380, 370, 360, 340, 300, 0, 0, 0, 0),
     'samul': (440, 440, 440, 430, 420, 400, 380, 340, 200, 0, 0, 0, 0),
     'baduk': (204, 214, 200, 221, 260, 183, 170, 188, 142, 40, 0, 0, 0),
     'ranger': (436, 507, 483, 614, 536, 517, 357, 219, 219, 259, 146, 98, 0),
@@ -59664,6 +59693,7 @@ _DPS_T = {
 # tools/measure_skill_dmg.py 가 잰 값: 거리(_SKD_D)마다 (피해, 행동불가 초), 회복, 이동 거리, 쿨타임, 발동 횟수
 _SKD_D = (45, 90, 140, 200, 270, 350, 440, 540, 660, 800, 960)
 _SKD = {
+    'kite': (((420, 420, 420, 400, 380, 340, 200, 0, 0, 0, 0), (0.0,) * 11, 0, 0, 8.0, 30), ((260, 260, 260, 260, 260, 260, 260, 260, 260, 200, 0), (0.0,) * 11, 0, 0, 11.0, 30)),
     'samul': (((440, 440, 440, 420, 400, 380, 340, 0, 0, 0, 0), (0.0,) * 11, 0, 0, 9.0, 30), ((300, 300, 300, 300, 290, 270, 0, 0, 0, 0, 0), (0.0,) * 11, 0, 0, 14.0, 33)),
     'baduk': (((120, 130, 140, 140, 140, 130, 120, 90, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 5.7, 33), ((300, 330, 350, 350, 340, 320, 280, 180, 0, 0, 0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0, 0, 11.0, 30)),
     'ranger': (((1607, 1698, 1577, 1409, 605, 728, 149, 579, 0, 579, 517), (0.15, 0.18, 0.18, 0.18, 0.12, 0.06, 0.06, 0.0, 0.0, 0.0, 0.0), 28, 70, 7.3, 33), ((877, 742, 334, 267, 336, 335, 785, 346, 128, 0, 0), (0.14, 0.19, 0.18, 0.06, 0.06, 0.0, 0.14, 0.1, 0.12, 0.0, 0.0), 0, 70, 9.5, 33)),
@@ -64518,6 +64548,7 @@ _SK_DESC = {
 "kimoi": ("가까운 적 얼굴에 달라붙어 계속 깨묾", "허물을 벗어 둠. 묶임과 둔화가 풀리고 2초 동안 빨라짐"),
 "hunter": ("앞쪽 적을 노려봄. 피해를 주고 스킬을 막고 느리게 함", "2.5초 동안 눈빛으로 앞에서 오는 탄을 막음"),
 "worms": ("9마리로 흩어져 저마다 적을 물고 다시 뭉침", "땅속으로 들어가 적 발밑에서 튀어나옴"),
+"kite": ("연을 크게 두 바퀴 돌려 연줄에 닿은 적을 계속 베고 느리게 함", "연이 있는 곳으로 날아가 내려찍음. 나는 동안 안 맞음 (벽도 넘음)"),
 "samul": ("다음 네 박자마다 북소리가 넓게 퍼져 적을 때리고 밀어냄", "5초 동안 박자가 두 배로 빨라짐. 끝날 때 크게 터지며 기절. 흥이 쌓일수록 셈"),
 "baduk": ("상대 둘레에 바둑돌 셋을 떨어뜨림. 평타가 떨어진 자리에도 돌이 남음", "바둑돌로 에워싼 땅을 집으로 만들어 터뜨림. 돌이 많을수록 강하고, 맞으면 느려짐"),
 "owl": ("고개를 돌리며 회전 광선. 나를 보던 적은 기절, 아니면 느려짐", "날아가 발톱으로 잡아 원래 자리로 끌고 옴"),
@@ -68471,7 +68502,7 @@ def _bd_update(self, *a, **k):
                 _rwf(self, 'bd_slam', p.bd_st[-1][0], 0.45)
                 for e in _rw_foes(p):
                     if (e.pos - q).length() < 84 + e.radius:
-                        e.take_damage(170, p)
+                        e.take_damage(195, p)
         self.bd_drop = [x for x in D if t < x[2]]
     for p in self.players:
         if p.archetype != 'baduk':
@@ -68491,7 +68522,7 @@ def _bd_update(self, *a, **k):
             for e in _rw_foes(p):
                 if _bd_in(g['H'], e.pos, 14):
                     hit += 1
-                    e.take_damage(240 + 45 * g['n'], p)
+                    e.take_damage(290 + 45 * g['n'], p)
                     e.slow_until, e.slow_amount = max(getattr(e, 'slow_until', 0.0), t + 2.0), 0.5
             _rwf(self, 'bd_house', p.pos, 0.95, H=g['H'], n=max(1, int(_bd_area(g['H']) / 3600.0)), hit=hit)
             p.bd_st = []
@@ -70892,6 +70923,271 @@ def _pg_clean(s):
     r = s.get("cup") if isinstance(s.get("cup"), dict) else {}
     out["cup"] = {"lv": _bk_int(r.get("lv"), 0, 4, 0), "win": _bk_int(r.get("win"), 0, 99999, 0), "best": _bk_int(r.get("best"), 0, 5, 0)}
     return out
+
+
+# ===== V135 신캐 연돌이: 연을 날려 내리꽂고, 나와 연을 잇는 연줄에 닿은 적도 베임. 연은 벽 위로 다님 =====
+_KT_R = 460.0
+
+
+def _kt_st(p):
+    if 'kt_p' not in p.__dict__:
+        p.kt_p = vec2(p.pos) + vec2(-46, -60)     # 연 자리
+        p.kt_to = None                            # 날아가는 목표
+        p.kt_t = -9.0                             # 마지막으로 꽂힌 때
+        p.kt_hit = False                          # 이번 비행이 도착 때 때리는지
+        p.kt_cd = []                              # 줄에 베인 적 [번호, 다시 베이는 때]
+        p.kt_q = None                             # 얼레 돌리기 [끝, 시작 각도]
+        p.kt_e = None                             # 연 타기 [끝, 시작 자리, 도착 자리]
+        p.kt_a = 0.0
+    return p
+
+
+def _kt_aim(p, d):
+    """겨눈 쪽의 적 자리, 없으면 끝까지"""
+    d = d.normalize()
+    best = None
+    for e in _rw_foes(p):
+        v = e.pos - p.pos
+        L = v.length()
+        if 1 < L < _KT_R + 60 and v.dot(d) / L > 0.9 and (best is None or L < best):
+            best = L
+    q = p.pos + d * min(_KT_R, best if best is not None else _KT_R)
+    return vec2(max(50, min(WIDTH - 50, q.x)), max(50, min(HEIGHT - 50, q.y)))
+
+
+_kt_fire_prev = Player.fire
+
+
+def _kt_fire(self, t, aim_dir):
+    if self.archetype != 'kite':
+        return _kt_fire_prev(self, t, aim_dir)
+    _kt_st(self)
+    if self.kt_q is not None or self.kt_e is not None:
+        return None
+    n0, B = self.next_fire, {id(b) for b in self.world.bullets}
+    r = _kt_fire_prev(self, t, aim_dir)
+    if self.next_fire != n0:
+        self.world.bullets[:] = [b for b in self.world.bullets if id(b) in B or b.owner is not self]
+        self.kt_to, self.kt_hit = _kt_aim(self, aim_dir), True
+    return r
+
+
+Player.fire = _kt_fire
+
+
+def _kt_cast(mode, prev):
+    def f(self, t, aim_dir):
+        if self.archetype != 'kite':
+            return prev(self, t, aim_dir)
+        sk = self.skill_q if mode == 'q' else self.skill_e
+        if not sk.can_use(t) or _rw_blocked(self, t):
+            return False
+        _kt_st(self)
+        if self.kt_e is not None or self.kt_q is not None:
+            return False
+        ai = (not self.is_human) or getattr(self, 'net_ai', False)
+        if mode == 'q':
+            if ai and _rw_near(self, 330) is None:
+                return False
+            v = self.kt_p - self.pos
+            self.kt_q = [t + 1.5, math.degrees(math.atan2(v.y, v.x))]
+            _rwf(self.world, 'banner', self.pos, 1.0, txt='얼레 돌리기!', c=(150, 220, 255))
+        else:
+            q = self.kt_p if (self.kt_p - self.pos).length() > 150 else _kt_aim(self, aim_dir if aim_dir.length_squared() > 0 else vec2(1, 0))
+            q = vec2(q)
+            d = self.pos - q                                                       # 벽 속에는 못 내림 → 내 쪽으로 당김
+            for i in range(24):
+                if not self.world.grid.blocked(int(q.x // TILE), int(q.y // TILE)):
+                    break
+                q = q + d / 24.0
+            if ai and not any((e.pos - q).length() < 150 for e in _rw_foes(self)):
+                return False
+            self.kt_e = [t + 0.42, vec2(self.pos), q]
+            _rwf(self.world, 'banner', self.pos, 1.0, txt='연 타기!', c=(255, 226, 130))
+        sk.ready_at = t + sk.cooldown
+        return True
+    return f
+
+
+Player.cast_skill_q = _kt_cast('q', Player.cast_skill_q)
+Player.cast_skill_e = _kt_cast('e', Player.cast_skill_e)
+_kt_take_prev = Player.take_damage
+
+
+def _kt_take(self, dmg, attacker=None, *a, **k):
+    if self.archetype == 'kite' and self.__dict__.get('kt_e') is not None:         # 하늘에 떠 있는 동안
+        return 0.0
+    return _kt_take_prev(self, dmg, attacker, *a, **k)
+
+
+Player.take_damage = _kt_take
+_kt_up_prev = World.update
+
+
+def _kt_cut(p, t, dmg, slow):
+    """연줄에 닿은 적을 벰"""
+    a, b = p.pos, p.kt_p
+    v = b - a
+    L2 = v.length_squared()
+    if L2 < 900:
+        return
+    p.kt_cd = [c for c in p.kt_cd if t < c[1]]
+    for e in _rw_foes(p):
+        i = getattr(e, 'player_id', id(e))
+        if any(c[0] == i for c in p.kt_cd):
+            continue
+        u = max(0.12, min(1.0, (e.pos - a).dot(v) / L2))
+        if (a + v * u - e.pos).length() < e.radius + 9:
+            p.kt_cd.append([i, t + 0.3])
+            e.take_damage(dmg, p)
+            if slow:
+                e.slow_until, e.slow_amount = max(getattr(e, 'slow_until', 0.0), t + 0.8), 0.4
+            _rwf(p.world, 'kt_cut', vec2(e.pos), 0.22, dr=v.normalize())
+
+
+def _kt_update(self, dt):
+    r = _kt_up_prev(self, dt)
+    if getattr(self, 'state', '') != 'playing':
+        return r
+    t = self.time
+    for p in self.players:
+        if p.archetype != 'kite':
+            continue
+        _kt_st(p)
+        if not p.alive:
+            p.kt_to = p.kt_q = p.kt_e = None
+            p.kt_p = vec2(p.pos) + vec2(-46, -60)
+            continue
+        if p.kt_e is not None:                                                     # 연 타기
+            e1, a, b = p.kt_e
+            u = max(0.0, min(1.0, 1.0 - (e1 - t) / 0.42))
+            p.pos = a + (b - a) * u
+            p.kt_p = b + vec2(0, -70 * (1 - u))
+            if u >= 1.0:
+                p.kt_e = None
+                p.kt_t = t
+                _rwf(self, 'kt_land', p.pos, 0.6)
+                if hasattr(self, 'trigger_shake'):
+                    self.trigger_shake(12, 0.25)
+                for e in _rw_foes(p):
+                    v = e.pos - p.pos
+                    if v.length() < 135 + e.radius:
+                        e.take_damage(260, p)
+                        if v.length_squared() > 1 and e.alive:
+                            e.knockback_dir, e.knockback_speed, e.knockback_until = v.normalize(), 420.0, t + 0.16
+        elif p.kt_q is not None:                                                   # 얼레 돌리기: 두 바퀴
+            e1, a0 = p.kt_q
+            u = 1.0 - max(0.0, e1 - t) / 1.5
+            R = 120 + 190 * math.sin(min(1.0, u * 1.25) * math.pi / 2)
+            p.kt_p = p.pos + vec2(R, 0).rotate(a0 + 760 * u)
+            _kt_cut(p, t, 105, True)
+            if t >= e1:
+                p.kt_q = None
+                p.kt_t = t
+        else:
+            if p.kt_to is not None:
+                v = p.kt_to - p.kt_p
+                s = 1500 * dt
+                if v.length() <= s:
+                    p.kt_p, p.kt_to, p.kt_t = vec2(p.kt_to), None, t
+                    if p.kt_hit:
+                        p.kt_hit = False
+                        _rwf(self, 'kt_hit', p.kt_p, 0.35)
+                        for e in _rw_foes(p):
+                            if (e.pos - p.kt_p).length() < 62 + e.radius:
+                                e.take_damage(p.damage, p)
+                else:
+                    p.kt_p = p.kt_p + v.normalize() * s
+            elif t - p.kt_t > 1.1:                                                 # 한동안 안 쏘면 어깨 위로 돌아옴
+                v = p.pos + vec2(-46, -60) - p.kt_p
+                if v.length() > 6:
+                    p.kt_p = p.kt_p + v * min(1.0, 5.0 * dt)
+            _kt_cut(p, t, 55, False)
+        ai = (not p.is_human) or getattr(p, 'net_ai', False)
+        if ai and t >= getattr(p, 'kt_think', 0.0) and t >= getattr(p, 'frozen_until', 0.0):
+            p.kt_think = t + 0.2
+            e = _rw_near(p, 520)
+            if e is not None:
+                if not p.cast_skill_q(t, e.pos - p.pos):
+                    p.cast_skill_e(t, e.pos - p.pos)
+    return r
+
+
+World.update = _kt_update
+_kt_fx_prev = World.draw_skill_fx
+
+
+def _kt_body(sc, c, ang, s, al=255):
+    """방패연 하나 (돌아간 네모 + 가운데 구멍 + 꼬리)"""
+    X = vec2(1, 0).rotate(ang)
+    Y = vec2(-X.y, X.x)
+    P = lambda x, y: c + X * (x * s) + Y * (y * s)
+    for sg in (-1, 1):                                                             # 꼬리
+        L = [P(sg * 0.6, 1.1 + 0.22 * i) + X * (math.sin(ang * 0.05 + i * 1.1 + c.x * 0.02 + c.y * 0.02) * s * 0.16) for i in range(6)]
+        pygame.draw.lines(sc, (80, 200, 130) if sg < 0 else (232, 70, 80), False, L, max(2, int(s * 0.12)))
+    pygame.draw.polygon(sc, (28, 30, 52), [P(-0.98, -1.2), P(0.98, -1.2), P(0.98, 1.2), P(-0.98, 1.2)])
+    pygame.draw.polygon(sc, (255, 214, 90), [P(-0.86, -1.08), P(0.86, -1.08), P(0.86, 1.08), P(-0.86, 1.08)])
+    pygame.draw.polygon(sc, (226, 66, 76), [P(-0.86, -1.08), P(0.86, -1.08), P(0.86, -0.72), P(-0.86, -0.72)])
+    pygame.draw.circle(sc, (232, 70, 80), c, int(s * 0.46))
+    pygame.draw.circle(sc, (40, 60, 130), c, int(s * 0.24))
+
+
+def _kt_draw_fx(self):
+    r = _kt_fx_prev(self)
+    sc, now = self.screen, self.time
+    for p in self.players:
+        if p.archetype != 'kite' or not p.alive or 'kt_p' not in p.__dict__:
+            continue
+        spin, ride = p.kt_q is not None, p.kt_e is not None
+        a, b = vec2(p.pos.x + 8, p.pos.y), vec2(p.kt_p)
+        v = b - a
+        n = vec2(-v.y, v.x).normalize() if v.length_squared() > 1 else vec2(0, 1)
+        sag = (0 if spin or p.kt_to is not None else 14) + 0.02 * v.length() * math.sin(now * 6)
+        L = [a + v * (i / 14.0) + vec2(0, sag * math.sin(math.pi * i / 14.0)) + n * (math.sin(now * 40 + i) * (2 if spin else 0)) for i in range(15)]
+        if v.length() > 60:
+            pygame.draw.lines(sc, (20, 40, 80), False, [q + vec2(0, 3) for q in L], 5)
+            pygame.draw.lines(sc, (120, 220, 255) if spin else (255, 255, 255), False, L, 4 if spin else 2)
+            for i in range(1, 14, 3):                                              # 유리 가루 반짝임
+                if (int(now * 14) + i) % 4 == 0:
+                    pygame.draw.circle(sc, (190, 246, 255), L[i], 4)
+        if spin:                                                                   # 휩쓴 자리
+            R = v.length()
+            a0 = math.degrees(math.atan2(v.y, v.x))
+            for i, k in enumerate(((255, 255, 255), (120, 220, 255), (232, 70, 80), (255, 214, 90))):       # 뒤따르는 색 띠
+                P = [a + vec2(max(8, R - 24 * i), 0).rotate(a0 - 9 * j) for j in range(18 - 2 * i)]
+                for j in range(len(P) - 1):
+                    pygame.draw.line(sc, k, P[j], P[j + 1], max(2, int(20 * (1 - j / 18.0))))
+            pygame.draw.circle(sc, (120, 220, 255), a, int(R), 3)
+        ang = math.degrees(math.atan2(v.y, v.x)) + 90 if v.length() > 90 else 12 * math.sin(now * 2.4)
+        sh = b + vec2(14, 34)
+        pygame.draw.ellipse(sc, (10, 12, 24), (sh.x - 22, sh.y - 8, 44, 16))
+        _kt_body(sc, b, ang, 34 if ride else 27)
+    for f in self.__dict__.get('rw_fx', []):
+        u = (now - f['t0']) / f['d']
+        if not 0 <= u < 1 or not f['k'].startswith('kt_'):
+            continue
+        c = vec2(f['p'])
+        if f['k'] == 'kt_hit':
+            for i in range(3):
+                pygame.draw.circle(sc, ((255, 255, 255), (120, 200, 255), (232, 70, 80))[i], c, int(20 + (62 + 16 * i) * u), max(1, int(9 * (1 - u))))
+            for i in range(6):
+                v = vec2(1, 0).rotate(60 * i + 15)
+                pygame.draw.line(sc, (255, 255, 255), c + v * (22 + 40 * u), c + v * (36 + 62 * u), max(1, int(6 * (1 - u))))
+        elif f['k'] == 'kt_cut':
+            d = f['dr']
+            pygame.draw.line(sc, (255, 255, 255), c - d * 46 * (1 - u), c + d * 46 * (1 - u), max(1, int(8 * (1 - u))))
+        elif f['k'] == 'kt_land':
+            g = 1 - (1 - u) ** 3
+            for i in range(4):
+                pygame.draw.circle(sc, ((255, 255, 255), (60, 110, 230), (232, 70, 80), (255, 220, 110))[i], c, int((40 + 32 * i) * g + 12), max(1, int(14 * (1 - u))))
+            for i in range(14):                                                    # 바람
+                v = vec2(1, 0).rotate(360.0 / 14 * i)
+                n = vec2(-v.y, v.x)
+                pygame.draw.lines(sc, (214, 240, 255), False, [c + v * (60 + 110 * g) + n * 14, c + v * (92 + 120 * g), c + v * (60 + 110 * g) - n * 14], max(1, int(6 * (1 - u))))
+    return r
+
+
+World.draw_skill_fx = _kt_draw_fx
 
 
 if __name__ == "__main__":
