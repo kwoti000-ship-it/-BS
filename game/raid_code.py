@@ -598,7 +598,29 @@ def _rd_floor(w):
     w._rd_done = [g for g, q in L if q]
     if not L:
         return
-    area = clip if clip.w else ov.get_rect()
+    full = clip if clip.w else ov.get_rect()
+    BX = [_rd_bbox(g).clip(full) for g, _ in L]                                    # 예고가 있는 곳만 겹쳐 그림 (화면 전체를 겹치면 폰에서 느림)
+    un = BX[0].unionall(BX[1:]) if BX else full
+    if sum(b.w * b.h for b in BX) < un.w * un.h:
+        for q, b in zip(L, BX):
+            if b.w and b.h:
+                _rd_floor_part(sc, ov, [q], b, t)
+    elif un.w and un.h:
+        _rd_floor_part(sc, ov, L, un, t)
+
+
+def _rd_bbox(g):
+    if g["k"] == "ring" and g.get("safe"):
+        return pygame.Rect(0, 0, WIDTH, HEIGHT)
+    if g["k"] in ("circle", "ring"):
+        r = int(g["r"]) + 4
+        return pygame.Rect(int(g["p"].x) - r, int(g["p"].y) - r, r * 2, r * 2)
+    P = _rd_poly(g)
+    x0, y0 = min(q.x for q in P), min(q.y for q in P)
+    return pygame.Rect(int(x0) - 4, int(y0) - 4, int(max(q.x for q in P) - x0) + 9, int(max(q.y for q in P) - y0) + 9)
+
+
+def _rd_floor_part(sc, ov, L, area, t):
     ov.fill((0, 0, 0, 0), area)
     ov.set_clip(area)
     for g, dn in L:
