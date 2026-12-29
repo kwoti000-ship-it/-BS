@@ -1343,7 +1343,7 @@ def _lg_wdraw(w, buf, r, slow):
                     L.append(h)
             A, ar = [], 0.0                                                        # 큰 장판은 넓이 한도까지만 칠하고 나머지는 테두리만
             for h in reversed(L):
-                if ar < (36000 if hv else 90000) and len(A) < (5 if hv else 10):
+                if ar < (26000 if hv else 52000) and len(A) < (5 if hv else 10):
                     A.append(h)
                     ar += h[1] * h[1]
             w.hazards = A[::-1]
@@ -2570,6 +2570,10 @@ def _lg_home(screen, st):
                     return False
                 if go.collidepoint(ev.pos):
                     return True
+                if _LGR_R.collidepoint(ev.pos):
+                    _lgr_room(screen)
+                    ui.enter()
+                    break
                 for (k, _), r in zip(TL, TR):
                     if r.collidepoint(ev.pos):
                         st["kind"] = k
@@ -2628,9 +2632,10 @@ def _lg_home(screen, st):
             _lg_t(screen, nm, (r.centerx, r.y + 166), 30, mw=190)
             n = int(rec["cup"].get(tag, 0) or 0)
             _lg_t(screen, ("우승 %d번" % n if n else _LG_T[i][1]) + ("  %d점" % rec["elo"][tag] if tag in rec["elo"] else ""), (r.centerx, r.y + 208), 24, (255, 228, 120) if n else (190, 198, 226))
+        ui.button(screen, _LGR_R, "기록실", "lg_room", (90, 110, 230), size=30)
         ui.button(screen, go, "중계 시작", "lg_go", (214, 40, 60), size=52)
         if rec["n"]:
-            _lg_t(screen, "본 경기 %d  ·  예측 적중 %d" % (rec["n"], rec["ok"]), (WIDTH - 60, 60), 30, (255, 232, 150), al="r")
+            _lg_t(screen, "본 경기 %d  ·  예측 적중 %d" % (rec["n"], rec["ok"]), (WIDTH - 60, 50), 28, (255, 232, 150), al="r")
         pygame.display.flip()
 
 

@@ -110,4 +110,5 @@ def _fxa_get(c, el, r, a):
         if r > 70:
             a = a * max(0.42, 1.0 - (r - 70) / 210.0)
             r = max(4, (r + 4) // 8 * 8)                                           # 크기가 조금씩 변할 때마다 새로 만들지 않게
+        a = max(64, int(a + 32) // 64 * 64)                                        # 투명도 단계를 줄여 새로 만드는 그림을 줄임
     return _lgo_fxa_prev(c, el, r, a)

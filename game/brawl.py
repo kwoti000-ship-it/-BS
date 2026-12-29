@@ -46043,6 +46043,10 @@ def _draw_update_popup(screen, ui):
 
 
 PATCH_NOTES = [      # 최신이 맨 위. 새 빌드마다 맨 앞에 한 덩어리 추가
+    {"ver": 148, "date": "2026-12-30", "title": "AI 리그 기록실", "items": [
+        ("추가", "AI 리그 기록실: 40팀 도감(대표 작전 · 선수 셋의 성격과 장기 캐릭터 · 상대 전적)과 선수 순위(MVP · 승률 · 처치)"),
+        ("변경", "중계에서 큰 장판이 여러 개 겹칠 때 순간적으로 끊기던 것을 줄임"),
+    ]},
     {"ver": 147, "date": "2026-12-30", "title": "팀 색깔", "items": [
         ("추가", "AI 리그 40팀마다 대표 작전이 생김: 돌격 · 원거리 견제 · 철벽 · 땅따먹기 · 균형 · 깜짝. 밴픽과 초반 움직임이 팀마다 다르고, 가끔 변화구를 던짐"),
         ("추가", "승부처 음악: 1대1이나 매치 포인트처럼 숨 막히는 순간에 음악이 바뀌고 카메라가 더 다가감"),
@@ -73033,7 +73037,7 @@ def _lg_wdraw(w, buf, r, slow):
                     L.append(h)
             A, ar = [], 0.0                                                        # 큰 장판은 넓이 한도까지만 칠하고 나머지는 테두리만
             for h in reversed(L):
-                if ar < (36000 if hv else 90000) and len(A) < (5 if hv else 10):
+                if ar < (26000 if hv else 52000) and len(A) < (5 if hv else 10):
                     A.append(h)
                     ar += h[1] * h[1]
             w.hazards = A[::-1]
@@ -74260,6 +74264,10 @@ def _lg_home(screen, st):
                     return False
                 if go.collidepoint(ev.pos):
                     return True
+                if _LGR_R.collidepoint(ev.pos):
+                    _lgr_room(screen)
+                    ui.enter()
+                    break
                 for (k, _), r in zip(TL, TR):
                     if r.collidepoint(ev.pos):
                         st["kind"] = k
@@ -74318,9 +74326,10 @@ def _lg_home(screen, st):
             _lg_t(screen, nm, (r.centerx, r.y + 166), 30, mw=190)
             n = int(rec["cup"].get(tag, 0) or 0)
             _lg_t(screen, ("우승 %d번" % n if n else _LG_T[i][1]) + ("  %d점" % rec["elo"][tag] if tag in rec["elo"] else ""), (r.centerx, r.y + 208), 24, (255, 228, 120) if n else (190, 198, 226))
+        ui.button(screen, _LGR_R, "기록실", "lg_room", (90, 110, 230), size=30)
         ui.button(screen, go, "중계 시작", "lg_go", (214, 40, 60), size=52)
         if rec["n"]:
-            _lg_t(screen, "본 경기 %d  ·  예측 적중 %d" % (rec["n"], rec["ok"]), (WIDTH - 60, 60), 30, (255, 232, 150), al="r")
+            _lg_t(screen, "본 경기 %d  ·  예측 적중 %d" % (rec["n"], rec["ok"]), (WIDTH - 60, 50), 28, (255, 232, 150), al="r")
         pygame.display.flip()
 
 
@@ -75002,6 +75011,8 @@ _LGB_V = {1: {"home": 1.0, "alone": 1, "press": 0.0, "grp": 0.8, "sv": 1, "fl": 
           2: {"home": 3.0, "alone": 0, "press": 0.35, "grp": 0.7, "sv": 1, "fl": 1},
           3: {"home": 3.0, "alone": 0, "press": 0.35, "grp": 0.7, "sv": 0, "fl": 1},
           4: {"home": 3.0, "alone": 0, "press": 0.35, "grp": 0.7, "sv": 1, "fl": 0},
+          6: {"home": 3.0, "alone": 0, "press": 0.35, "grp": 0.7, "sv": 1, "fl": 1, "carry": 0},
+          7: {"home": 3.0, "alone": 0, "press": 0.0, "grp": 9.0, "sv": 0, "fl": 0, "carry": 0},
           5: {"home": 3.0, "alone": 0, "press": 0.35, "grp": 9.0, "sv": 0, "fl": 0}}
 
 
@@ -75029,6 +75040,19 @@ def _lgb_think(p, w):
     # 한 방이면 끝나는 상대: 욕심내도 되는 순간
     if e0.hp < e0.max_hp * T[4] and d0 < max(420.0, p.range * 1.1) and e0.hp < p.hp * 1.6 and len(F) <= len(M) + 1:
         return "finish", None
+    if V.get("carry") and w.mode == "gemgrab":
+        g = int(getattr(p, "gems_count", 0) or 0)
+        tot = [sum(int(getattr(q, "gems_count", 0) or 0) for q in w.players if q.team == s and q.alive) for s in (0, 1)]
+        if w.gem_countdown_active and w.gem_countdown_team != p.team:                # 상대 카운트다운: 젬을 가장 많이 든 상대를 다 같이 쫓음
+            c = max(foes, key=lambda e: int(getattr(e, "gems_count", 0) or 0))
+            v = c.pos - p.pos
+            L = v.length()
+            if L > p.range * 0.7:
+                return "hunt", v / L
+            return "fight", None
+        mine = w.gem_countdown_active and w.gem_countdown_team == p.team
+        if g >= (3 if mine else 5) and tot[p.team] >= tot[1 - p.team] and mates and d0 < (900 if mine else 620):
+            return "carry", _lgb_away(p, w, foes, mates)                           # 젬 주인: 앞에 나서지 않고 동료 뒤로
     if duty:
         return "fight", None
     tired = t < p._lgb_brave                                                       # 너무 오래 물러났으면 잠깐은 싸움
@@ -75113,10 +75137,10 @@ def _lgb_move(self, dt, grid, input_vec):
                 self._lgb_run = max(0.0, self._lgb_run - 0.06)
         k, v = self._lgb_st
         if v is not None and t >= getattr(self, "frozen_until", 0.0):
-            wt = {"save": 0.92, "fall": 0.8, "clutch": 0.6, "group": 0.75, "open": 0.95, "press": _LGB_V[int(self.world._lgb[self.team])]["press"]}[k]
+            wt = {"save": 0.92, "fall": 0.8, "clutch": 0.6, "group": 0.75, "hunt": 0.7, "carry": 0.8, "open": 0.95, "press": _LGB_V[int(self.world._lgb[self.team])]["press"]}[k]
             if getattr(self, "_aih_kind", "") == "dodge" and t < getattr(self, "_aih_until", 0.0):
                 wt *= 0.45                                                         # 날아오는 탄은 먼저 피함
-            elif k in ("save", "fall", "open"):
+            elif k in ("save", "fall", "open", "carry"):
                 self._aih_on = False
             n = vec2(input_vec[0], input_vec[1]) if input_vec is not None else vec2(0, 0)
             n = n.normalize() if n.length_squared() > 1e-6 else vec2(0, 0)
@@ -76039,6 +76063,7 @@ def _fxa_get(c, el, r, a):
         if r > 70:
             a = a * max(0.42, 1.0 - (r - 70) / 210.0)
             r = max(4, (r + 4) // 8 * 8)                                           # 크기가 조금씩 변할 때마다 새로 만들지 않게
+        a = max(64, int(a + 32) // 64 * 64)                                        # 투명도 단계를 줄여 새로 만드는 그림을 줄임
     return _lgo_fxa_prev(c, el, r, a)
 
 
@@ -76095,6 +76120,141 @@ def _lg_read(w, m):
             else:
                 out.append(("pl%d" % t, "%s, 오늘은 평소와 다르게 %s를 꺼냈습니다!" % (nm, _LG_PLAN[P[t]][0])))
     return out
+
+
+# ================ V148: AI 리그 기록실 — 선수 순위 · 팀 순위 · 팀 도감 ================
+_LGR_R = pygame.Rect(WIDTH - 262, 104, 204, 62)
+
+
+def _lgr_players():
+    """[(팀, 자리, 기록)] MVP → 처치 → 승 순서"""
+    P = _lg_rec().get("pl") or {}
+    out = []
+    for i, t in enumerate(_LG_T):
+        for j in range(3):
+            v = P.get("%s%d" % (t[1], j))
+            if v and v[0]:
+                out.append((i, j, v))
+    return sorted(out, key=lambda q: (-q[2][4], -q[2][2], -q[2][1], q[2][3], q[0]))
+
+
+def _lgr_teams():
+    r = _lg_rec()
+    E, C, P = r.get("elo") or {}, r.get("cup") or {}, r.get("pl") or {}
+    out = []
+    for i, t in enumerate(_LG_T):
+        v = P.get(t[1] + "0") or [0, 0]
+        out.append((i, int(E.get(t[1], 1000)), int(C.get(t[1], 0) or 0), v[0], v[1]))
+    return sorted(out, key=lambda q: (-q[1], -q[2], q[0]))
+
+
+def _lgr_room(screen):
+    ui = _ui_for_screen()
+    ui.enter()
+    clk, bt = pygame.time.Clock(), _LgBtns()
+    tab, pg, sel = "team", 0, None
+    TM, PL = _lgr_teams(), _lgr_players()
+    sel = TM[0][0]
+    TB = [("team", "팀 도감"), ("pl", "선수 순위")]
+    while True:
+        clk.tick(60)
+        now = _bs_time.time()
+        N = max(1, (len(TM if tab == "team" else PL) + (9 if tab == "team" else 7)) // (10 if tab == "team" else 8))
+        pg = min(pg, N - 1)
+        rows = [pygame.Rect(64, 176 + i * 80, 860, 74) for i in range(10)]
+        for k, v in _lg_events(bt):
+            if k == "btn":
+                if v in ("quit", "ok"):
+                    return
+                if v in ("team", "pl"):
+                    tab, pg = v, 0
+                elif v == "nx":
+                    pg = (pg + 1) % N
+                elif v == "pv":
+                    pg = (pg - 1) % N
+                _sfx("tick", 0.8)
+            elif k == "down" and tab == "team":
+                for r, q in zip(rows, TM[pg * 10:pg * 10 + 10]):
+                    if r.collidepoint(v):
+                        sel = q[0]
+                        _sfx("pick", 0.8)
+        ui.update_mouse()
+        ui.background(screen)
+        _lg_t(screen, "AI 리그 기록실", (WIDTH // 2, 26), 64)
+        if tab == "team":
+            _lg_t(screen, "리그 점수 순", (74, 128), 26, (255, 232, 150), al="l")
+            for i, (r, q) in enumerate(zip(rows, TM[pg * 10:pg * 10 + 10])):
+                t, e, c, n, w = q
+                pygame.draw.rect(screen, (30, 40, 84) if t == sel else (13, 16, 36), r, border_radius=20)
+                if t == sel:
+                    pygame.draw.rect(screen, _LG_T[t][2], r, 3, border_radius=20)
+                _lg_t(screen, str(pg * 10 + i + 1), (r.x + 44, r.y + 14), 34, (255, 226, 120) if pg == 0 and i < 3 else (190, 198, 226))
+                g = _lg_logo(t, 66)
+                screen.blit(g, g.get_rect(center=(r.x + 116, r.centery)))
+                _lg_t(screen, _LG_T[t][0], (r.x + 164, r.y + 14), 32, al="l", mw=290)
+                _lg_t(screen, "%d점" % e, (r.x + 570, r.y + 16), 30, (160, 240, 190) if e > 1000 else (255, 170, 160) if e < 1000 else (220, 226, 246))
+                _lg_t(screen, "%d승 %d패" % (w, n - w) if n else "아직 안 봄", (r.x + 720, r.y + 20), 24, (190, 198, 226), sh=False)
+                if c:
+                    _lg_t(screen, "우승 %d" % c, (r.right - 14, r.y + 20), 24, (255, 226, 120), al="r")
+            _lgr_team(screen, sel, now)
+        else:
+            bx = pygame.Rect(64, 140, WIDTH - 128, 830)
+            _lg_box(screen, bx)
+            if not PL:
+                _lg_t(screen, "아직 본 경기가 없어요. 경기를 보면 선수 기록이 쌓입니다", (bx.centerx, bx.centery - 20), 36)
+            X = [bx.x + 60, bx.x + 700, bx.x + 900, bx.x + 1080, bx.x + 1260, bx.x + 1440, bx.x + 1640]
+            for x, h in zip(X, ("순위", "MVP", "경기", "승률", "처치", "쓰러짐", "경기당 처치")):
+                _lg_t(screen, h, (x, bx.y + 14), 25, (255, 232, 150))
+            for i, (t, j, v) in enumerate(PL[pg * 8:pg * 8 + 8]):
+                y = bx.y + 62 + i * 95
+                if i % 2 == 0:
+                    pygame.draw.rect(screen, (22, 27, 56), (bx.x + 12, y, bx.w - 24, 88), border_radius=20)
+                _lg_t(screen, str(pg * 8 + i + 1), (X[0], y + 20), 38, (255, 226, 120) if pg == 0 and i < 3 else (190, 198, 226))
+                g = _lg_logo(t, 76)
+                screen.blit(g, g.get_rect(center=(bx.x + 150, y + 44)))
+                _lg_t(screen, _LG_T[t][6][j], (bx.x + 206, y + 8), 36, al="l", mw=360)
+                _lg_t(screen, "%s   %s" % (_LG_T[t][0], _LGB_TRAIT[_lgb_trait(t, j)][0]), (bx.x + 206, y + 54), 22, (180, 190, 220), al="l", sh=False)
+                for x, s in zip(X[1:], (str(v[4]), str(v[0]), "%d%%" % round(100 * v[1] / v[0]), str(v[2]), str(v[3]), "%.1f" % (v[2] / v[0]))):
+                    _lg_t(screen, s, (x, y + 22), 34)
+        bt.draw(screen, ui, [("quit", "뒤로", False)] + [(k, s, tab == k) for k, s in TB] + ([("pv", "이전", False), ("nx", "다음  %d / %d" % (pg + 1, N), False)] if N > 1 else []))
+        pygame.display.flip()
+
+
+def _lgr_team(sc, t, now):
+    """팀 소개: 색깔 · 선수 셋의 성격과 장기 캐릭터 · 만난 적 있는 상대 전적"""
+    nm, tag, col, _, ds, fav, pl = _LG_T[t]
+    bx = pygame.Rect(944, 140, 972, 846)
+    pygame.draw.rect(sc, tuple(int(c * 0.26) for c in col), bx, border_radius=34)
+    pygame.draw.rect(sc, col, bx, 3, border_radius=34)
+    g = _lg_logo(t, 190)
+    sc.blit(g, g.get_rect(center=(bx.x + 126, bx.y + 116 + int(5 * math.sin(now * 2)))))
+    _lg_t(sc, nm, (bx.x + 240, bx.y + 22), 56, al="l", mw=700)
+    _lg_t(sc, ds, (bx.x + 240, bx.y + 100), 30, (232, 236, 250), al="l", mw=700)
+    p = _lgh_plan(t)
+    _lg_t(sc, "대표 작전  %s: %s" % (_LG_PLAN[p][0], _LG_PLAN[p][1]), (bx.x + 240, bx.y + 150), 27, (255, 232, 150), al="l", mw=700)
+    for j in range(3):
+        r = pygame.Rect(bx.x + 22, bx.y + 226 + j * 176, bx.w - 44, 164)
+        pygame.draw.rect(sc, (13, 16, 36), r, border_radius=26)
+        T = _LGB_TRAIT[_lgb_trait(t, j)]
+        _lg_t(sc, pl[j], (r.x + 24, r.y + 10), 40, al="l", mw=250)
+        _lg_t(sc, T[0], (r.x + 24, r.y + 64), 26, tuple(min(255, c + 70) for c in col), al="l")
+        v = _lgc_pl(t, j)
+        _lg_t(sc, "%d경기 %d킬 MVP %d" % (v[0], v[2], v[4]) if v[0] else "기록 없음", (r.x + 24, r.y + 110), 23, (180, 190, 220), al="l", sh=False)
+        for i, a in enumerate(_lg_sig(t, j)[:4]):
+            x = r.x + 356 + i * 152
+            f = _lg_face(a, 96)
+            sc.blit(f, f.get_rect(midbottom=(x, r.y + 116)))
+            _lg_t(sc, _lg_nm(a), (x, r.y + 120), 21, (226, 232, 250), mw=140, sh=False)
+    V = _lg_rec().get("vs") or {}
+    L = []
+    for k, q in V.items():
+        a, b = k[:3], k[4:]
+        if tag in (a, b):
+            o = b if a == tag else a
+            x, y = q if a == tag else q[::-1]
+            L.append((x + y, x, y, next((u[0] for u in _LG_T if u[1] == o), o)))
+    L.sort(reverse=True)
+    _lg_t(sc, "상대 전적   " + ("    ".join("%s %d:%d" % (o, x, y) for _, x, y, o in L[:3]) if L else "아직 없음"), (bx.x + 30, bx.bottom - 70), 27, (226, 232, 250), al="l", mw=bx.w - 60)
 
 
 if __name__ == "__main__":

@@ -29,6 +29,8 @@ _LGB_V = {1: {"home": 1.0, "alone": 1, "press": 0.0, "grp": 0.8, "sv": 1, "fl": 
           2: {"home": 3.0, "alone": 0, "press": 0.35, "grp": 0.7, "sv": 1, "fl": 1},
           3: {"home": 3.0, "alone": 0, "press": 0.35, "grp": 0.7, "sv": 0, "fl": 1},
           4: {"home": 3.0, "alone": 0, "press": 0.35, "grp": 0.7, "sv": 1, "fl": 0},
+          6: {"home": 3.0, "alone": 0, "press": 0.35, "grp": 0.7, "sv": 1, "fl": 1, "carry": 0},
+          7: {"home": 3.0, "alone": 0, "press": 0.0, "grp": 9.0, "sv": 0, "fl": 0, "carry": 0},
           5: {"home": 3.0, "alone": 0, "press": 0.35, "grp": 9.0, "sv": 0, "fl": 0}}
 
 
@@ -56,6 +58,19 @@ def _lgb_think(p, w):
     # 한 방이면 끝나는 상대: 욕심내도 되는 순간
     if e0.hp < e0.max_hp * T[4] and d0 < max(420.0, p.range * 1.1) and e0.hp < p.hp * 1.6 and len(F) <= len(M) + 1:
         return "finish", None
+    if V.get("carry") and w.mode == "gemgrab":
+        g = int(getattr(p, "gems_count", 0) or 0)
+        tot = [sum(int(getattr(q, "gems_count", 0) or 0) for q in w.players if q.team == s and q.alive) for s in (0, 1)]
+        if w.gem_countdown_active and w.gem_countdown_team != p.team:                # 상대 카운트다운: 젬을 가장 많이 든 상대를 다 같이 쫓음
+            c = max(foes, key=lambda e: int(getattr(e, "gems_count", 0) or 0))
+            v = c.pos - p.pos
+            L = v.length()
+            if L > p.range * 0.7:
+                return "hunt", v / L
+            return "fight", None
+        mine = w.gem_countdown_active and w.gem_countdown_team == p.team
+        if g >= (3 if mine else 5) and tot[p.team] >= tot[1 - p.team] and mates and d0 < (900 if mine else 620):
+            return "carry", _lgb_away(p, w, foes, mates)                           # 젬 주인: 앞에 나서지 않고 동료 뒤로
     if duty:
         return "fight", None
     tired = t < p._lgb_brave                                                       # 너무 오래 물러났으면 잠깐은 싸움
@@ -140,10 +155,10 @@ def _lgb_move(self, dt, grid, input_vec):
                 self._lgb_run = max(0.0, self._lgb_run - 0.06)
         k, v = self._lgb_st
         if v is not None and t >= getattr(self, "frozen_until", 0.0):
-            wt = {"save": 0.92, "fall": 0.8, "clutch": 0.6, "group": 0.75, "open": 0.95, "press": _LGB_V[int(self.world._lgb[self.team])]["press"]}[k]
+            wt = {"save": 0.92, "fall": 0.8, "clutch": 0.6, "group": 0.75, "hunt": 0.7, "carry": 0.8, "open": 0.95, "press": _LGB_V[int(self.world._lgb[self.team])]["press"]}[k]
             if getattr(self, "_aih_kind", "") == "dodge" and t < getattr(self, "_aih_until", 0.0):
                 wt *= 0.45                                                         # 날아오는 탄은 먼저 피함
-            elif k in ("save", "fall", "open"):
+            elif k in ("save", "fall", "open", "carry"):
                 self._aih_on = False
             n = vec2(input_vec[0], input_vec[1]) if input_vec is not None else vec2(0, 0)
             n = n.normalize() if n.length_squared() > 1e-6 else vec2(0, 0)
