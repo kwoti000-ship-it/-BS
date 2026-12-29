@@ -118,7 +118,7 @@ def _im_shoot(w, B, t, d):
         return
     d = d.normalize()
     m["aim"] = d
-    n, gap, sp, dm, rr, cd = {"golem": (3, 15, 470, 0.085, 15, 0.75), "queen": (5, 11, 430, 0.05, 10, 0.6), "lord": (2, 9, 640, 0.095, 12, 0.6), "kraken": (1, 14, 430, 0.17, 24, 0.75), "clock": (2, 7, 760, 0.07, 10, 0.45)}[k]
+    n, gap, sp, dm, rr, cd = {"golem": (3, 15, 470, 0.085, 15, 0.75), "queen": (5, 11, 430, 0.05, 10, 0.6), "lord": (2, 9, 640, 0.095, 12, 0.6), "kraken": (1, 14, 430, 0.17, 24, 0.75), "clock": (2, 7, 760, 0.07, 10, 0.45), "yeti": (3, 12, 450, 0.08, 16, 0.7)}[k]
     n += m["at"]
     m["sh"] = t + cd
     for i in range(n):
@@ -324,7 +324,7 @@ def _im_home(screen, res=None):
     clk = pygame.time.Clock()
     back = pygame.Rect(60, 40, 170, 70)
     ks = list(_RD_BOSS)
-    R = [pygame.Rect(WIDTH // 2 - 936 + i * 376, 290, 368, 640) for i in range(len(ks))]
+    R = [pygame.Rect(WIDTH // 2 - 936 + i * 313, 290, 305, 640) for i in range(len(ks))]
     t0 = _bs_time.time()
     while True:
         clk.tick(60)
@@ -357,9 +357,9 @@ def _im_home(screen, res=None):
             screen.blit(GLASSUI.slab(q.w, q.h, tuple(int(c * 0.42) for c in col), 226, 44, 8, glow=col if hv > 0.5 else None), q.topleft)
             im = _RD_ART.get((k, "imb"))
             if im is None:
-                im = _RD_ART[(k, "imb")] = pygame.transform.smoothscale(_rd_art(k, 2), (330, 345))
+                im = _RD_ART[(k, "imb")] = pygame.transform.smoothscale(_rd_art(k, 2), (292, 305))
             screen.blit(im, im.get_rect(center=(q.centerx, q.y + 200 + int(math.sin(now * 1.8 + i) * 8))))
-            ui.text(screen, nm, (q.centerx, q.y + 382), 42, (255, 255, 255), center=True)
+            ui.text(screen, nm, (q.centerx, q.y + 382), 38, (255, 255, 255), center=True)
             for j, s in enumerate(_IM_K[k]):
                 ui.text(screen, ("Q  ", "E  ", "대시  ")[j] + s[0], (q.centerx, q.y + 444 + j * 38), 27, (228, 232, 250), center=True, bold=False)
             n = int(rec.get(k, 0) or 0)

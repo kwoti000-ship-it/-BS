@@ -46041,6 +46041,12 @@ def _draw_update_popup(screen, ui):
 
 
 PATCH_NOTES = [      # 최신이 맨 위. 새 빌드마다 맨 앞에 한 덩어리 추가
+    {"ver": 137, "date": "2026-12-29", "title": "새 보스 눈보라 설인", "items": [
+        ("추가", "여섯째 레이드 보스 '눈보라 설인'과 설산 경기장: 벽까지 굴러가는 눈덩이, 떨어진 자리가 얼음판이 되는 고드름 비, 부채꼴 눈보라"),
+        ("추가", "설인의 얼음 땡: 숫자가 0이 되는 순간 움직이고 있으면 얼어붙음. 가만히 서 있으면 안전"),
+        ("추가", "레이드 · 보스 러시 · 내가 보스 · 온라인 협동 레이드 · 온라인 보스 대결에 모두 나옴"),
+        ("수정", "장단이와 연돌이의 스킬이 온라인에서 어긋났다 맞춰질 때 같은 적을 두 번 때릴 수 있던 것"),
+    ]},
     {"ver": 136, "date": "2026-12-29", "title": "새로 생긴 것 모아 보기", "items": [
         ("추가", "업데이트한 뒤 처음 켜면 '새로 생긴 것' 화면이 한 번 뜸: 모험 · 오늘의 도전 · 내가 보스 · 컵 대회 · 온라인 보스 대결 · 겉모습 · 신캐 셋 · 서바이벌. 누르면 바로 해 볼 수 있음"),
         ("추가", "메인 화면 제목 아래 '새로 생긴 것 보기' 버튼으로 언제든 다시 볼 수 있음"),
@@ -65650,9 +65656,9 @@ def _rd_result(screen, res, tm, tb, me, kind, lv, best, dust):
         ui.text(screen, "레이드 성공!" if win else "아쉬워요", (WIDTH // 2, 60), 84, (255, 226, 120) if win else (255, 255, 255), center=True)
         ui.panel(screen, pan)
         im = _rd_art(kind, 2 if win else 0)
-        big = _RD_ART.get((kind, "big"))
+        big = _RD_ART.get((kind, "res"))
         if big is None:
-            big = _RD_ART[(kind, "big")] = pygame.transform.smoothscale(im, (330, 345))
+            big = _RD_ART[(kind, "res")] = pygame.transform.smoothscale(im, (330, 345))
         screen.blit(big, big.get_rect(center=(pan.x + 220, pan.y + 270)))
         ui.text(screen, "%s · %s" % (_RD_BOSS[kind][0], _RD_LV[lv][0]), (pan.x + 220, pan.y + 480), 34, (255, 255, 255), center=True)
         x = pan.x + 460
@@ -65688,7 +65694,7 @@ def _rd_home(screen, lv0="norm"):
     clk = pygame.time.Clock()
     back = pygame.Rect(60, 40, 170, 70)
     ks = list(_RD_BOSS)
-    R = [pygame.Rect(WIDTH // 2 - 936 + i * 376, 300, 368, 620) for i in range(len(ks))]
+    R = [pygame.Rect(WIDTH // 2 - 936 + i * 313, 300, 305, 620) for i in range(len(ks))]
     lv = lv0
     ru = pygame.Rect(WIDTH - 474, 46, 420, 108)
     im_ = pygame.Rect(262, 46, 400, 108)
@@ -65743,19 +65749,19 @@ def _rd_home(screen, lv0="norm"):
             screen.blit(GLASSUI.slab(q.w, q.h, tuple(int(c * 0.42) for c in col), 226, 44, 8, glow=col if hv > 0.5 else None), q.topleft)
             im = _RD_ART.get((k, "big"))
             if im is None:
-                im = _RD_ART[(k, "big")] = pygame.transform.smoothscale(_rd_art(k, 0), (330, 345))
+                im = _RD_ART[(k, "big")] = pygame.transform.smoothscale(_rd_art(k, 0), (292, 305))
             screen.blit(im, im.get_rect(center=(q.centerx, q.y + 210 + int(math.sin(now * 1.8 + i) * 8))))
-            ui.text(screen, nm, (q.centerx, q.y + 394), 44, (255, 255, 255), center=True)
-            f_ = _ui_font_big(23)
+            ui.text(screen, nm, (q.centerx, q.y + 394), 39, (255, 255, 255), center=True)
+            f_ = _ui_font_big(21)
             ln = [""]
             for wd in ds.split(" "):
                 if f_.size((ln[-1] + " " + wd).strip())[0] > q.w - 46:
                     ln.append("")
                 ln[-1] = (ln[-1] + " " + wd).strip()
-            for j, s_ in enumerate(ln[:3]):
-                ui.text(screen, s_, (q.centerx, q.y + 458 + j * 31), 23, (228, 232, 250), center=True, bold=False)
+            for j, s_ in enumerate(ln[:4]):
+                ui.text(screen, s_, (q.centerx, q.y + 452 + j * 28), 21, (228, 232, 250), center=True, bold=False)
             bt = rec.get(k + ":" + lv)
-            ui.text(screen, "최고 %d:%02d" % (bt // 60, bt % 60) if bt else "아직 못 이김", (q.centerx, q.y + 556), 28, (255, 230, 140) if bt else (170, 180, 214), center=True)
+            ui.text(screen, "최고 %d:%02d" % (bt // 60, bt % 60) if bt else "아직 못 이김", (q.centerx, q.y + 566), 27, (255, 230, 140) if bt else (170, 180, 214), center=True)
         ui.text(screen, "나와 AI 팀원 둘이 함께 싸워요  ·  이기면 별가루 %d" % _RD_LV[lv][3], (WIDTH // 2, 958), 30, (206, 212, 240), center=True, bold=False)
         pygame.display.flip()
 
@@ -65897,7 +65903,7 @@ def _rd_setup(screen, sess, what="raid"):
     sent = 0.0
     fin = None
     G = [pygame.Rect(70 + (i % 6) * 308, 470 + (i // 6) * 200, 292, 184) for i in range(12)]
-    BR = [(k, pygame.Rect(70 + i * (194 if raid else 262), 180, 186 if raid else 250, 150)) for i, k in enumerate(OPT)]
+    BR = [(k, pygame.Rect(70 + i * (162 if raid else 262), 180, 155 if raid else 250, 150)) for i, k in enumerate(OPT)]
     LR = [(k, pygame.Rect((1050 if raid else 1150) + (i * 146 if raid and i < 3 else (i - 3) * 219 if raid else i * 266), (180 + i // 3 * 80) if raid else 210, (138 if i < 3 else 211) if raid else 250, 70 if raid else 90)) for i, k in enumerate(LVS)]
     mix = pygame.Rect(70, 890, 330, 100)
     go = pygame.Rect(1370, 890, 540, 100)
@@ -65964,7 +65970,7 @@ def _rd_setup(screen, sess, what="raid"):
                 if im is None:
                     im = _RD_ART[(k, "sm")] = pygame.transform.smoothscale(_rd_art(k, 0), (102, 107))
                 screen.blit(im, im.get_rect(midtop=(r.centerx, r.y + 4)))
-                ui.text(screen, nm, (r.centerx, r.y + 112), 24, (255, 255, 255), center=True)
+                ui.text(screen, nm, (r.centerx, r.y + 114), 21, (255, 255, 255), center=True)
             else:
                 import dynui as _dy
                 b = pygame.Rect(0, 0, 66, 66)
@@ -69473,7 +69479,7 @@ def _sm_update(self, *a, **k):
         for g in p.sm_rng:
             R = 330 * min(1.0, (t - g[1]) / 0.42)
             for e in _rw_foes(p):
-                j = getattr(e, 'player_id', id(e))
+                j = self.players.index(e)
                 v = e.pos - g[0]
                 if j not in g[3] and v.length() < R + e.radius:
                     g[3].append(j)
@@ -69943,7 +69949,7 @@ def _im_shoot(w, B, t, d):
         return
     d = d.normalize()
     m["aim"] = d
-    n, gap, sp, dm, rr, cd = {"golem": (3, 15, 470, 0.085, 15, 0.75), "queen": (5, 11, 430, 0.05, 10, 0.6), "lord": (2, 9, 640, 0.095, 12, 0.6), "kraken": (1, 14, 430, 0.17, 24, 0.75), "clock": (2, 7, 760, 0.07, 10, 0.45)}[k]
+    n, gap, sp, dm, rr, cd = {"golem": (3, 15, 470, 0.085, 15, 0.75), "queen": (5, 11, 430, 0.05, 10, 0.6), "lord": (2, 9, 640, 0.095, 12, 0.6), "kraken": (1, 14, 430, 0.17, 24, 0.75), "clock": (2, 7, 760, 0.07, 10, 0.45), "yeti": (3, 12, 450, 0.08, 16, 0.7)}[k]
     n += m["at"]
     m["sh"] = t + cd
     for i in range(n):
@@ -70149,7 +70155,7 @@ def _im_home(screen, res=None):
     clk = pygame.time.Clock()
     back = pygame.Rect(60, 40, 170, 70)
     ks = list(_RD_BOSS)
-    R = [pygame.Rect(WIDTH // 2 - 936 + i * 376, 290, 368, 640) for i in range(len(ks))]
+    R = [pygame.Rect(WIDTH // 2 - 936 + i * 313, 290, 305, 640) for i in range(len(ks))]
     t0 = _bs_time.time()
     while True:
         clk.tick(60)
@@ -70182,9 +70188,9 @@ def _im_home(screen, res=None):
             screen.blit(GLASSUI.slab(q.w, q.h, tuple(int(c * 0.42) for c in col), 226, 44, 8, glow=col if hv > 0.5 else None), q.topleft)
             im = _RD_ART.get((k, "imb"))
             if im is None:
-                im = _RD_ART[(k, "imb")] = pygame.transform.smoothscale(_rd_art(k, 2), (330, 345))
+                im = _RD_ART[(k, "imb")] = pygame.transform.smoothscale(_rd_art(k, 2), (292, 305))
             screen.blit(im, im.get_rect(center=(q.centerx, q.y + 200 + int(math.sin(now * 1.8 + i) * 8))))
-            ui.text(screen, nm, (q.centerx, q.y + 382), 42, (255, 255, 255), center=True)
+            ui.text(screen, nm, (q.centerx, q.y + 382), 38, (255, 255, 255), center=True)
             for j, s in enumerate(_IM_K[k]):
                 ui.text(screen, ("Q  ", "E  ", "대시  ")[j] + s[0], (q.centerx, q.y + 444 + j * 38), 27, (228, 232, 250), center=True, bold=False)
             n = int(rec.get(k, 0) or 0)
@@ -71041,7 +71047,7 @@ def _kt_cut(p, t, dmg, slow):
         return
     p.kt_cd = [c for c in p.kt_cd if t < c[1]]
     for e in _rw_foes(p):
-        i = getattr(e, 'player_id', id(e))
+        i = p.world.players.index(e)
         if any(c[0] == i for c in p.kt_cd):
             continue
         u = max(0.12, min(1.0, (e.pos - a).dot(v) / L2))
@@ -71199,7 +71205,7 @@ World.draw_skill_fx = _kt_draw_fx
 
 
 # ======================= V136: 새로 생긴 것 — 업데이트 뒤 한 번 뜨는 소개 화면. 누르면 바로 해 볼 수 있음 =======================
-_NW_VER = 136
+_NW_VER = 137
 _NW = [         # (이름, 설명, 색, 그림, 실행)
     ("모험", "다섯 세계 15단계와 악몽", (50, 165, 110), "mob:ghost", "adv"),
     ("오늘의 도전", "날마다 바뀌는 캐릭터와 규칙", (230, 130, 40), "mob:king", "daily"),
@@ -71210,7 +71216,7 @@ _NW = [         # (이름, 설명, 색, 그림, 실행)
     ("신캐 바둑기사", "돌로 에워싼 땅을 터뜨림", (90, 120, 200), "hero:baduk", "h:baduk"),
     ("신캐 장단이", "박자에 맞춰 치면 두 배", (220, 80, 80), "hero:samul", "h:samul"),
     ("신캐 연돌이", "연과 연줄로 싸움", (60, 160, 220), "hero:kite", "h:kite"),
-    ("서바이벌", "괴물 떼를 혼자 또는 둘이", (80, 180, 110), "mob:bull", "surv"),
+    ("새 보스 눈보라 설인", "멈춰야 할 때 멈추세요", (90, 150, 230), "boss:yeti", "raid"),
 ]
 
 
@@ -71243,8 +71249,8 @@ def _nw_go(screen, font, kc, k):
         run_im(screen, font, kc)
     elif k == "cup":
         run_cup(screen, font, kc)
-    elif k == "surv":
-        run_survival(screen, font, kc)
+    elif k == "raid":
+        run_raid(screen, font, kc)
     elif k == "skin":
         _mi_screen(screen, font)
     elif k and k.startswith("h:"):                                                 # 신캐: 모험 1-1 에서 바로 써 봄
@@ -71293,7 +71299,7 @@ def run_news(screen, font, kc=None):
             q = r.move(0, int(-8 * hv))
             screen.blit(GLASSUI.slab(q.w, q.h, tuple(int(v * 0.55) for v in col), 230, 40, 7, glow=col if hv > 0.5 else None), q.topleft)
             _nw_pic(screen, pic, (q.centerx, q.y + 122), now)
-            ui.text(screen, nm, (q.centerx, q.y + 226), 40, (255, 255, 255), center=True)
+            ui.text(screen, nm, (q.centerx, q.y + 226), 40 if len(nm) < 9 else 35, (255, 255, 255), center=True)
             ui.text(screen, ds, (q.centerx, q.y + 288), 25, (236, 240, 252), center=True, bold=False)
         ui.button(screen, back, "메인으로", "nw_b", (49, 130, 246), size=42)
         ui.draw_toasts(screen)
@@ -71328,6 +71334,192 @@ def _pg_clean(s):
     out = _nw_pgclean_prev(s)
     out["news"] = _bk_int(s.get("news"), 0, 9999, 0)
     return out
+
+
+# ======================= V137: 여섯째 레이드 보스 — 눈보라 설인 (레이드 · 보스 러시 · 내가 보스 · 온라인 보스 대결에 모두 나옴) =======================
+_RD_BOSS["yeti"] = ("눈보라 설인", "눈덩이가 굴러와요. '멈춰!'가 뜨면 움직이지 마세요", (120, 190, 255))
+_FL_BOSS["yeti"] = "snow"
+_FL_WALL["snow"] = ((40, 50, 74), (46, 56, 82), (150, 172, 206), (82, 98, 132), (230, 242, 255))
+
+
+def _pt_roll(w, B, ph):
+    for k in range(2 + ph):
+        _rd_later(w, 0.85 * k, "roll")
+    return 0.85 * (2 + ph) + 1.0
+
+
+@_rd_step
+def _st_roll(w, B, ph):
+    """벽에서 벽까지 굴러가는 큰 눈덩이"""
+    p = _rd_target(w)
+    if p is None:
+        return
+    d = p.pos + p.vel * 0.25 - B.pos
+    d = d.normalize() if d.length_squared() > 1 else vec2(1, 0)
+    _rd_tele(w, "line", vec2(B.pos), 0.95, 0.27, d=d, len=2100.0, w=150, kb=True, art="roll")
+
+
+def _pt_icicle(w, B, ph):
+    for k in range(3 + ph):
+        _rd_later(w, 0.6 * k, "icicle")
+    return 0.6 * (3 + ph) + 1.1
+
+
+@_rd_step
+def _st_icicle(w, B, ph):
+    """고드름: 떨어진 자리는 6초 동안 얼음판이 되어 느려짐"""
+    L = [p.pos + p.vel * 0.3 for p in _rd_team(w)] + [vec2(random.uniform(130, WIDTH - 130), random.uniform(150, HEIGHT - 150)) for _ in range(3 + ph)]
+    for q in L:
+        _rd_tele(w, "circle", q, 0.95, 0.20, r=84, art="ice")
+
+
+def _pt_breath(w, B, ph):
+    t = _rd_target(w)
+    a = 0.0 if t is None else math.degrees(math.atan2(t.pos.y - B.pos.y, t.pos.x - B.pos.x))
+    sg = random.choice((-1, 1))
+    n = 4 + ph
+    for i in range(n):
+        _rd_later(w, 0.38 * i, "breath", a + sg * 34 * (i - (n - 1) / 2.0))
+    return 0.38 * n + 1.1
+
+
+@_rd_step
+def _st_breath(w, B, ph, a):
+    _rd_tele(w, "cone", vec2(B.pos), 0.85, 0.19, d=vec2(1, 0).rotate(a), r=560 + 30 * ph, a=0.34, art="breath")
+
+
+def _pt_still(w, B, ph):
+    """얼음 땡: 숫자가 0이 되는 순간 움직이고 있으면 얼어붙음"""
+    T = 2.4 - 0.2 * ph
+    w._rd["still"] = [w.time, w.time + T]
+    w._rd["msg"] = ("0이 되면 멈춰요!", w.time)
+    _rd_later(w, T, "still")
+    if ph >= 2:
+        _rd_later(w, T + 0.5, "icicle")
+    return T + 1.0
+
+
+@_rd_step
+def _st_still(w, B, ph):
+    w._rd["still"] = None
+    bad = 0
+    for p in _rd_team(w):
+        if p.__dict__.get("_yt_mv", 0.0) > 45.0 and w.time >= getattr(p, "frozen_until", 0.0):
+            bad += 1
+            _rd_hurt(w, p, 0.34)
+            p.frozen_until = max(getattr(p, "frozen_until", 0.0), w.time + 1.1)
+            _nfx(w, "ring", vec2(p.pos), 0.5, r0=70, r1=10, c=(150, 220, 255))
+    w._rd["msg"] = ("얼음!" if bad else "땡!", w.time)
+    w.trigger_shake(8 if bad else 3, 0.2)
+    _sfx("boom" if bad else "round", 0.7)
+
+
+_RD_SET["yeti"] = ((_pt_roll, _pt_icicle), (_pt_roll, _pt_icicle, _pt_breath), (_pt_roll, _pt_icicle, _pt_breath, _pt_still))
+_IM_K["yeti"] = (("눈덩이", "_pt_roll", 5.5, "attack"), ("고드름 비", "_pt_icicle", 6.5, "trap"), ("얼음 땡", "_pt_still", 12.0, "cc"))
+_yt_tick_prev = _rd_tick
+
+
+def _rd_tick(w, dt):
+    r = w._rd
+    if r.get("kind") != "yeti":
+        return _yt_tick_prev(w, dt)
+    t = w.time
+    S = r.get("still")
+    for i, p in enumerate(w._rd_party):                                           # 최근 움직임 (순간이동·밀림 포함)
+        q = p.__dict__.get("_yt_p")
+        v = (p.pos - q).length() / max(dt, 1e-4) if q is not None else 0.0
+        p._yt_mv = p.__dict__.get("_yt_mv", 0.0) * 0.82 + min(v, 900.0) * 0.18
+        if S is not None and S[1] - t < 0.42 and p.alive and q is not None and (not p.is_human or getattr(p, "net_ai", False)) and i % 3 != int(S[1] * 7) % 3:
+            p.pos = vec2(q)                                                        # AI 팀원: 대체로 맞춰 멈추지만 가끔 놓침
+        p._yt_p = vec2(p.pos)
+    _yt_tick_prev(w, dt)
+    ice = r.setdefault("ice", [])
+    for g in w.__dict__.get("_rd_done", []):                                      # 방금 떨어진 고드름 자리
+        if g.get("art") == "ice" and not g.get("iced") and g.get("done") == t:
+            g["iced"] = True
+            ice.append([vec2(g["p"]), t + 6.0])
+    if ice:
+        r["ice"] = ice = [q for q in ice if t < q[1]]
+        for p in _rd_team(w):
+            if any((p.pos - q[0]).length_squared() < 84 ** 2 for q in ice):
+                p.slow_until, p.slow_amount = max(getattr(p, "slow_until", 0.0), t + 0.15), 0.4
+
+
+_yt_floor_prev = _rd_floor
+
+
+def _rd_floor(w):
+    r, t, sc = w._rd, w.time, w.screen
+    if r.get("kind") == "yeti":
+        for q, e in r.get("ice") or []:                                            # 얼음판
+            f = min(1.0, (e - t) / 0.8)
+            pygame.draw.circle(sc, (78, 122, 168), q, int(84 * f))
+            pygame.draw.circle(sc, (160, 206, 238), q, int(84 * f), 4)
+            for i in range(4):
+                v = vec2(52 * f, 0).rotate(i * 97 + q.x)
+                pygame.draw.line(sc, (190, 226, 248), q - v * 0.2, q + v, 2)
+    _yt_floor_prev(w)
+    if r.get("kind") != "yeti":
+        return
+    for g in r["tg"]:
+        a, u = g.get("art"), max(0.0, min(1.0, (t - g["t0"]) / max(0.01, g["t1"] - g["t0"])))
+        if a == "ice":                                                             # 떨어지는 고드름
+            x, y = g["p"].x, g["p"].y - 640 * (1 - u) ** 1.4
+            pygame.draw.polygon(sc, (90, 150, 206), [(x - 24, y - 120), (x + 24, y - 120), (x, y + 8)])
+            pygame.draw.polygon(sc, (206, 238, 255), [(x - 16, y - 116), (x + 4, y - 116), (x - 2, y - 14)])
+    for g in w.__dict__.get("_rd_done", []):
+        u = (t - g["done"]) / 0.28
+        if g.get("art") == "roll":                                                 # 굴러가는 눈덩이
+            q = g["p"] + g["d"] * (g["len"] * min(1.0, u * 1.1))
+            for i in range(5):
+                k = q - g["d"] * 70 * i
+                pygame.draw.circle(sc, (226, 238, 252), k, max(4, 62 - 12 * i))
+            pygame.draw.circle(sc, (168, 192, 224), q, 74)
+            pygame.draw.circle(sc, (244, 250, 255), q - vec2(8, 10), 62)
+            for i in range(3):
+                pygame.draw.arc(sc, (176, 200, 230), (q.x - 50, q.y - 50, 100, 100), u * 20 + i * 2.1, u * 20 + i * 2.1 + 1.0, 6)
+        elif g.get("art") == "breath":
+            a0 = math.degrees(math.atan2(g["d"].y, g["d"].x))
+            for i in range(26):
+                z = (i * 0.137 + u * 0.9) % 1.0
+                q = g["p"] + vec2(g["r"] * z, 0).rotate(a0 + math.sin(i * 12.9) * math.degrees(g["a"]) * 0.9)
+                pygame.draw.circle(sc, (236, 248, 255), q, 3 + (i % 4) * 2)
+        elif g.get("art") == "ice":
+            for i in range(8):
+                v = vec2(1, 0).rotate(45 * i + g["p"].x)
+                pygame.draw.line(sc, (224, 244, 255), g["p"] + v * (20 + 60 * u), g["p"] + v * (40 + 86 * u), max(1, int(7 * (1 - u))))
+    S = r.get("still")
+    if S is not None:                                                             # 얼음 땡: 선수마다 줄어드는 고리와 숫자
+        u = max(0.0, min(1.0, (t - S[0]) / (S[1] - S[0])))
+        for p in _rd_team(w):
+            mv = p.__dict__.get("_yt_mv", 0.0) > 45.0
+            c = (255, 110, 110) if mv else (130, 255, 190)
+            pygame.draw.circle(sc, c, p.pos, int(44 + 90 * (1 - u)), 6)
+            pygame.draw.circle(sc, c, p.pos, 44, 2)
+
+
+_yt_hud_prev = _rd_hud
+
+
+def _yt_count(sc, w):
+    S = w._rd.get("still") if w._rd.get("kind") == "yeti" else None
+    if S is not None:
+        _ui_for_screen().text(sc, "%.1f" % max(0.0, S[1] - w.time), (WIDTH // 2, int(HEIGHT * 0.40)), 120, (170, 226, 255), center=True)
+
+
+def _rd_hud(sc, w, now, t0):
+    r = _yt_hud_prev(sc, w, now, t0)
+    _yt_count(sc, w)
+    return r
+
+
+_yt_imhud_prev = _im_hud
+
+
+def _im_hud(sc, w, now, t0):
+    r = _yt_imhud_prev(sc, w, now, t0)
+    _yt_count(sc, w)
+    return r
 
 
 if __name__ == "__main__":

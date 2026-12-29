@@ -238,7 +238,26 @@ def tower(R):          # 시간의 지배자: 태엽 바닥
         a = i * .5236; slab(5.0 * math.cos(a), 5.0 * math.sin(a), .85 if i % 3 == 0 else .4, .16, m, .03, .3, .02, a)
 
 
-LV = {"plaza": 44, "mine": 44, "tech": 42, "forest": 50, "pitch": 58, "vault": 44, "ruins": 56, "lava": 40, "palace": 48, "grave": 42, "sea": 52, "tower": 42}      # 평균 밝기(0~255)
+def snow(R):           # 눈보라 설인: 설산 눈밭과 언 웅덩이
+    ground(noise_mat((150, 176, 222), (190, 212, 246), .35, bump=.7, detail=4)); ic = M((120, 180, 226), .12); ed = M((226, 236, 250), .9)
+    for x, y, r in ((-12, 5.5, 2.7), (11, -5.5, 3.1), (13.5, 6.5, 1.9), (-9, -7, 2.1), (1, 8, 1.5)):
+        cyl = bpy.ops.mesh.primitive_cylinder_add(vertices=40, radius=r, depth=.06, location=(x, y, .06)); bpy.context.object.scale = (1.25, .85, 1); bpy.context.object.data.materials.append(ic)
+        for i in range(22):
+            a = i * .2856; ball(x + r * 1.27 * math.cos(a), y + r * .87 * math.sin(a), .05, R.uniform(.22, .42), (226, 236, 250)).data.materials[0] = ed
+        for i in range(3): crack(R, x, y, ed, 7, .06, .5, .11)
+    f = M((140, 158, 196), .95)
+    def step(x, y):
+        a = R.uniform(0, 3.1)
+        for i in range(5): slab(x + i * .55 * math.cos(a) - (i % 2) * .3 * math.sin(a), y + i * .55 * math.sin(a) + (i % 2) * .3 * math.cos(a), .3, .18, f, 0, .03, .01, a)
+    scatter(R, 12, step); scatter(R, 60, pebble(R, M((150, 166, 200)))); t = [M(c, .9) for c in ((52, 110, 92), (66, 130, 108))]
+    def pine(x, y):
+        for j in range(3):
+            bpy.ops.mesh.primitive_cone_add(vertices=9, radius1=.62 - j * .16, depth=.55, location=(x, y, .3 + j * .32), rotation=(0, 0, R.uniform(0, 1))); bpy.context.object.data.materials.append(t[j % 2])
+        ball(x, y, 1.18, .13, (240, 246, 255))
+    scatter(R, 12, pine)
+
+
+LV = {"snow": 82, "plaza": 44, "mine": 44, "tech": 42, "forest": 50, "pitch": 58, "vault": 44, "ruins": 56, "lava": 40, "palace": 48, "grave": 42, "sea": 52, "tower": 42}      # 평균 밝기(0~255)
 
 
 def render(n):

@@ -106,7 +106,7 @@ def _kt_cut(p, t, dmg, slow):
         return
     p.kt_cd = [c for c in p.kt_cd if t < c[1]]
     for e in _rw_foes(p):
-        i = getattr(e, 'player_id', id(e))
+        i = p.world.players.index(e)
         if any(c[0] == i for c in p.kt_cd):
             continue
         u = max(0.12, min(1.0, (e.pos - a).dot(v) / L2))

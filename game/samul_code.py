@@ -121,7 +121,7 @@ def _sm_update(self, *a, **k):
         for g in p.sm_rng:
             R = 330 * min(1.0, (t - g[1]) / 0.42)
             for e in _rw_foes(p):
-                j = getattr(e, 'player_id', id(e))
+                j = self.players.index(e)
                 v = e.pos - g[0]
                 if j not in g[3] and v.length() < R + e.radius:
                     g[3].append(j)

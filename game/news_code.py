@@ -1,5 +1,5 @@
 # ======================= V136: 새로 생긴 것 — 업데이트 뒤 한 번 뜨는 소개 화면. 누르면 바로 해 볼 수 있음 =======================
-_NW_VER = 136
+_NW_VER = 137
 _NW = [         # (이름, 설명, 색, 그림, 실행)
     ("모험", "다섯 세계 15단계와 악몽", (50, 165, 110), "mob:ghost", "adv"),
     ("오늘의 도전", "날마다 바뀌는 캐릭터와 규칙", (230, 130, 40), "mob:king", "daily"),
@@ -10,7 +10,7 @@ _NW = [         # (이름, 설명, 색, 그림, 실행)
     ("신캐 바둑기사", "돌로 에워싼 땅을 터뜨림", (90, 120, 200), "hero:baduk", "h:baduk"),
     ("신캐 장단이", "박자에 맞춰 치면 두 배", (220, 80, 80), "hero:samul", "h:samul"),
     ("신캐 연돌이", "연과 연줄로 싸움", (60, 160, 220), "hero:kite", "h:kite"),
-    ("서바이벌", "괴물 떼를 혼자 또는 둘이", (80, 180, 110), "mob:bull", "surv"),
+    ("새 보스 눈보라 설인", "멈춰야 할 때 멈추세요", (90, 150, 230), "boss:yeti", "raid"),
 ]
 
 
@@ -43,8 +43,8 @@ def _nw_go(screen, font, kc, k):
         run_im(screen, font, kc)
     elif k == "cup":
         run_cup(screen, font, kc)
-    elif k == "surv":
-        run_survival(screen, font, kc)
+    elif k == "raid":
+        run_raid(screen, font, kc)
     elif k == "skin":
         _mi_screen(screen, font)
     elif k and k.startswith("h:"):                                                 # 신캐: 모험 1-1 에서 바로 써 봄
@@ -93,7 +93,7 @@ def run_news(screen, font, kc=None):
             q = r.move(0, int(-8 * hv))
             screen.blit(GLASSUI.slab(q.w, q.h, tuple(int(v * 0.55) for v in col), 230, 40, 7, glow=col if hv > 0.5 else None), q.topleft)
             _nw_pic(screen, pic, (q.centerx, q.y + 122), now)
-            ui.text(screen, nm, (q.centerx, q.y + 226), 40, (255, 255, 255), center=True)
+            ui.text(screen, nm, (q.centerx, q.y + 226), 40 if len(nm) < 9 else 35, (255, 255, 255), center=True)
             ui.text(screen, ds, (q.centerx, q.y + 288), 25, (236, 240, 252), center=True, bold=False)
         ui.button(screen, back, "메인으로", "nw_b", (49, 130, 246), size=42)
         ui.draw_toasts(screen)
