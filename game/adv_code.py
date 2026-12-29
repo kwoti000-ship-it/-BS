@@ -369,7 +369,7 @@ def _av_map(screen, sel):
         ui.button(screen, back, "← 뒤로", "av_back", (52, 54, 66), size=30)
         ui.text(screen, "악몽 모험" if _AV_N[0] else "모험", (WIDTH // 2, 36), 66, (255, 170, 190) if _AV_N[0] else (255, 255, 255), center=True)
         ui.button(screen, nb, "보통으로" if _AV_N[0] else "악몽", "av_n", (150, 40, 80) if _av_stars(_AV_NM, False) else (52, 54, 66), size=30)
-        ui.button(screen, db, "오늘의 도전 " + ("완료" if _dy_done() else "!"), "av_d", (52, 54, 66) if _dy_done() else (230, 130, 40), size=30)
+        ui.button(screen, db, "오늘의 모험 " + ("완료" if _dy_done() else "!"), "av_d", (52, 54, 66) if _dy_done() else (230, 130, 40), size=30)
         _av_star(screen, WIDTH - 250, 84, 26, True)
         ui.text(screen, "%d / %d" % (_av_total(), 3 * len(_AV)), (WIDTH - 212, 58), 42, (255, 232, 150))
         for i, r in enumerate(col):
@@ -574,5 +574,5 @@ def _rd_menu_card(ui, sc, r, lab, k, now):
         n = int(_rd_rec().get("n", 0) or 0)
         s = "%d번 성공" % n if n else "보스 사냥"
     else:
-        s = "오늘의 도전!" if not _dy_done() and int(now) % 6 < 3 else "별 %d / %d" % (_av_total(False), 3 * len(_AV))
+        s = "오늘의 모험!" if not _dy_done() and int(now) % 6 < 3 else "별 %d / %d" % (_av_total(False), 3 * len(_AV))
     ui.text(sc, s, (r.centerx, r.y + 144), 24, (255, 244, 226), center=True, bold=False)

@@ -1,4 +1,4 @@
-# ======================= V130: 오늘의 도전 (날마다 모두에게 같은 캐릭터 · 규칙) + 악몽 규칙 =======================
+# ======================= V130: 오늘의 모험 (날마다 모두에게 같은 캐릭터 · 규칙) + 악몽 규칙 =======================
 _DY_RULE = {
     "glass": ("유리 몸", "내 피해 2배, 체력 절반"),
     "swift": ("발에 불", "나도 괴물도 훨씬 빠름"),
@@ -36,7 +36,7 @@ def _dy_spec(day=None):
         W = [{k: n + max(1, n // 2) for k, n in q.items()} for q in W]
     if "kings" in ru:
         W[2]["king"] = 2
-    return {"day": day, "me": me, "rules": ru, "title": "오늘의 도전", "floor": R.choice(["forest", "mine", "sea", "grave", "tower"]), "stage": (4, 0, W)}
+    return {"day": day, "me": me, "rules": ru, "title": "오늘의 모험", "floor": R.choice(["forest", "mine", "sea", "grave", "tower"]), "stage": (4, 0, W)}
 
 
 # 혼자 물결을 막기에 무난한 캐릭터만
@@ -185,6 +185,16 @@ def _dy_draw(sc, w, h):
     sc.blit(keep, q)
 
 
+def _dy_share(sp, d):
+    """오늘 점수를 글로 복사 (규칙과 캐릭터가 모두에게 같아서 바로 겨룰 수 있음)"""
+    s = "유준스타즈 오늘의 모험 %s\n%s · %s\n내 점수 %d점%s" % (sp["day"], BRAWLER_KO_NAME.get(sp["me"], sp["me"]), " + ".join(_DY_RULE[k][0] for k in sp["rules"]), d["best"], " · %d일 연속" % d["row"] if d["row"] > 1 else "")
+    try:
+        ok = _bk_clip(s)
+    except Exception:
+        ok = False
+    _ui_for_screen().toast("점수를 복사했어요. 친구에게 붙여 넣어 보세요" if ok else "복사가 안 되는 기기예요", (150, 255, 190) if ok else (255, 170, 130))
+
+
 def _dy_card(screen, sp):
     """시작 전 화면. True 면 시작"""
     ui = _ui_for_screen()
@@ -192,6 +202,7 @@ def _dy_card(screen, sp):
     clk = pygame.time.Clock()
     pan = pygame.Rect(WIDTH // 2 - 720, 190, 1440, 640)
     go, back = pygame.Rect(WIDTH // 2 - 230, 870, 460, 120), pygame.Rect(60, 40, 170, 70)
+    sh = pygame.Rect(WIDTH // 2 + 260, 880, 330, 100)
     f = _hero(sp["me"], 470) or _v100_face(sp["me"], 300, False)
     while True:
         clk.tick(60)
@@ -209,10 +220,12 @@ def _dy_card(screen, sp):
                     return False
                 if go.collidepoint(ev.pos):
                     return True
+                if d["best"] and sh.collidepoint(ev.pos):
+                    _dy_share(sp, d)
         ui.update_mouse()
         ui.background(screen)
         ui.button(screen, back, "← 뒤로", "dy_b", (52, 54, 66), size=30)
-        ui.text(screen, "오늘의 도전", (WIDTH // 2, 40), 80, (255, 214, 110), center=True)
+        ui.text(screen, "오늘의 모험", (WIDTH // 2, 40), 80, (255, 214, 110), center=True)
         ui.text(screen, "%s  ·  날마다 바뀌고 누구에게나 똑같아요" % sp["day"], (WIDTH // 2, 136), 28, (206, 214, 240), center=True, bold=False)
         ui.panel(screen, pan)
         screen.blit(f, f.get_rect(midbottom=(pan.x + 270, pan.y + 540)))
@@ -234,6 +247,9 @@ def _dy_card(screen, sp):
         ui.text(screen, "오늘 최고 %d점" % d["best"] if d["best"] else "성공하면 별가루 100", (pan.x + 564, pan.y + 500), 38, (255, 232, 150))
         ui.text(screen, "성공 %d번  ·  %d일 연속" % (d["n"], d["row"]), (pan.x + 566, pan.y + 556), 28, (196, 206, 236), bold=False)
         ui.button(screen, go, "다시 하기" if d["best"] else "도전!", "dy_go", (230, 130, 40), size=48)
+        if d["best"]:
+            ui.button(screen, sh, "점수 자랑하기", "dy_s", (90, 110, 230), size=34)
+        ui.draw_toasts(screen)
         _mi_strip(screen)
         pygame.display.flip()
 

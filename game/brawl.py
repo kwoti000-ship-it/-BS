@@ -46041,6 +46041,10 @@ def _draw_update_popup(screen, ui):
 
 
 PATCH_NOTES = [      # 최신이 맨 위. 새 빌드마다 맨 앞에 한 덩어리 추가
+    {"ver": 141, "date": "2026-12-29", "title": "점수 자랑하기", "items": [
+        ("추가", "오늘의 모험(V130의 '오늘의 도전')에 '점수 자랑하기' 버튼: 오늘 캐릭터 · 규칙 · 내 점수를 글로 복사해 친구에게 바로 붙여 넣음"),
+        ("변경", "도전의 탑에 이미 있는 '오늘의 도전'과 헷갈리지 않게 새 모드 이름을 '오늘의 모험'으로 바꿈"),
+    ]},
     {"ver": 140, "date": "2026-12-29", "title": "경쟁전 오류 수정 · 새 배경음", "items": [
         ("추가", "보스전 음악: 레이드 · 보스 러시 · 내가 보스 · 온라인 보스 대결에서 느리고 무거운 새 곡이 나옴"),
         ("추가", "모험 음악 두 곡: 숲 · 광산 · 설산은 통통 튀는 행진곡, 바다 · 묘지 · 시계탑과 서바이벌은 살금살금 걷는 밤 노래"),
@@ -66552,7 +66556,7 @@ _AC = {
     "adv": ("모험의 끝", "모험에서 15단계 깨기", 15, "모험가", 200, "hunter"),
     "adv45": ("별 수집가", "모험에서 별 45개 모으기", 45, "별을 쥔 자", 400, "focus"),
     "advn": ("악몽의 끝", "모험 악몽에서 15단계 깨기", 15, "악몽 사냥꾼", 500, "berserk"),
-    "daily7": ("날마다 도전", "오늘의 도전 7번 성공", 7, "도전자", 150, "haste"),
+    "daily7": ("날마다 도전", "오늘의 모험 7번 성공", 7, "도전자", 150, "haste"),
     "im5": ("진짜 최종 보스", "내가 보스에서 다섯 팀 막기", 5, "최종 보스", 200, "vital"),
     "cup1": ("첫 우승", "컵 대회에서 우승하기", 1, "챔피언", 80, "power"),
     "cup5": ("전설의 컵", "다섯 컵을 모두 우승하기", 5, "세계 챔피언", 500, "power"),
@@ -69204,7 +69208,7 @@ def _av_map(screen, sel):
         ui.button(screen, back, "← 뒤로", "av_back", (52, 54, 66), size=30)
         ui.text(screen, "악몽 모험" if _AV_N[0] else "모험", (WIDTH // 2, 36), 66, (255, 170, 190) if _AV_N[0] else (255, 255, 255), center=True)
         ui.button(screen, nb, "보통으로" if _AV_N[0] else "악몽", "av_n", (150, 40, 80) if _av_stars(_AV_NM, False) else (52, 54, 66), size=30)
-        ui.button(screen, db, "오늘의 도전 " + ("완료" if _dy_done() else "!"), "av_d", (52, 54, 66) if _dy_done() else (230, 130, 40), size=30)
+        ui.button(screen, db, "오늘의 모험 " + ("완료" if _dy_done() else "!"), "av_d", (52, 54, 66) if _dy_done() else (230, 130, 40), size=30)
         _av_star(screen, WIDTH - 250, 84, 26, True)
         ui.text(screen, "%d / %d" % (_av_total(), 3 * len(_AV)), (WIDTH - 212, 58), 42, (255, 232, 150))
         for i, r in enumerate(col):
@@ -69409,7 +69413,7 @@ def _rd_menu_card(ui, sc, r, lab, k, now):
         n = int(_rd_rec().get("n", 0) or 0)
         s = "%d번 성공" % n if n else "보스 사냥"
     else:
-        s = "오늘의 도전!" if not _dy_done() and int(now) % 6 < 3 else "별 %d / %d" % (_av_total(False), 3 * len(_AV))
+        s = "오늘의 모험!" if not _dy_done() and int(now) % 6 < 3 else "별 %d / %d" % (_av_total(False), 3 * len(_AV))
     ui.text(sc, s, (r.centerx, r.y + 144), 24, (255, 244, 226), center=True, bold=False)
 
 
@@ -69644,7 +69648,7 @@ def _sm_draw_fx(self):
 World.draw_skill_fx = _sm_draw_fx
 
 
-# ======================= V130: 오늘의 도전 (날마다 모두에게 같은 캐릭터 · 규칙) + 악몽 규칙 =======================
+# ======================= V130: 오늘의 모험 (날마다 모두에게 같은 캐릭터 · 규칙) + 악몽 규칙 =======================
 _DY_RULE = {
     "glass": ("유리 몸", "내 피해 2배, 체력 절반"),
     "swift": ("발에 불", "나도 괴물도 훨씬 빠름"),
@@ -69682,7 +69686,7 @@ def _dy_spec(day=None):
         W = [{k: n + max(1, n // 2) for k, n in q.items()} for q in W]
     if "kings" in ru:
         W[2]["king"] = 2
-    return {"day": day, "me": me, "rules": ru, "title": "오늘의 도전", "floor": R.choice(["forest", "mine", "sea", "grave", "tower"]), "stage": (4, 0, W)}
+    return {"day": day, "me": me, "rules": ru, "title": "오늘의 모험", "floor": R.choice(["forest", "mine", "sea", "grave", "tower"]), "stage": (4, 0, W)}
 
 
 # 혼자 물결을 막기에 무난한 캐릭터만
@@ -69831,6 +69835,16 @@ def _dy_draw(sc, w, h):
     sc.blit(keep, q)
 
 
+def _dy_share(sp, d):
+    """오늘 점수를 글로 복사 (규칙과 캐릭터가 모두에게 같아서 바로 겨룰 수 있음)"""
+    s = "유준스타즈 오늘의 모험 %s\n%s · %s\n내 점수 %d점%s" % (sp["day"], BRAWLER_KO_NAME.get(sp["me"], sp["me"]), " + ".join(_DY_RULE[k][0] for k in sp["rules"]), d["best"], " · %d일 연속" % d["row"] if d["row"] > 1 else "")
+    try:
+        ok = _bk_clip(s)
+    except Exception:
+        ok = False
+    _ui_for_screen().toast("점수를 복사했어요. 친구에게 붙여 넣어 보세요" if ok else "복사가 안 되는 기기예요", (150, 255, 190) if ok else (255, 170, 130))
+
+
 def _dy_card(screen, sp):
     """시작 전 화면. True 면 시작"""
     ui = _ui_for_screen()
@@ -69838,6 +69852,7 @@ def _dy_card(screen, sp):
     clk = pygame.time.Clock()
     pan = pygame.Rect(WIDTH // 2 - 720, 190, 1440, 640)
     go, back = pygame.Rect(WIDTH // 2 - 230, 870, 460, 120), pygame.Rect(60, 40, 170, 70)
+    sh = pygame.Rect(WIDTH // 2 + 260, 880, 330, 100)
     f = _hero(sp["me"], 470) or _v100_face(sp["me"], 300, False)
     while True:
         clk.tick(60)
@@ -69855,10 +69870,12 @@ def _dy_card(screen, sp):
                     return False
                 if go.collidepoint(ev.pos):
                     return True
+                if d["best"] and sh.collidepoint(ev.pos):
+                    _dy_share(sp, d)
         ui.update_mouse()
         ui.background(screen)
         ui.button(screen, back, "← 뒤로", "dy_b", (52, 54, 66), size=30)
-        ui.text(screen, "오늘의 도전", (WIDTH // 2, 40), 80, (255, 214, 110), center=True)
+        ui.text(screen, "오늘의 모험", (WIDTH // 2, 40), 80, (255, 214, 110), center=True)
         ui.text(screen, "%s  ·  날마다 바뀌고 누구에게나 똑같아요" % sp["day"], (WIDTH // 2, 136), 28, (206, 214, 240), center=True, bold=False)
         ui.panel(screen, pan)
         screen.blit(f, f.get_rect(midbottom=(pan.x + 270, pan.y + 540)))
@@ -69880,6 +69897,9 @@ def _dy_card(screen, sp):
         ui.text(screen, "오늘 최고 %d점" % d["best"] if d["best"] else "성공하면 별가루 100", (pan.x + 564, pan.y + 500), 38, (255, 232, 150))
         ui.text(screen, "성공 %d번  ·  %d일 연속" % (d["n"], d["row"]), (pan.x + 566, pan.y + 556), 28, (196, 206, 236), bold=False)
         ui.button(screen, go, "다시 하기" if d["best"] else "도전!", "dy_go", (230, 130, 40), size=48)
+        if d["best"]:
+            ui.button(screen, sh, "점수 자랑하기", "dy_s", (90, 110, 230), size=34)
+        ui.draw_toasts(screen)
         _mi_strip(screen)
         pygame.display.flip()
 
@@ -71308,7 +71328,7 @@ World.draw_skill_fx = _kt_draw_fx
 _NW_VER = 137
 _NW = [         # (이름, 설명, 색, 그림, 실행)
     ("모험", "여섯 세계 18단계와 악몽", (50, 165, 110), "mob:ghost", "adv"),
-    ("오늘의 도전", "날마다 바뀌는 캐릭터와 규칙", (230, 130, 40), "mob:king", "daily"),
+    ("오늘의 모험", "날마다 바뀌는 캐릭터와 규칙", (230, 130, 40), "mob:king", "daily"),
     ("내가 보스", "보스가 되어 도전자 막기", (130, 80, 230), "boss:lord", "im"),
     ("컵 대회", "캐릭터 셋으로 8강 토너먼트", (225, 170, 60), "cup", "cup"),
     ("온라인 보스 대결", "협동 레이드 방에서 골라요", (70, 90, 235), "boss:clock", None),
