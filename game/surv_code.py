@@ -419,7 +419,7 @@ def _sv_play(screen, font, kc, me):
     run = {"sv": True, "rush": True, "me": me, "seed": random.randrange(1, 10 ** 6), "floor": 1, "aug": {}, "hp": 1.0, "salt": 0, "reroll": 3, "lives": 1, "order": [], "gun": False}
     w, h = _sv_world(screen, font, kc, me)
     clk = pygame.time.Clock()
-    _bs_music("battle")
+    _bs_music("night")
     while True:
         k = _tw_pick(screen, run)
         if k is None:

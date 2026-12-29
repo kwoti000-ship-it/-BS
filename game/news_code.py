@@ -26,7 +26,7 @@ def _nw_pic(sc, k, c, now):
     elif a == "mob":
         im = _zb_mob(b, 150 / _ZB_SZ[b], 0, "")
     elif a == "cup":
-        _cp_cup(sc, c[0], c[1] - 4, 78, (255, 206, 80))
+        _cupm_cup(sc, c[0], c[1] - 4, 78, (255, 206, 80))
     elif a == "skin":
         s = ("gold", "ice", "holo", "neon", "lava", "candy")[int(now * 0.9) % 6]
         im = _sn_img(_hero("owl", 160), ("nw", "owl"), s, now)

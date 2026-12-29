@@ -242,7 +242,7 @@ def _im_fight(screen, font, kc, kind):
     _IM_ON[0] = kind
     TOUCHUI.in_match = True
     TOUCHUI.release_all()
-    _bs_music("clutch")
+    _bs_music("boss")
     _sfx("vs", 1.0)
     t0, end, won = _bs_time.time(), None, None
     try:

@@ -729,7 +729,7 @@ def _rd_fight(screen, font, kc, me, kind, lv, run=None):
     TOUCHUI.in_match = True
     TOUCHUI.release_all()
     clk = pygame.time.Clock()
-    _bs_music("clutch")
+    _bs_music("boss")
     _sfx("vs", 1.0)
     t0 = _bs_time.time()
     end = None
@@ -1194,7 +1194,7 @@ def run_raid_online(screen, font, kc, sess):
     clk = pygame.time.Clock()
     TOUCHUI.in_match = True
     TOUCHUI.release_all()
-    _bs_music("clutch")
+    _bs_music("boss")
     try:
         while NETPLAY.run_frame(sess, w, screen, font, clk) == "run":
             pass

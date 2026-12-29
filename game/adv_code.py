@@ -205,7 +205,7 @@ def _av_monster(screen, font, kc, i, me, spec=None):
     clk = pygame.time.Clock()
     TOUCHUI.in_match = True
     TOUCHUI.release_all()
-    _bs_music("battle")
+    _bs_music("night" if w._adv in ("sea", "grave", "tower") else "adv")
     low, end, T0, wt = 1.0, None, w.time, w.time
     try:
         while True:

@@ -91,9 +91,9 @@ def _ac_got(k, n=None):
     if k == "im5":
         return max([int(_im_rec().get(b, 0) or 0) for b in _RD_BOSS])
     if k == "cup1":
-        return _cp_rec()["win"]
+        return _cupm_rec()["win"]
     if k == "cup5":
-        return _cp_rec()["best"]
+        return _cupm_rec()["best"]
     if k == "daily7":
         return int(_dy_rec()["n"])
     if k.startswith("surv"):

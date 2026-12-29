@@ -142,7 +142,7 @@ def _run_surv_duo(screen, font, kc, sess, a, b, mine):
     clk = pygame.time.Clock()
     TOUCHUI.in_match = True
     TOUCHUI.release_all()
-    _bs_music("battle")
+    _bs_music("night")
     try:
         while NETPLAY.run_frame(sess, w, screen, font, clk) == "run":
             pass

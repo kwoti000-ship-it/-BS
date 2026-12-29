@@ -109,7 +109,7 @@ def _run_vs(screen, font, kc, sess, a, b, mine, kind):
         _IM_ON[0] = kind
     TOUCHUI.in_match = True
     TOUCHUI.release_all()
-    _bs_music("clutch")
+    _bs_music("boss")
     try:
         while NETPLAY.run_frame(sess, w, screen, font, clk) == "run":
             pass

@@ -46041,6 +46041,11 @@ def _draw_update_popup(screen, ui):
 
 
 PATCH_NOTES = [      # 최신이 맨 위. 새 빌드마다 맨 앞에 한 덩어리 추가
+    {"ver": 140, "date": "2026-12-29", "title": "경쟁전 오류 수정 · 새 배경음", "items": [
+        ("추가", "보스전 음악: 레이드 · 보스 러시 · 내가 보스 · 온라인 보스 대결에서 느리고 무거운 새 곡이 나옴"),
+        ("추가", "모험 음악 두 곡: 숲 · 광산 · 설산은 통통 튀는 행진곡, 바다 · 묘지 · 시계탑과 서바이벌은 살금살금 걷는 밤 노래"),
+        ("수정", "V134부터 경쟁전 픽/밴 화면이 열리자마자 꺼지던 오류 (컵 대회를 넣으며 생김)"),
+    ]},
     {"ver": 139, "date": "2026-12-29", "title": "도전 규칙 넷 더 · 그리기 속도", "items": [
         ("추가", "오늘의 도전 규칙 넷 더: 얼음판(바닥이 미끄러움), 뒤끝(쓰러진 괴물이 터짐), 분신 부대(나와 똑같은 AI 둘이 같이 싸움), 왕들의 밤(마지막에 왕슬라임 둘)"),
         ("변경", "레이드 바닥 예고를 필요한 곳만 그리게 바꾸고, '깜깜한 밤' 규칙의 화면 그리기 시간을 약 40% 줄임 (21 → 12.5ms, PC 기준)"),
@@ -65600,7 +65605,7 @@ def _rd_fight(screen, font, kc, me, kind, lv, run=None):
     TOUCHUI.in_match = True
     TOUCHUI.release_all()
     clk = pygame.time.Clock()
-    _bs_music("clutch")
+    _bs_music("boss")
     _sfx("vs", 1.0)
     t0 = _bs_time.time()
     end = None
@@ -66065,7 +66070,7 @@ def run_raid_online(screen, font, kc, sess):
     clk = pygame.time.Clock()
     TOUCHUI.in_match = True
     TOUCHUI.release_all()
-    _bs_music("clutch")
+    _bs_music("boss")
     try:
         while NETPLAY.run_frame(sess, w, screen, font, clk) == "run":
             pass
@@ -66598,9 +66603,9 @@ def _ac_got(k, n=None):
     if k == "im5":
         return max([int(_im_rec().get(b, 0) or 0) for b in _RD_BOSS])
     if k == "cup1":
-        return _cp_rec()["win"]
+        return _cupm_rec()["win"]
     if k == "cup5":
-        return _cp_rec()["best"]
+        return _cupm_rec()["best"]
     if k == "daily7":
         return int(_dy_rec()["n"])
     if k.startswith("surv"):
@@ -68160,7 +68165,7 @@ def _sv_play(screen, font, kc, me):
     run = {"sv": True, "rush": True, "me": me, "seed": random.randrange(1, 10 ** 6), "floor": 1, "aug": {}, "hp": 1.0, "salt": 0, "reroll": 3, "lives": 1, "order": [], "gun": False}
     w, h = _sv_world(screen, font, kc, me)
     clk = pygame.time.Clock()
-    _bs_music("battle")
+    _bs_music("night")
     while True:
         k = _tw_pick(screen, run)
         if k is None:
@@ -68403,7 +68408,7 @@ def _run_surv_duo(screen, font, kc, sess, a, b, mine):
     clk = pygame.time.Clock()
     TOUCHUI.in_match = True
     TOUCHUI.release_all()
-    _bs_music("battle")
+    _bs_music("night")
     try:
         while NETPLAY.run_frame(sess, w, screen, font, clk) == "run":
             pass
@@ -69035,7 +69040,7 @@ def _av_monster(screen, font, kc, i, me, spec=None):
     clk = pygame.time.Clock()
     TOUCHUI.in_match = True
     TOUCHUI.release_all()
-    _bs_music("battle")
+    _bs_music("night" if w._adv in ("sea", "grave", "tower") else "adv")
     low, end, T0, wt = 1.0, None, w.time, w.time
     try:
         while True:
@@ -70168,7 +70173,7 @@ def _im_fight(screen, font, kc, kind):
     _IM_ON[0] = kind
     TOUCHUI.in_match = True
     TOUCHUI.release_all()
-    _bs_music("clutch")
+    _bs_music("boss")
     _sfx("vs", 1.0)
     t0, end, won = _bs_time.time(), None, None
     try:
@@ -70441,7 +70446,7 @@ def _run_vs(screen, font, kc, sess, a, b, mine, kind):
         _IM_ON[0] = kind
     TOUCHUI.in_match = True
     TOUCHUI.release_all()
-    _bs_music("clutch")
+    _bs_music("boss")
     try:
         while NETPLAY.run_frame(sess, w, screen, font, clk) == "run":
             pass
@@ -70643,13 +70648,13 @@ def _pg_clean(s):
 
 
 # ======================= V134: 컵 대회 — 여덟 명이 겨루는 토너먼트. 캐릭터 셋을 들고 나가 세 판 두 승 =======================
-_CP_LV = [("동네 컵", (190, 130, 80)), ("도시 컵", (190, 204, 226)), ("나라 컵", (255, 206, 80)), ("세계 컵", (110, 224, 236)), ("전설 컵", (226, 130, 255))]
-_CP_NM = ["번개손", "새벽반장", "김치전사", "무표정", "구석지기", "한방인생", "달빛토끼", "느긋한곰", "쌍권총", "모래바람", "라면왕", "돌직구", "눈치백단", "막판뒤집기", "조용한파도", "회오리감자", "철벽이", "낮잠대장", "꼬마장군", "별사탕",
+_CUPM_LV = [("동네 컵", (190, 130, 80)), ("도시 컵", (190, 204, 226)), ("나라 컵", (255, 206, 80)), ("세계 컵", (110, 224, 236)), ("전설 컵", (226, 130, 255))]
+_CUPM_NM = ["번개손", "새벽반장", "김치전사", "무표정", "구석지기", "한방인생", "달빛토끼", "느긋한곰", "쌍권총", "모래바람", "라면왕", "돌직구", "눈치백단", "막판뒤집기", "조용한파도", "회오리감자", "철벽이", "낮잠대장", "꼬마장군", "별사탕",
           "참새방앗간", "두더지", "콩나물", "바람잡이", "붕어빵", "사다리", "북극성", "종이비행기"]
-_CP_RND = ("8강", "4강", "결승")
+_CUPM_RND = ("8강", "4강", "결승")
 
 
-def _cp_rec():
+def _cupm_rec():
     d = _pg_load().get("cup")
     if not isinstance(d, dict):
         d = _pg_load()["cup"] = {}
@@ -70658,17 +70663,17 @@ def _cp_rec():
     return d
 
 
-def _cp_ids():
+def _cupm_ids():
     return [a for a in BRAWLER_TYPES if a not in ("heist_safe", "sandbag", "random")]
 
 
-def _cp_new(deck, lv, seed=None):
+def _cupm_new(deck, lv, seed=None):
     """대진표. 0번이 나. 나머지 일곱은 이름 · 캐릭터 셋 · 실력"""
     R = random.Random(seed)
-    nm = R.sample(_CP_NM, 7)
+    nm = R.sample(_CUPM_NM, 7)
     P = [{"nm": "나", "deck": list(deck), "pw": 0.5}]
     for i in range(7):
-        P.append({"nm": nm[i], "deck": R.sample(_cp_ids(), 3), "pw": R.uniform(0.25, 0.8)})
+        P.append({"nm": nm[i], "deck": R.sample(_cupm_ids(), 3), "pw": R.uniform(0.25, 0.8)})
     top = max(range(1, 8), key=lambda i: P[i]["pw"])                               # 가장 센 선수는 반대편에 → 결승에서 만날 때가 많음
     if top < 4:
         o = R.randrange(4, 8)
@@ -70676,13 +70681,13 @@ def _cp_new(deck, lv, seed=None):
     return {"P": P, "lv": lv, "r": 0, "tree": [list(range(8))], "sc": {}, "R": R}
 
 
-def _cp_foe(c):
+def _cupm_foe(c):
     L = c["tree"][-1]
     i = L.index(0)
     return L[i ^ 1]
 
 
-def _cp_sim_round(c, win):
+def _cupm_sim_round(c, win):
     """내 경기 결과를 넣고 같은 라운드의 다른 경기를 정함"""
     L, R, out = c["tree"][-1], c["R"], []
     for i in range(0, len(L), 2):
@@ -70697,7 +70702,7 @@ def _cp_sim_round(c, win):
     c["tree"].append(out)
 
 
-def _cp_world(screen, font, kc, me, foe, c, sim=False):
+def _cupm_world(screen, font, kc, me, foe, c, sim=False):
     globals()["_BOSS_NEXT"] = False
     _BS_OFF[0] = not sim
     w = World(screen, font, mode="knockout", two_players=sim, practice_pair=None, competitive_lineups=([me], [foe]),
@@ -70721,10 +70726,10 @@ def _cp_world(screen, font, kc, me, foe, c, sim=False):
     return w, h, e
 
 
-def _cp_fight(screen, font, kc, me, foe, c, sc):
+def _cupm_fight(screen, font, kc, me, foe, c, sc):
     """한 판. 'win' / 'lose' / 'quit'"""
-    w, h, e = _cp_world(screen, font, kc, me, foe, c)
-    fo = c["P"][_cp_foe(c)]
+    w, h, e = _cupm_world(screen, font, kc, me, foe, c)
+    fo = c["P"][_cupm_foe(c)]
     e.name = fo["nm"]
     clk = pygame.time.Clock()
     TOUCHUI.in_match = True
@@ -70765,7 +70770,7 @@ def _cp_fight(screen, font, kc, me, foe, c, sc):
                     _sfx("win", 1.0)
             screen.fill((0, 0, 0))
             w.draw()
-            ui.text(screen, "%s %s  ·  나 %d : %d %s" % (_CP_LV[c["lv"]][0], _CP_RND[c["r"]], sc[0], sc[1], fo["nm"]), (WIDTH // 2, 118), 38, (255, 255, 255), center=True)
+            ui.text(screen, "%s %s  ·  나 %d : %d %s" % (_CUPM_LV[c["lv"]][0], _CUPM_RND[c["r"]], sc[0], sc[1], fo["nm"]), (WIDTH // 2, 118), 38, (255, 255, 255), center=True)
             if now - t0 < 1.6 and end is None:
                 ui.text(screen, "%s  vs  %s" % (_tl_name(me), _tl_name(foe)), (WIDTH // 2, int(HEIGHT * 0.3)), 72, (255, 228, 120), center=True)
             if end is not None:
@@ -70778,7 +70783,7 @@ def _cp_fight(screen, font, kc, me, foe, c, sc):
         TOUCHUI.release_all()
 
 
-def _cp_cup(sc, x, y, r, col):
+def _cupm_cup(sc, x, y, r, col):
     """우승컵"""
     dk, hi = tuple(int(v * 0.55) for v in col), tuple(min(255, int(v * 0.5 + 140)) for v in col)
     for s in (-1, 1):
@@ -70791,12 +70796,12 @@ def _cp_cup(sc, x, y, r, col):
     pygame.draw.rect(sc, col, (x - r * 0.4, y + r * 0.5, r * 0.8, r * 0.14), border_radius=int(r * 0.06))
 
 
-def _cp_face(sc, a, x, y, s):
+def _cupm_face(sc, a, x, y, s):
     f = _hero(a, s) or _v100_face(a, int(s * 0.8), False)
     sc.blit(f, f.get_rect(center=(int(x), int(y))))
 
 
-def _cp_wait(ui, clk, back, extra):
+def _cupm_wait(ui, clk, back, extra):
     """버튼 화면 공통 입력. extra: [(이름, 자리)] → 누른 이름 / 'back' / None"""
     clk.tick(60)
     out = None
@@ -70819,14 +70824,14 @@ def _cp_wait(ui, clk, back, extra):
     return out
 
 
-def _cp_bracket(screen, c, msg, btn):
+def _cupm_bracket(screen, c, msg, btn):
     """대진표. 버튼을 누르면 True, 뒤로면 False"""
     ui = _ui_for_screen()
     ui.enter()
     clk = pygame.time.Clock()
     back = pygame.Rect(60, 40, 170, 70)
     go = pygame.Rect(WIDTH // 2 - 230, 930, 460, 110)
-    nm, col = _CP_LV[c["lv"]]
+    nm, col = _CUPM_LV[c["lv"]]
     X = (70, 560, 980, 1380)
     pos = {}
     for r in range(4):
@@ -70835,7 +70840,7 @@ def _cp_bracket(screen, c, msg, btn):
             pos[(r, i)] = 196 + (i + 0.5) * (720.0 / n)
     t0 = _bs_time.time()
     while True:
-        k = _cp_wait(ui, clk, back, [("go", go)])
+        k = _cupm_wait(ui, clk, back, [("go", go)])
         if k == "back":
             return False
         if k == "go" and _bs_time.time() - t0 > 0.35:
@@ -70860,10 +70865,10 @@ def _cp_bracket(screen, c, msg, btn):
                 GLASSUI.rect(screen, (86, 104, 214) if me else (30, 34, 66) if out else (48, 58, 116), b, border_radius=22, lip=4)
                 if r == 0:
                     for j, a in enumerate(q["deck"]):
-                        _cp_face(screen, a, b.x + 42 + j * 60, y, 62)
+                        _cupm_face(screen, a, b.x + 42 + j * 60, y, 62)
                     ui.text(screen, q["nm"], (b.x + 212, b.y + 23), 26 if len(q["nm"]) > 4 else 30, (150, 156, 184) if out else (255, 255, 255))
                 else:
-                    _cp_face(screen, q["deck"][0], b.x + 44, y, 62)
+                    _cupm_face(screen, q["deck"][0], b.x + 44, y, 62)
                     ui.text(screen, q["nm"], (b.x + 88, b.y + 20), 32, (150, 156, 184) if out else (255, 255, 255))
                 s = c["sc"].get((r, i // 2))
                 if s:
@@ -70873,24 +70878,24 @@ def _cp_bracket(screen, c, msg, btn):
                 b = pygame.Rect(X[r], int(pos[(r, i)] - 39), 330, 78)
                 pygame.draw.rect(screen, (60, 68, 112), b, 3, border_radius=22)
                 ui.text(screen, "?" if r < 3 else "우승", b.center if 0 else (b.centerx, b.y + 20), 30, (110, 120, 164), center=True)
-        _cp_cup(screen, 1545, 690 + 6 * math.sin(now * 2), 90, col)
+        _cupm_cup(screen, 1545, 690 + 6 * math.sin(now * 2), 90, col)
         ui.button(screen, go, btn, "cp_go", (49, 130, 246), size=44)
         _mi_strip(screen)
         pygame.display.flip()
 
 
-def _cp_order(screen, c, used, fused, sc):
+def _cupm_order(screen, c, used, fused, sc):
     """이번 판에 내보낼 캐릭터 고르기. 반환 캐릭터 / None"""
     ui = _ui_for_screen()
     ui.enter()
     clk = pygame.time.Clock()
-    fo = c["P"][_cp_foe(c)]
+    fo = c["P"][_cupm_foe(c)]
     A = [pygame.Rect(WIDTH // 2 - 600 + i * 410, 560, 380, 400) for i in range(3)]
     back = pygame.Rect(60, 40, 170, 70)
     deck = c["P"][0]["deck"]
     t0 = _bs_time.time()
     while True:
-        k = _cp_wait(ui, clk, back, [(a, r) for a, r in zip(deck, A) if a not in used])
+        k = _cupm_wait(ui, clk, back, [(a, r) for a, r in zip(deck, A) if a not in used])
         if k == "back":
             return None
         if k is not None and _bs_time.time() - t0 > 0.35:
@@ -70898,12 +70903,12 @@ def _cp_order(screen, c, used, fused, sc):
             return k
         ui.background(screen)
         ui.button(screen, back, "그만두기", "cp_ob", (52, 54, 66), size=30)
-        ui.text(screen, "%s  ·  나 %d : %d %s" % (_CP_RND[c["r"]], sc[0], sc[1], fo["nm"]), (WIDTH // 2, 36), 64, (255, 255, 255), center=True)
+        ui.text(screen, "%s  ·  나 %d : %d %s" % (_CUPM_RND[c["r"]], sc[0], sc[1], fo["nm"]), (WIDTH // 2, 36), 64, (255, 255, 255), center=True)
         ui.text(screen, "상대가 가진 캐릭터 (누가 나올지는 몰라요)", (WIDTH // 2, 150), 30, (206, 214, 240), center=True, bold=False)
         for i, a in enumerate(fo["deck"]):
             r = pygame.Rect(WIDTH // 2 - 480 + i * 330, 200, 300, 240)
             GLASSUI.rect(screen, (34, 30, 44) if a in fused else (112, 44, 66), r, border_radius=28, lip=5)
-            _cp_face(screen, a, r.centerx, r.y + 100, 150)
+            _cupm_face(screen, a, r.centerx, r.y + 100, 150)
             ui.text(screen, _tl_name(a), (r.centerx, r.y + 188), 28, (140, 140, 160) if a in fused else (255, 255, 255), center=True)
             if a in fused:
                 ui.text(screen, "이미 나옴", (r.centerx, r.y + 90), 34, (255, 200, 200), center=True)
@@ -70913,27 +70918,27 @@ def _cp_order(screen, c, used, fused, sc):
             hv = 0 if o else ui._h("cpo" + a, r)
             q = r.move(0, int(-10 * hv))
             screen.blit(GLASSUI.slab(q.w, q.h, (40, 42, 60) if o else (70, 90, 210), 230, 36, 6, glow=(255, 236, 160) if hv > 0.5 else None), q.topleft)
-            _cp_face(screen, a, q.centerx, q.y + 150, 220)
+            _cupm_face(screen, a, q.centerx, q.y + 150, 220)
             ui.text(screen, _tl_name(a), (q.centerx, q.y + 282), 38, (140, 146, 170) if o else (255, 255, 255), center=True)
             ui.text(screen, "이미 나옴" if o else "누르면 바로 시작", (q.centerx, q.y + 338), 25, (190, 198, 226), center=True, bold=False)
         pygame.display.flip()
 
 
-def _cp_home(screen):
+def _cupm_home(screen):
     ui = _ui_for_screen()
     ui.enter()
     clk = pygame.time.Clock()
     back = pygame.Rect(60, 40, 170, 70)
     R = [pygame.Rect(WIDTH // 2 - 936 + i * 376, 250, 368, 560) for i in range(5)]
     while True:
-        rec = _cp_rec()
-        k = _cp_wait(ui, clk, back, [(min(rec["lv"], 4), R[min(rec["lv"], 4)])] + [(i, r) for i, r in enumerate(R)])
+        rec = _cupm_rec()
+        k = _cupm_wait(ui, clk, back, [(min(rec["lv"], 4), R[min(rec["lv"], 4)])] + [(i, r) for i, r in enumerate(R)])
         if k == "back":
             return None
         if k is not None:
             if k <= rec["lv"]:
                 return k
-            ui.toast("%s 우승하면 열려요" % _CP_LV[k - 1][0])
+            ui.toast("%s 우승하면 열려요" % _CUPM_LV[k - 1][0])
         ui.background(screen)
         now = _bs_time.time()
         ui.button(screen, back, "← 뒤로", "cp_hb", (52, 54, 66), size=30)
@@ -70941,11 +70946,11 @@ def _cp_home(screen):
         ui.text(screen, "캐릭터 셋을 들고 나가는 8강 토너먼트  ·  세 판 두 승", (WIDTH // 2, 150), 32, (206, 214, 240), center=True, bold=False)
         for i, r in enumerate(R):
             op = i <= rec["lv"]
-            nm, col = _CP_LV[i]
+            nm, col = _CUPM_LV[i]
             hv = ui._h("cph%d" % i, r) if op else 0
             q = r.move(0, int(-8 * hv))
             screen.blit(GLASSUI.slab(q.w, q.h, tuple(int(v * (0.42 if op else 0.16)) for v in col), 226, 44, 8, glow=col if hv > 0.5 else None), q.topleft)
-            _cp_cup(screen, q.centerx, q.y + 210 + (6 * math.sin(now * 2 + i) if op else 0), 120, col if op else (70, 74, 100))
+            _cupm_cup(screen, q.centerx, q.y + 210 + (6 * math.sin(now * 2 + i) if op else 0), 120, col if op else (70, 74, 100))
             ui.text(screen, nm, (q.centerx, q.y + 372), 48, (255, 255, 255) if op else (130, 138, 170), center=True)
             ui.text(screen, ("우승!" if i < rec["best"] else "도전할 수 있어요") if op else "잠김", (q.centerx, q.y + 440), 30, (255, 230, 140) if i < rec["best"] else (200, 210, 236) if op else (130, 138, 170), center=True, bold=False)
             ui.text(screen, "우승 별가루 %d" % (100 + 50 * i), (q.centerx, q.y + 490), 26, (214, 222, 246) if op else (110, 116, 150), center=True, bold=False)
@@ -70957,44 +70962,44 @@ def _cp_home(screen):
 
 def run_cup(screen, font, kc):
     while True:
-        lv = _cp_home(screen)
+        lv = _cupm_home(screen)
         if lv is None:
             return
         deck = []
         while len(deck) < 3:
-            a = _bs_pick(screen, _CP_LV[lv][0], "%d번째 캐릭터를 골라요 (셋이 한 팀)" % (len(deck) + 1), exclude=("heist_safe", "sandbag", "random") + tuple(deck), random_token=True)
+            a = _bs_pick(screen, _CUPM_LV[lv][0], "%d번째 캐릭터를 골라요 (셋이 한 팀)" % (len(deck) + 1), exclude=("heist_safe", "sandbag", "random") + tuple(deck), random_token=True)
             if a is None:
                 if not deck:
                     break
                 deck.pop()
                 continue
-            deck.append(random.choice([x for x in _cp_ids() if x not in deck]) if a == "random" else a)
+            deck.append(random.choice([x for x in _cupm_ids() if x not in deck]) if a == "random" else a)
         if len(deck) < 3:
             continue
-        c = _cp_new(deck, lv)
+        c = _cupm_new(deck, lv)
         for a in deck:
             _ux_recent(a)
-        won = _cp_play(screen, font, kc, c)
+        won = _cupm_play(screen, font, kc, c)
         _bs_music("menu")
         _ac_check()
         _pg_save()
         if won is not None:
-            _cp_bracket(screen, c, "%s 우승! 별가루 +%d" % (_CP_LV[lv][0], 100 + 50 * lv) if won else "%s에서 떨어졌어요. 다시 도전해 봐요" % _CP_RND[c["r"]], "확인")
+            _cupm_bracket(screen, c, "%s 우승! 별가루 +%d" % (_CUPM_LV[lv][0], 100 + 50 * lv) if won else "%s에서 떨어졌어요. 다시 도전해 봐요" % _CUPM_RND[c["r"]], "확인")
 
 
-def _cp_play(screen, font, kc, c):
+def _cupm_play(screen, font, kc, c):
     """대회 하나. True 우승 / False 탈락 / None 그만둠"""
     while True:
-        fo = c["P"][_cp_foe(c)]
-        if not _cp_bracket(screen, c, "%s 상대: %s" % (_CP_RND[c["r"]], fo["nm"]), "%s 시작" % _CP_RND[c["r"]]):
+        fo = c["P"][_cupm_foe(c)]
+        if not _cupm_bracket(screen, c, "%s 상대: %s" % (_CUPM_RND[c["r"]], fo["nm"]), "%s 시작" % _CUPM_RND[c["r"]]):
             return None
         sc, used, fused = [0, 0], [], []
         while max(sc) < 2:
-            a = _cp_order(screen, c, used, fused, sc)
+            a = _cupm_order(screen, c, used, fused, sc)
             if a is None:
                 return None
             b = c["R"].choice([x for x in fo["deck"] if x not in fused])
-            res = _cp_fight(screen, font, kc, a, b, c, sc)
+            res = _cupm_fight(screen, font, kc, a, b, c, sc)
             _bs_music("menu")
             if res == "quit":
                 return None
@@ -71009,11 +71014,11 @@ def _cp_play(screen, font, kc, c):
         _mi_add("play")
         if win:
             _mi_add("win")
-        _cp_sim_round(c, win)
+        _cupm_sim_round(c, win)
         if not win:
             return False
         if c["r"] == 2:
-            rec = _cp_rec()
+            rec = _cupm_rec()
             rec["win"] += 1
             rec["best"] = max(rec["best"], c["lv"] + 1)
             rec["lv"] = min(4, max(rec["lv"], c["lv"] + 1))
@@ -71024,11 +71029,11 @@ def _cp_play(screen, font, kc, c):
         c["r"] += 1
 
 
-_cp_pgclean_prev = _pg_clean
+_cupm_pgclean_prev = _pg_clean
 
 
 def _pg_clean(s):
-    out = _cp_pgclean_prev(s)
+    out = _cupm_pgclean_prev(s)
     r = s.get("cup") if isinstance(s.get("cup"), dict) else {}
     out["cup"] = {"lv": _bk_int(r.get("lv"), 0, 4, 0), "win": _bk_int(r.get("win"), 0, 99999, 0), "best": _bk_int(r.get("best"), 0, 5, 0)}
     return out
@@ -71327,7 +71332,7 @@ def _nw_pic(sc, k, c, now):
     elif a == "mob":
         im = _zb_mob(b, 150 / _ZB_SZ[b], 0, "")
     elif a == "cup":
-        _cp_cup(sc, c[0], c[1] - 4, 78, (255, 206, 80))
+        _cupm_cup(sc, c[0], c[1] - 4, 78, (255, 206, 80))
     elif a == "skin":
         s = ("gold", "ice", "holo", "neon", "lava", "candy")[int(now * 0.9) % 6]
         im = _sn_img(_hero("owl", 160), ("nw", "owl"), s, now)
