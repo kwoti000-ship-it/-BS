@@ -133,16 +133,26 @@ def _av_rec():
     return d
 
 
-def _av_stars(i):
-    return bin(int(_av_rec().get(str(i), 0) or 0) & 7).count("1")
+_AV_N = [False]            # 악몽 난이도를 고른 상태
 
 
-def _av_total():
-    return sum(_av_stars(i) for i in range(len(_AV)))
+def _av_key(i, n=None):
+    return ("n" if (_AV_N[0] if n is None else n) else "") + str(i)
 
 
-def _av_open(i):
-    return i == 0 or _av_stars(i - 1) > 0
+def _av_stars(i, n=None):
+    return bin(int(_av_rec().get(_av_key(i, n), 0) or 0) & 7).count("1")
+
+
+def _av_total(n=None):
+    return sum(_av_stars(i, n) for i in range(len(_AV)))
+
+
+def _av_open(i, n=None):
+    n = _AV_N[0] if n is None else n
+    if n and not _av_stars(len(_AV) - 1, False):
+        return False
+    return i == 0 or _av_stars(i - 1, n) > 0
 
 
 def _av_name(i):
@@ -152,19 +162,21 @@ def _av_name(i):
 def _av_boss_mod(i):
     def mod(w, h, B):
         s = _AV[i][0]
-        B.max_hp = B.hp = 360000.0 * s - 30000.0
-        w._rd.update(dm=0.62 + 0.55 * s, lives=4)
+        B.max_hp = B.hp = (360000.0 * s - 30000.0) * (1.6 if _AV_N[0] else 1.0)
+        w._rd.update(dm=(0.62 + 0.55 * s) * (1.35 if _AV_N[0] else 1.0), lives=4)
         w._adv = True
     return mod
 
 
-def _av_monster(screen, font, kc, i, me):
+def _av_monster(screen, font, kc, i, me, spec=None):
     """괴물 단계 한 판. 반환 (결과, 걸린 시간, 가장 낮았던 체력 비율)"""
-    lv, _, waves = _AV[i]
+    lv, _, waves = spec["stage"] if spec else _AV[i]
+    title = spec["title"] if spec else "%s  %s%s" % (_av_name(i), _AV_W[i // 3][0], " · 악몽" if _AV_N[0] else "")
     w, h = _sv_world(screen, font, kc, me)
-    w._adv = _AV_W[i // 3][1]
+    w._adv = spec["floor"] if spec else _AV_W[i // 3][1]
     s = w._rd["sv"]
     s["n"], s["dm"] = lv, 0.85 + 0.05 * lv
+    _dy_begin(w, h, spec["rules"] if spec else ("night",) if _AV_N[0] else ())
     W, wi = [[k for k, n in q.items() for _ in range(n)] for q in waves], 0
     for q in W:
         random.shuffle(q)
@@ -209,12 +221,14 @@ def _av_monster(screen, font, kc, i, me):
                         _sfx("win", 1.0)
                     else:
                         s["q"], s["next"], wt = W[wi], w.time + 1.0, w.time
-                        h.hp = min(h.max_hp, h.hp + h.max_hp * 0.2)
+                        if "leech" not in w._dyr:
+                            h.hp = min(h.max_hp, h.hp + h.max_hp * 0.2)
             screen.fill((0, 0, 0))
             w.draw()
+            _dy_draw(screen, w, h)
             ui = _ui_for_screen()
             left = len(s["q"]) + sum(1 for p in w.players if p.team == 1 and p.alive)
-            ui.text(screen, "%s  %s" % (_av_name(i), _AV_W[i // 3][0]), (WIDTH // 2, 118), 42, (255, 255, 255), center=True)
+            ui.text(screen, title, (WIDTH // 2, 118), 42, (255, 255, 255), center=True)
             ui.text(screen, "물결 %d/%d  ·  남은 괴물 %d  ·  %d초" % (min(wi + 1, len(W)), len(W), left, (end[2] if end else w.time - T0)), (WIDTH // 2, 170), 28, (255, 226, 140), center=True, bold=False)
             if w.time - wt < 1.4 and end is None:
                 ui.text(screen, "%d번째 물결" % (wi + 1), (WIDTH // 2, int(HEIGHT * 0.32)), 96, (255, 255, 255), center=True)
@@ -244,8 +258,12 @@ def _av_star(sc, x, y, r, on):
         pygame.draw.polygon(sc, (255, 244, 190), pts, max(1, int(r * 0.1)))
 
 
+def _av_lim(i):
+    return int(_AV[i][1] * (1.4 if _AV_N[0] else 1))
+
+
 def _av_goals(i):
-    return ("단계 성공", "%d초 안에 성공" % _AV[i][1], "한 번도 안 쓰러지기" if len(_AV[i]) == 4 else "체력 절반 아래로 안 떨어지기")
+    return ("단계 성공", "%d초 안에 성공" % _av_lim(i), "한 번도 안 쓰러지기" if len(_AV[i]) == 4 else "체력 절반 아래로 안 떨어지기")
 
 
 def _av_pic(sc, i, c, r):
@@ -287,6 +305,7 @@ def _av_map(screen, sel):
         s.blit(m, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
         bg.append(s)
     go = pygame.Rect(WIDTH - 474, 820, 420, 130)
+    nb, db = pygame.Rect(260, 40, 210, 70), pygame.Rect(1330, 40, 330, 70)
     while True:
         clk.tick(60)
         now = _bs_time.time()
@@ -308,6 +327,15 @@ def _av_map(screen, sel):
                     return None
                 if go.collidepoint(ev.pos):
                     return sel
+                if db.collidepoint(ev.pos):
+                    return "daily"
+                if nb.collidepoint(ev.pos):
+                    if not _av_stars(len(_AV) - 1, False):
+                        ui.toast("5-3 단계를 깨면 악몽이 열려요")
+                    else:
+                        _AV_N[0] = not _AV_N[0]
+                        sel = next((i for i in range(len(_AV)) if _av_open(i) and not _av_stars(i)), 0)
+                        _sfx("tick", 0.8)
                 for i, c in enumerate(N):
                     if (ev.pos[0] - c[0]) ** 2 + (ev.pos[1] - c[1]) ** 2 < 78 ** 2:
                         if not _av_open(i):
@@ -318,7 +346,9 @@ def _av_map(screen, sel):
         ui.update_mouse()
         ui.background(screen)
         ui.button(screen, back, "← 뒤로", "av_back", (52, 54, 66), size=30)
-        ui.text(screen, "모험", (WIDTH // 2, 36), 66, (255, 255, 255), center=True)
+        ui.text(screen, "악몽 모험" if _AV_N[0] else "모험", (WIDTH // 2, 36), 66, (255, 170, 190) if _AV_N[0] else (255, 255, 255), center=True)
+        ui.button(screen, nb, "보통으로" if _AV_N[0] else "악몽", "av_n", (150, 40, 80) if _av_stars(len(_AV) - 1, False) else (52, 54, 66), size=30)
+        ui.button(screen, db, "오늘의 도전 " + ("완료" if _dy_done() else "!"), "av_d", (52, 54, 66) if _dy_done() else (230, 130, 40), size=30)
         _av_star(screen, WIDTH - 250, 84, 26, True)
         ui.text(screen, "%d / 45" % _av_total(), (WIDTH - 212, 58), 42, (255, 232, 150))
         for i, r in enumerate(col):
@@ -353,7 +383,7 @@ def _av_map(screen, sel):
                     _av_star(screen, c[0] - 34 + q * 34, c[1] + R - 2 + (6 if q == 1 else 0), 17, q < st)
         pan = pygame.Rect(54, 756, 1430, 270)
         ui.panel(screen, pan)
-        done = int(_av_rec().get(str(sel), 0) or 0)
+        done = int(_av_rec().get(_av_key(sel), 0) or 0)
         boss = len(_AV[sel]) == 4
         ui.text(screen, "%s  %s" % (_av_name(sel), "보스 " + _RD_BOSS[_AV[sel][3]][0] if boss else _AV_W[sel // 3][0]), (pan.x + 40, pan.y + 26), 46, (255, 255, 255))
         if boss:
@@ -436,8 +466,13 @@ def run_adventure(screen, font, kc):
         if me is None:
             sel = _av_map(screen, sel)
             if sel is None:
+                _AV_N[0] = False
                 return
-            me = _bs_pick(screen, "모험  %s" % _av_name(sel), " · ".join(_av_goals(sel)), random_token=True)
+            if sel == "daily":
+                sel = 0
+                _dy_run(screen, font, kc)
+                continue
+            me = _bs_pick(screen, "%s  %s" % ("악몽" if _AV_N[0] else "모험", _av_name(sel)), " · ".join(_av_goals(sel)), random_token=True)
             if me is None:
                 continue
         a = random.choice([x for x in BRAWLER_TYPES if x not in ("heist_safe", "sandbag", "random")]) if me == "random" else me
@@ -454,12 +489,12 @@ def run_adventure(screen, font, kc):
             _bs_music("menu")
             continue
         win = res == "win"
-        got = (1 | (2 if tm <= _AV[sel][1] else 0) | (4 if ok3 else 0)) if win else 0
+        got = (1 | (2 if tm <= _av_lim(sel) else 0) | (4 if ok3 else 0)) if win else 0
         rec = _av_rec()
-        old = int(rec.get(str(sel), 0) or 0)
+        old = int(rec.get(_av_key(sel), 0) or 0)
         new = bin(got & ~old).count("1")
         if got:
-            rec[str(sel)] = old | got
+            rec[_av_key(sel)] = old | got
         _mi_data()["dust"] += new * 15
         _ml_gain(a, 40 if win else 12)
         _mi_add("chars", arch=a)
@@ -488,7 +523,7 @@ _av_pgclean_prev = _pg_clean
 def _pg_clean(s):
     out = _av_pgclean_prev(s)
     r = s.get("adv") if isinstance(s.get("adv"), dict) else {}
-    out["adv"] = {str(i): _bk_int(r.get(str(i)), 0, 7, 0) for i in range(len(_AV)) if r.get(str(i))}
+    out["adv"] = {k: _bk_int(r.get(k), 0, 7, 0) for i in range(len(_AV)) for k in (str(i), "n%d" % i) if r.get(k)}
     return out
 
 
@@ -518,5 +553,5 @@ def _rd_menu_card(ui, sc, r, lab, k, now):
         n = int(_rd_rec().get("n", 0) or 0)
         s = "%d번 성공" % n if n else "보스 사냥"
     else:
-        s = "별 %d / 45" % _av_total()
+        s = "오늘의 도전!" if not _dy_done() and int(now) % 6 < 3 else "별 %d / 45" % _av_total(False)
     ui.text(sc, s, (r.centerx, r.y + 144), 24, (255, 244, 226), center=True, bold=False)
