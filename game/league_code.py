@@ -226,7 +226,7 @@ def _lg_prob(la, lb, mode):
         for b in lb:
             p = max(0.04, min(0.96, _v71_pwin(a, b, m)))
             x += math.log(p / (1 - p))
-    return 1.0 / (1.0 + math.exp(-x * 0.14)) if la and lb else 0.5
+    return 1.0 / (1.0 + math.exp(-x * 0.09)) if la and lb else 0.5
 
 
 # ---------------- 경기장 ----------------
@@ -740,7 +740,7 @@ def _lg_drpanel(sc, m, mode, T, picks, H, view, pb, cast, now):
     q = H[len(H) - 1 if view is None else view] if H else None
     if q is None:
         _lg_box(sc, A, "선택 근거")
-        _lg_t(sc, "밴 4번, 픽 6번. 고를 때마다 왜 골랐는지 여기 나와요", (A.centerx, A.centery - 10), 28, (206, 214, 240))
+        _lg_t(sc, "밴 4번, 픽 6번. 첫 픽은 두 팀이 동시에 공개. 고를 때마다 왜 골랐는지 여기 나와요", (A.centerx, A.centery - 10), 28, (206, 214, 240))
     else:
         kind, t, a, (why, alt), pr = q
         n = (len(H) if view is None else view + 1)
@@ -846,9 +846,12 @@ def _lg_draft(screen, m, cast):
         while i < len(ORD) and (go1 or skip or (clock >= think and not _LG_SET["man"] and view is None)):
             kind, s = ORD[i]
             un = set(bans) | set(picks[0]) | set(picks[1]) | m["used"] | out_
-            a = _lg_choose(R, mode, T[s], picks[s], picks[1 - s], un, kind == "b", T[1 - s], PL[s])
+            see = picks[1 - s][:-1] if i == 5 else picks[1 - s]                    # 첫 픽은 두 팀이 동시에 공개 (먼저 고르는 손해를 없앰)
+            a = _lg_choose(R, mode, T[s], picks[s], see, un, kind == "b", T[1 - s], PL[s])
             nm = _LG_T[T[s]][0]
-            why = _lg_why(mode, kind == "b", a, s, T, list(picks[s]), list(picks[1 - s]), un, PL[s])
+            why = _lg_why(mode, kind == "b", a, s, T, list(picks[s]), list(see), un, PL[s])
+            if i == 5:
+                why = ([("두 팀이 동시에 공개한 첫 픽", "블라인드", True)] + why[0][:5], why[1])
             go1 = False
             if kind == "b":
                 bans.append(a)
@@ -865,6 +868,7 @@ def _lg_draft(screen, m, cast):
             i += 1
             H.append((kind, s, a, why, _lg_prob(picks[0], picks[1], mode)))
             view = None
+            go1 = i == 5
             clock = 0.0
             think = 1.5 if i < 4 else 2.3
             cnt = [None, 0.0]
@@ -2416,8 +2420,8 @@ def _lg_quick(c, a, b):
         pn = R.sample(sorted(_LG_PLAN), 2)
         out_ = set(_lg_ids()) - _lg_pool(R, md0, a, b, un)
         pk, bn = ([], []), set(out_)
-        for k, t in _LG_ORD:
-            x = _lg_choose(R, md, (a, b)[t], pk[t], pk[1 - t], un | bn | set(pk[0]) | set(pk[1]), k == "b", (a, b)[1 - t], pn[t])
+        for i_, (k, t) in enumerate(_LG_ORD):
+            x = _lg_choose(R, md, (a, b)[t], pk[t], pk[1 - t][:-1] if i_ == 5 else pk[1 - t], un | bn | set(pk[0]) | set(pk[1]), k == "b", (a, b)[1 - t], pn[t])
             bn.add(x) if k == "b" else pk[t].append(x)
         un |= set(pk[0]) | set(pk[1])
         s[0 if R.random() < 0.5 + (_lg_prob(pk[0], pk[1], md) - 0.5) else 1] += 1

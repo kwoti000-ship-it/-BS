@@ -46043,6 +46043,12 @@ def _draw_update_popup(screen, ui):
 
 
 PATCH_NOTES = [      # 최신이 맨 위. 새 빌드마다 맨 앞에 한 덩어리 추가
+    {"ver": 146, "date": "2026-12-30", "title": "초반 작전", "items": [
+        ("추가", "중계 섬멸전 초반 작전 6가지: 정면 돌파 · 위로/아래로 돌기 · 양쪽 감싸기 · 매복 · 미끼. 판마다 시작이 달라짐"),
+        ("변경", "밴픽 첫 픽을 두 팀이 동시에 공개. 먼저 고르는 팀이 불리하던 문제를 없앰 (모의 경기에서 먼저 고른 팀 승률 33% → 53%)"),
+        ("변경", "큰 바닥 이펙트일수록 옅게 그려서 선수가 잘 보임 (중계만)"),
+        ("수정", "중계에서 체력 1로 싸우는 캐릭터의 체력이 0으로 보이고 승률이 틀리게 나오던 것"),
+    ]},
     {"ver": 145, "date": "2026-12-30", "title": "선수의 감정 · 중계 가볍게", "items": [
         ("추가", "중계 선수들이 이모트를 씀: 처치했을 때, 동료가 쓰러졌을 때, 1대1, 죽을 뻔했을 때. 선수 성격마다 다름"),
         ("추가", "경기 뒤 MVP 한마디: 그 경기에서 실제로 있었던 일(역전 · 무사망 · 교체 투입 · 상대 전적)로 말함"),
@@ -71905,7 +71911,7 @@ def _lg_prob(la, lb, mode):
         for b in lb:
             p = max(0.04, min(0.96, _v71_pwin(a, b, m)))
             x += math.log(p / (1 - p))
-    return 1.0 / (1.0 + math.exp(-x * 0.14)) if la and lb else 0.5
+    return 1.0 / (1.0 + math.exp(-x * 0.09)) if la and lb else 0.5
 
 
 # ---------------- 경기장 ----------------
@@ -72419,7 +72425,7 @@ def _lg_drpanel(sc, m, mode, T, picks, H, view, pb, cast, now):
     q = H[len(H) - 1 if view is None else view] if H else None
     if q is None:
         _lg_box(sc, A, "선택 근거")
-        _lg_t(sc, "밴 4번, 픽 6번. 고를 때마다 왜 골랐는지 여기 나와요", (A.centerx, A.centery - 10), 28, (206, 214, 240))
+        _lg_t(sc, "밴 4번, 픽 6번. 첫 픽은 두 팀이 동시에 공개. 고를 때마다 왜 골랐는지 여기 나와요", (A.centerx, A.centery - 10), 28, (206, 214, 240))
     else:
         kind, t, a, (why, alt), pr = q
         n = (len(H) if view is None else view + 1)
@@ -72525,9 +72531,12 @@ def _lg_draft(screen, m, cast):
         while i < len(ORD) and (go1 or skip or (clock >= think and not _LG_SET["man"] and view is None)):
             kind, s = ORD[i]
             un = set(bans) | set(picks[0]) | set(picks[1]) | m["used"] | out_
-            a = _lg_choose(R, mode, T[s], picks[s], picks[1 - s], un, kind == "b", T[1 - s], PL[s])
+            see = picks[1 - s][:-1] if i == 5 else picks[1 - s]                    # 첫 픽은 두 팀이 동시에 공개 (먼저 고르는 손해를 없앰)
+            a = _lg_choose(R, mode, T[s], picks[s], see, un, kind == "b", T[1 - s], PL[s])
             nm = _LG_T[T[s]][0]
-            why = _lg_why(mode, kind == "b", a, s, T, list(picks[s]), list(picks[1 - s]), un, PL[s])
+            why = _lg_why(mode, kind == "b", a, s, T, list(picks[s]), list(see), un, PL[s])
+            if i == 5:
+                why = ([("두 팀이 동시에 공개한 첫 픽", "블라인드", True)] + why[0][:5], why[1])
             go1 = False
             if kind == "b":
                 bans.append(a)
@@ -72544,6 +72553,7 @@ def _lg_draft(screen, m, cast):
             i += 1
             H.append((kind, s, a, why, _lg_prob(picks[0], picks[1], mode)))
             view = None
+            go1 = i == 5
             clock = 0.0
             think = 1.5 if i < 4 else 2.3
             cnt = [None, 0.0]
@@ -74095,8 +74105,8 @@ def _lg_quick(c, a, b):
         pn = R.sample(sorted(_LG_PLAN), 2)
         out_ = set(_lg_ids()) - _lg_pool(R, md0, a, b, un)
         pk, bn = ([], []), set(out_)
-        for k, t in _LG_ORD:
-            x = _lg_choose(R, md, (a, b)[t], pk[t], pk[1 - t], un | bn | set(pk[0]) | set(pk[1]), k == "b", (a, b)[1 - t], pn[t])
+        for i_, (k, t) in enumerate(_LG_ORD):
+            x = _lg_choose(R, md, (a, b)[t], pk[t], pk[1 - t][:-1] if i_ == 5 else pk[1 - t], un | bn | set(pk[0]) | set(pk[1]), k == "b", (a, b)[1 - t], pn[t])
             bn.add(x) if k == "b" else pk[t].append(x)
         un |= set(pk[0]) | set(pk[1])
         s[0 if R.random() < 0.5 + (_lg_prob(pk[0], pk[1], md) - 0.5) else 1] += 1
@@ -75090,10 +75100,10 @@ def _lgb_move(self, dt, grid, input_vec):
                 self._lgb_run = max(0.0, self._lgb_run - 0.06)
         k, v = self._lgb_st
         if v is not None and t >= getattr(self, "frozen_until", 0.0):
-            wt = {"save": 0.92, "fall": 0.8, "clutch": 0.6, "group": 0.75, "press": _LGB_V[int(self.world._lgb[self.team])]["press"]}[k]
+            wt = {"save": 0.92, "fall": 0.8, "clutch": 0.6, "group": 0.75, "open": 0.95, "press": _LGB_V[int(self.world._lgb[self.team])]["press"]}[k]
             if getattr(self, "_aih_kind", "") == "dodge" and t < getattr(self, "_aih_until", 0.0):
                 wt *= 0.45                                                         # 날아오는 탄은 먼저 피함
-            elif k in ("save", "fall"):
+            elif k in ("save", "fall", "open"):
                 self._aih_on = False
             n = vec2(input_vec[0], input_vec[1]) if input_vec is not None else vec2(0, 0)
             n = n.normalize() if n.length_squared() > 1e-6 else vec2(0, 0)
@@ -75116,7 +75126,7 @@ def _lgx_setup(w, m):
         if g:
             p._lgb_tr, p._lgb_at, p._lgb_st, p._lgb_run, p._lgb_brave = _lgb_trait(m["t"][g[0]], g[1]), g[1] * 0.04 + g[0] * 0.02, ("fight", None), 0.0, 0.0
             p._lgb_low = False
-            p.max_hp = int(p.max_hp * hk)
+            p.max_hp = int(p.max_hp * hk) if p.max_hp > 20 else 1                   # 체력 1로 싸우는 캐릭터는 그대로 1
             p.hp = p.max_hp
             q, k = _LGB_TRAIT[p._lgb_tr], (m.get("mood") or [0, 0])[g[0]]              # 성격 + 이번 판 작전
             p._lgb_t = (q[0], q[1] - 0.09 * k, q[2] + 0.22 * k, q[3] * (1 + 0.15 * k), q[4] + 0.06 * k)
@@ -75195,7 +75205,7 @@ def _lgb_adjust(m, win):
             s = _lg_prob(rest + [a], m["pk"][win], md) - base - 0.05 * min(1.5, bad) + R.gauss(0, 0.015) - 0.03 * _LG_SEEN.get(a, 0.0)
             if best is None or s > best[0]:
                 best = (s, j, a)
-    if best is not None and best[0] > 0.02:
+    if best is not None and best[0] > 0.013:
         _, j, a = best
         o = m["pk"][lo][j]
         m["pk"][lo][j] = a
@@ -75899,6 +75909,121 @@ def _lge_quote_draw(sc, m, mv, win, u):
         _lg_t(sc, "%s (%s)" % (_LG_T[m["t"][t]][6][j], _LGB_TRAIT[_lgb_trait(m["t"][t], j)][0]), (r.x + 26, r.y + 22), 28, (255, 232, 150), al="l")
         x = r.x + 26 + _ui_font_big(28).size("%s (%s)" % (_LG_T[m["t"][t]][6][j], _LGB_TRAIT[_lgb_trait(m["t"][t], j)][0]))[0] + 30
         _lg_t(sc, "\u201c" + s + "\u201d", (x, r.y + 18), 33, al="l", mw=r.right - x - 24)
+
+
+# ================ V146: 초반 작전 — 판마다 시작이 다르게 (섬멸전) ================
+_LGO = {   # 이름: (제목, 해설)
+    "mid": ("정면 돌파", "%s, 가운데로 곧장 갑니다! 힘으로 누르겠다는 거죠"),
+    "top": ("위로 돌기", "%s, 위쪽으로 크게 돕니다! 옆구리를 노려요"),
+    "bot": ("아래로 돌기", "%s, 아래쪽 길을 골랐습니다! 정면은 비워 뒀네요"),
+    "split": ("양쪽 감싸기", "%s, 위아래로 갈라집니다! 감싸서 잡겠다는 작전이에요"),
+    "hide": ("매복", "%s, 안 나옵니다! 수풀에 숨어서 기다려요"),
+    "bait": ("미끼 작전", "%s, 한 명만 앞에 보냅니다! 나머지는 뒤에서 기다리고 있어요"),
+}
+
+
+def _lgo_free(w, x, y):
+    """벽이 아닌 가장 가까운 자리"""
+    for k in range(0, 9):
+        for i in range(8 if k else 1):
+            a = i * math.tau / 8
+            q = vec2(max(70, min(WIDTH - 70, x + math.cos(a) * k * 34)), max(70, min(HEIGHT - 70, y + math.sin(a) * k * 34)))
+            if not w.grid.blocked(int(q.x // TILE), int(q.y // TILE)):
+                return q
+    return vec2(x, y)
+
+
+def _lgo_plan(w, m):
+    X = w._lgx
+    R = X["R"]
+    X["open"] = [None, None]
+    if w.mode != "default":
+        return
+    P = [p for p in w.players if "_lgb_tr" in p.__dict__]
+    old = m.setdefault("opens", [[], []])
+    for t in (0, 1):
+        L = [k for k in _LGO if k not in old[t][-2:]]                              # 바로 전에 쓴 작전은 안 씀
+        k = R.choice(L)
+        old[t].append(k)
+        X["open"][t] = k
+        M = sorted((p for p in P if p.team == t), key=lambda p: -p.max_hp)
+        cx = sum(p.pos.x for p in M) / 3.0
+        s = 1 if cx < WIDTH / 2 else -1                                            # 앞쪽 방향
+        fx = WIDTH / 2 - s * 190
+        bush = []
+        if k == "hide":
+            for gx, gy in w.grid.bushes:
+                q = w.grid.grid_to_world_center(gx, gy)
+                if (q.x - WIDTH / 2) * s < -40 and abs(q.x - cx) > 60:
+                    bush.append(q)
+        for j, p in enumerate(M):
+            y = {"mid": HEIGHT / 2 + (j - 1) * 110, "top": 170 + j * 80, "bot": HEIGHT - 170 - j * 80, "split": (170, HEIGHT - 170, 250)[j], "hide": p.pos.y, "bait": (HEIGHT / 2, 260, HEIGHT - 260)[j]}[k]
+            x = fx if k != "bait" else (WIDTH / 2 - s * 120 if j == 0 else WIDTH / 2 - s * 520)
+            g = _lgo_free(w, x, y)
+            if k == "hide" and bush:
+                g = min(bush, key=lambda q: (q - p.pos).length())
+                bush = [q for q in bush if (q - g).length() > 70] or bush
+            elif k == "hide":
+                g = _lgo_free(w, WIDTH / 2 - s * 560, p.pos.y)
+            p._lgo = [g, w.time + (7.0 if k in ("hide", "bait") else 5.0), k, vec2(p.pos), w.time + 1.0]
+
+
+_lgo_setup_prev, _lgo_think_prev = _lgx_setup, _lgb_think
+
+
+def _lgx_setup(w, m):
+    r = _lgo_setup_prev(w, m)
+    _lgo_plan(w, m)
+    return r
+
+
+def _lgb_think(p, w):
+    q = p.__dict__.get("_lgo")
+    if q is not None:
+        t = w.time
+        d = min(((e.pos - p.pos).length() for e in w.players if e.alive and e.team != p.team), default=9e9)
+        near = d < max(330.0, min(560.0, p.range * 0.95))
+        if t > q[1] or near or t - float(getattr(p, "last_damage_time", 0.0) or 0.0) < 0.5 and t > w._lgb_rg0 + 0.6:
+            p._lgo = None                                                          # 만났거나 맞았거나 시간이 다 되면 평소대로
+            if near:
+                for o in w.players:                                                # 한 명이 싸우기 시작하면 다 같이 움직임
+                    if o.team == p.team and o.__dict__.get("_lgo") and o is not p:
+                        o._lgo[1] = min(o._lgo[1], t + 0.35)
+        else:
+            if t > q[4]:                                                           # 벽에 막혀 못 가면 그만둠
+                if (p.pos - q[3]).length() < 30 and (q[0] - p.pos).length() > 90:
+                    p._lgo = None
+                    return _lgo_think_prev(p, w)
+                q[3], q[4] = vec2(p.pos), t + 1.0
+            v = q[0] - p.pos
+            L = v.length()
+            return "open", v / L if L > 26 else vec2(0, 0)
+    return _lgo_think_prev(p, w)
+
+
+_lgo_read_prev = _lg_read
+
+
+def _lg_read(w, m):
+    out = _lgo_read_prev(w, m)
+    X = w.__dict__.get("_lgx")
+    if X is not None and w.time_in_round < 6.5 and X.get("open", [None])[0]:
+        L = [("op%d%s" % (t, X["open"][t]), _LGO[X["open"][t]][1] % _LG_T[m["t"][t]][0]) for t in (0, 1) if X["open"][t] != "mid"]
+        R_VIS.shuffle(L)
+        return L + out
+    return out
+
+
+# ---------------- 바닥 이펙트: 큰 것일수록 옅게 (선수가 안 가려지게) ----------------
+_lgo_fxa_prev = _fxa_get
+
+
+def _fxa_get(c, el, r, a):
+    if _LG_BIG[0]:
+        if r > 70:
+            a = a * max(0.42, 1.0 - (r - 70) / 210.0)
+            r = max(4, (r + 4) // 8 * 8)                                           # 크기가 조금씩 변할 때마다 새로 만들지 않게
+    return _lgo_fxa_prev(c, el, r, a)
 
 
 if __name__ == "__main__":

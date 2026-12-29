@@ -140,10 +140,10 @@ def _lgb_move(self, dt, grid, input_vec):
                 self._lgb_run = max(0.0, self._lgb_run - 0.06)
         k, v = self._lgb_st
         if v is not None and t >= getattr(self, "frozen_until", 0.0):
-            wt = {"save": 0.92, "fall": 0.8, "clutch": 0.6, "group": 0.75, "press": _LGB_V[int(self.world._lgb[self.team])]["press"]}[k]
+            wt = {"save": 0.92, "fall": 0.8, "clutch": 0.6, "group": 0.75, "open": 0.95, "press": _LGB_V[int(self.world._lgb[self.team])]["press"]}[k]
             if getattr(self, "_aih_kind", "") == "dodge" and t < getattr(self, "_aih_until", 0.0):
                 wt *= 0.45                                                         # 날아오는 탄은 먼저 피함
-            elif k in ("save", "fall"):
+            elif k in ("save", "fall", "open"):
                 self._aih_on = False
             n = vec2(input_vec[0], input_vec[1]) if input_vec is not None else vec2(0, 0)
             n = n.normalize() if n.length_squared() > 1e-6 else vec2(0, 0)
@@ -166,7 +166,7 @@ def _lgx_setup(w, m):
         if g:
             p._lgb_tr, p._lgb_at, p._lgb_st, p._lgb_run, p._lgb_brave = _lgb_trait(m["t"][g[0]], g[1]), g[1] * 0.04 + g[0] * 0.02, ("fight", None), 0.0, 0.0
             p._lgb_low = False
-            p.max_hp = int(p.max_hp * hk)
+            p.max_hp = int(p.max_hp * hk) if p.max_hp > 20 else 1                   # 체력 1로 싸우는 캐릭터는 그대로 1
             p.hp = p.max_hp
             q, k = _LGB_TRAIT[p._lgb_tr], (m.get("mood") or [0, 0])[g[0]]              # 성격 + 이번 판 작전
             p._lgb_t = (q[0], q[1] - 0.09 * k, q[2] + 0.22 * k, q[3] * (1 + 0.15 * k), q[4] + 0.06 * k)
@@ -245,7 +245,7 @@ def _lgb_adjust(m, win):
             s = _lg_prob(rest + [a], m["pk"][win], md) - base - 0.05 * min(1.5, bad) + R.gauss(0, 0.015) - 0.03 * _LG_SEEN.get(a, 0.0)
             if best is None or s > best[0]:
                 best = (s, j, a)
-    if best is not None and best[0] > 0.02:
+    if best is not None and best[0] > 0.013:
         _, j, a = best
         o = m["pk"][lo][j]
         m["pk"][lo][j] = a
