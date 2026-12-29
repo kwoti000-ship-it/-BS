@@ -6,7 +6,7 @@ import render_pins as P
 from render_pins import ball, tube, slab, mat, link, lin, mesh, star
 
 ROOT = P.ROOT
-OUT = os.path.join(ROOT, "game", "assets", "hero")
+OUT = os.environ.get('HOUT') or os.path.join(ROOT, 'game', 'assets', 'hero')
 SKIN, INK, WHITE = (255, 206, 170), (40, 24, 44), (250, 248, 252)
 STEEL, DARK, GOLD, WOOD = (170, 180, 200), (52, 50, 66), (255, 196, 50), (140, 90, 55)
 

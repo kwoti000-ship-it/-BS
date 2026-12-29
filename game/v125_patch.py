@@ -1,0 +1,10 @@
+# -*- coding: utf-8 -*-
+# V125: 신캐 바둑기사 (baduk_code.py)
+rep('    "owl",\n]\nBRAWLER_SKILL_NAMES', '    "owl",\n    "baduk",\n]\nBRAWLER_SKILL_NAMES')
+rep('    "owl": {"Q": "고개 270도",', '    "baduk": {"Q": "착수", "E": "계가", "DASH": "한 수 물리기"},\n    "owl": {"Q": "고개 270도",')
+rep('    "owl": "부엉이",\n', '    "owl": "부엉이",\n    "baduk": "바둑기사",\n')
+rep('    "owl": "assassin",\n', '    "owl": "assassin",\n    "baduk": "marksman",\n', 2)
+rep('    "owl": (1400, 185, 0.6, 500, 230),', '    "owl": (1400, 185, 0.6, 500, 230),\n    "baduk": (1900, 205, 0.42, 540, 232),')
+rep('        elif self.archetype == "owl":\n            self.max_hp = 1400\n', '        elif self.archetype == "baduk":\n            self.max_hp = 1900\n            self.speed = 232\n            self.damage = 205\n            self.fire_rate = 0.42\n            self.range = 540\n            self.bullet_speed = 860\n        elif self.archetype == "owl":\n            self.max_hp = 1400\n')
+rep('        if self.archetype == "owl":\n            self.skill_q = Skill(10.0)\n', '        if self.archetype == "baduk":\n            self.skill_q = Skill(6.0)\n            self.skill_q.mode = "q"\n            self.skill_e = Skill(9.0)\n            self.skill_e.mode = "e"\n            self.skill = self.skill_q\n        if self.archetype == "owl":\n            self.skill_q = Skill(10.0)\n')
+rep('if __name__ == "__main__":', open("baduk_code.py", encoding="utf-8").read() + '\n\nif __name__ == "__main__":')
