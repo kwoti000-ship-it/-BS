@@ -751,6 +751,8 @@ def _rd_fight(screen, font, kc, me, kind, lv, run=None):
             if end is not None:
                 _ui_for_screen().text(screen, "레이드 성공!" if end[0] == "win" else "레이드 실패", (WIDTH // 2, int(HEIGHT * 0.40)), 120, (255, 228, 120) if end[0] == "win" else (255, 140, 140), center=True)
             pygame.display.flip()
+            if run is not None and not h.alive:
+                run["died"] = True
             if end is not None and now - end[1] > 1.8:
                 if run is not None:
                     run["left"] = w._rd["lives"]

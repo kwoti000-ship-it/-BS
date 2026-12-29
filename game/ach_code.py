@@ -37,6 +37,8 @@ _AC = {
     "surv5": ("버텨라", "서바이벌에서 물결 5번 막기", 5, "생존자", 60, "guard"),
     "surv10": ("끝까지", "서바이벌에서 물결 10번 막기", 10, "최후의 1인", 150, "guard"),
     "surv20": ("혼자서도 군대", "서바이벌에서 물결 20번 막기", 20, "일당백", 400, "blades"),
+    "adv": ("모험의 끝", "모험 15단계를 모두 깨기", 15, "모험가", 200, "hunter"),
+    "adv45": ("별 수집가", "모험에서 별 45개 모으기", 45, "별을 쥔 자", 400, "focus"),
 }
 _AC_ID = list(_AC)
 
@@ -75,6 +77,10 @@ def _ac_got(k, n=None):
         if k == "raidh":
             return sum(1 for b in _RD_BOSS if r.get(b + ":hard"))
         return int(any(":" in x and v and v <= 60 for x, v in r.items()))
+    if k == "adv":
+        return sum(1 for i in range(len(_AV)) if _av_stars(i))
+    if k == "adv45":
+        return _av_total()
     if k.startswith("surv"):
         return int((P.get("surv") or {}).get("best", 0) or 0)
     if k == "rush":
