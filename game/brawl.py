@@ -46046,6 +46046,9 @@ def _draw_update_popup(screen, ui):
 
 
 PATCH_NOTES = [      # 최신이 맨 위. 새 빌드마다 맨 앞에 한 덩어리 추가
+    {"ver": 152, "date": "2026-12-30", "title": "AI 리그 기록 바로잡기", "items": [
+        ("수정", "AI 리그: 즉사기 피해가 수십만~수백만으로 기록돼 기록표 · 피해 그래프 · MVP가 엉뚱하게 나오던 것. 이제 실제로 깎을 수 있던 체력만큼만 셉니다"),
+    ]},
     {"ver": 151, "date": "2026-12-30", "title": "AI 리그 틀어 놓기", "items": [
         ("추가", "AI 리그 틀어 놓기: 시작 화면에서 켜면 아무것도 안 눌러도 밴픽 · 경기 · 다음 경기 · 다음 시즌까지 계속 이어져요. 다음 단추 위의 노란 줄이 남은 시간이고, 화면을 누르면 다시 셉니다"),
         ("수정", "경기 결과표에서 피해 숫자와 킬 수가 겹치던 것"),
@@ -76525,6 +76528,23 @@ def _lg_home(screen, st):
     if c and _LG_SET["auto"]:                                                      # 토너먼트·단판이 저절로 끝났으면 바로 새로 시작
         return True
     return _lga_home_prev(screen, st)
+
+
+# ================ V152: 기록은 실제로 깎을 수 있던 만큼만 (즉사기 피해 수십만이 기록표·MVP를 망치던 것) ================
+_lgt_take_prev = Player.take_damage
+
+
+def _lgt_take(self, dmg, attacker, *a, **k):
+    if attacker is None or "_lgb" not in self.world.__dict__ or not hasattr(attacker, "damage_dealt"):
+        return _lgt_take_prev(self, dmg, attacker, *a, **k)
+    b, h = attacker.damage_dealt, max(0.0, self.hp)
+    r = _lgt_take_prev(self, dmg, attacker, *a, **k)
+    if attacker.damage_dealt - b > h + 1:
+        attacker.damage_dealt = b + h
+    return r
+
+
+Player.take_damage = _lgt_take
 
 
 if __name__ == "__main__":
