@@ -5,15 +5,17 @@ _SV_KIND.update({
     "ghost": ("유령", 0.9, 104, 20, (190, 210, 255)),
     "crystal": ("수정벌레", 1.6, 88, 23, (190, 120, 255)),
     "cog": ("태엽병", 1.8, 66, 23, (214, 160, 80)),
+    "snowman": ("눈사람", 1.7, 46, 24, (190, 216, 250)),
+    "penguin": ("펭귄", 1.4, 16, 22, (90, 120, 200)),
 })
-_ZB_SZ.update({"shroom": 2.9, "crab": 3.9, "ghost": 3.0, "crystal": 2.9, "cog": 3.1})
+_ZB_SZ.update({"shroom": 2.9, "crab": 3.9, "ghost": 3.0, "crystal": 2.9, "cog": 3.1, "snowman": 3.2, "penguin": 2.7})
 _av_wave_prev, _av_tick_prev = _sv_wave, _sv_tick
 
 
 def _sv_wave(n, R):
     """서바이벌 7번째 물결부터 새 괴물도 섞임"""
     L = _av_wave_prev(n, R)
-    new = [k for m, k in ((7, "shroom"), (9, "crab"), (11, "ghost"), (13, "crystal"), (15, "cog")) if n >= m]
+    new = [k for m, k in ((7, "shroom"), (9, "crab"), (11, "ghost"), (13, "crystal"), (15, "cog"), (17, "penguin"), (19, "snowman")) if n >= m]
     return [R.choice(new) if new and k != "king" and R.random() < 0.38 else k for k in L]
 
 
@@ -23,7 +25,7 @@ def _sv_tick(w, dt):
     dm = r["sv"].get("dm") or (1.0 + 0.055 * r["sv"]["n"]) * 1.09 ** max(0, r["sv"]["n"] - 10)
     for p in list(w.players):
         k = p.__dict__.get("_svk")
-        if k not in ("shroom", "crab", "ghost", "crystal", "cog") or not p.alive or t < getattr(p, "frozen_until", 0.0):
+        if k not in ("shroom", "crab", "ghost", "crystal", "cog", "snowman", "penguin") or not p.alive or t < getattr(p, "frozen_until", 0.0):
             continue
         h = _sv_near(w, p.pos)
         if h is None:
@@ -47,6 +49,21 @@ def _sv_tick(w, dt):
                     d = vec2(1, 0).rotate(p._sva + 90 * i)
                     b = _rd_shot(w, d, 270, 0.085 * dm, r=10, pos=p.pos + d * 28, life=3.2, col=(255, 190, 90))
                     b.owner = p
+            elif k == "snowman" and L < 900:                                       # 눈덩이 셋을 내 앞뒤로 던짐
+                p._svt, p._svw = t + 2.6, t + 0.4
+                for z in (0.0, 0.42, 0.84):
+                    _rd_tele(w, "circle", h.pos + h.vel * z, 0.95 + 0.12 * z, 0.13 * dm, r=74)
+        if k == "penguin":                                                         # 배로 미끄러짐: 벽에 튕길 때마다 나를 겨눔
+            g = p.__dict__.get("_svpd")
+            if g is None:
+                g = (h.pos - p.pos) / max(1.0, L)
+            sp = 330.0 * (0.5 if t < getattr(p, "slow_until", 0.0) else 1.0) * p._svs / 16.0
+            q = p.pos + g * (sp * dt)
+            if not (72 < q.x < WIDTH - 72 and 72 < q.y < HEIGHT - 72):
+                q = vec2(max(73, min(WIDTH - 73, q.x)), max(73, min(HEIGHT - 73, q.y)))
+                g = ((h.pos - q) / max(1.0, (h.pos - q).length())).rotate(random.uniform(-24, 24))
+                _nfx(w, "ring", vec2(q), 0.3, r0=6, r1=50, c=(200, 230, 255))
+            p.pos, p._svpd = q, vec2(g)
         if k == "crab" and t >= p._svw:                                            # 옆으로 비껴 걸음
             v = (h.pos - p.pos) / max(1.0, L)
             q = p.pos + vec2(-v.y, v.x) * (math.sin(t * 2.2 + p._svb * 9) * 150 * dt)
@@ -106,7 +123,7 @@ def _sv_draw(w, p, sf):
 
 
 # ---------------- 단계 ----------------
-_AV_W = [("별빛 숲", "forest", (70, 170, 100)), ("수정 광산", "mine", (150, 100, 235)), ("잠긴 바다", "sea", (50, 165, 185)), ("달밤 묘지", "grave", (120, 140, 190)), ("태엽 시계탑", "tower", (225, 165, 70))]
+_AV_W = [("별빛 숲", "forest", (70, 170, 100)), ("수정 광산", "mine", (150, 100, 235)), ("잠긴 바다", "sea", (50, 165, 185)), ("달밤 묘지", "grave", (120, 140, 190)), ("태엽 시계탑", "tower", (225, 165, 70)), ("눈보라 설산", "snow", (120, 180, 240))]
 _AV = [        # (세기, 별 셋 시간(초), 물결들) / 보스 단계는 (세기, 시간, "boss", 보스)
     (1, 30, [{"slime": 4}, {"slime": 5, "bat": 2}]),
     (2, 45, [{"slime": 4, "bat": 3}, {"shroom": 2, "slime": 4}, {"bat": 6}]),
@@ -123,6 +140,9 @@ _AV = [        # (세기, 별 셋 시간(초), 물결들) / 보스 단계는 (�
     (9, 70, [{"cog": 3}, {"cog": 3, "bat": 6}, {"cog": 4, "bull": 2}]),
     (9, 120, [{"cog": 3, "ghost": 4}, {"crystal": 4, "crab": 3}, {"king": 2, "cog": 2}]),
     (0.60, 110, "boss", "clock"),
+    (10, 80, [{"penguin": 4}, {"penguin": 3, "bat": 6}, {"penguin": 6}]),
+    (10, 100, [{"snowman": 2, "penguin": 1}, {"snowman": 2, "crystal": 3}, {"king": 1, "snowman": 1, "penguin": 2}]),
+    (0.64, 125, "boss", "yeti"),
 ]
 
 
@@ -133,6 +153,7 @@ def _av_rec():
     return d
 
 
+_AV_NM = 14                 # 이 단계(5-3)를 깨면 악몽이 열림
 _AV_N = [False]            # 악몽 난이도를 고른 상태
 
 
@@ -150,7 +171,7 @@ def _av_total(n=None):
 
 def _av_open(i, n=None):
     n = _AV_N[0] if n is None else n
-    if n and not _av_stars(len(_AV) - 1, False):
+    if n and not _av_stars(_AV_NM, False):
         return False
     return i == 0 or _av_stars(i - 1, n) > 0
 
@@ -288,9 +309,9 @@ def _av_map(screen, sel):
     ui.enter()
     clk = pygame.time.Clock()
     back = pygame.Rect(60, 40, 170, 70)
-    cw = 360
-    col = [pygame.Rect(54 + i * (cw + 18), 170, cw, 560) for i in range(5)]
-    N = [(col[i // 3].centerx + (-70, 72, -10)[i % 3], 318 + (i % 3) * 158) for i in range(15)]
+    cw = 300
+    col = [pygame.Rect(54 + i * (cw + 14), 170, cw, 560) for i in range(len(_AV_W))]
+    N = [(col[i // 3].centerx + (-60, 62, -10)[i % 3], 318 + (i % 3) * 158) for i in range(len(_AV))]
     bg = []
     for i, r in enumerate(col):
         s = pygame.Surface(r.size, pygame.SRCALPHA)
@@ -319,7 +340,7 @@ def _av_map(screen, sel):
                 if ev.key in (pygame.K_RETURN, pygame.K_SPACE):
                     return sel
                 j = sel + (ev.key in (pygame.K_RIGHT, pygame.K_DOWN)) - (ev.key in (pygame.K_LEFT, pygame.K_UP))
-                if j != sel and 0 <= j < 15 and _av_open(j):
+                if j != sel and 0 <= j < len(_AV) and _av_open(j):
                     sel = j
                     _sfx("tick", 0.8)
             elif ev.type == pygame.MOUSEBUTTONDOWN and getattr(ev, "button", 1) == 1:
@@ -330,7 +351,7 @@ def _av_map(screen, sel):
                 if db.collidepoint(ev.pos):
                     return "daily"
                 if nb.collidepoint(ev.pos):
-                    if not _av_stars(len(_AV) - 1, False):
+                    if not _av_stars(_AV_NM, False):
                         ui.toast("5-3 단계를 깨면 악몽이 열려요")
                     else:
                         _AV_N[0] = not _AV_N[0]
@@ -347,19 +368,19 @@ def _av_map(screen, sel):
         ui.background(screen)
         ui.button(screen, back, "← 뒤로", "av_back", (52, 54, 66), size=30)
         ui.text(screen, "악몽 모험" if _AV_N[0] else "모험", (WIDTH // 2, 36), 66, (255, 170, 190) if _AV_N[0] else (255, 255, 255), center=True)
-        ui.button(screen, nb, "보통으로" if _AV_N[0] else "악몽", "av_n", (150, 40, 80) if _av_stars(len(_AV) - 1, False) else (52, 54, 66), size=30)
+        ui.button(screen, nb, "보통으로" if _AV_N[0] else "악몽", "av_n", (150, 40, 80) if _av_stars(_AV_NM, False) else (52, 54, 66), size=30)
         ui.button(screen, db, "오늘의 도전 " + ("완료" if _dy_done() else "!"), "av_d", (52, 54, 66) if _dy_done() else (230, 130, 40), size=30)
         _av_star(screen, WIDTH - 250, 84, 26, True)
-        ui.text(screen, "%d / 45" % _av_total(), (WIDTH - 212, 58), 42, (255, 232, 150))
+        ui.text(screen, "%d / %d" % (_av_total(), 3 * len(_AV)), (WIDTH - 212, 58), 42, (255, 232, 150))
         for i, r in enumerate(col):
             screen.blit(bg[i], r.topleft)
             pygame.draw.rect(screen, _AV_W[i][2], r, 4, border_radius=34)
-            ui.text(screen, "%d. %s" % (i + 1, _AV_W[i][0]), (r.centerx, r.y + 22), 36, (255, 255, 255), center=True)
+            ui.text(screen, "%d. %s" % (i + 1, _AV_W[i][0]), (r.centerx, r.y + 24), 32, (255, 255, 255), center=True)
             if not _av_open(i * 3):
                 v = pygame.Surface(r.size, pygame.SRCALPHA)
                 pygame.draw.rect(v, (6, 8, 20, 150), v.get_rect(), border_radius=34)
                 screen.blit(v, r.topleft)
-        for i in range(14):                                                       # 길
+        for i in range(len(_AV) - 1):                                                       # 길
             a, b = vec2(N[i]), vec2(N[i + 1])
             if i % 3 == 2:
                 continue
@@ -553,5 +574,5 @@ def _rd_menu_card(ui, sc, r, lab, k, now):
         n = int(_rd_rec().get("n", 0) or 0)
         s = "%d번 성공" % n if n else "보스 사냥"
     else:
-        s = "오늘의 도전!" if not _dy_done() and int(now) % 6 < 3 else "별 %d / 45" % _av_total(False)
+        s = "오늘의 도전!" if not _dy_done() and int(now) % 6 < 3 else "별 %d / %d" % (_av_total(False), 3 * len(_AV))
     ui.text(sc, s, (r.centerx, r.y + 144), 24, (255, 244, 226), center=True, bold=False)
