@@ -46048,6 +46048,10 @@ def _draw_update_popup(screen, ui):
 
 
 PATCH_NOTES = [      # 최신이 맨 위. 새 빌드마다 맨 앞에 한 덩어리 추가
+    {"ver": 160, "date": "2026-12-31", "title": "AI 리그 깨끗한 화면", "items": [
+        ("변경", "중계에서 겹친 장판 테두리가 분홍 · 파랑 원으로 화면을 뒤덮던 것을 정리: 팀 색 바깥선 하나로 합쳐서 그려요"),
+        ("추가", "다시보기에 누가 누구를 왜 잡았는지 한 줄 설명"),
+    ]},
     {"ver": 159, "date": "2026-12-31", "title": "AI 리그 관전 포인트 해설", "items": [
         ("추가", "첫 판 초반에 해설이 연승 · 천적 · 친정팀 대결 같은 관전 포인트를 이야기해요. 마지막 판에는 무엇이 걸렸는지 말해 줘요"),
         ("수정", "중계에서 드라고노프가 적이 코앞에 있거나 도망쳐야 할 때도 총을 거치해서 제자리에 묶이던 것"),
@@ -73126,13 +73130,14 @@ def _lg_wdraw(w, buf, r, slow):
                     A.append(h)
                     ar += h[1] * h[1]
             w.hazards = A[::-1]
+            w._lgk_hz = L                                                          # 테두리는 안 칠한 장판까지 합쳐서
         w.draw()
         if slow:
             for h in L[:max(0, len(L) - len(A))][-24:]:
-                pygame.draw.circle(buf, (80, 180, 255) if h[3] == 0 else (255, 80, 120), (int(h[0].x), int(h[0].y)), max(4, int(h[1])), 3)
+                _lgk_ring(w, buf, h[3], int(h[0].x), int(h[0].y), int(h[1]), 1)
     finally:
         if slow:
-            w.skill_fx, w.hazards = fx, hz
+            w.skill_fx, w.hazards, w._lgk_hz = fx, hz, None
             D_.update(old)
             if "nfx" in old:
                 D_["nfx"] = [q for q in old["nfx"] if w.time - q["t0"] < q["d"]]
@@ -73875,6 +73880,13 @@ def _lg_replay(screen, m, ring, win):
         _lg_t(screen, s, (q.centerx, q.y + 11), 30)
         pygame.draw.rect(screen, (12, 14, 34), (28, HEIGHT - 44, 700, 14), border_radius=7)
         pygame.draw.rect(screen, col, (28, HEIGHT - 44, max(14, int(700 * min(1.0, (t - a0) / max(0.1, a1 - a0)))), 14), border_radius=7)
+        cap = _lgrp_cap(m)
+        if cap and u > 0.5:                                                        # 무슨 장면인지 한 줄
+            q = pygame.Rect(0, 0, _ui_font_big(32).size(cap)[0] + 70, 66)
+            q.center = (WIDTH // 2, HEIGHT - 104)
+            pygame.draw.rect(screen, (12, 14, 34), q, border_radius=20)
+            pygame.draw.rect(screen, col, q, 3, border_radius=20)
+            _lg_t(screen, cap, (q.centerx, q.y + 12), 32)
         z = max(0.0, 1 - u / 0.35)
         if z:
             x = int(WIDTH * (1 - z) * 1.3) - 200
@@ -76488,7 +76500,7 @@ def _lgk_arcs(H, i):
 def _lgk_ring(w, scr, team, x, y, r, a):
     c = w.__dict__.get("_lgk_rc")
     if c is None or c[0] != w.time:                                               # 이번 순간의 장판 목록. 안 움직였으면 저번 계산을 그대로 씀
-        H = [(int(h[0].x), int(h[0].y), int(h[1]), h[3]) for h in w.hazards if h[4] is None or h[4] > 0.12]
+        H = [(int(h[0].x), int(h[0].y), int(h[1]), h[3]) for h in w.__dict__.get("_lgk_hz") or w.hazards if h[4] is None or h[4] > 0.12]
         old = c if c is not None and c[1] == H else None
         c = w._lgk_rc = (w.time, H, old[2] if old else {})
     q = (x, y, r, team)
@@ -78161,6 +78173,19 @@ def _lg_read(w, m):
         s = "이 한 판에 우승이 걸렸습니다" if last and "결승" in str(m.get("title", "")) else "이 한 판으로 경기가 끝납니다" if last else "이 판을 이기는 팀이 세트를 가져갑니다"
         top.insert(0, ("lastg%d" % m["set"], "%d 대 %d, 마지막 판! %s" % (g[0], g[1], s)))
     return top + out
+
+
+def _lgrp_cap(m):
+    """다시보기 설명: 마지막 킬을 누가, 왜 (명장면 되돌려보기에는 안 붙임)"""
+    V = m.get("vlog")
+    if m.get("rtitle") or not V:
+        return None
+    d, T = V[-1], m["t"]
+    pn = lambda z: _LG_T[T[z[0]]][6][z[1]]
+    a = pn(d["at"]) if d["at"] else _LG_T[T[1 - d["vi"][0]]][0]
+    if m.get("mode") == "default":
+        return _lg_josa("%s가 %s 잡고 끝  ·  %s" % (a, pn(d["vi"]), _lgv_why(m, d, True)))
+    return _lg_josa("마지막 킬: %s가 %s  ·  %s" % (a, pn(d["vi"]), _lgv_why(m, d, True)))
 
 
 if __name__ == "__main__":

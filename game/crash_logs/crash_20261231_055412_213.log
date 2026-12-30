@@ -1,0 +1,25 @@
+==== BRAWL CRASH LOG ====
+Time: 2026-12-31T05:54:12.213251
+Python: 3.13.18 (main, Oct 26 2026, 14:08:19) [Clang 23.1.3 ]
+Pygame: 2.6.1
+=========================
+
+Traceback (most recent call last):
+  File "/home/claude/-bs/game/brawl.py", line 49263, in main
+    if NETPLAY.run_frame(online_sess, world, screen, font, clock) != "run":
+       ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/-bs/game/netplay.py", line 2696, in run_frame
+    ok = sess.advance(local_bits(sess))
+  File "/home/claude/-bs/game/netplay.py", line 2155, in advance
+    self.send_inputs(tgt)
+    ~~~~~~~~~~~~~~~~^^^^^
+  File "/home/claude/-bs/game/netplay.py", line 1684, in send_inputs
+    self._tx(b"I", bytes([self.epoch & 255]) + struct.pack("<IB%dQ" % n, k, n, *vals))
+    ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/-bs/game/netplay.py", line 1679, in _tx
+    self.tr.send(kind + body, reliable)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/-bs/game/test_full2.py", line 36, in send
+    def send(s,p,reliable=False,*a,**k): s.sock.sendall(struct.pack('<H',len(p))+p)
+                                         ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+BrokenPipeError: [Errno 32] Broken pipe

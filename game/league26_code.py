@@ -29,3 +29,16 @@ def _lg_read(w, m):
         s = "이 한 판에 우승이 걸렸습니다" if last and "결승" in str(m.get("title", "")) else "이 한 판으로 경기가 끝납니다" if last else "이 판을 이기는 팀이 세트를 가져갑니다"
         top.insert(0, ("lastg%d" % m["set"], "%d 대 %d, 마지막 판! %s" % (g[0], g[1], s)))
     return top + out
+
+
+def _lgrp_cap(m):
+    """다시보기 설명: 마지막 킬을 누가, 왜 (명장면 되돌려보기에는 안 붙임)"""
+    V = m.get("vlog")
+    if m.get("rtitle") or not V:
+        return None
+    d, T = V[-1], m["t"]
+    pn = lambda z: _LG_T[T[z[0]]][6][z[1]]
+    a = pn(d["at"]) if d["at"] else _LG_T[T[1 - d["vi"][0]]][0]
+    if m.get("mode") == "default":
+        return _lg_josa("%s가 %s 잡고 끝  ·  %s" % (a, pn(d["vi"]), _lgv_why(m, d, True)))
+    return _lg_josa("마지막 킬: %s가 %s  ·  %s" % (a, pn(d["vi"]), _lgv_why(m, d, True)))

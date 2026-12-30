@@ -113,7 +113,7 @@ def _lgk_arcs(H, i):
 def _lgk_ring(w, scr, team, x, y, r, a):
     c = w.__dict__.get("_lgk_rc")
     if c is None or c[0] != w.time:                                               # 이번 순간의 장판 목록. 안 움직였으면 저번 계산을 그대로 씀
-        H = [(int(h[0].x), int(h[0].y), int(h[1]), h[3]) for h in w.hazards if h[4] is None or h[4] > 0.12]
+        H = [(int(h[0].x), int(h[0].y), int(h[1]), h[3]) for h in w.__dict__.get("_lgk_hz") or w.hazards if h[4] is None or h[4] > 0.12]
         old = c if c is not None and c[1] == H else None
         c = w._lgk_rc = (w.time, H, old[2] if old else {})
     q = (x, y, r, team)

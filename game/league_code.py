@@ -1366,13 +1366,14 @@ def _lg_wdraw(w, buf, r, slow):
                     A.append(h)
                     ar += h[1] * h[1]
             w.hazards = A[::-1]
+            w._lgk_hz = L                                                          # 테두리는 안 칠한 장판까지 합쳐서
         w.draw()
         if slow:
             for h in L[:max(0, len(L) - len(A))][-24:]:
-                pygame.draw.circle(buf, (80, 180, 255) if h[3] == 0 else (255, 80, 120), (int(h[0].x), int(h[0].y)), max(4, int(h[1])), 3)
+                _lgk_ring(w, buf, h[3], int(h[0].x), int(h[0].y), int(h[1]), 1)
     finally:
         if slow:
-            w.skill_fx, w.hazards = fx, hz
+            w.skill_fx, w.hazards, w._lgk_hz = fx, hz, None
             D_.update(old)
             if "nfx" in old:
                 D_["nfx"] = [q for q in old["nfx"] if w.time - q["t0"] < q["d"]]
@@ -2115,6 +2116,13 @@ def _lg_replay(screen, m, ring, win):
         _lg_t(screen, s, (q.centerx, q.y + 11), 30)
         pygame.draw.rect(screen, (12, 14, 34), (28, HEIGHT - 44, 700, 14), border_radius=7)
         pygame.draw.rect(screen, col, (28, HEIGHT - 44, max(14, int(700 * min(1.0, (t - a0) / max(0.1, a1 - a0)))), 14), border_radius=7)
+        cap = _lgrp_cap(m)
+        if cap and u > 0.5:                                                        # 무슨 장면인지 한 줄
+            q = pygame.Rect(0, 0, _ui_font_big(32).size(cap)[0] + 70, 66)
+            q.center = (WIDTH // 2, HEIGHT - 104)
+            pygame.draw.rect(screen, (12, 14, 34), q, border_radius=20)
+            pygame.draw.rect(screen, col, q, 3, border_radius=20)
+            _lg_t(screen, cap, (q.centerx, q.y + 12), 32)
         z = max(0.0, 1 - u / 0.35)
         if z:
             x = int(WIDTH * (1 - z) * 1.3) - 200
