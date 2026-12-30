@@ -1,0 +1,3 @@
+{"k": "heist|death_deal|artillery|733725495", "m": "heist", "a": "death_deal", "b": "artillery", "w": 1, "how": "rule", "t": 36.4, "fa": "ffcee593bdc1", "fb": "604a33f3289c", "ai": "v95", "la": [0, 1], "lb": [1, 1]}
+{"k": "boss|despair|ranger|1016860576", "m": "boss", "a": "despair", "b": "ranger", "w": 0, "how": "rule", "t": 54.4, "fa": "57ebf48e962c", "fb": "cc7446da5263", "ai": "v95", "la": [1, 0], "lb": [0, 0]}
+{"k": "heist|medic|eclipse|551525794", "m": "heist", "a": "medic", "b": "eclipse", "w": 0, "how": "tiebreak", "t": 90.0, "fa": "f80104a5592b", "fb": "65ee8c9c3a6e", "ai": "v95", "la": [1, 1], "lb": [1, 0]}

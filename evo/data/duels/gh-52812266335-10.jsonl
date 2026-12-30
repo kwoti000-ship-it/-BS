@@ -1,0 +1,4 @@
+{"k": "knockout|warigari|makima|244059960", "m": "knockout", "a": "warigari", "b": "makima", "w": 1, "how": "rule", "t": 9.8, "fa": "318a08e11267", "fb": "5d16ef3f5d30", "ai": "v95", "la": [0, 1], "lb": [1, 1]}
+{"k": "yujunball|despair|perfect_face|513775327", "m": "yujunball", "a": "despair", "b": "perfect_face", "w": 1, "how": "rule", "t": 36.3, "fa": "57ebf48e962c", "fb": "1f454423efdf", "ai": "v95", "la": [1, 1], "lb": [0, 1]}
+{"k": "boss|leesin|crashno|329173373", "m": "boss", "a": "leesin", "b": "crashno", "w": 0, "how": "rule", "t": 115.9, "fa": "374c6010935f", "fb": "5410ac498c63", "ai": "v95", "la": [1, 1], "lb": [0, 1]}
+{"k": "hotzone|infinity_detector|okinawa|533704966", "m": "hotzone", "a": "infinity_detector", "b": "okinawa", "w": 1, "how": "tiebreak", "t": 90.0, "fa": "fb4fdced3a72", "fb": "0ef74a6c5172", "ai": "v95", "la": [1, 0], "lb": [1, 0]}

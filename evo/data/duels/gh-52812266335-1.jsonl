@@ -1,0 +1,4 @@
+{"k": "yujunball|nebulloid|trickster|231898771", "m": "yujunball", "a": "nebulloid", "b": "trickster", "w": 1, "how": "rule", "t": 41.9, "fa": "2189b3122774", "fb": "13177acc8129", "ai": "v95", "la": [0, 1], "lb": [0, 0]}
+{"k": "boss|artillery|midorini|954258894", "m": "boss", "a": "artillery", "b": "midorini", "w": 1, "how": "rule", "t": 32.9, "fa": "604a33f3289c", "fb": "03be97fcc9c8", "ai": "v95", "la": [0, 0], "lb": [1, 0]}
+{"k": "hotzone|higuruma|spiderman|34551183", "m": "hotzone", "a": "higuruma", "b": "spiderman", "w": 1, "how": "tiebreak", "t": 90.0, "fa": "bfac1e507d24", "fb": "c8fd86539ac4", "ai": "v95", "la": [1, 0], "lb": [1, 0]}
+{"k": "gemgrab|aizen|avantgarde|179503118", "m": "gemgrab", "a": "aizen", "b": "avantgarde", "w": 0, "how": "rule", "t": 63.5, "fa": "aaf3e9e34b3f", "fb": "fbdcc073bb9a", "ai": "v95", "la": [1, 0], "lb": [0, 0]}

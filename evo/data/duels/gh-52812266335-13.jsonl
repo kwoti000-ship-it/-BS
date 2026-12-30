@@ -1,0 +1,3 @@
+{"k": "knockout|alea|yuta|733818200", "m": "knockout", "a": "alea", "b": "yuta", "w": 0, "how": "rule", "t": 25.0, "fa": "2837e89b329e", "fb": "18e2c6208e1e", "ai": "v95", "la": [0, 1], "lb": [1, 1]}
+{"k": "hotzone|yoru|crashno|208732916", "m": "hotzone", "a": "yoru", "b": "crashno", "w": 0, "how": "rule", "t": 84.3, "fa": "496c9cb45730", "fb": "5410ac498c63", "ai": "v95", "la": [1, 0], "lb": [0, 0]}
+{"k": "boss|grabber|rewinder|944225704", "m": "boss", "a": "grabber", "b": "rewinder", "w": -1, "how": "tiebreak", "t": 120.0, "fa": "e5ce27db66b0", "fb": "4509ede211b0", "ai": "v95", "la": [0, 0], "lb": [0, 1]}

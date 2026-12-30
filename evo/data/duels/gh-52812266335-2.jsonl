@@ -1,0 +1,4 @@
+{"k": "knockout|eclipse|psyker|146420832", "m": "knockout", "a": "eclipse", "b": "psyker", "w": 1, "how": "rule", "t": 13.7, "fa": "65ee8c9c3a6e", "fb": "0533872dbbb7", "ai": "v95", "la": [1, 1], "lb": [1, 0]}
+{"k": "hotzone|alea|nytrom|843032483", "m": "hotzone", "a": "alea", "b": "nytrom", "w": 0, "how": "tiebreak", "t": 90.0, "fa": "2837e89b329e", "fb": "77f77a06c896", "ai": "v95", "la": [1, 0], "lb": [1, 1]}
+{"k": "heist|nebulloid|owl|407616693", "m": "heist", "a": "nebulloid", "b": "owl", "w": 0, "how": "tiebreak", "t": 90.0, "fa": "2189b3122774", "fb": "8cf8120e6cfd", "ai": "v95", "la": [1, 1], "lb": [1, 1]}
+{"k": "boss|despair|scout|198775952", "m": "boss", "a": "despair", "b": "scout", "w": 1, "how": "tiebreak", "t": 120.0, "fa": "57ebf48e962c", "fb": "382cd79ed3a0", "ai": "v95", "la": [0, 0], "lb": [1, 0]}

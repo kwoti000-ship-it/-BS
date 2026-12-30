@@ -1,0 +1,4 @@
+{"k": "knockout|kimoi|shield_counter|52323737", "m": "knockout", "a": "kimoi", "b": "shield_counter", "w": 0, "how": "rule", "t": 7.8, "fa": "89c6038df991", "fb": "94a3e43c3d06", "ai": "v95", "la": [1, 1], "lb": [0, 0]}
+{"k": "yujunball|warigari|coco|405263691", "m": "yujunball", "a": "warigari", "b": "coco", "w": 1, "how": "rule", "t": 49.8, "fa": "318a08e11267", "fb": "41949f4dbc04", "ai": "v95", "la": [1, 1], "lb": [1, 1]}
+{"k": "boss|soul_master|spiderman|205647705", "m": "boss", "a": "soul_master", "b": "spiderman", "w": 0, "how": "tiebreak", "t": 120.0, "fa": "6238d8bd11c2", "fb": "c8fd86539ac4", "ai": "v95", "la": [0, 0], "lb": [0, 0]}
+{"k": "gemgrab|inferno|infinity_detector|316589563", "m": "gemgrab", "a": "inferno", "b": "infinity_detector", "w": 0, "how": "rule", "t": 74.7, "fa": "192b4e50788a", "fb": "fb4fdced3a72", "ai": "v95", "la": [0, 1], "lb": [0, 1]}

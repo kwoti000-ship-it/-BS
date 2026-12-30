@@ -1,0 +1,4 @@
+{"k": "knockout|baduk|sheep_eat_human|51852298", "m": "knockout", "a": "baduk", "b": "sheep_eat_human", "w": 0, "how": "rule", "t": 13.6, "fa": "b9901d7d1adf", "fb": "6d11e355bef4", "ai": "v95", "la": [1, 1], "lb": [0, 1]}
+{"k": "knockout|shockworld|assassin|598841792", "m": "knockout", "a": "shockworld", "b": "assassin", "w": 0, "how": "rule", "t": 10.8, "fa": "c8a04437a53c", "fb": "dd87641fc551", "ai": "v95", "la": [1, 1], "lb": [0, 0]}
+{"k": "boss|sukuna|dragunov|107591499", "m": "boss", "a": "sukuna", "b": "dragunov", "w": 1, "how": "rule", "t": 55.5, "fa": "75409241378a", "fb": "5a83560d2f3a", "ai": "v95", "la": [1, 0], "lb": [1, 0]}
+{"k": "hotzone|full_rage|despair|263071949", "m": "hotzone", "a": "full_rage", "b": "despair", "w": 0, "how": "rule", "t": 79.1, "fa": "5dc7e042284c", "fb": "57ebf48e962c", "ai": "v95", "la": [1, 0], "lb": [1, 1]}
