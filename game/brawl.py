@@ -46048,6 +46048,11 @@ def _draw_update_popup(screen, ui):
 
 
 PATCH_NOTES = [      # 최신이 맨 위. 새 빌드마다 맨 앞에 한 덩어리 추가
+    {"ver": 158, "date": "2026-12-31", "title": "AI 리그 내 맘대로", "items": [
+        ("추가", "AI 리그 시작 화면에 황금 뱃지 켜고 끄기. 켜면 진 팀이 다음 판에 강해져서 끝까지 가는 세트가 많고, 끄면 실력대로 갈려요"),
+        ("추가", "리그 설정(방식 · 모드 · 길이 · 규칙 · 변수 · 틀어 놓기 · 황금 뱃지)을 기억해요. 게임을 껐다 켜도 그대로예요"),
+        ("추가", "승리 예측 기록: 연속 적중과 통산 적중"),
+    ]},
     {"ver": 157, "date": "2026-12-31", "title": "AI 리그 이적 시장", "items": [
         ("추가", "이적 시장: 시즌이 바뀔 때마다 선수 세 쌍이 팀을 맞바꿔요. 1위 팀은 하위 팀에서 가장 잘한 선수를 데려오고, 성격 · 장기 캐릭터 · 통산 기록이 선수를 따라가요"),
         ("추가", "이적한 선수가 친정팀을 만나면 경기 전 관전 포인트로 알려 줘요"),
@@ -73608,7 +73613,7 @@ def _lg_play(screen, font, kc, m, cast):
     tx = _LG_TX[0] = _LgText()
     base = _lg_prob(m["pk"][0], m["pk"][1], m["mode"])
     gd = m["g"][1] - m["g"][0]                                                    # 황금 뱃지 차이를 승률에 반영
-    base = 1 / (1 + math.exp(-(math.log(base / (1 - base)) + 0.9 * gd)))
+    base = 1 / (1 + math.exp(-(math.log(base / (1 - base)) + 0.9 * gd * bool(_LG_SET.get("gold", True)))))
     smp = []
     m["live"] = base
     m["lowp"] = [base, 1 - base]
@@ -74105,6 +74110,7 @@ def _lg_board(screen, m, win, cast, final):
         if final and tab == "rec" and m.get("guess") is not None:
             ok = m["guess"] == win
             _lg_t(screen, "예측 성공! 별가루 +15" if ok else "예측은 빗나갔어요", (1706, 832), 36, (150, 255, 190) if ok else (255, 180, 170))
+            _lg_t(screen, _lgcf_guess(), (1706, 880), 23, (214, 222, 246), mw=410, sh=False)
         for x, y, v, c in (conf if tab == "rec" else ()):
             yy = (y + u * v) % (HEIGHT + 60) if u * v + y > 0 else -20
             q = vec2(12, 0).rotate(u * 300 + x)
@@ -78021,6 +78027,100 @@ def _pg_clean(s):
         L = [[str(q[0])[:12], int(q[1]), int(q[2]), str(q[3])[:12], str(q[4])[:40]] for q in list(r.get("tn") or [])[:6]]
         if L and all(0 <= q[1] < _LGA_N and 0 <= q[2] < _LGA_N for q in L):
             out["lg"]["tn"] = L
+    except Exception:
+        pass
+    return out
+
+
+# ================ V158: 황금 뱃지 켜고 끄기 + 리그 설정 기억 ================
+_LG_SET["gold"] = True
+_LGC_R = pygame.Rect(WIDTH // 2 - 290 - 372, 950, 372, 84)
+_lgcf_gold, _lgcf_draw, _lgcf_tap, _lgcf_home, _lgcf_clean = _lg_gold, _lgx_home_draw, _lgx_home_tap, _lg_home, _pg_clean
+_LGCF_OK = {"kind": ("season", "tour", "t16", "one"), "mode": ("mix",) + tuple(_LG_MODE), "need": (1, 2, 3), "rule": tuple(_LGX_RULE), "ev": ("auto", "me", "off")}
+
+
+def _lg_gold(w, m):
+    if _LG_SET["gold"]:
+        return _lgcf_gold(w, m)
+
+
+def _lgx_home_draw(screen, ui, st):
+    _lgcf_draw(screen, ui, st)
+    on = _LG_SET["gold"]
+    ui.button(screen, _LGC_R, "황금 뱃지  켜짐" if on else "황금 뱃지  꺼짐", "lg_gold", (214, 150, 30) if on else (46, 50, 92), size=34)
+
+
+def _lgx_home_tap(st, pos):
+    if _LGC_R.collidepoint(pos):
+        _LG_SET["gold"] = not _LG_SET["gold"]
+        _sfx("tick", 0.8)
+    return _lgcf_tap(st, pos)
+
+
+def _lgcf_load(st):
+    c = _lg_rec().get("cfg")
+    if isinstance(c, dict):
+        for k, L in _LGCF_OK.items():
+            if c.get(k) in L:
+                st[k] = c[k]
+        for k in ("auto", "gold"):
+            if isinstance(c.get(k), bool):
+                _LG_SET[k] = c[k]
+
+
+def _lg_home(screen, st):
+    if not st.get("cfg"):                                                          # 게임을 켜고 처음 들어왔을 때만 지난 설정을 불러옴
+        st["cfg"] = True
+        _lgcf_load(st)
+    r = _lgcf_home(screen, st)
+    c = {k: st[k] for k in _LGCF_OK}
+    c.update(auto=bool(_LG_SET["auto"]), gold=bool(_LG_SET["gold"]))
+    if _lg_rec().get("cfg") != c:
+        _lg_rec()["cfg"] = c
+        _pg_save()
+    return r
+
+
+def _pg_clean(s):
+    out = _lgcf_clean(s)
+    try:
+        c = s["lg"]["cfg"]
+        if all(c.get(k) in L for k, L in _LGCF_OK.items()):
+            out["lg"]["cfg"] = {**{k: c[k] for k in _LGCF_OK}, "auto": bool(c.get("auto")), "gold": bool(c.get("gold", True))}
+    except Exception:
+        pass
+    return out
+
+
+# ---------------- 승리 예측 기록 ----------------
+_lgcf_save, _lgcf_clean2 = _lgc_save, _pg_clean
+
+
+def _lgc_save(rec, m, win):
+    if m.get("guess") is not None:
+        g = rec.get("gs")
+        if not (isinstance(g, list) and len(g) == 4):
+            g = [0, 0, 0, 0]                                                       # 예측한 경기, 맞힌 경기, 지금 연속, 최고 연속
+        g[0] += 1
+        ok = m["guess"] == win
+        g[1] += ok
+        g[2] = g[2] + 1 if ok else 0
+        g[3] = max(g[3], g[2])
+        rec["gs"] = g
+    return _lgcf_save(rec, m, win)
+
+
+def _lgcf_guess():
+    g = _lg_rec().get("gs") or [0, 0, 0, 0]
+    return "%s통산 %d번 중 %d번 적중  ·  최고 %d연속" % ("%d연속 적중!  ·  " % g[2] if g[2] >= 2 else "", g[0], g[1], g[3])
+
+
+def _pg_clean(s):
+    out = _lgcf_clean2(s)
+    try:
+        g = [max(0, min(999999, int(v))) for v in s["lg"]["gs"]]
+        if len(g) == 4 and g[1] <= g[0]:
+            out["lg"]["gs"] = g
     except Exception:
         pass
     return out

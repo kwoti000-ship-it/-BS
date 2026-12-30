@@ -1857,7 +1857,7 @@ def _lg_play(screen, font, kc, m, cast):
     tx = _LG_TX[0] = _LgText()
     base = _lg_prob(m["pk"][0], m["pk"][1], m["mode"])
     gd = m["g"][1] - m["g"][0]                                                    # 황금 뱃지 차이를 승률에 반영
-    base = 1 / (1 + math.exp(-(math.log(base / (1 - base)) + 0.9 * gd)))
+    base = 1 / (1 + math.exp(-(math.log(base / (1 - base)) + 0.9 * gd * bool(_LG_SET.get("gold", True)))))
     smp = []
     m["live"] = base
     m["lowp"] = [base, 1 - base]
@@ -2354,6 +2354,7 @@ def _lg_board(screen, m, win, cast, final):
         if final and tab == "rec" and m.get("guess") is not None:
             ok = m["guess"] == win
             _lg_t(screen, "예측 성공! 별가루 +15" if ok else "예측은 빗나갔어요", (1706, 832), 36, (150, 255, 190) if ok else (255, 180, 170))
+            _lg_t(screen, _lgcf_guess(), (1706, 880), 23, (214, 222, 246), mw=410, sh=False)
         for x, y, v, c in (conf if tab == "rec" else ()):
             yy = (y + u * v) % (HEIGHT + 60) if u * v + y > 0 else -20
             q = vec2(12, 0).rotate(u * 300 + x)
