@@ -1,0 +1,9 @@
+{"k": "knockout|okinawa|soul_master|664198077", "m": "knockout", "a": "okinawa", "b": "soul_master", "w": 0, "how": "rule", "t": 11.8, "fa": "5288fb87a3a5", "fb": "949ddc83e67b", "ai": "v95", "la": [0, 0], "lb": [1, 1]}
+{"k": "hotzone|charger|yoin|808540618", "m": "hotzone", "a": "charger", "b": "yoin", "w": 0, "how": "rule", "t": 59.3, "fa": "67cdfc3ebf87", "fb": "3c1bbc69472f", "ai": "v95", "la": [1, 0], "lb": [0, 0]}
+{"k": "hotzone|sacrifice|denji|746268880", "m": "hotzone", "a": "sacrifice", "b": "denji", "w": 0, "how": "tiebreak", "t": 90.0, "fa": "abba3f712c82", "fb": "783ed7fca5bf", "ai": "v95", "la": [0, 1], "lb": [1, 1]}
+{"k": "gemgrab|yoru|worms|182401994", "m": "gemgrab", "a": "yoru", "b": "worms", "w": 1, "how": "rule", "t": 76.0, "fa": "d4c72a9f3eb4", "fb": "d8a1dca3bef8", "ai": "v95", "la": [0, 0], "lb": [0, 1]}
+{"k": "gemgrab|storm|greek_gifter|737620779", "m": "gemgrab", "a": "storm", "b": "greek_gifter", "w": 1, "how": "rule", "t": 64.5, "fa": "a811d4ee6313", "fb": "bb91fa002390", "ai": "v95", "la": [0, 1], "lb": [1, 0]}
+{"k": "knockout|higuruma|yuta|993714050", "m": "knockout", "a": "higuruma", "b": "yuta", "w": 1, "how": "rule", "t": 10.0, "fa": "f3b5e612d54a", "fb": "21615d4cc800", "ai": "v95", "la": [1, 0], "lb": [1, 1]}
+{"k": "hotzone|okinawa|reze|322544621", "m": "hotzone", "a": "okinawa", "b": "reze", "w": 0, "how": "tiebreak", "t": 90.0, "fa": "5288fb87a3a5", "fb": "e47825126a30", "ai": "v95", "la": [1, 1], "lb": [1, 1]}
+{"k": "gemgrab|ragdoller|bad_idol|256953821", "m": "gemgrab", "a": "ragdoller", "b": "bad_idol", "w": 1, "how": "tiebreak", "t": 90.0, "fa": "b258cc7c2183", "fb": "fc2be7ed26bf", "ai": "v95", "la": [0, 1], "lb": [1, 0]}
+{"k": "hotzone|saitama|voltrix|859678182", "m": "hotzone", "a": "saitama", "b": "voltrix", "w": 0, "how": "tiebreak", "t": 90.0, "fa": "e0f16666ad9d", "fb": "5fa8947e393a", "ai": "v95", "la": [1, 1], "lb": [0, 1]}

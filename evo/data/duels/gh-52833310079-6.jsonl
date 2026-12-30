@@ -1,0 +1,9 @@
+{"k": "knockout|charger|shield_counter|271800576", "m": "knockout", "a": "charger", "b": "shield_counter", "w": 1, "how": "rule", "t": 9.3, "fa": "67cdfc3ebf87", "fb": "1f5bd026a81c", "ai": "v95", "la": [1, 1], "lb": [1, 0]}
+{"k": "knockout|alphamale|sans|768962316", "m": "knockout", "a": "alphamale", "b": "sans", "w": 1, "how": "rule", "t": 10.6, "fa": "d1412058c880", "fb": "e28e668c42bb", "ai": "v95", "la": [1, 0], "lb": [0, 1]}
+{"k": "knockout|jogo|voltrix|473100090", "m": "knockout", "a": "jogo", "b": "voltrix", "w": 1, "how": "rule", "t": 10.4, "fa": "8ae56b3ce546", "fb": "5fa8947e393a", "ai": "v95", "la": [0, 0], "lb": [1, 0]}
+{"k": "knockout|hitman|rewinder|1037016684", "m": "knockout", "a": "hitman", "b": "rewinder", "w": 0, "how": "rule", "t": 7.9, "fa": "6163c2d2a648", "fb": "6105ee6af993", "ai": "v95", "la": [1, 0], "lb": [1, 1]}
+{"k": "gemgrab|reze|hakari|59641403", "m": "gemgrab", "a": "reze", "b": "hakari", "w": 1, "how": "rule", "t": 68.0, "fa": "e47825126a30", "fb": "ec456b0bb156", "ai": "v95", "la": [1, 1], "lb": [1, 1]}
+{"k": "yujunball|full_rage|grenadier|778853277", "m": "yujunball", "a": "full_rage", "b": "grenadier", "w": 0, "how": "rule", "t": 77.4, "fa": "353fbfeddfad", "fb": "406d01dd7cf8", "ai": "v95", "la": [1, 0], "lb": [0, 0]}
+{"k": "heist|bunnyhop|jogo|107246221", "m": "heist", "a": "bunnyhop", "b": "jogo", "w": 0, "how": "rule", "t": 25.2, "fa": "afa62c311d65", "fb": "8ae56b3ce546", "ai": "v95", "la": [0, 0], "lb": [1, 1]}
+{"k": "heist|akani|greek_gifter|379323184", "m": "heist", "a": "akani", "b": "greek_gifter", "w": 0, "how": "rule", "t": 36.3, "fa": "b67295e55270", "fb": "bb91fa002390", "ai": "v95", "la": [1, 0], "lb": [1, 0]}
+{"k": "yujunball|memory_patcher|worms|560561842", "m": "yujunball", "a": "memory_patcher", "b": "worms", "w": 1, "how": "rule", "t": 73.1, "fa": "df2f9faadeaa", "fb": "d8a1dca3bef8", "ai": "v95", "la": [1, 0], "lb": [0, 1]}

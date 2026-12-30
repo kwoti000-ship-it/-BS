@@ -1,0 +1,10 @@
+{"k": "knockout|bibimmyeon|reze|261143480", "m": "knockout", "a": "bibimmyeon", "b": "reze", "w": 0, "how": "rule", "t": 7.5, "fa": "e127b7d69bc1", "fb": "e47825126a30", "ai": "v95", "la": [0, 1], "lb": [1, 1]}
+{"k": "gemgrab|red_dragon_apocalypse|toji|887364274", "m": "gemgrab", "a": "red_dragon_apocalypse", "b": "toji", "w": 0, "how": "rule", "t": 69.4, "fa": "e7817d1e5e88", "fb": "c81c5d8df447", "ai": "v95", "la": [0, 1], "lb": [0, 0]}
+{"k": "hotzone|saptipus|jogo|405354173", "m": "hotzone", "a": "saptipus", "b": "jogo", "w": 0, "how": "rule", "t": 88.1, "fa": "01e83ea704c1", "fb": "8ae56b3ce546", "ai": "v95", "la": [0, 1], "lb": [0, 0]}
+{"k": "knockout|artillery|yoon_suk_yeol|846571842", "m": "knockout", "a": "artillery", "b": "yoon_suk_yeol", "w": 1, "how": "rule", "t": 15.1, "fa": "c99ea354edea", "fb": "5d4f8d919a6e", "ai": "v95", "la": [0, 0], "lb": [0, 1]}
+{"k": "gemgrab|toji|hitman|206621668", "m": "gemgrab", "a": "toji", "b": "hitman", "w": 0, "how": "rule", "t": 70.8, "fa": "c81c5d8df447", "fb": "6163c2d2a648", "ai": "v95", "la": [0, 0], "lb": [0, 0]}
+{"k": "yujunball|marcus|trapper|759451039", "m": "yujunball", "a": "marcus", "b": "trapper", "w": 0, "how": "rule", "t": 22.7, "fa": "d80478bea241", "fb": "39f89b40b6a0", "ai": "v95", "la": [1, 1], "lb": [0, 0]}
+{"k": "knockout|nonbreath|infinity_detector|1045590020", "m": "knockout", "a": "nonbreath", "b": "infinity_detector", "w": 0, "how": "rule", "t": 7.0, "fa": "ccd9c634a87e", "fb": "df84b51db253", "ai": "v95", "la": [0, 0], "lb": [0, 1]}
+{"k": "heist|ember|bad_idol|185019691", "m": "heist", "a": "ember", "b": "bad_idol", "w": 1, "how": "rule", "t": 36.2, "fa": "bcd2ac5e23e7", "fb": "fc2be7ed26bf", "ai": "v95", "la": [1, 0], "lb": [0, 1]}
+{"k": "heist|storm|baduk|258163146", "m": "heist", "a": "storm", "b": "baduk", "w": 0, "how": "rule", "t": 50.7, "fa": "a811d4ee6313", "fb": "ab5554deee27", "ai": "v95", "la": [0, 0], "lb": [1, 0]}
+{"k": "boss|sheep_eat_human|frost|631151430", "m": "boss", "a": "sheep_eat_human", "b": "frost", "w": 1, "how": "rule", "t": 89.6, "fa": "9f0718e8d870", "fb": "849e9387e8f2", "ai": "v95", "la": [0, 1], "lb": [1, 1]}

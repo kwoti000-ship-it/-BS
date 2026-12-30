@@ -1,0 +1,9 @@
+{"k": "knockout|alea|toji|388149039", "m": "knockout", "a": "alea", "b": "toji", "w": 1, "how": "rule", "t": 17.8, "fa": "98600ea20a2c", "fb": "c81c5d8df447", "ai": "v95", "la": [1, 0], "lb": [0, 1]}
+{"k": "hotzone|shield_counter|okinawa|366783778", "m": "hotzone", "a": "shield_counter", "b": "okinawa", "w": 1, "how": "rule", "t": 89.2, "fa": "1f5bd026a81c", "fb": "5288fb87a3a5", "ai": "v95", "la": [1, 0], "lb": [1, 0]}
+{"k": "gemgrab|aizo|reaper|778597969", "m": "gemgrab", "a": "aizo", "b": "reaper", "w": 1, "how": "rule", "t": 68.8, "fa": "b17d9db606bf", "fb": "1946f0804539", "ai": "v95", "la": [0, 0], "lb": [0, 1]}
+{"k": "gemgrab|storm|saitama|486093038", "m": "gemgrab", "a": "storm", "b": "saitama", "w": 0, "how": "rule", "t": 66.9, "fa": "a811d4ee6313", "fb": "e0f16666ad9d", "ai": "v95", "la": [0, 1], "lb": [0, 1]}
+{"k": "hotzone|akani|grabber|45467556", "m": "hotzone", "a": "akani", "b": "grabber", "w": 1, "how": "tiebreak", "t": 90.0, "fa": "b67295e55270", "fb": "b76b2d6ecfd5", "ai": "v95", "la": [0, 0], "lb": [1, 1]}
+{"k": "yujunball|reze|memory_patcher|634249910", "m": "yujunball", "a": "reze", "b": "memory_patcher", "w": 1, "how": "rule", "t": 27.1, "fa": "e47825126a30", "fb": "df2f9faadeaa", "ai": "v95", "la": [0, 0], "lb": [0, 1]}
+{"k": "hotzone|sukuna|cheater|959982623", "m": "hotzone", "a": "sukuna", "b": "cheater", "w": 0, "how": "tiebreak", "t": 90.0, "fa": "b8952b5bfa82", "fb": "abe51566a467", "ai": "v95", "la": [1, 0], "lb": [1, 0]}
+{"k": "yujunball|bruiser|erceus|180772036", "m": "yujunball", "a": "bruiser", "b": "erceus", "w": 0, "how": "rule", "t": 122.5, "fa": "de90aa3e5d45", "fb": "9c832cbf3426", "ai": "v95", "la": [0, 1], "lb": [0, 0]}
+{"k": "boss|hitman|claude|495847260", "m": "boss", "a": "hitman", "b": "claude", "w": 1, "how": "tiebreak", "t": 120.0, "fa": "6163c2d2a648", "fb": "3746837157e8", "ai": "v95", "la": [0, 1], "lb": [0, 0]}

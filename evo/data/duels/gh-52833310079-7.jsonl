@@ -1,0 +1,9 @@
+{"k": "yujunball|death_deal|hunter|62662950", "m": "yujunball", "a": "death_deal", "b": "hunter", "w": 1, "how": "rule", "t": 29.3, "fa": "312da5ef58dc", "fb": "3fd81eb722c7", "ai": "v95", "la": [1, 0], "lb": [0, 0]}
+{"k": "hotzone|aoni|denji|300165349", "m": "hotzone", "a": "aoni", "b": "denji", "w": 0, "how": "tiebreak", "t": 90.0, "fa": "aeb76b16da30", "fb": "783ed7fca5bf", "ai": "v95", "la": [0, 0], "lb": [0, 0]}
+{"k": "boss|marcus|full_rage|307698511", "m": "boss", "a": "marcus", "b": "full_rage", "w": 1, "how": "rule", "t": 55.2, "fa": "d80478bea241", "fb": "353fbfeddfad", "ai": "v95", "la": [1, 0], "lb": [0, 1]}
+{"k": "gemgrab|reguard|samul|296866934", "m": "gemgrab", "a": "reguard", "b": "samul", "w": 1, "how": "rule", "t": 64.6, "fa": "2bfb5214c388", "fb": "657caa329ba8", "ai": "v95", "la": [0, 1], "lb": [1, 0]}
+{"k": "knockout|mogger|tank|612648077", "m": "knockout", "a": "mogger", "b": "tank", "w": 0, "how": "rule", "t": 44.2, "fa": "ace2393285dd", "fb": "eb550ba4a536", "ai": "v95", "la": [1, 0], "lb": [0, 1]}
+{"k": "yujunball|samul|vanguard|24750289", "m": "yujunball", "a": "samul", "b": "vanguard", "w": 0, "how": "rule", "t": 23.8, "fa": "657caa329ba8", "fb": "36854fcfb96c", "ai": "v95", "la": [1, 0], "lb": [0, 0]}
+{"k": "heist|sukuna|tokyo_madness|480072179", "m": "heist", "a": "sukuna", "b": "tokyo_madness", "w": 0, "how": "rule", "t": 19.7, "fa": "b8952b5bfa82", "fb": "ddd5561249e3", "ai": "v95", "la": [1, 0], "lb": [1, 0]}
+{"k": "boss|cheater|gundevil|501530167", "m": "boss", "a": "cheater", "b": "gundevil", "w": 1, "how": "tiebreak", "t": 120.0, "fa": "abe51566a467", "fb": "839c796fd7f9", "ai": "v95", "la": [1, 1], "lb": [0, 0]}
+{"k": "boss|saptipus|rainbowking|330688962", "m": "boss", "a": "saptipus", "b": "rainbowking", "w": 1, "how": "rule", "t": 99.3, "fa": "01e83ea704c1", "fb": "17682baf8be6", "ai": "v95", "la": [1, 1], "lb": [0, 0]}

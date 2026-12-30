@@ -1,0 +1,9 @@
+{"k": "yujunball|nonbreath|indominus|414986372", "m": "yujunball", "a": "nonbreath", "b": "indominus", "w": 1, "how": "rule", "t": 31.5, "fa": "ccd9c634a87e", "fb": "36e8c7595ebf", "ai": "v95", "la": [1, 1], "lb": [1, 1]}
+{"k": "yujunball|mahoraga|slasher|985767218", "m": "yujunball", "a": "mahoraga", "b": "slasher", "w": 1, "how": "rule", "t": 24.4, "fa": "bfeb263cc2b5", "fb": "e2c46c7a7e00", "ai": "v95", "la": [0, 1], "lb": [0, 0]}
+{"k": "heist|makima|leesin|199820295", "m": "heist", "a": "makima", "b": "leesin", "w": 1, "how": "rule", "t": 50.5, "fa": "aa98e5498ee9", "fb": "13a3c4550bcc", "ai": "v95", "la": [1, 1], "lb": [1, 1]}
+{"k": "gemgrab|reaper|kimoi|819485489", "m": "gemgrab", "a": "reaper", "b": "kimoi", "w": 0, "how": "rule", "t": 83.2, "fa": "1946f0804539", "fb": "6c9cdd4db70d", "ai": "v95", "la": [0, 1], "lb": [0, 0]}
+{"k": "knockout|toji|naoya|560645652", "m": "knockout", "a": "toji", "b": "naoya", "w": 0, "how": "rule", "t": 13.4, "fa": "c81c5d8df447", "fb": "646091a3230c", "ai": "v95", "la": [1, 0], "lb": [1, 0]}
+{"k": "hotzone|indominus|midorini|1035546262", "m": "hotzone", "a": "indominus", "b": "midorini", "w": 0, "how": "tiebreak", "t": 90.0, "fa": "36e8c7595ebf", "fb": "49f98fa66f23", "ai": "v95", "la": [0, 0], "lb": [1, 1]}
+{"k": "hotzone|villain|trickster|832036861", "m": "hotzone", "a": "villain", "b": "trickster", "w": 1, "how": "rule", "t": 61.5, "fa": "ee49a9005631", "fb": "6456a1d8d116", "ai": "v95", "la": [1, 1], "lb": [0, 1]}
+{"k": "hotzone|marcus|rewinder|295399364", "m": "hotzone", "a": "marcus", "b": "rewinder", "w": 0, "how": "tiebreak", "t": 90.0, "fa": "d80478bea241", "fb": "6105ee6af993", "ai": "v95", "la": [0, 0], "lb": [0, 0]}
+{"k": "hotzone|memory_patcher|perfect_face|733890788", "m": "hotzone", "a": "memory_patcher", "b": "perfect_face", "w": 1, "how": "tiebreak", "t": 90.0, "fa": "df2f9faadeaa", "fb": "7c670044bbcb", "ai": "v95", "la": [1, 0], "lb": [1, 0]}

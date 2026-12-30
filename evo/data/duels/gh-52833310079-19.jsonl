@@ -1,0 +1,9 @@
+{"k": "heist|void_worm|trickster|947605021", "m": "heist", "a": "void_worm", "b": "trickster", "w": 1, "how": "tiebreak", "t": 90.0, "fa": "5fe384cad730", "fb": "6456a1d8d116", "ai": "v95", "la": [1, 1], "lb": [0, 0]}
+{"k": "yujunball|ember|mahoraga|912980800", "m": "yujunball", "a": "ember", "b": "mahoraga", "w": 0, "how": "rule", "t": 34.9, "fa": "bcd2ac5e23e7", "fb": "bfeb263cc2b5", "ai": "v95", "la": [0, 0], "lb": [0, 1]}
+{"k": "heist|excusemesir|frost|745588598", "m": "heist", "a": "excusemesir", "b": "frost", "w": 1, "how": "rule", "t": 52.4, "fa": "b8a1518f5885", "fb": "849e9387e8f2", "ai": "v95", "la": [0, 0], "lb": [1, 0]}
+{"k": "knockout|trapper|storm|1062502866", "m": "knockout", "a": "trapper", "b": "storm", "w": 1, "how": "rule", "t": 8.0, "fa": "39f89b40b6a0", "fb": "a811d4ee6313", "ai": "v95", "la": [1, 0], "lb": [1, 0]}
+{"k": "boss|voltrix|ember|399963558", "m": "boss", "a": "voltrix", "b": "ember", "w": 0, "how": "rule", "t": 35.1, "fa": "5fa8947e393a", "fb": "bcd2ac5e23e7", "ai": "v95", "la": [1, 0], "lb": [0, 1]}
+{"k": "boss|frost|grenadier|272669750", "m": "boss", "a": "frost", "b": "grenadier", "w": 0, "how": "rule", "t": 88.1, "fa": "849e9387e8f2", "fb": "406d01dd7cf8", "ai": "v95", "la": [1, 1], "lb": [0, 0]}
+{"k": "gemgrab|sans|nytrom|727090675", "m": "gemgrab", "a": "sans", "b": "nytrom", "w": 0, "how": "tiebreak", "t": 90.0, "fa": "e28e668c42bb", "fb": "2ed025856e34", "ai": "v95", "la": [1, 0], "lb": [1, 1]}
+{"k": "hotzone|reinhard|coco|320104048", "m": "hotzone", "a": "reinhard", "b": "coco", "w": 1, "how": "tiebreak", "t": 90.0, "fa": "fe14e10c179f", "fb": "1a036b7e35f6", "ai": "v95", "la": [1, 0], "lb": [0, 0]}
+{"k": "boss|reinhard|grabber|461185348", "m": "boss", "a": "reinhard", "b": "grabber", "w": 1, "how": "rule", "t": 107.9, "fa": "fe14e10c179f", "fb": "b76b2d6ecfd5", "ai": "v95", "la": [1, 1], "lb": [1, 1]}

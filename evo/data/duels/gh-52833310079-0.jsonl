@@ -1,0 +1,10 @@
+{"k": "yujunball|mogger|crashno|283369807", "m": "yujunball", "a": "mogger", "b": "crashno", "w": 0, "how": "rule", "t": 29.6, "fa": "ace2393285dd", "fb": "95563126c232", "ai": "v95", "la": [1, 1], "lb": [0, 1]}
+{"k": "boss|saber|gojo|531885915", "m": "boss", "a": "saber", "b": "gojo", "w": 0, "how": "rule", "t": 65.2, "fa": "ec3b45e157fb", "fb": "2540be0653a3", "ai": "v95", "la": [0, 0], "lb": [0, 1]}
+{"k": "yujunball|scout|shockworld|623643778", "m": "yujunball", "a": "scout", "b": "shockworld", "w": 1, "how": "rule", "t": 26.2, "fa": "bb298156e14c", "fb": "fffc38e27259", "ai": "v95", "la": [1, 1], "lb": [1, 0]}
+{"k": "knockout|memory_patcher|baldwin_iv|360982067", "m": "knockout", "a": "memory_patcher", "b": "baldwin_iv", "w": 1, "how": "rule", "t": 14.3, "fa": "df2f9faadeaa", "fb": "b07dc0ee6ef8", "ai": "v95", "la": [1, 1], "lb": [0, 0]}
+{"k": "hotzone|tank|grabber|168144969", "m": "hotzone", "a": "tank", "b": "grabber", "w": 1, "how": "tiebreak", "t": 90.0, "fa": "eb550ba4a536", "fb": "b76b2d6ecfd5", "ai": "v95", "la": [1, 0], "lb": [1, 0]}
+{"k": "yujunball|tank|naoya|871255251", "m": "yujunball", "a": "tank", "b": "naoya", "w": 1, "how": "rule", "t": 22.6, "fa": "eb550ba4a536", "fb": "646091a3230c", "ai": "v95", "la": [0, 1], "lb": [0, 1]}
+{"k": "heist|voltrix|coco|944309309", "m": "heist", "a": "voltrix", "b": "coco", "w": 0, "how": "rule", "t": 14.5, "fa": "5fa8947e393a", "fb": "1a036b7e35f6", "ai": "v95", "la": [0, 1], "lb": [0, 0]}
+{"k": "yujunball|obsidian|higuruma|889141077", "m": "yujunball", "a": "obsidian", "b": "higuruma", "w": 1, "how": "rule", "t": 28.8, "fa": "201f81620525", "fb": "f3b5e612d54a", "ai": "v95", "la": [0, 0], "lb": [1, 1]}
+{"k": "gemgrab|voltrix|infinity_detector|267006326", "m": "gemgrab", "a": "voltrix", "b": "infinity_detector", "w": 0, "how": "rule", "t": 64.4, "fa": "5fa8947e393a", "fb": "df84b51db253", "ai": "v95", "la": [1, 1], "lb": [1, 1]}
+{"k": "hotzone|villain|ember|39461596", "m": "hotzone", "a": "villain", "b": "ember", "w": 1, "how": "rule", "t": 81.0, "fa": "ee49a9005631", "fb": "bcd2ac5e23e7", "ai": "v95", "la": [1, 0], "lb": [0, 1]}

@@ -1,0 +1,9 @@
+{"k": "knockout|nonbreath|worms|33702970", "m": "knockout", "a": "nonbreath", "b": "worms", "w": 1, "how": "rule", "t": 10.4, "fa": "ccd9c634a87e", "fb": "d8a1dca3bef8", "ai": "v95", "la": [1, 0], "lb": [0, 1]}
+{"k": "gemgrab|gojo_shibuya|tank|742804546", "m": "gemgrab", "a": "gojo_shibuya", "b": "tank", "w": 0, "how": "rule", "t": 70.4, "fa": "2b76c3bf52b4", "fb": "eb550ba4a536", "ai": "v95", "la": [1, 0], "lb": [1, 0]}
+{"k": "hotzone|aoni|grenadier|207164082", "m": "hotzone", "a": "aoni", "b": "grenadier", "w": 0, "how": "rule", "t": 84.2, "fa": "aeb76b16da30", "fb": "406d01dd7cf8", "ai": "v95", "la": [1, 1], "lb": [0, 1]}
+{"k": "gemgrab|yuta|frost|843018747", "m": "gemgrab", "a": "yuta", "b": "frost", "w": 1, "how": "rule", "t": 67.1, "fa": "21615d4cc800", "fb": "849e9387e8f2", "ai": "v95", "la": [0, 0], "lb": [1, 1]}
+{"k": "knockout|grenadier|samul|481998367", "m": "knockout", "a": "grenadier", "b": "samul", "w": 1, "how": "rule", "t": 11.7, "fa": "406d01dd7cf8", "fb": "657caa329ba8", "ai": "v95", "la": [1, 1], "lb": [0, 1]}
+{"k": "boss|baduk|grenadier|211463955", "m": "boss", "a": "baduk", "b": "grenadier", "w": 0, "how": "rule", "t": 84.9, "fa": "ab5554deee27", "fb": "406d01dd7cf8", "ai": "v95", "la": [0, 0], "lb": [0, 0]}
+{"k": "hotzone|bad_idol|lane_devil|841334388", "m": "hotzone", "a": "bad_idol", "b": "lane_devil", "w": 0, "how": "tiebreak", "t": 90.0, "fa": "fc2be7ed26bf", "fb": "45206e2667a5", "ai": "v95", "la": [0, 0], "lb": [0, 0]}
+{"k": "gemgrab|vanguard|saber|796554617", "m": "gemgrab", "a": "vanguard", "b": "saber", "w": 0, "how": "tiebreak", "t": 90.0, "fa": "36854fcfb96c", "fb": "ec3b45e157fb", "ai": "v95", "la": [1, 0], "lb": [0, 1]}
+{"k": "hotzone|chunram|indominus|404718263", "m": "hotzone", "a": "chunram", "b": "indominus", "w": 1, "how": "tiebreak", "t": 90.0, "fa": "56f16b019286", "fb": "36e8c7595ebf", "ai": "v95", "la": [0, 0], "lb": [1, 1]}

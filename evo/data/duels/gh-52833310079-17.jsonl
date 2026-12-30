@@ -1,0 +1,9 @@
+{"k": "knockout|hakari|aizo|480491753", "m": "knockout", "a": "hakari", "b": "aizo", "w": 1, "how": "rule", "t": 9.3, "fa": "ec456b0bb156", "fb": "b17d9db606bf", "ai": "v95", "la": [0, 1], "lb": [0, 1]}
+{"k": "knockout|nytrom|inferno|671624258", "m": "knockout", "a": "nytrom", "b": "inferno", "w": 1, "how": "rule", "t": 16.0, "fa": "2ed025856e34", "fb": "cd0fe19dc464", "ai": "v95", "la": [0, 0], "lb": [0, 0]}
+{"k": "yujunball|saitama|shield_counter|62840357", "m": "yujunball", "a": "saitama", "b": "shield_counter", "w": 0, "how": "rule", "t": 29.4, "fa": "e0f16666ad9d", "fb": "1f5bd026a81c", "ai": "v95", "la": [0, 0], "lb": [0, 0]}
+{"k": "yujunball|villain|claude|616493575", "m": "yujunball", "a": "villain", "b": "claude", "w": 1, "how": "rule", "t": 33.6, "fa": "ee49a9005631", "fb": "3746837157e8", "ai": "v95", "la": [1, 0], "lb": [1, 1]}
+{"k": "yujunball|dragunov|zeropang|500377291", "m": "yujunball", "a": "dragunov", "b": "zeropang", "w": 1, "how": "rule", "t": 30.4, "fa": "8e8d360eb65f", "fb": "94bd600f8bb3", "ai": "v95", "la": [0, 1], "lb": [0, 0]}
+{"k": "knockout|villain|shironi|402242105", "m": "knockout", "a": "villain", "b": "shironi", "w": 1, "how": "rule", "t": 10.8, "fa": "ee49a9005631", "fb": "01a13b30de7a", "ai": "v95", "la": [0, 1], "lb": [0, 1]}
+{"k": "hotzone|storm|sheep_eat_human|278667451", "m": "hotzone", "a": "storm", "b": "sheep_eat_human", "w": 0, "how": "rule", "t": 83.7, "fa": "a811d4ee6313", "fb": "9f0718e8d870", "ai": "v95", "la": [1, 1], "lb": [0, 0]}
+{"k": "heist|warden|perfect_face|557893819", "m": "heist", "a": "warden", "b": "perfect_face", "w": 0, "how": "tiebreak", "t": 90.0, "fa": "f51973eb0828", "fb": "7c670044bbcb", "ai": "v95", "la": [0, 0], "lb": [1, 1]}
+{"k": "hotzone|nebulloid|artillery|1040750398", "m": "hotzone", "a": "nebulloid", "b": "artillery", "w": 1, "how": "tiebreak", "t": 90.0, "fa": "3006b130d853", "fb": "c99ea354edea", "ai": "v95", "la": [1, 1], "lb": [1, 0]}

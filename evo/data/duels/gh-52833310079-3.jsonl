@@ -1,0 +1,9 @@
+{"k": "boss|leesin_corrupted|rainbowking|324784987", "m": "boss", "a": "leesin_corrupted", "b": "rainbowking", "w": 1, "how": "rule", "t": 58.5, "fa": "3f65372a16f5", "fb": "17682baf8be6", "ai": "v95", "la": [0, 1], "lb": [0, 0]}
+{"k": "boss|reinhard|sheep_eat_human|895465681", "m": "boss", "a": "reinhard", "b": "sheep_eat_human", "w": 1, "how": "rule", "t": 64.5, "fa": "fe14e10c179f", "fb": "9f0718e8d870", "ai": "v95", "la": [0, 0], "lb": [1, 0]}
+{"k": "boss|slasher|higuruma|603659861", "m": "boss", "a": "slasher", "b": "higuruma", "w": 0, "how": "rule", "t": 87.8, "fa": "e2c46c7a7e00", "fb": "f3b5e612d54a", "ai": "v95", "la": [0, 1], "lb": [1, 1]}
+{"k": "knockout|infinity_detector|psyker|94435231", "m": "knockout", "a": "infinity_detector", "b": "psyker", "w": 1, "how": "rule", "t": 8.7, "fa": "df84b51db253", "fb": "05ec9644e10a", "ai": "v95", "la": [0, 0], "lb": [0, 1]}
+{"k": "yujunball|assassin|zeropang|425619376", "m": "yujunball", "a": "assassin", "b": "zeropang", "w": 1, "how": "rule", "t": 19.2, "fa": "d20d1d9a1bf2", "fb": "94bd600f8bb3", "ai": "v95", "la": [0, 1], "lb": [0, 1]}
+{"k": "boss|alphamale|oblivion|50975131", "m": "boss", "a": "alphamale", "b": "oblivion", "w": -1, "how": "tiebreak", "t": 120.0, "fa": "d1412058c880", "fb": "dff9e920f56f", "ai": "v95", "la": [0, 1], "lb": [1, 1]}
+{"k": "hotzone|aizen|slasher|613998444", "m": "hotzone", "a": "aizen", "b": "slasher", "w": 1, "how": "tiebreak", "t": 90.0, "fa": "e485d800da22", "fb": "e2c46c7a7e00", "ai": "v95", "la": [1, 1], "lb": [1, 0]}
+{"k": "gemgrab|sheep_eat_human|mocobomb|441724748", "m": "gemgrab", "a": "sheep_eat_human", "b": "mocobomb", "w": 0, "how": "rule", "t": 69.5, "fa": "9f0718e8d870", "fb": "8110493216f3", "ai": "v95", "la": [1, 0], "lb": [1, 1]}
+{"k": "hotzone|aizen|soul_master|808713617", "m": "hotzone", "a": "aizen", "b": "soul_master", "w": 0, "how": "rule", "t": 85.3, "fa": "e485d800da22", "fb": "949ddc83e67b", "ai": "v95", "la": [1, 0], "lb": [0, 0]}

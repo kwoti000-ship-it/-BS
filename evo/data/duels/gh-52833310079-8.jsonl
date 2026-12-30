@@ -1,0 +1,9 @@
+{"k": "knockout|nonbreath|trickster|262701103", "m": "knockout", "a": "nonbreath", "b": "trickster", "w": 0, "how": "rule", "t": 14.0, "fa": "ccd9c634a87e", "fb": "6456a1d8d116", "ai": "v95", "la": [0, 1], "lb": [0, 0]}
+{"k": "boss|lane_devil|medic|779066713", "m": "boss", "a": "lane_devil", "b": "medic", "w": 0, "how": "rule", "t": 82.3, "fa": "45206e2667a5", "fb": "feaf76b29f99", "ai": "v95", "la": [1, 0], "lb": [1, 0]}
+{"k": "heist|chunram|infinity_detector|234653456", "m": "heist", "a": "chunram", "b": "infinity_detector", "w": 0, "how": "rule", "t": 36.2, "fa": "56f16b019286", "fb": "df84b51db253", "ai": "v95", "la": [1, 0], "lb": [0, 0]}
+{"k": "heist|yoin|spiderman|926090262", "m": "heist", "a": "yoin", "b": "spiderman", "w": 1, "how": "tiebreak", "t": 90.0, "fa": "3c1bbc69472f", "fb": "9ff736403e09", "ai": "v95", "la": [0, 0], "lb": [0, 0]}
+{"k": "yujunball|assassin|perfect_face|281333735", "m": "yujunball", "a": "assassin", "b": "perfect_face", "w": 1, "how": "rule", "t": 49.8, "fa": "d20d1d9a1bf2", "fb": "7c670044bbcb", "ai": "v95", "la": [0, 0], "lb": [1, 1]}
+{"k": "boss|worms|grenadier|194828993", "m": "boss", "a": "worms", "b": "grenadier", "w": -1, "how": "tiebreak", "t": 120.0, "fa": "d8a1dca3bef8", "fb": "406d01dd7cf8", "ai": "v95", "la": [0, 0], "lb": [0, 0]}
+{"k": "gemgrab|soul_master|lane_devil|138785107", "m": "gemgrab", "a": "soul_master", "b": "lane_devil", "w": 1, "how": "rule", "t": 64.0, "fa": "949ddc83e67b", "fb": "45206e2667a5", "ai": "v95", "la": [0, 0], "lb": [0, 0]}
+{"k": "hotzone|makima|midorini|90785694", "m": "hotzone", "a": "makima", "b": "midorini", "w": 1, "how": "rule", "t": 86.9, "fa": "aa98e5498ee9", "fb": "49f98fa66f23", "ai": "v95", "la": [1, 0], "lb": [0, 1]}
+{"k": "boss|lane_devil|ember|960273147", "m": "boss", "a": "lane_devil", "b": "ember", "w": 0, "how": "rule", "t": 69.2, "fa": "45206e2667a5", "fb": "bcd2ac5e23e7", "ai": "v95", "la": [1, 1], "lb": [0, 0]}
