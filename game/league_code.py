@@ -1099,16 +1099,22 @@ class _LgText:
                 q.bottom = h.top - 2
             used.append(q)
             sc.blit(im, q)
-        for i, (p, s, col, t0) in list(self.tag.items()):
+        for p in w.players:                                                        # 체력바 자리는 비워 둠
+            if p.alive and p.__dict__.get("_lg") and r.collidepoint(p.pos.x, p.pos.y):
+                x, y = (p.pos.x - r.x) * kx, (p.pos.y - p.radius * 1.75 - r.y) * ky
+                used.append(pygame.Rect(int(x - 62), int(y - 50), 124, 62))
+        show = 0
+        for i, (p, s, col, t0) in sorted(self.tag.items(), key=lambda q: -q[1][3]):
             u = now - t0
-            if u > 1.5 or not p.alive:
+            if u > 1.3 or not p.alive:
                 del self.tag[i]
                 continue
-            if not r.collidepoint(p.pos.x, p.pos.y):
+            if show >= 2 or not r.collidepoint(p.pos.x, p.pos.y):                   # 한꺼번에 둘까지만 (새로 쓴 것부터)
                 continue
+            show += 1
             put(_lg_tagim(s, col), (p.pos.x - r.x) * kx, (p.pos.y - p.radius - 46 - r.y) * ky)
         for p, v, hl, t0, t1 in self.num:
-            if hl and v < 60 or not r.collidepoint(p.pos.x, p.pos.y):
+            if v < (60 if hl else 90) or not r.collidepoint(p.pos.x, p.pos.y):
                 continue
             size = 30 if hl or v < 400 else 38 if v < 1200 else 48
             c = (110, 245, 150) if hl else (255, 255, 255) if v < 400 else (255, 222, 90) if v < 1200 else (255, 140, 70)

@@ -105,6 +105,7 @@ def _lgs_run(screen, font, kc, need, want):
                     return
                 if v == "new" or v == "ok" and d["ch"] >= 0:
                     d = _lgs_new(d["no"] + 1)
+                    _lgt_show(screen, d["no"])
                     _lgm_show(screen, d["no"])
                     t0 = now
                     break
@@ -114,6 +115,7 @@ def _lgs_run(screen, font, kc, need, want):
                     t0 = _bs_time.time()
                     break
                 if v == "meta":
+                    _lgt_show(screen, d["no"])
                     _lgm_show(screen, d["no"])
                     break
                 if v == "rest" and todo:
@@ -202,7 +204,7 @@ def _lgs_run(screen, font, kc, need, want):
         if _lgas_ready(d):
             B.insert(1, ("star", "올스타전 보기", True))
         if d["no"] > 1:
-            B.insert(1, ("meta", "밸런스 변화", False))
+            B.insert(1, ("meta", "이적 · 밸런스", False))
         bt.draw(screen, ui, B)
         pygame.display.flip()
 
