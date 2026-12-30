@@ -31107,6 +31107,8 @@ class Player:
             bar_top_c = (255, 150, 130)
             bar_bot_c = (210, 20, 15)
             accent_l = (255, 215, 215)
+        if "_lg_tc" in self.world.__dict__ and self.team in (0, 1):
+            bar_top_c, bar_bot_c, accent_l = self.world._lg_tc[self.team]
         
         # 체력바 바깥쪽 굵은 검은 테두리
         pygame.draw.rect(base_surf, (0, 0, 0), pygame.Rect(int(bx)-3, int(by)-3, bar_w+6, bar_h+6), border_radius=3)
@@ -46046,6 +46048,16 @@ def _draw_update_popup(screen, ui):
 
 
 PATCH_NOTES = [      # 최신이 맨 위. 새 빌드마다 맨 앞에 한 덩어리 추가
+    {"ver": 153, "date": "2026-12-31", "title": "AI 리그 프로의 경기", "items": [
+        ("추가", "AI 리그 팀 콜: 셋이 한 명을 정해 같이 들어가고, 상대 기술이 빠진 순간과 혼자 떨어진 상대를 노려요"),
+        ("추가", "치고 빠지기: 벽 뒤로 숨기, 팀 재정비, 옆으로 돌아가기 (중계 전용)"),
+        ("추가", "시즌 메타: 시즌이 바뀔 때마다 본 경기 기록으로 중계 캐릭터 힘을 다시 맞추고 상향 · 하향을 보여 줘요"),
+        ("변경", "감독 재량: 두 감독이 같은 정보와 같은 교체 횟수로 동시에 결정해요. 이긴 팀 1등을 강제로 쉬게 하던 규칙은 없앴어요"),
+        ("변경", "대회 밸런스: 중계 경기에서만 캐릭터 힘을 비슷하게 맞춰서 픽보다 플레이로 갈려요. 본게임 밸런스는 그대로예요"),
+        ("변경", "해설이 왜 잡았는지 말하고, 판이 끝나면 승부처를 보여 줘요"),
+        ("변경", "중계 화면: 팀 색 체력바, 저절로 숨는 버튼, 부드러운 카메라"),
+        ("변경", "유준볼 공 속도 666→500, 거리 315→235 (모든 유준볼에 적용)"),
+    ]},
     {"ver": 152, "date": "2026-12-30", "title": "AI 리그 기록 바로잡기", "items": [
         ("수정", "AI 리그: 즉사기 피해가 수십만~수백만으로 기록돼 기록표 · 피해 그래프 · MVP가 엉뚱하게 나오던 것. 이제 실제로 깎을 수 있던 체력만큼만 셉니다"),
     ]},
@@ -71813,13 +71825,13 @@ def _lg_meta(mode):
         m = "knockout" if mode == "default" else mode
         I = _lg_ids()
         S = I[::3]                                                                # 3명 중 1명만 상대로 재도 순위는 거의 같음 (폰에서 빠르게)
-        _LG_META[mode] = {a: sum(_v71_pwin(a, b, m) for b in S) / len(S) for a in I}
+        _LG_META[mode] = {a: sum(_lg_pw(a, b, m) for b in S) / len(S) for a in I}
     return _LG_META[mode]
 
 
 def _lg_vs(a, foes, mode):
     m = "knockout" if mode == "default" else mode
-    return sum(_v71_pwin(a, b, m) for b in foes) / len(foes) if foes else 0.5
+    return sum(_lg_pw(a, b, m) for b in foes) / len(foes) if foes else 0.5
 
 
 # 조합 전략: 세트마다 팀이 하나를 정하고 그에 맞는 역할을 찾음 (역할별 점수)
@@ -71904,7 +71916,7 @@ def _lg_why(mode, ban, a, t, T, mine, foes, un, plan="mix"):
     M = _lg_meta(mode)
     rk, n = _lg_rank(mode, a)
     pc = lambda v: "%d%%" % round(v * 100)
-    out = [("%s 예상 평균 승률 (%d명 중 %d위)" % (_LG_MODE[mode][0], n, rk), pc(M[a]), M[a] >= 0.5)]
+    out = []
     if ban:
         if mine:
             v = _lg_vs(a, mine, mode)
@@ -71942,7 +71954,7 @@ def _lg_prob(la, lb, mode):
     x = 0.0
     for a in la:
         for b in lb:
-            p = max(0.04, min(0.96, _v71_pwin(a, b, m)))
+            p = max(0.04, min(0.96, _lg_pw(a, b, m)))
             x += math.log(p / (1 - p))
     return 1.0 / (1.0 + math.exp(-x * 0.09)) if la and lb else 0.5
 
@@ -73361,7 +73373,7 @@ def _lg_read(w, m):
         o = w.yb.get("own")
         if o is not None and o.__dict__.get("_lg"):
             d = abs(_yb_goal(1 - o.team).x - o.pos.x)
-            if d < 320:
+            if d < 240:
                 add("shot", "%s, 슛 거리 안입니다! 수비는 각을 좁혀야 해요!" % pn(o))
             elif d > 1200:
                 add("build", "%s 선수가 뒤에서부터 풀어 갑니다. 옆에서 받아 줘야 해요" % pn(o))
@@ -74387,7 +74399,7 @@ def run_league(screen, font, kc=None):
 
 
 # ---------------- 유준볼 슛 개선 (모든 유준볼 경기) ----------------
-YB_V0, YB_FR = 666.0, 704.0                                                     # 처음(900, 거리 426)의 0.74배: 속도 666, 거리 315
+YB_V0, YB_FR = 500.0, 532.0                                                     # 666·315 의 0.75배: 속도 500, 거리 235
 _yb_act_prev = _yb_ai_act
 
 
@@ -75017,6 +75029,7 @@ _LGB_TRAIT = {    # 성격: (이름, 물러나는 체력, 불리함을 참는 �
     "brain": ("계산기", 0.42, 0.88, 520.0, 0.32),
 }
 _LGB_HP = {"default": 1.5, "gemgrab": 1.5, "hotzone": 1.5, "yujunball": 1.5}      # 체력 배율 (양 팀 똑같이)
+_LGB_RG = [2.5, 0.08]                                                             # 이만큼 안 맞으면 1초에 이만큼 회복
 _LGB_BACK = 1.5                                                                   # 부활이 이만큼 늦어짐: 쓰러지는 값이 커짐
 _LGB_SET = [("ace", "calm", "guard"), ("wild", "brain", "guard"), ("ghost", "calm", "ace"), ("brain", "ace", "ghost")]
 
@@ -75039,6 +75052,8 @@ _LGB_V = {1: {"home": 1.0, "alone": 1, "press": 0.0, "grp": 0.8, "sv": 1, "fl": 
           4: {"home": 3.0, "alone": 0, "press": 0.35, "grp": 0.7, "sv": 1, "fl": 0},
           6: {"home": 3.0, "alone": 0, "press": 0.35, "grp": 0.7, "sv": 1, "fl": 1, "carry": 0},
           7: {"home": 3.0, "alone": 0, "press": 0.0, "grp": 9.0, "sv": 0, "fl": 0, "carry": 0},
+          8: {"home": 3.0, "alone": 0, "press": 0.35, "grp": 0.7, "sv": 1, "fl": 1, "team": 1},
+          9: {"home": 3.0, "alone": 0, "press": 0.35, "grp": 0.7, "sv": 1, "fl": 1, "team": 1, "rh": 1},
           5: {"home": 3.0, "alone": 0, "press": 0.35, "grp": 9.0, "sv": 0, "fl": 0}}
 
 
@@ -75163,10 +75178,10 @@ def _lgb_move(self, dt, grid, input_vec):
                 self._lgb_run = max(0.0, self._lgb_run - 0.06)
         k, v = self._lgb_st
         if v is not None and t >= getattr(self, "frozen_until", 0.0):
-            wt = {"save": 0.92, "fall": 0.8, "clutch": 0.6, "group": 0.75, "hunt": 0.7, "carry": 0.8, "open": 0.95, "press": _LGB_V[int(self.world._lgb[self.team])]["press"]}[k]
+            wt = {"save": 0.92, "fall": 0.8, "clutch": 0.6, "group": 0.75, "hunt": 0.7, "carry": 0.8, "open": 0.95, "go": 0.75, "cover": 0.95, "reset": 0.85, "flank": 0.85, "press": _LGB_V[int(self.world._lgb[self.team])]["press"]}[k]
             if getattr(self, "_aih_kind", "") == "dodge" and t < getattr(self, "_aih_until", 0.0):
                 wt *= 0.45                                                         # 날아오는 탄은 먼저 피함
-            elif k in ("save", "fall", "open", "carry"):
+            elif k in ("save", "fall", "open", "carry", "cover", "reset", "flank"):
                 self._aih_on = False
             n = vec2(input_vec[0], input_vec[1]) if input_vec is not None else vec2(0, 0)
             n = n.normalize() if n.length_squared() > 1e-6 else vec2(0, 0)
@@ -75182,7 +75197,7 @@ def _lgx_setup(w, m):
     r = _lgb_setup_prev(w, m)
     w._lgb_rg0 = w.time
     if "_lgb" not in w.__dict__:
-        w._lgb = [2, 2]
+        w._lgb = [9, 9]
     hk = _LGB_HP[w.mode]                                                           # 중계 경기는 모두 더 튼튼하게: 한 방 싸움보다 주고받는 싸움
     for p in w.players:
         g = p.__dict__.get("_lg")
@@ -75204,8 +75219,8 @@ def _lgx_tick(w, dt):
                 if float(getattr(p, k, 0.0) or 0.0) > w.time:
                     setattr(p, k, getattr(p, k) + _LGB_BACK)
             p._lgb_ko = None
-        if p.alive and "_lgb_tr" in p.__dict__ and p.hp < p.max_hp and w.time - float(getattr(p, "last_damage_time", 0.0) or 0.0) > 3.5 and w.time - w._lgb_rg0 > 3.5:
-            p.hp = min(p.max_hp, p.hp + p.max_hp * 0.06 * dt)
+        if p.alive and "_lgb_tr" in p.__dict__ and p.hp < p.max_hp and w.time - float(getattr(p, "last_damage_time", 0.0) or 0.0) > _LGB_RG[0] and w.time - w._lgb_rg0 > 3.5:
+            p.hp = min(p.max_hp, p.hp + p.max_hp * _LGB_RG[1] * dt)
     return _lgb_tick_prev(w, dt)
 
 
@@ -75289,8 +75304,10 @@ def _lgb_break(screen, m, win, cast):
     hot = max(m["g"]) == nd - 1 or min(m["g"]) == nd - 1
     p = _lg_prob(m["pk"][0], m["pk"][1], m["mode"])
     _sfx("round", 0.8)
-    if ad[1 - win][1]:
-        cast.talk([("sub", "%s, 교체 카드를 씁니다! %s" % (_LG_T[T[1 - win]][0], ad[1 - win][0]))], 6, 1)
+    N = [len(ad[t][5]) for t in (0, 1)]
+    if sum(N):
+        z = 0 if N[0] >= N[1] else 1
+        cast.talk([("sub", "두 감독이 동시에 움직입니다! %s %d명, %s %d명 교체" % (_LG_T[T[0]][0], N[0], _LG_T[T[1]][0], N[1]) if min(N) else "%s 감독이 기록을 보고 %d명을 바꿉니다" % (_LG_T[T[z]][0], N[z]))], 6, 1)
     while True:
         clk.tick(60)
         now = _bs_time.time()
@@ -75319,21 +75336,28 @@ def _lgb_break(screen, m, win, cast):
                 pygame.draw.rect(screen, (13, 16, 36), r, border_radius=26)
                 pygame.draw.rect(screen, _LG_T[T[t]][2], r, 3, border_radius=26)
             if e >= 1:
-                _lg_t(screen, "감독의 수", (r.x + 26, r.y + 6), 22, (255, 232, 150), al="l")
+                _lg_t(screen, ad[t][4], (r.x + 26, r.y + 6), 22, (255, 232, 150), al="l", mw=560)
+                _lg_t(screen, "남은 교체 %d" % ad[t][6], (r.right - 26, r.y + 6), 22, (200, 210, 236), al="r")
                 _lg_t(screen, ad[t][0], (x, r.y + 34), 36, mw=790)
             for j in range(3):
                 a = m["pk"][t][j]
-                new = ad[t][1] and ad[t][3] == j
+                new = ad[t][5].get(j)
                 c = (x - 210 + j * 210, 800)
                 if new and u < 1.7:
-                    a = ad[t][2]
+                    a = new[1]
                 pygame.draw.circle(screen, (255, 226, 120) if new and u >= 1.7 else (13, 16, 36), c, 92)
                 pygame.draw.circle(screen, tuple(int(v * 0.5) for v in _LG_T[T[t]][2]), c, 84)
                 f = _lg_face(a, 140)
                 screen.blit(f, f.get_rect(midbottom=(c[0], c[1] + 72)))
                 _lg_t(screen, _lg_nm(a), (c[0], c[1] + 94), 26, mw=200)
         _lg_probbar(screen, pygame.Rect(WIDTH // 2 - 420, 950, 840, 34), p, T, "다음 판 예상")
-        cast.draw(screen, 636)
+        tt = _lgv_turn_txt(m)
+        if tt:
+            r = pygame.Rect(0, 0, 1240, 52)
+            r.center = (WIDTH // 2, 622)
+            pygame.draw.rect(screen, (13, 16, 36), r, border_radius=16)
+            _lg_t(screen, _lg_josa(tt), (r.centerx, r.y + 8), 28, (255, 226, 120), mw=1190)
+        cast.draw(screen, 656)
         bt.draw(screen, ui, [("quit", "나가기", False), ("go", "다음 판", True)])
         pygame.display.flip()
 
@@ -75741,7 +75765,11 @@ def _lgs_run(screen, font, kc, need, want):
                     return
                 if v == "new" or v == "ok" and d["ch"] >= 0:
                     d = _lgs_new(d["no"] + 1)
+                    _lgm_show(screen, d["no"])
                     t0 = now
+                    break
+                if v == "meta":
+                    _lgm_show(screen, d["no"])
                     break
                 if v == "rest" and todo:
                     for i in todo:
@@ -75825,6 +75853,8 @@ def _lgs_run(screen, font, kc, need, want):
             B = [("quit", "나가기", False), ("rest", "나머지는 결과만", False), ("next", "다음 경기 보기", True)]
         else:
             B = [("quit", "나가기", False), ("next", "우승팀 보기" if d["rd"] == 10 else "다음: " + _lgs_name(d["rd"] + 1), True)]
+        if d["no"] > 1:
+            B.insert(1, ("meta", "밸런스 변화", False))
         bt.draw(screen, ui, B)
         pygame.display.flip()
 
@@ -76410,40 +76440,12 @@ def _lgk_ring(w, scr, team, x, y, r, a):
             L = ()
         c[2][q] = L
     if L:
-        col = (90, 180, 255) if team == 0 else (255, 95, 125)
+        col = w._lg_tc[team][0] if "_lg_tc" in w.__dict__ and team in (0, 1) else (90, 180, 255) if team == 0 else (255, 95, 125)
         for p in L:
             pygame.draw.lines(scr, col, False, p, 3)
 
 
-# ================ V150: 이긴 팀도 조합이 바뀜 + 진 팀이 다음 모드를 고름 ================
-_lgw_adj_prev = _lgb_adjust
-
-
-def _lgw_rest(m, win, out):
-    """이긴 판에서 가장 많이 때린 캐릭터는 이번 세트에서 쉼. 그 자리에 상대를 보고 새 캐릭터"""
-    if m["ru"] in ("mirror", "lucky", "king") or max(m["g"]) >= _LG_G2W[m["mode"]]:
-        return out
-    R, md, D = m["R"], m["mode"], m["last"]
-    j = max(range(3), key=lambda k: D[(win, k)][2])
-    o = m["pk"][win][j]
-    un = set(m["pk"][0]) | set(m["pk"][1]) | m["used"] | {o} | set(m.get("bans") or ())
-    P = [a for a in (m.get("pool") or _lg_ids()) if a not in un] or [a for a in _lg_ids() if a not in un]
-    if not P:
-        return out
-    rest, foe = m["pk"][win][:j] + m["pk"][win][j + 1:], m["pk"][1 - win]
-    sg = _LG_T[m["t"][win]][5].split()
-    a = max(P, key=lambda x: _lg_prob(rest + [x], foe, md) - 0.04 * min(2.0, _LG_SEEN.get(x, 0.0)) + (0.03 if x in sg else 0.0) + R.gauss(0, 0.02))
-    m["pk"][win][j] = a
-    m["used"].add(o)
-    out[win] = ["판 1등 %s 쉬고 %s 등장!" % (_lg_nm(o), _lg_nm(a)), a, o, j]
-    return out
-
-
-def _lgb_adjust(m, win):
-    pk = m["pk"] = [list(m["pk"][0]), list(m["pk"][1])]
-    out = _lgw_adj_prev(m, win)
-    return _lgw_rest(m, win, out)
-
+# ================ V150: 진 팀이 다음 모드를 고름 ================
 
 def _lgw_mode(m, cast, left):
     """지난 세트를 진 팀이 다음 모드를 고름: 자기 장기 캐릭터가 상대보다 유리한 모드"""
@@ -76545,6 +76547,858 @@ def _lgt_take(self, dmg, attacker, *a, **k):
 
 
 Player.take_damage = _lgt_take
+
+
+# ================ V153: 팀 콜 — 셋이 한 명을 정하고 같이 들어감 · 상대 기술이 빠진 순간을 노림 (중계 경기에서만) ================
+_LGQ = {"go": 1.8, "pun": 0.95, "kill": 1.1, "dur": 2.8, "rest": 1.5, "sync": 0.55, "foc": 1, "cc": 1, "move": 1}
+_LGQ_N = [0, 0]                                                                  # 시험용: 부른 콜, 그중 잡아낸 콜
+
+
+def _lgq_spent(e, t):
+    """공격 기술이 전부 빠졌고 돌아오려면 2.2초 넘게 남았나 (방금 5초 안에 쓴 것만)"""
+    n, late = 0, 0.0
+    for i, nm in ((0, "skill_q"), (1, "skill_e")):
+        s = getattr(e, nm, None)
+        if s is None or i and s is getattr(e, "skill_q", None):
+            continue
+        r = _a6_sk(e.archetype, i)
+        if r is None or r[1] <= 0 and r[2] <= 0:
+            continue
+        left = float(getattr(s, "ready_at", 0.0)) - t
+        if left < 2.2:
+            return False
+        n += 1
+        late = max(late, float(getattr(s, "cooldown", 0.0) or 0.0) - left)
+    return n > 0 and late < 5.0
+
+
+def _lgq_pow(p, d, t, T=2.5):
+    """p 가 거리 d 에서 T초 동안 넣을 수 있는 피해 (평타 + 준비된 기술)"""
+    A = _a6_tab(p.archetype)
+    v = (_a6_at(A, d) if A is not None else 60.0) * T
+    for i in (0, 1):
+        if _a6_ready(p, i, t):
+            s = _a6_sk(p.archetype, i)
+            if s is not None and s[1] > 0:
+                v += s[0][min(_A6_N - 1, max(0, int(d / _A6_STEP + 0.5)))] * 0.6
+    return v
+
+
+def _lgq_reach(p):
+    return min(float(p.range), float(_a6_reach(p.archetype) or p.range)) * 0.8
+
+
+def _lgq_look(w, team, t):
+    """(점수, 상대, 종류, 참가자). 지금 셋이 들어갈 만한 가장 좋은 상대"""
+    P = [p for p in w.players if p.alive and "_lgb_tr" in p.__dict__]
+    us, foes = [p for p in P if p.team == team], [p for p in P if p.team != team]
+    best = None
+    if len(us) < 2:
+        return None
+    for e in foes:
+        if t < getattr(e, "invulnerable_until", 0.0) - 0.3:
+            continue
+        G = []
+        for p in us:
+            d = (p.pos - e.pos).length()
+            r = _lgq_reach(p)
+            go = max(0.0, d - r) / max(120.0, float(getattr(p, "speed", 250.0) or 250.0))
+            if go < 1.9 and p.hp > p.max_hp * 0.3:
+                G.append((p, min(d, r), go))
+        if len(G) < 2:
+            continue
+        N = [q for q in foes if (q.pos - e.pos).length() < 460]
+        ours = sum(_lgq_pow(p, d, t) for p, d, _ in G)
+        them = sum(_lgq_pow(q, 300.0, t) for q in N if t >= getattr(q, "frozen_until", 0.0) - 0.3)
+        k = ours / max(80.0, e.hp)
+        s = ours / max(80.0, sum(q.hp for q in N)) / max(0.05, them / max(80.0, sum(p.hp for p, _, _ in G)))
+        sp = _lgq_spent(e, t)
+        kind = "pun" if sp else "gang" if len(N) == 1 and len(G) >= 2 else "all"
+        if s < (_LGQ["pun"] if sp else _LGQ["go"]) or k < _LGQ["kill"]:
+            continue
+        v = min(2.0, k) + 0.4 * min(3.0, s) + (0.6 if sp else 0.0) + (0.3 if len(N) == 1 else 0.0)
+        if best is None or v > best[0]:
+            best = (v, e, kind, [p for p, _, _ in G])
+    return best
+
+
+_lgq_tick_prev, _lgq_think_prev, _lgq_tgt_prev = _lgx_tick, _lgb_think, _bs_pro_target
+
+
+def _lgx_tick(w, dt):
+    t = w.time
+    C = w.__dict__.get("_lgq")
+    if C is None:
+        C = w._lgq = [{"tg": None, "end": 0.0, "at": 0.1 + 0.06 * s, "rest": 0.0, "kind": "", "who": [], "t0": 0.0, "hist": []} for s in (0, 1)]
+    if w.state == "playing" and "_lgb" in w.__dict__:
+        for s in (0, 1):
+            c = C[s]
+            if c["tg"] is not None and (not c["tg"].alive or t > c["end"]):
+                ok = not c["tg"].alive
+                c["hist"].append((t, ok, c["kind"], c["tg"], len(c["who"])))
+                _LGQ_N[1] += ok
+                c["tg"], c["rest"] = None, t + (0.2 if ok else _LGQ["rest"])       # 잡았으면 바로 다음 상대로
+            if t < c["at"] or w.mode == "yujunball" or not _LGB_V[int(w._lgb[s])].get("team"):   # 유준볼은 공이 먼저라 시험에서 손해였음
+                continue
+            c["at"] = t + 0.15
+            if c["tg"] is None and t >= c["rest"]:
+                b = _lgq_look(w, s, t)
+                if b is not None:
+                    c.update(tg=b[1], kind=b[2], who=b[3], end=t + _LGQ["dur"], t0=t)
+                    _LGQ_N[0] += 1
+    return _lgq_tick_prev(w, dt)
+
+
+def _lgq_call(p):
+    C = p.world.__dict__.get("_lgq")
+    if C is None or p.team not in (0, 1):
+        return None
+    c = C[p.team]
+    return c if c["tg"] is not None and c["tg"].alive and p in c["who"] else None
+
+
+def _bs_pro_target(self, target, enemies):
+    if "_lgb_tr" in self.__dict__ and _LGQ["foc"]:
+        c = _lgq_call(self)
+        if c is not None and target is not None:
+            e = c["tg"]
+            if (e.pos - self.pos).length() < max(float(self.range) * 1.1, 420.0) and self.world.grid.los((self.pos.x, self.pos.y), (e.pos.x, e.pos.y)):
+                self._a6_tg = e
+                return e
+    return _lgq_tgt_prev(self, target, enemies)
+
+
+def _lgb_think(p, w):
+    k, v = _lgq_think_prev(p, w)
+    c = _lgq_call(p) if _LGQ["move"] else None
+    if c is None or k in ("save", "clutch", "carry") or w.mode == "yujunball" and w.yb.get("own") is p:
+        return k, v
+    e = c["tg"]
+    d = e.pos - p.pos
+    L = d.length()
+    r = _lgq_reach(p)
+    if L <= r or L < 1:
+        return ("fight", None) if k == "fall" else (k, v if k != "group" else None)
+    sp = max(120.0, float(getattr(p, "speed", 250.0) or 250.0))
+    me = (L - r) / sp
+    late = max((max(0.0, (e.pos - q.pos).length() - _lgq_reach(q)) / max(120.0, float(getattr(q, "speed", 250.0) or 250.0)) for q in c["who"] if q.alive), default=0.0)
+    if late - me > _LGQ["sync"] and w.time - c["t0"] < 1.2:                        # 먼저 닿는 사람은 늦는 동료를 기다렸다가 같이 들어감
+        return "fight", None
+    return "go", d / L
+
+
+def _lgq_cast(prev, i):
+    def f(self, t, aim_dir, *a, **k):
+        if "_lgb_tr" in self.__dict__ and _LGQ["cc"] and _LGB_V[int(self.world._lgb[self.team])].get("team"):
+            r = _SKD.get(self.archetype)
+            if r is not None:                                                      # 이미 묶인 상대에게 묶는 기술을 겹쳐 쓰지 않고 풀릴 때 이어서
+                e, L = _a6_near(self)
+                if e is not None and getattr(e, "frozen_until", 0.0) - t > 0.45:
+                    D, C = r[i][0], r[i][1]
+                    j = min(range(len(_SKD_D)), key=lambda q: abs(_SKD_D[q] - L))
+                    if C[j] > 0.4 and float(D[j]) < e.hp * 0.35:
+                        return False
+        return prev(self, t, aim_dir, *a, **k)
+    return f
+
+
+Player.cast_skill_q = _lgq_cast(Player.cast_skill_q, 0)
+Player.cast_skill_e = _lgq_cast(Player.cast_skill_e, 1)
+
+
+# ---------------- 보이기: 지금 누구를 노리는지 표적 표시 ----------------
+_lgq_txt_prev = _LgText.draw
+_LGQ_KO = {"pun": "기술 빠짐!", "gang": "고립!", "all": "집중!"}
+
+
+def _lgq_draw(self, sc, w, r, m):
+    _lgq_txt_prev(self, sc, w, r, m)
+    C = w.__dict__.get("_lgq")
+    if not C or _LG_SET["hud"] == 0:
+        return
+    kx, ky = WIDTH / float(r.w), HEIGHT / float(r.h)
+    for s in (0, 1):
+        e = C[s]["tg"]
+        if e is None or not e.alive or not r.collidepoint(e.pos.x, e.pos.y):
+            continue
+        u = w.time - C[s]["t0"]
+        x, y = (e.pos.x - r.x) * kx, (e.pos.y - r.y) * ky
+        R = (e.radius + 16) * kx * (1 + 1.2 * max(0.0, 1 - u / 0.25))              # 처음에 크게 조여 옴
+        col = tuple(min(255, c + 60) for c in _LG_T[m["t"][s]][2])
+        for i in range(4):
+            a = i * math.pi / 2 + math.pi / 4
+            cx, cy = x + math.cos(a) * R, y + math.sin(a) * R
+            dx, dy = -14 * (1 if math.cos(a) > 0 else -1), -14 * (1 if math.sin(a) > 0 else -1)
+            for wd, c in ((9, (12, 14, 30)), (5, col)):
+                pygame.draw.lines(sc, c, False, [(cx + dx, cy), (cx, cy), (cx, cy + dy)], wd)
+        if u < 1.1:
+            _lg_t(sc, _LGQ_KO[C[s]["kind"]], (x + R + 10, y - 16), 26, col, al="l")
+
+
+_LgText.draw = _lgq_draw
+
+# ---------------- 해설: 실제로 일어난 팀 콜만 ----------------
+_lgq_read_prev = _lg_read
+
+
+def _lg_read(w, m):
+    out = _lgq_read_prev(w, m)
+    C = w.__dict__.get("_lgq")
+    if not C:
+        return out
+    T, R, top = m["t"], R_VIS, []
+    pn = lambda p: _LG_T[T[p._lg[0]]][6][p._lg[1]]
+    for s in (0, 1):
+        c, nm = C[s], _LG_T[T[s]][0]
+        if c["tg"] is not None and w.time - c["t0"] < 1.2:
+            e, n = c["tg"], {2: "둘", 3: "셋"}.get(len(c["who"]), "여럿")
+            k = ("qc%d%s" % (s, c["kind"]))
+            if c["kind"] == "pun":
+                top.append((k, R.choice(("%s 기술이 다 빠졌습니다! %s, 바로 들어갑니다!" % (pn(e), nm), "%s, 이 순간을 기다렸어요! %s 지금 아무것도 없습니다" % (nm, pn(e)), "%s 기술 쓴 걸 %s가 봤습니다! 놓치지 않아요" % (pn(e), nm)))))
+            elif c["kind"] == "gang":
+                top.append((k, R.choice(("%s 혼자 떨어졌습니다! %s %s이 달려들어요" % (pn(e), nm, n), "%s, 고립된 %s 노립니다!" % (nm, pn(e))))))
+            else:
+                top.append((k, R.choice(("%s, %s이 동시에 들어갑니다! 목표는 %s!" % (nm, n, pn(e)), "신호가 떨어졌습니다! %s 전원 %s에게!" % (nm, pn(e)) if n == "셋" else "%s 둘이 %s 한 명만 봅니다" % (nm, pn(e))))))
+        elif c["hist"] and c["hist"][-1][1] and w.time - c["hist"][-1][0] < 2.0:
+            _, _, kd, e, n = c["hist"][-1]
+            top.append(("qk%d%d" % (s, len(c["hist"])), R.choice({
+                "pun": ("완벽합니다! 기술 빠진 틈을 그대로 잡아냈어요!", "%s, 기술 하나 헛쓴 대가가 이렇게 큽니다" % pn(e)),
+                "gang": ("혼자 떨어진 %s, 결국 못 빠져나갑니다!" % pn(e), "%s 포위 성공! 도망갈 길이 없었어요" % nm),
+                "all": ("%s 합이 딱 맞았습니다! %s 순식간에 사라졌어요!" % (nm, pn(e)), "이게 팀이죠! %s 한 명을 확실하게 지웁니다" % nm)}[kd])))
+    return top[:1] + out
+
+
+# ================ V153: 감독 재량 — 두 감독이 같은 정보·같은 카드 수로 승률만 보고 동시에 결정 ================
+_LGC_CARD = {"default": 3, "gemgrab": 2, "hotzone": 2, "yujunball": 2}
+
+
+def _lgk2_x(a, foes, mode):
+    """이 캐릭터가 상대 셋에게 갖는 유불리 합 (승률 계산식 _lg_prob 과 같은 단위)"""
+    m = "knockout" if mode == "default" else mode
+    x = 0.0
+    for b in foes:
+        p = max(0.04, min(0.96, _lg_pw(a, b, m)))
+        x += math.log(p / (1 - p))
+    return x * 0.09 * 3.0 / max(1, len(foes))
+
+
+def _lgk2_form(m, t):
+    """점검: 이번 세트에서 실제로 뛴 기록. 기대만큼 못 한 자리는 내려서 봄 (판이 쌓일수록 더 믿음)"""
+    H = m.setdefault("form", {})
+    out = []
+    for j in range(3):
+        a = m["pk"][t][j]
+        L = H.get((t, a)) or [0, 0.0]
+        out.append(L[1] / max(1, L[0]) * min(1.0, 0.5 + 0.25 * L[0]))
+    return out
+
+
+def _lgk2_note(m):
+    """판이 끝날 때마다 여섯 명의 기록을 같은 식으로 적음: 피해 몫 + 킬·데스"""
+    H, D = m.setdefault("form", {}), m["last"]
+    tot = sum(max(0.0, D[(t, j)][2]) for t in (0, 1) for j in range(3)) or 1.0
+    for t in (0, 1):
+        for j in range(3):
+            k, d, dm = D[(t, j)][:3]
+            v = 0.55 * (6.0 * dm / tot - 1.0) + 0.25 * (k - d)
+            L = H.setdefault((t, m["pk"][t][j]), [0, 0.0])
+            L[0] += 1
+            L[1] += max(-1.5, min(1.5, v))
+
+
+def _lgk2_plan(m, t, foe, cards, need, no=()):
+    """foe 를 상대로 한 가장 좋은 교체들 [(이득, 자리, 새 캐릭터)]. 이득은 예상 승률 차이"""
+    md, me = m["mode"], m["pk"][t]
+    un = set(m["pk"][0]) | set(m["pk"][1]) | m["used0"] | set(m.get("bans") or ()) | set(no)
+    P = sorted(a for a in (m.get("pool") or _lg_ids()) if a not in un)
+    F = _lgk2_form(m, t)
+    now = [_lgk2_x(me[j], foe, md) + 0.10 * F[j] for j in range(3)]
+    V = sorted(((_lgk2_x(a, foe, md), a) for a in P), reverse=True)[:3]
+    base, out = sum(now), []
+    pr = lambda x: 1.0 / (1.0 + math.exp(-x))
+    for j in sorted(range(3), key=lambda j: now[j]):                               # 가장 못 하는 자리부터
+        if len(out) >= min(cards, len(V)):
+            break
+        x, a = V[len(out)]
+        g = pr(base - now[j] + x) - pr(base)
+        if g < (0.03 if cards - len(out) > 1 or need else 0.05):                   # 마지막 카드는 확실할 때 (지면 끝이면 아끼지 않음)
+            break
+        out.append((g, j, a))
+        base += x - now[j]
+    return out
+
+
+def _lgb_adjust(m, win):
+    pk = m["pk"] = [list(m["pk"][0]), list(m["pk"][1])]
+    md, T, g = m["mode"], m["t"], m["g"]
+    if m["game"] <= 1 or "used0" not in m:
+        m["used0"], m["form"] = set(m["used"]), {}
+        m["sub"] = [_LGC_CARD[md]] * 2
+    _lgk2_note(m)
+    can = m["ru"] not in ("mirror", "lucky", "king")
+    nd = _LG_G2W[md]
+    plan = [[], []]
+    if can:
+        need = [g[1 - t] >= nd - 1 for t in (0, 1)]
+        first = [_lgk2_plan(m, t, pk[1 - t], m["sub"][t], need[t]) for t in (0, 1)]    # 상대가 그대로 나올 때
+        foe = [list(pk[1]), list(pk[0])]                                           # foe[t]: t 가 만날 상대
+        for t in (0, 1):
+            for _, j, a in first[1 - t]:
+                foe[t][j] = a
+        no = set()
+        while True:                                                                # 상대가 바꿀 것까지 한 번 더 내다봄. 둘이 같은 캐릭터를 부르면 둘 다 못 쓰고 다시 고름
+            plan = [_lgk2_plan(m, t, pk[1 - t] + foe[t], m["sub"][t], need[t], no) for t in (0, 1)]
+            x = {q[2] for q in plan[0]} & {q[2] for q in plan[1]}
+            if not x:
+                break
+            no |= x
+    out = {}
+    D = m["last"]
+    for t in (0, 1):
+        F = _lgk2_form(m, t)
+        lo, hi = min(range(3), key=lambda j: F[j]), max(range(3), key=lambda j: F[j])
+        q = plan[t][0][1] if plan[t] else lo if t != win else hi
+        k, d, dm = D[(t, q)][:3]
+        see = "점검: %s %d킬 %d데스, 피해 %s" % (_lg_nm(pk[t][q]), k, d, "{:,}".format(int(dm)))
+        if plan[t]:
+            txt = " · ".join("%s → %s" % (_lg_nm(pk[t][j]), _lg_nm(a)) for _, j, a in plan[t]) + "  (승률 %+d%%)" % round(100 * sum(x[0] for x in plan[t]))
+        elif not can:
+            txt = "이 규칙에서는 교체가 없어요"
+        elif m["sub"][t] <= 0:
+            txt = "교체 카드를 다 써서 그대로 간다"
+        else:
+            txt = "바꿔도 이득이 없어 그대로 간다"
+        out[t] = [txt, None, None, 0, see, {j: (a, pk[t][j]) for _, j, a in plan[t]}, m["sub"][t] - len(plan[t])]
+    z = max(((q[0], t, q[1], q[2]) for t in (0, 1) for q in plan[t]), default=None)
+    m["subin"] = z[1:] if z else None                                              # 해설이 지켜볼 교체 선수
+    for t in (0, 1):                                                               # 둘 다 정한 뒤에 한꺼번에 공개
+        for _, j, a in plan[t]:
+            m["used"].add(pk[t][j])
+            pk[t][j] = a
+            m["sub"][t] -= 1
+    return out
+
+
+# ================ V153: 프로의 리듬 — 간 보기 · 벽 뒤로 숨기 · 팀 재정비 · 옆으로 돌기 (중계 경기에서만) ================
+_LGF = {"hit": 0.14, "hide": 1.3, "gap": 1.6, "reset": 1.9, "rgap": 6.0, "flank": 1, "spent": 1}
+_lgf_tick_prev, _lgf_think_prev = _lgx_tick, _lgb_think
+
+
+def _lgf_on(w, s):
+    return bool(_LGB_V[int(w._lgb[s])].get("rh"))
+
+
+def _lgf_cover(p, w, foes, far=300.0):
+    """가까운 자리 중 아무 적에게도 안 보이는 곳 (없으면 사거리 밖). 반환 자리 또는 None"""
+    g, x, y = w.grid, p.pos.x, p.pos.y
+    E = sorted(foes, key=lambda e: (e.pos - p.pos).length_squared())[:3]
+    best, bs = None, 1e9
+    for d in (70, 130, 200, 270):
+        if d > far:
+            break
+        for i in range(12):
+            a = i * math.tau / 12
+            qx, qy = x + math.cos(a) * d, y + math.sin(a) * d
+            if qx < 50 or qy < 50 or qx > WIDTH - 50 or qy > HEIGHT - 50 or g.blocked(int(qx // TILE), int(qy // TILE)):
+                continue
+            n = 0
+            for e in E:
+                L = math.hypot(e.pos.x - qx, e.pos.y - qy)
+                if L < float(e.range) * 1.1 + 30 and g.los((qx, qy), (e.pos.x, e.pos.y)):
+                    n += 1
+            if n:
+                continue
+            c = d + 0.35 * max(0.0, 420.0 - math.hypot(E[0].pos.x - qx, E[0].pos.y - qy))
+            if w.time >= w.gas_start - 2.0 and math.hypot(qx - WIDTH / 2, qy - HEIGHT / 2) > w.gas_radius * 0.88:
+                c += 400
+            if c < bs and g.los((x, y), (qx, qy)):
+                bs, best = c, vec2(qx, qy)
+        if best is not None:
+            break
+    return best
+
+
+def _lgx_tick(w, dt):
+    if w.state == "playing" and "_lgb" in w.__dict__:
+        S = w.__dict__.get("_lgf")
+        if S is None:
+            S = w._lgf = [{"re": 0.0, "nx": 5.0, "at": 0.0, "n": 0, "hist": []} for _ in (0, 1)]
+        t = w.time
+        if t >= S[0]["at"]:
+            S[0]["at"] = t + 0.2
+            A = [[p for p in w.players if p.alive and p.team == s and "_lgb_tr" in p.__dict__] for s in (0, 1)]
+            for s in (0, 1):
+                for p in A[s]:                                                     # 최근 1.2초 동안 잃은 체력
+                    H = p.__dict__.setdefault("_lgf_h", [])
+                    H.append(p.hp)
+                    del H[:-7]
+                c = S[s]
+                if not _lgf_on(w, s) or len(A[s]) < 2 or not A[1 - s] or t < c["nx"] or w.mode == "yujunball":
+                    continue
+                q = w.__dict__.get("_lgq")
+                if q and q[s]["tg"] is not None:
+                    continue
+                if w.mode == "gemgrab" and w.gem_countdown_active or w.mode == "hotzone" and w.hotzone_progress.get(1 - s, 0) > 80:
+                    continue
+                h = [sum(p.hp / max(1.0, p.max_hp) for p in A[k]) / 3.0 for k in (0, 1)]
+                r = [sum(_a6_ready(p, i, t) for p in A[k] for i in (0, 1)) for k in (0, 1)]
+                near = any((p.pos - e.pos).length() < 620 for p in A[s] for e in A[1 - s])
+                if near and h[s] < h[1 - s] - 0.10 and r[s] <= r[1 - s]:             # 체력도 기술도 밀리면 다 같이 빠져서 다시 준비
+                    c["re"], c["nx"] = t + _LGF["reset"], t + _LGF["rgap"]
+                    c["n"] += 1
+                    c["hist"].append(t)
+    return _lgf_tick_prev(w, dt)
+
+
+def _lgb_think(p, w):
+    k, v = _lgf_think_prev(p, w)
+    d, t = p.__dict__, w.time
+    S = w.__dict__.get("_lgf")
+    if S is None or not _lgf_on(w, p.team) or k not in ("fight", "group", "press") or w.mode == "yujunball" and w.yb.get("own") is p:
+        return k, v
+    foes = [e for e in w.players if e.alive and e.team != p.team and "_lgb_tr" in e.__dict__]
+    mates = [q for q in w.players if q.alive and q.team == p.team and q is not p and "_lgb_tr" in q.__dict__]
+    if not foes:
+        return k, v
+    if S[p.team]["re"] > t and mates:
+        return "reset", _lgb_away(p, w, foes, mates)
+    go = _lgq_call(p) is not None
+    # 숨기: 짧은 시간에 많이 맞았거나 기술을 다 쓴 직후. 동료 하나는 늘 앞에 남음
+    c = d.get("_lgf_c")
+    if c is not None:
+        if t < c[1] and not go:
+            u = c[0] - p.pos
+            L = u.length()
+            return "cover", u / L if L > 14 else vec2(0, 0)
+        d["_lgf_c"], d["_lgf_n"] = None, t + _LGF["gap"]
+    if go:
+        return k, v
+    if t >= d.get("_lgf_n", 0.0) and mates and sum(1 for q in mates if q.__dict__.get("_lgf_c")) < len(mates) :
+        H = d.get("_lgf_h") or [p.hp]
+        lost = (max(H) - p.hp) / max(1.0, p.max_hp)
+        rd = _a6_ready(p, 0, t) or _a6_ready(p, 1, t)
+        if lost > _LGF["hit"] and not rd or lost > _LGF["hit"] * 1.8:
+            q = _lgf_cover(p, w, foes)
+            if q is not None:
+                d["_lgf_c"] = (q, t + _LGF["hide"])
+                u = q - p.pos
+                L = max(1.0, u.length())
+                return "cover", u / L
+            d["_lgf_n"] = t + 0.5
+    # 옆으로 돌기: 싸움이 붙기 전, 정해진 한 명이 상대 옆구리로
+    if _LGF["flank"] and len(mates) == 2 and len(foes) >= 2 and w.mode in ("default", "gemgrab") and p.hp > p.max_hp * 0.6:
+        f = S[p.team].get("fk")
+        if f is None or not f.alive:
+            f = S[p.team]["fk"] = max([p] + mates, key=lambda q: (q._lgb_tr in ("ghost", "ace"), float(getattr(q, "speed", 250)), q._lg[1]))
+        if f is p:
+            m = (mates[0].pos + mates[1].pos) * 0.5
+            c0 = sum((e.pos for e in foes), vec2(0, 0)) / len(foes)
+            a = c0 - m
+            L = a.length()
+            near = min((e.pos - p.pos).length() for e in foes)
+            if 380 < L < 1150 and near > float(p.range) * 0.85:
+                n = vec2(-a.y, a.x) / L
+                sd = d.get("_lgf_s")
+                if sd is None or t > sd[1]:
+                    sd = d["_lgf_s"] = (1 if (p.pos - m).dot(n) >= 0 else -1, t + 6.0)
+                g = c0 + n * sd[0] * 430.0 - a / L * 60.0
+                g = vec2(max(80, min(WIDTH - 80, g.x)), max(80, min(HEIGHT - 80, g.y)))
+                u = g - p.pos
+                h = p.pos + u.normalize() * 60 if u.length() > 1 else p.pos
+                if u.length() > 60 and not w.grid.blocked(int(h.x // TILE), int(h.y // TILE)):
+                    return "flank", u.normalize()
+    return k, v
+
+
+# ================ V153: 대회 밸런스 — 캐릭터 힘을 맞춰 픽보다 플레이로 갈리게 (중계 경기에서만) ================
+_LGP = {"c": 0.17, "cap": 1.2}
+_LGP_FIX = {"ranger": 0.142, "tank": -0.484, "assassin": 0.328, "toji": -0.19, "medic": -0.073, "grenadier": -0.289, "guardian": 0.144, "artillery": -0.156, "vanguard": 0.23, "trapper": 0.487, "storm": 0.286, "scout": 0.34, "bruiser": 0.505, "toxic": -0.7, "frost": -0.489, "warden": -0.7, "ember": -0.203, "zeropang": -0.326, "voltrix": -0.466, "spiderman": -0.292, "mocobomb": 0.296, "crashno": 0.339, "nebulloid": -0.131, "gojo": -0.152, "sukuna": -0.371, "reaper": 0.06, "leesin": 0.068, "psyker": 0.071, "higuruma": -0.013, "hakari": -0.416, "grabber": -0.017, "rewinder": -0.233, "bunnyhop": 0.141, "sacrifice": -0.7, "shockworld": 0.022, "reze": 0.286, "nytrom": 0.024, "magma": 0.048, "despair": -0.068, "chunram": 0.492, "mahoraga": 0.358, "jogo": -0.278, "makima": 0.13, "naoya": 0.484, "yuta": 0.317, "erceus": 0.496, "denji": 0.302, "reinhard": 0.388, "shadow": -0.268, "aizen": 0.386, "gundevil": 0.278, "yokai": -0.114, "reguard": 0.234, "okinawa": -0.004, "perfect_face": -0.264, "subaru": 0.261, "infinity_detector": 0.016, "mogger": -0.055, "oblivion": 0.057, "red_dragon_apocalypse": -0.04, "trickster": 0.345, "cheater": 0.151, "aizo": -0.437, "nebula": 0.102, "soul_master": 0.128, "warigari": -0.49, "alea": -0.24, "aoni": -0.126, "akani": 0.445, "midorini": -0.283, "shironi": 0.227, "marionettist": -0.147, "sheep_eat_human": 0.272, "baldwin_iv": -0.398, "corrupted_toxic": 0.543, "leesin_corrupted": -0.066, "gojo_shibuya": 0.088, "saitama": 0.438, "coco": 0.38, "inferno": -0.439, "charger": -0.074, "yoin": 0.283, "sans": -0.7, "full_rage": -0.7, "tokyo_madness": -0.244, "yoru": -0.098, "yoon_suk_yeol": 0.282, "villain": 0.035, "alphamale": -0.141, "shield_counter": 0.012, "death_creator": 0.041, "hitman": 0.577, "avantgarde": -0.064, "indominus": -0.282, "saber": 0.196, "claude": 0.041, "eclipse": 0.134, "slasher": 0.348, "ragdoller": -0.397, "nonbreath": 0.264, "bibimmyeon": -0.012, "rainbowking": -0.184, "memory_patcher": 0.238, "saptipus": 0.367, "marcus": -0.136, "excusemesir": -0.101, "void_worm": -0.175, "lane_devil": -0.348, "greek_gifter": -0.173, "obsidian": 0.173, "bad_idol": -0.517, "chaos_rand": 0.119, "death_deal": 0.048, "dragunov": 0.192, "kimoi": 0.065, "hunter": 0.109, "worms": 0.394, "owl": -0.056, "baduk": 0.387, "samul": -0.083, "kite": 0.286}                                                                    # 모의 경기에서 표와 다르게 나온 캐릭터 보정 (로그 단위)
+_LGP_T = {}
+
+
+def _lgp_s(mode):
+    """캐릭터마다 다른 모두와의 1대1 유불리 평균 (로그 단위, 평균 0)"""
+    m = "knockout" if mode == "default" else mode
+    T = _LGP_T.get(m)
+    if T is None:
+        I = _lg_ids()
+        J, T = I[::3], {}
+        for a in I:
+            x = 0.0
+            for b in J:
+                p = max(0.04, min(0.96, _v71_pwin(a, b, m)))
+                x += math.log(p / (1 - p))
+            T[a] = x / len(J)
+        q = sum(T.values()) / len(T)
+        T = _LGP_T[m] = {a: v - q for a, v in T.items()}
+    return T
+
+
+_LGP_PW = {}
+
+
+def _lg_pw(a, b, mode):
+    """대회 밸런스에서 a 가 b 를 상대로 갖는 유불리: 힘 차이는 뺐으니 순수한 상성만 남음"""
+    k = (mode, a, b)
+    v = _LGP_PW.get(k)
+    if v is None:
+        p, S = max(0.04, min(0.96, _v71_pwin(a, b, mode))), _lgp_s(mode)
+        v = _LGP_PW[k] = 1.0 / (1.0 + math.exp(-(math.log(p / (1 - p)) - S.get(a, 0.0) + S.get(b, 0.0))))
+    return v
+
+
+def _lgp_k(a, mode):
+    """이 캐릭터가 주는 피해에 곱하고 받는 피해에서 나누는 값"""
+    s = _lgp_s(mode).get(a, 0.0)
+    return math.exp(max(-_LGP["cap"], min(_LGP["cap"], -_LGP["c"] * s + _LGP_FIX.get(a, 0.0))))
+
+
+_lgp_setup_prev, _lgp_take_prev = _lgx_setup, Player.take_damage
+
+
+def _lgx_setup(w, m):
+    r = _lgp_setup_prev(w, m)
+    for p in w.players:
+        if "_lgb_tr" in p.__dict__:
+            p._lgp_k = _lgp_k(p.archetype, w.mode) if _LGP["c"] else 1.0
+    return r
+
+
+def _lgp_take(self, dmg, attacker, *a, **k):
+    d = self.__dict__
+    if attacker is not None and attacker is not self and "_lgb" in self.world.__dict__ and self.team != getattr(attacker, "team", None):
+        o = attacker if "_lgp_k" in attacker.__dict__ else getattr(attacker, "owner", None)
+        dmg = dmg * (getattr(o, "_lgp_k", 1.0) if o is not None else 1.0) / d.get("_lgp_k", 1.0)
+    return _lgp_take_prev(self, dmg, attacker, *a, **k)
+
+
+Player.take_damage = _lgp_take
+
+
+# ================ V153: 이유를 말하는 해설 + 편한 카메라 (중계 경기에서만) ================
+_lgv_ev_prev, _lgv_read_prev, _lgv_tick_prev, _lgv_adj_prev = _lg_say_events, _lg_read, _lgx_tick, _lgb_adjust
+
+
+def _lgx_tick(w, dt):
+    """킬이 난 순간의 상황을 적어 둠: 몇 대 몇이었나, 콜이 있었나, 기술이 빠져 있었나"""
+    r = _lgv_tick_prev(w, dt)
+    K = w._lg["kills"]
+    V = w.__dict__.setdefault("_lgv", [])
+    P = [p for p in w.players if "_lgb_tr" in p.__dict__]
+    B = w.__dict__.setdefault("_lgv_b", {})
+    while len(V) < len(K):
+        t, at, vi, pos = K[len(V)][:4]
+        vi, s = tuple(vi[:2]), vi[0]
+        foe = [p for p in P if p.alive and p.team != s and (p.pos - pos).length() < 620]
+        al = [p for p in P if p.alive and p.team == s and p._lg[:2] != vi and (p.pos - pos).length() < 620]
+        q = w.__dict__.get("_lgq")
+        call = None
+        if q:
+            c = q[1 - s]
+            if c["tg"] is not None and tuple(c["tg"]._lg[:2]) == vi:
+                call = c["kind"]
+            elif c["hist"] and w.time - c["hist"][-1][0] < 0.5 and tuple(c["hist"][-1][3]._lg[:2]) == vi:
+                call = c["hist"][-1][2]
+        a = next((p for p in P if isinstance(at, tuple) and p._lg[:2] == tuple(at[:2])), None)
+        V.append({"t": t, "at": tuple(at[:2]) if isinstance(at, tuple) else None, "vi": vi, "n": (len(foe), len(al) + 1), "call": call, "st": B.get(vi, "fight"),
+                  "ast": a._lgb_st[0] if a is not None else "", "ahp": a.hp / max(1.0, a.max_hp) if a is not None and a.alive else 1.0, "tr": w.time_in_round})
+    for p in P:
+        if p.alive:
+            B[p._lg[:2]] = p._lgb_st[0]
+    return r
+
+
+def _lgv_why(m, d, short=False):
+    """킬의 이유 한 마디. 적어 둔 사실에서만 고름"""
+    T, R = m["t"], R_VIS
+    pn = lambda q: _LG_T[T[q[0]]][6][q[1]]
+    V, S = pn(d["vi"]), _LG_T[T[1 - d["vi"][0]]][0]
+    A = pn(d["at"]) if d["at"] else S
+    f, a = d["n"]
+    if d["call"] == "pun":
+        return "기술이 빠진 틈" if short else R.choice(("%s 기술이 빠진 걸 보고 들어갔어요. %s가 끝냅니다" % (V, A), "%s, 기술 없이 서 있다가 당했습니다. %s가 그 틈을 봤어요" % (V, A)))
+    if d["call"]:
+        return "한 명 집중 공격" if short else R.choice(("%s 한 명만 노렸습니다. %s가 마무리합니다" % (V, A), "%s, 정한 대로 %s부터 잡아냅니다" % (S, V)))
+    if d["at"] and d["ast"] == "flank":
+        return "옆으로 돌아간 한 명" if short else "%s가 옆으로 돌아갔습니다! %s는 뒤를 못 봤어요" % (A, V)
+    if f >= 2 and a == 1:
+        return "%d대1 상황" % f if short else R.choice(("%s, %d대1이었어요. 도와줄 동료가 멀었습니다" % (V, f), "%s 주변에 아무도 없었습니다. 이건 버틸 수가 없죠" % V))
+    if d["at"] and d["ahp"] < 0.22:
+        return "종이 한 장 차이 맞대결" if short else "%s 체력 %d%% 남기고 이겼습니다! 정말 한 끗 차이예요" % (A, max(1, d["ahp"] * 100))
+    if d["st"] in ("save", "fall", "reset", "cover"):
+        return "빠지던 상대 추격" if short else "%s 빠지려고 했는데 늦었습니다. %s가 끝까지 따라갔어요" % (V, A)
+    if d["at"] and f == 1 and a == 1:
+        return "1대1 맞대결" if short else "%s와 %s의 1대1! %s가 이겨 냅니다" % (A, V, A)
+    return "정면 싸움" if short else None
+
+
+def _lg_say_events(w, m, cast, pop, mem):
+    E, V = w._lg["ev"], w.__dict__.get("_lgv")
+    if E and V and all(e[4] < 2 for e in E):
+        s = _lgv_why(m, V[-1])
+        if s:
+            cast.talk([("why%d" % len(V), s)], 3, 0)                               # 누가 잡았나 + 왜 잡았나를 한 번에
+    return _lgv_ev_prev(w, m, cast, pop, mem)
+
+
+def _lgv_turn(m):
+    """이 판의 승부처: 킬 앞뒤로 예상 승률이 이긴 쪽으로 가장 많이 움직인 순간. (기록, 앞, 뒤) 또는 None"""
+    H, V, win = (m.get("hist") or [])[:-2], m.get("vlog") or [], m.get("lastwin")
+    best = None
+    for d in V:
+        if d["vi"][0] == win or len(H) < 4:
+            continue
+        i = int(d["tr"] * 2)
+        a, b = H[max(0, min(len(H) - 1, i - 2))], H[max(0, min(len(H) - 1, i + 5))]
+        if win == 1:
+            a, b = 1 - a, 1 - b
+        if best is None or b - a > best[2] - best[1]:
+            best = (d, a, b)
+    return best if best is not None and best[2] - best[1] > 0.06 else None
+
+
+def _lg_read(w, m):
+    m["vlog"] = w.__dict__.get("_lgv") or []
+    out, S, T, R = _lgv_read_prev(w, m), w.__dict__.get("_lgf"), m["t"], R_VIS
+    pn = lambda p: _LG_T[T[p._lg[0]]][6][p._lg[1]]
+    top = []
+    if S:
+        for s in (0, 1):
+            nm = _LG_T[T[s]][0]
+            if S[s]["re"] > w.time:
+                top.append(("re%d%d" % (s, S[s]["n"]), R.choice(("%s, 다 같이 뺍니다! 체력도 기술도 밀리는 걸 알아요" % nm, "%s 재정비 들어갑니다. 지금 싸우면 손해거든요" % nm, "%s 무리하지 않습니다. 기술이 돌아올 때까지 기다려요" % nm))))
+        for p in w.players:
+            if p.alive and "_lgb_tr" in p.__dict__:
+                if p._lgb_st[0] == "flank":
+                    top.append(("fk" + str(p._lg), R.choice(("%s 혼자 옆으로 돌고 있습니다. 상대가 이걸 봐야 해요" % pn(p), "앞에서 시선을 끌고, %s가 옆구리로 갑니다" % pn(p)))))
+                elif p._lgb_st[0] == "cover" and p.hp < p.max_hp * 0.6:
+                    top.append(("cv" + str(p._lg), R.choice(("%s, 벽 뒤에서 숨을 고릅니다. 기술 돌아오면 다시 나올 거예요" % pn(p), "%s 잠깐 몸을 숨깁니다. 계속 맞아 줄 이유가 없죠" % pn(p)))))
+    return top[:2] + out
+
+
+def _lgb_adjust(m, win):
+    m["lastwin"] = win
+    m["turn"] = _lgv_turn(m)
+    return _lgv_adj_prev(m, win)
+
+
+def _lgv_turn_txt(m):
+    q = m.get("turn")
+    if not q:
+        return None
+    d, a, b = q
+    T = m["t"]
+    pn = lambda z: _LG_T[T[z[0]]][6][z[1]]
+    return "승부처 %d초  %s가 %s 잡음  ·  %s  ·  승률 %d%% → %d%%" % (d["tr"], pn(d["at"]) if d["at"] else _LG_T[T[1 - d["vi"][0]]][0], pn(d["vi"]), _lgv_why(m, d, True), a * 100, b * 100)
+
+
+# ---------------- 카메라: 갑자기 홱 돌지 않게 속도를 부드럽게 ----------------
+_lgv_cam_prev = _LgCam.step
+
+
+def _lgv_cam(self, w, dt):
+    if _LG_SET["cam"] != "auto" or dt <= 0:
+        self.__dict__["vx"] = self.__dict__["vy"] = 0.0
+        return _lgv_cam_prev(self, w, dt)
+    x, y = self.x, self.y
+    r = _lgv_cam_prev(self, w, dt)
+    k = min(1.0, dt * 7.0)
+    for n, o, new in (("vx", x, self.x), ("vy", y, self.y)):
+        v = max(-900.0, min(900.0, (new - o) / dt))
+        self.__dict__[n] = self.__dict__.get(n, 0.0) + (v - self.__dict__.get(n, 0.0)) * k
+    self.x, self.y = x + self.vx * dt, y + self.vy * dt
+    return r
+
+
+_LgCam.step = _lgv_cam
+
+
+_lgv_end_prev = _lg_endtalk
+
+
+def _lg_endtalk(w, m, win):
+    """한 줄 평: 이긴 팀이 어떻게 잡았는지 실제로 센 것"""
+    L = [q for q in _lgv_end_prev(w, m, win) if q[0] != "e7"]
+    K = [_lgv_why(m, d, True) for d in w.__dict__.get("_lgv") or [] if d["vi"][0] != win]
+    nm = _LG_T[m["t"][win]][0]
+    if K:
+        q = max(sorted(set(K)), key=K.count)
+        n = K.count(q)
+        if n >= 2 and q != "정면 싸움":
+            L.insert(0, ("ew" + q, "%s가 잡은 %d번 중 %d번이 '%s'. 이게 오늘 이긴 방법입니다" % (nm, len(K), n, q)))
+        elif q != "정면 싸움":
+            L.append(("ew" + q, "%s, 결정타는 '%s'에서 나왔습니다" % (nm, q)))
+    return L or [("e8", "%s가 이 판을 가져갑니다" % nm)]
+
+
+# ---------------- 보기 편하게: 팀 색 체력바 · 큰 글자 줄이기 · 버튼 숨기기 ----------------
+_lgu_setup_prev, _lgu_font_prev, _lgu_wdraw_prev, _lgu_bdraw_prev, _lgu_ev_prev = _lgx_setup, _ui_font_big, _lg_wdraw, _LgBtns.draw, _lg_events
+_LGU_IN = [False]
+
+
+def _lgx_setup(w, m):
+    r = _lgu_setup_prev(w, m)
+    A = [_LG_T[t][2] for t in m["t"]]
+    if sum(abs(a - b) for a, b in zip(*A)) < 130:                                  # 두 팀 색이 비슷하면 파랑·빨강으로
+        A = [(80, 180, 255), (255, 85, 110)]
+    w._lg_tc = [(tuple(min(255, int(c * 0.75 + 95)) for c in q), tuple(int(c * 0.80) for c in q), tuple(min(255, int(c * 0.4 + 160)) for c in q)) for q in A]
+    return r
+
+
+def _ui_font_big(size, *a, **k):
+    if _LGU_IN[0] and size > 40:                                                   # 경기장 안에 크게 뜨는 기술 글자는 중계에서 작게
+        size = 30
+    return _lgu_font_prev(size, *a, **k)
+
+
+def _lg_wdraw(w, buf, r, slow):
+    _LGU_IN[0] = True
+    try:
+        return _lgu_wdraw_prev(w, buf, r, slow)
+    finally:
+        _LGU_IN[0] = False
+
+
+def _lgu_bdraw(self, sc, ui, L, y=None):
+    N = [q[0] for q in L]
+    if "pause" in N and "ok" not in N and not dict((q[0], q[2]) for q in L)["pause"]:
+        now = _bs_time.time()
+        if now - self.__dict__.setdefault("tap", now) > 5.0:                        # 5초 동안 안 누르면 아래 버튼을 치움. 화면을 누르면 다시 나옴
+            self.L = [("pause", pygame.Rect(-90, -90, 1, 1))]
+            return None
+    return _lgu_bdraw_prev(self, sc, ui, L, y)
+
+
+_LgBtns.draw = _lgu_bdraw
+
+
+def _lg_events(bt, keys=()):
+    out = _lgu_ev_prev(bt, keys)
+    if any(k in ("btn", "down", "wheel", "drag") for k, _ in out):
+        bt.__dict__["tap"] = _bs_time.time()
+    return out
+
+
+# ================ V153: 시즌 메타 — 시즌이 바뀔 때마다 지난 기록으로 캐릭터 힘을 다시 맞춤 (중계 경기에서만) ================
+_LGM = {"k": 0.28, "step": 0.12, "cap": 0.35, "min": 3}
+
+
+def _lgm_rec():
+    r = _lg_rec()
+    q = r.get("mt")
+    if not isinstance(q, dict):
+        q = r["mt"] = {}
+    q.setdefault("c", {})                                                          # 이번 시즌 기록 {캐릭터: [판, 승]}
+    q.setdefault("d", {})                                                          # 지금까지 쌓인 조정 {캐릭터: 로그 배율}
+    q.setdefault("last", [])                                                       # 이번 시즌 변화 [캐릭터, 변화, 판, 승]
+    q.setdefault("n", 0)
+    return q
+
+
+_lgm_play_prev, _lgm_new_prev, _lgm_k_prev, _lgm_score_prev, _lgm_clean_prev = _lg_play, _lgs_new, _lgp_k, _lg_score_of, _pg_clean
+
+
+def _lg_play(screen, font, kc, m, cast):
+    win = _lgm_play_prev(screen, font, kc, m, cast)
+    try:
+        A, C = [set(q) for q in m["pk"]], _lgm_rec()["c"]
+        for t in (0, 1):
+            for a in A[t] - A[1 - t]:                                              # 양쪽에 다 나온 캐릭터는 세지 않음
+                q = C.setdefault(a, [0, 0])
+                q[0] += 1
+                q[1] += t == win
+    except Exception:
+        pass
+    return win
+
+
+def _lgm_turn():
+    """시즌 교체: 많이 이긴 캐릭터는 조금 약하게, 많이 진 캐릭터는 조금 세게. 적게 나온 캐릭터는 덜 바꿈"""
+    q, I = _lgm_rec(), set(_lg_ids())
+    out = []
+    for a, (n, w) in q["c"].items():
+        if n < _LGM["min"] or a not in I:
+            continue
+        v = -_LGM["k"] * (2.0 * w - n) / (n + 6.0)
+        v = max(-_LGM["step"], min(_LGM["step"], v))
+        o = float(q["d"].get(a, 0.0))
+        e = max(-_LGM["cap"], min(_LGM["cap"], o + v))
+        if abs(e - o) >= 0.012:
+            q["d"][a] = round(e, 4)
+            out.append([a, round(e - o, 4), n, w])
+    out.sort(key=lambda x: -abs(x[1]))
+    q["last"], q["n"], q["c"] = out[:60], sum(v[0] for v in q["c"].values()) // 6, {}
+
+
+def _lgs_new(no):
+    if no > 1:
+        _lgm_turn()
+    return _lgm_new_prev(no)
+
+
+def _lgp_k(a, mode):
+    return _lgm_k_prev(a, mode) * math.exp(float(_lgm_rec()["d"].get(a, 0.0)))
+
+
+def _lg_score_of(mode, a, team, mine, foes, ban, plan="mix", why=None):
+    """감독도 패치 노트를 봄: 이번 시즌 상향된 캐릭터에 조금 더 손이 감"""
+    d = next((q[1] for q in _lgm_rec()["last"] if q[0] == a), 0.0)
+    return _lgm_score_prev(mode, a, team, mine, foes, ban, plan, why) + 0.25 * d
+
+
+def _lgm_show(screen, no):
+    """시즌 밸런스 화면: 왼쪽 상향, 오른쪽 하향"""
+    ui = _ui_for_screen()
+    clk, bt = pygame.time.Clock(), _LgBtns()
+    q = _lgm_rec()
+    U = [x for x in q["last"] if x[1] > 0 and x[0] in BRAWLER_TYPES]
+    D = [x for x in q["last"] if x[1] < 0 and x[0] in BRAWLER_TYPES]
+    t0 = _bs_time.time()
+    while True:
+        clk.tick(60)
+        u = _bs_time.time() - t0
+        for k, v in _lg_events(bt):
+            if k == "btn" and u > 0.3:
+                return
+        ui.update_mouse()
+        ui.background(screen)
+        _lg_t(screen, "시즌 %d 밸런스 변화" % no, (WIDTH // 2, 26), 64)
+        _lg_t(screen, "지난 시즌 중계 %d판의 기록으로 맞췄어요. 중계 경기에만 적용됩니다" % q["n"], (WIDTH // 2, 112), 28, (200, 210, 236))
+        for L, x, h, c in ((U, 64, "상향", (110, 235, 150)), (D, WIDTH // 2 + 16, "하향", (255, 130, 130))):
+            r = pygame.Rect(x, 164, WIDTH // 2 - 80, 820)
+            _lg_box(screen, r)
+            _lg_t(screen, "%s %d명" % (h, len(L)), (r.centerx, r.y + 14), 36, c)
+            if not L:
+                _lg_t(screen, "이번에는 없어요", (r.centerx, r.centery - 20), 34, (170, 180, 210))
+            for i, (a, v, n, w) in enumerate(L[:8]):
+                y = r.y + 72 + i * 92
+                f = _lg_face(a, 80)
+                screen.blit(f, f.get_rect(midbottom=(r.x + 70, y + 82)))
+                _lg_t(screen, _lg_nm(a), (r.x + 130, y + 8), 34, al="l", mw=430)
+                _lg_t(screen, "지난 시즌 %d판 %d승" % (n, w), (r.x + 130, y + 50), 24, (176, 186, 220), al="l", sh=False)
+                _lg_t(screen, "%+.0f%%" % ((math.exp(v) - 1) * 100), (r.right - 36, y + 16), 46, c, al="r")
+        bt.draw(screen, ui, [("go", "확인", True)])
+        pygame.display.flip()
+
+
+def _pg_clean(s):
+    out = _lgm_clean_prev(s)
+    try:                                                                           # 모양이 이상한 줄만 버림
+        r = s["lg"]["mt"]
+        C, D = {}, {}
+        for a, v in dict(r.get("c") or {}).items():
+            if a in BRAWLER_TYPES:
+                n = max(0, min(9999, int(v[0])))
+                C[a] = [n, max(0, min(n, int(v[1])))]
+        for a, v in dict(r.get("d") or {}).items():
+            v = float(v)
+            if a in BRAWLER_TYPES and v == v:
+                D[a] = max(-_LGM["cap"], min(_LGM["cap"], v))
+        L = [[q[0], max(-0.2, min(0.2, float(q[1]))), int(q[2]), int(q[3])] for q in list(r.get("last") or [])[:60] if q[0] in BRAWLER_TYPES and float(q[1]) == float(q[1])]
+        out["lg"]["mt"] = {"c": C, "d": D, "last": L, "n": max(0, int(r.get("n", 0)))}
+    except Exception:
+        pass
+    return out
 
 
 if __name__ == "__main__":

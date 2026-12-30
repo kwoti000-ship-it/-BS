@@ -95,13 +95,13 @@ def _lg_meta(mode):
         m = "knockout" if mode == "default" else mode
         I = _lg_ids()
         S = I[::3]                                                                # 3명 중 1명만 상대로 재도 순위는 거의 같음 (폰에서 빠르게)
-        _LG_META[mode] = {a: sum(_v71_pwin(a, b, m) for b in S) / len(S) for a in I}
+        _LG_META[mode] = {a: sum(_lg_pw(a, b, m) for b in S) / len(S) for a in I}
     return _LG_META[mode]
 
 
 def _lg_vs(a, foes, mode):
     m = "knockout" if mode == "default" else mode
-    return sum(_v71_pwin(a, b, m) for b in foes) / len(foes) if foes else 0.5
+    return sum(_lg_pw(a, b, m) for b in foes) / len(foes) if foes else 0.5
 
 
 # 조합 전략: 세트마다 팀이 하나를 정하고 그에 맞는 역할을 찾음 (역할별 점수)
@@ -186,7 +186,7 @@ def _lg_why(mode, ban, a, t, T, mine, foes, un, plan="mix"):
     M = _lg_meta(mode)
     rk, n = _lg_rank(mode, a)
     pc = lambda v: "%d%%" % round(v * 100)
-    out = [("%s 예상 평균 승률 (%d명 중 %d위)" % (_LG_MODE[mode][0], n, rk), pc(M[a]), M[a] >= 0.5)]
+    out = []
     if ban:
         if mine:
             v = _lg_vs(a, mine, mode)
@@ -224,7 +224,7 @@ def _lg_prob(la, lb, mode):
     x = 0.0
     for a in la:
         for b in lb:
-            p = max(0.04, min(0.96, _v71_pwin(a, b, m)))
+            p = max(0.04, min(0.96, _lg_pw(a, b, m)))
             x += math.log(p / (1 - p))
     return 1.0 / (1.0 + math.exp(-x * 0.09)) if la and lb else 0.5
 
@@ -1643,7 +1643,7 @@ def _lg_read(w, m):
         o = w.yb.get("own")
         if o is not None and o.__dict__.get("_lg"):
             d = abs(_yb_goal(1 - o.team).x - o.pos.x)
-            if d < 320:
+            if d < 240:
                 add("shot", "%s, 슛 거리 안입니다! 수비는 각을 좁혀야 해요!" % pn(o))
             elif d > 1200:
                 add("build", "%s 선수가 뒤에서부터 풀어 갑니다. 옆에서 받아 줘야 해요" % pn(o))
@@ -2668,7 +2668,7 @@ def run_league(screen, font, kc=None):
 
 
 # ---------------- 유준볼 슛 개선 (모든 유준볼 경기) ----------------
-YB_V0, YB_FR = 666.0, 704.0                                                     # 처음(900, 거리 426)의 0.74배: 속도 666, 거리 315
+YB_V0, YB_FR = 500.0, 532.0                                                     # 666·315 의 0.75배: 속도 500, 거리 235
 _yb_act_prev = _yb_ai_act
 
 

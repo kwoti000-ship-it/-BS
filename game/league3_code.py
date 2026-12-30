@@ -9,6 +9,7 @@ _LGB_TRAIT = {    # 성격: (이름, 물러나는 체력, 불리함을 참는 �
     "brain": ("계산기", 0.42, 0.88, 520.0, 0.32),
 }
 _LGB_HP = {"default": 1.5, "gemgrab": 1.5, "hotzone": 1.5, "yujunball": 1.5}      # 체력 배율 (양 팀 똑같이)
+_LGB_RG = [2.5, 0.08]                                                             # 이만큼 안 맞으면 1초에 이만큼 회복
 _LGB_BACK = 1.5                                                                   # 부활이 이만큼 늦어짐: 쓰러지는 값이 커짐
 _LGB_SET = [("ace", "calm", "guard"), ("wild", "brain", "guard"), ("ghost", "calm", "ace"), ("brain", "ace", "ghost")]
 
@@ -31,6 +32,8 @@ _LGB_V = {1: {"home": 1.0, "alone": 1, "press": 0.0, "grp": 0.8, "sv": 1, "fl": 
           4: {"home": 3.0, "alone": 0, "press": 0.35, "grp": 0.7, "sv": 1, "fl": 0},
           6: {"home": 3.0, "alone": 0, "press": 0.35, "grp": 0.7, "sv": 1, "fl": 1, "carry": 0},
           7: {"home": 3.0, "alone": 0, "press": 0.0, "grp": 9.0, "sv": 0, "fl": 0, "carry": 0},
+          8: {"home": 3.0, "alone": 0, "press": 0.35, "grp": 0.7, "sv": 1, "fl": 1, "team": 1},
+          9: {"home": 3.0, "alone": 0, "press": 0.35, "grp": 0.7, "sv": 1, "fl": 1, "team": 1, "rh": 1},
           5: {"home": 3.0, "alone": 0, "press": 0.35, "grp": 9.0, "sv": 0, "fl": 0}}
 
 
@@ -155,10 +158,10 @@ def _lgb_move(self, dt, grid, input_vec):
                 self._lgb_run = max(0.0, self._lgb_run - 0.06)
         k, v = self._lgb_st
         if v is not None and t >= getattr(self, "frozen_until", 0.0):
-            wt = {"save": 0.92, "fall": 0.8, "clutch": 0.6, "group": 0.75, "hunt": 0.7, "carry": 0.8, "open": 0.95, "press": _LGB_V[int(self.world._lgb[self.team])]["press"]}[k]
+            wt = {"save": 0.92, "fall": 0.8, "clutch": 0.6, "group": 0.75, "hunt": 0.7, "carry": 0.8, "open": 0.95, "go": 0.75, "cover": 0.95, "reset": 0.85, "flank": 0.85, "press": _LGB_V[int(self.world._lgb[self.team])]["press"]}[k]
             if getattr(self, "_aih_kind", "") == "dodge" and t < getattr(self, "_aih_until", 0.0):
                 wt *= 0.45                                                         # 날아오는 탄은 먼저 피함
-            elif k in ("save", "fall", "open", "carry"):
+            elif k in ("save", "fall", "open", "carry", "cover", "reset", "flank"):
                 self._aih_on = False
             n = vec2(input_vec[0], input_vec[1]) if input_vec is not None else vec2(0, 0)
             n = n.normalize() if n.length_squared() > 1e-6 else vec2(0, 0)
@@ -174,7 +177,7 @@ def _lgx_setup(w, m):
     r = _lgb_setup_prev(w, m)
     w._lgb_rg0 = w.time
     if "_lgb" not in w.__dict__:
-        w._lgb = [2, 2]
+        w._lgb = [9, 9]
     hk = _LGB_HP[w.mode]                                                           # 중계 경기는 모두 더 튼튼하게: 한 방 싸움보다 주고받는 싸움
     for p in w.players:
         g = p.__dict__.get("_lg")
@@ -196,8 +199,8 @@ def _lgx_tick(w, dt):
                 if float(getattr(p, k, 0.0) or 0.0) > w.time:
                     setattr(p, k, getattr(p, k) + _LGB_BACK)
             p._lgb_ko = None
-        if p.alive and "_lgb_tr" in p.__dict__ and p.hp < p.max_hp and w.time - float(getattr(p, "last_damage_time", 0.0) or 0.0) > 3.5 and w.time - w._lgb_rg0 > 3.5:
-            p.hp = min(p.max_hp, p.hp + p.max_hp * 0.06 * dt)
+        if p.alive and "_lgb_tr" in p.__dict__ and p.hp < p.max_hp and w.time - float(getattr(p, "last_damage_time", 0.0) or 0.0) > _LGB_RG[0] and w.time - w._lgb_rg0 > 3.5:
+            p.hp = min(p.max_hp, p.hp + p.max_hp * _LGB_RG[1] * dt)
     return _lgb_tick_prev(w, dt)
 
 
@@ -281,8 +284,10 @@ def _lgb_break(screen, m, win, cast):
     hot = max(m["g"]) == nd - 1 or min(m["g"]) == nd - 1
     p = _lg_prob(m["pk"][0], m["pk"][1], m["mode"])
     _sfx("round", 0.8)
-    if ad[1 - win][1]:
-        cast.talk([("sub", "%s, 교체 카드를 씁니다! %s" % (_LG_T[T[1 - win]][0], ad[1 - win][0]))], 6, 1)
+    N = [len(ad[t][5]) for t in (0, 1)]
+    if sum(N):
+        z = 0 if N[0] >= N[1] else 1
+        cast.talk([("sub", "두 감독이 동시에 움직입니다! %s %d명, %s %d명 교체" % (_LG_T[T[0]][0], N[0], _LG_T[T[1]][0], N[1]) if min(N) else "%s 감독이 기록을 보고 %d명을 바꿉니다" % (_LG_T[T[z]][0], N[z]))], 6, 1)
     while True:
         clk.tick(60)
         now = _bs_time.time()
@@ -311,21 +316,28 @@ def _lgb_break(screen, m, win, cast):
                 pygame.draw.rect(screen, (13, 16, 36), r, border_radius=26)
                 pygame.draw.rect(screen, _LG_T[T[t]][2], r, 3, border_radius=26)
             if e >= 1:
-                _lg_t(screen, "감독의 수", (r.x + 26, r.y + 6), 22, (255, 232, 150), al="l")
+                _lg_t(screen, ad[t][4], (r.x + 26, r.y + 6), 22, (255, 232, 150), al="l", mw=560)
+                _lg_t(screen, "남은 교체 %d" % ad[t][6], (r.right - 26, r.y + 6), 22, (200, 210, 236), al="r")
                 _lg_t(screen, ad[t][0], (x, r.y + 34), 36, mw=790)
             for j in range(3):
                 a = m["pk"][t][j]
-                new = ad[t][1] and ad[t][3] == j
+                new = ad[t][5].get(j)
                 c = (x - 210 + j * 210, 800)
                 if new and u < 1.7:
-                    a = ad[t][2]
+                    a = new[1]
                 pygame.draw.circle(screen, (255, 226, 120) if new and u >= 1.7 else (13, 16, 36), c, 92)
                 pygame.draw.circle(screen, tuple(int(v * 0.5) for v in _LG_T[T[t]][2]), c, 84)
                 f = _lg_face(a, 140)
                 screen.blit(f, f.get_rect(midbottom=(c[0], c[1] + 72)))
                 _lg_t(screen, _lg_nm(a), (c[0], c[1] + 94), 26, mw=200)
         _lg_probbar(screen, pygame.Rect(WIDTH // 2 - 420, 950, 840, 34), p, T, "다음 판 예상")
-        cast.draw(screen, 636)
+        tt = _lgv_turn_txt(m)
+        if tt:
+            r = pygame.Rect(0, 0, 1240, 52)
+            r.center = (WIDTH // 2, 622)
+            pygame.draw.rect(screen, (13, 16, 36), r, border_radius=16)
+            _lg_t(screen, _lg_josa(tt), (r.centerx, r.y + 8), 28, (255, 226, 120), mw=1190)
+        cast.draw(screen, 656)
         bt.draw(screen, ui, [("quit", "나가기", False), ("go", "다음 판", True)])
         pygame.display.flip()
 

@@ -125,6 +125,6 @@ def _lgk_ring(w, scr, team, x, y, r, a):
             L = ()
         c[2][q] = L
     if L:
-        col = (90, 180, 255) if team == 0 else (255, 95, 125)
+        col = w._lg_tc[team][0] if "_lg_tc" in w.__dict__ and team in (0, 1) else (90, 180, 255) if team == 0 else (255, 95, 125)
         for p in L:
             pygame.draw.lines(scr, col, False, p, 3)
