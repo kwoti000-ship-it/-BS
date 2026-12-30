@@ -186,7 +186,8 @@ def _lgs_run(screen, font, kc, need, want):
             _lg_t(screen, str(i + 1), (bx.x + 60, y + 14), 38, (255, 226, 120) if i < 4 else (190, 198, 226))
             g = _lg_logo(t, 66)
             screen.blit(g, g.get_rect(center=(bx.x + 140, y + 36)))
-            _lg_t(screen, _LG_T[t][0], (bx.x + 190, y + 14), 34, al="l", mw=310)
+            _lg_t(screen, _LG_T[t][0], (bx.x + 190, y + (6 if d["ch"] < 0 and 2 <= d["rd"] < 9 else 14)), 34, al="l", mw=310)
+            _lgpo_draw(screen, d, t, bx.x + 190, y + 47)
             v = d["tb"][str(t)]
             for x, s in ((bx.x + 560, str(v[0])), (bx.x + 660, str(v[1])), (bx.x + 770, "%+d" % v[2] if v[2] else "0")):
                 _lg_t(screen, s, (x, y + 16), 34)

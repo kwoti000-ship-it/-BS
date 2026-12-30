@@ -18,6 +18,9 @@ rep("                    elif event.key == pygame.K_o and NETPLAY is not None:\n
 rep("_REMATCH = [None]\n\n\ndef main():\n", '''_REMATCH = [None]
 
 PATCH_NOTES = [      # 최신이 맨 위. 새 빌드마다 맨 앞에 한 덩어리 추가
+    {"ver": 162, "date": "2026-12-31", "title": "AI 리그 진출 확률", "items": [
+        ("추가", "시즌 순위표에 플레이오프 진출 확률: 남은 일정을 팀 리그 점수로 여러 번 계산해서 보여 줘요 (3일차부터)"),
+    ]},
     {"ver": 161, "date": "2026-12-31", "title": "AI 리그 명예의 전당", "items": [
         ("추가", "기록실에 명예의 전당: 시즌마다 우승팀과 선수 셋 · 결승 상대 · 시즌 MVP · 킬 1위가 남아요 (이제부터 끝나는 시즌부터, 최근 60시즌)"),
     ]},

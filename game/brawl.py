@@ -46048,6 +46048,9 @@ def _draw_update_popup(screen, ui):
 
 
 PATCH_NOTES = [      # 최신이 맨 위. 새 빌드마다 맨 앞에 한 덩어리 추가
+    {"ver": 162, "date": "2026-12-31", "title": "AI 리그 진출 확률", "items": [
+        ("추가", "시즌 순위표에 플레이오프 진출 확률: 남은 일정을 팀 리그 점수로 여러 번 계산해서 보여 줘요 (3일차부터)"),
+    ]},
     {"ver": 161, "date": "2026-12-31", "title": "AI 리그 명예의 전당", "items": [
         ("추가", "기록실에 명예의 전당: 시즌마다 우승팀과 선수 셋 · 결승 상대 · 시즌 MVP · 킬 1위가 남아요 (이제부터 끝나는 시즌부터, 최근 60시즌)"),
     ]},
@@ -75911,7 +75914,8 @@ def _lgs_run(screen, font, kc, need, want):
             _lg_t(screen, str(i + 1), (bx.x + 60, y + 14), 38, (255, 226, 120) if i < 4 else (190, 198, 226))
             g = _lg_logo(t, 66)
             screen.blit(g, g.get_rect(center=(bx.x + 140, y + 36)))
-            _lg_t(screen, _LG_T[t][0], (bx.x + 190, y + 14), 34, al="l", mw=310)
+            _lg_t(screen, _LG_T[t][0], (bx.x + 190, y + (6 if d["ch"] < 0 and 2 <= d["rd"] < 9 else 14)), 34, al="l", mw=310)
+            _lgpo_draw(screen, d, t, bx.x + 190, y + 47)
             v = d["tb"][str(t)]
             for x, s in ((bx.x + 560, str(v[0])), (bx.x + 660, str(v[1])), (bx.x + 770, "%+d" % v[2] if v[2] else "0")):
                 _lg_t(screen, s, (x, y + 16), 34)
@@ -78255,6 +78259,41 @@ def _pg_clean(s):
     except Exception:
         pass
     return out
+
+
+# ================ V162: 플레이오프 진출 확률 — 남은 일정을 리그 점수로 400번 굴려 봄 ================
+_LGPO = {}
+
+
+def _lgpo_odds(d):
+    """{팀: 4위 안에 들 확률}. 결과가 하나 늘 때만 다시 계산"""
+    k = (d["no"], d["rd"], len(d["res"]))
+    if _LGPO.get("k") != k:
+        E, R, L = _lg_rec().get("elo") or {}, random.Random(k[1] * 100 + k[2]), []
+        done = {(q[0], q[1]) for q in d["res"]}
+        e = {t: float(E.get(_LG_T[t][1], 1000)) for t in d["tm"]}
+        for r in range(d["rd"], 9):
+            for i, (a, b) in enumerate(_lgs_today(dict(d, rd=r))):
+                if (r, i) not in done:
+                    L.append((a, b, 1.0 / (1.0 + 10 ** ((e[b] - e[a]) / 400.0))))
+        n, N = dict.fromkeys(d["tm"], 0), 400
+        for _ in range(N):
+            w = {t: d["tb"][str(t)][0] + d["tb"][str(t)][2] * 0.01 + R.random() * 0.02 for t in d["tm"]}
+            for a, b, p in L:
+                w[a if R.random() < p else b] += 1
+            for t in sorted(w, key=lambda t: -w[t])[:4]:
+                n[t] += 1
+        _LGPO.update(k=k, v={t: x / float(N) for t, x in n.items()} if L else {})
+    return _LGPO["v"]
+
+
+def _lgpo_draw(screen, d, t, x, y):
+    if d["ch"] >= 0 or not 2 <= d["rd"] < 9:                                        # 초반 이틀은 볼 게 없어서 안 보여 줌
+        return
+    p = _lgpo_odds(d).get(t)
+    if p is not None:
+        s = "진출 확률 %d%%" % round(p * 100) if 0.005 < p < 0.995 else "진출 거의 확실" if p > 0.5 else "진출 거의 어려움"
+        _lg_t(screen, s, (x, y), 20, (120, 235, 160) if p > 0.66 else (255, 214, 140) if p > 0.25 else (255, 150, 140), al="l", sh=False)
 
 
 if __name__ == "__main__":
