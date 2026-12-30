@@ -193,6 +193,7 @@ def _lgs_run(screen, font, kc, need, want):
             B = [("quit", "나가기", False), ("rest", "나머지는 결과만", False), ("next", "다음 경기 보기", True)]
         else:
             B = [("quit", "나가기", False), ("next", "우승팀 보기" if d["rd"] == 10 else "다음: " + _lgs_name(d["rd"] + 1), True)]
+        _lgn_draw(screen, d, now)
         if d["no"] > 1:
             B.insert(1, ("meta", "밸런스 변화", False))
         bt.draw(screen, ui, B)

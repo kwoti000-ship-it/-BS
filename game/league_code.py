@@ -271,6 +271,10 @@ def _lg_on_kill(self, attacker, victim):
         a = o.__dict__.get("_lg") if o is not None and hasattr(o, "__dict__") else None
         if a is not None and a[0] == victim._lg[0]:
             a = None
+        if a is None:                                                              # 독·장판·폭발처럼 때린 사람이 비어 있으면 6초 안에 마지막으로 때린 상대 선수
+            h = victim.__dict__.get("_lg_hit")
+            if h is not None and self.time - h[0] < 6.0:
+                a = h[1]
         g["kills"].append((self.time, a, victim._lg, vec2(victim.pos)))
         n = sum(1 for k in g["kills"] if k[1] == a and self.time - k[0] < 4.5) if a else 0
         g["ev"].append(("kill", self.time, a, victim._lg, n))
@@ -719,6 +723,14 @@ def _lg_intro(screen, m):
         h_ = _lgc_h2h(a, b)
         if sum(h_):
             _lg_t(screen, "상대 전적  %d : %d" % h_, (WIDTH // 2, 560), 36, (255, 232, 150))
+        for i, s in enumerate(m.get("pts") or ()):                                 # 관전 포인트
+            e = min(1.0, max(0.0, u - 0.8 - i * 0.35) / 0.25)
+            if e > 0:
+                r = pygame.Rect(0, 0, int(620 * e), 46)
+                r.center = (WIDTH // 2, 944 + i * 52)
+                pygame.draw.rect(screen, (12, 14, 34), r, border_radius=16)
+                if e >= 1:
+                    _lg_t(screen, s, (r.centerx, r.y + 7), 27, (255, 236, 170), mw=590)
         s = 1 + 2.2 * max(0.0, 1 - max(0.0, u - 0.3) / 0.22) if u > 0.3 else 0
         if s:
             _lg_t(screen, "VS", (WIDTH // 2, int(420 - 60 * s)), int(120 * s) // 6 * 6, (255, 255, 255))
@@ -1545,7 +1557,7 @@ def _lg_feed(sc, w, m):
         u = w.time - t
         x1 = WIDTH - 14 + int(260 * max(0.0, 1 - u / 0.15))
         vn, vc = _LG_T[m["t"][v[0]]][6][v[1]], _LG_T[m["t"][v[0]]][2]
-        an = _LG_T[m["t"][a[0]]][6][a[1]] if a else "소환수"
+        an = _LG_T[m["t"][a[0]]][6][a[1]] if a else "함정"
         ac = _LG_T[m["t"][a[0]]][2] if a else (180, 180, 190)
         f = _ui_font_big(24)
         W = f.size(an)[0] + f.size(vn)[0] + 92
