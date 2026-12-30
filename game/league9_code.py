@@ -31,18 +31,18 @@ def _lgr_room(screen):
     tab, pg, sel = "team", 0, None
     TM, PL = _lgr_teams(), _lgr_players()
     sel = TM[0][0]
-    TB = [("team", "팀 도감"), ("pl", "선수 순위")]
+    TB = [("team", "팀 도감"), ("pl", "선수 순위"), ("hf", "명예의 전당")]
     while True:
         clk.tick(60)
         now = _bs_time.time()
-        N = max(1, (len(TM if tab == "team" else PL) + (9 if tab == "team" else 7)) // (10 if tab == "team" else 8))
+        N = max(1, (len(_lg_rec().get("hf") or []) + 4) // 5) if tab == "hf" else max(1, (len(TM if tab == "team" else PL) + (9 if tab == "team" else 7)) // (10 if tab == "team" else 8))
         pg = min(pg, N - 1)
         rows = [pygame.Rect(64, 176 + i * 80, 860, 74) for i in range(10)]
         for k, v in _lg_events(bt):
             if k == "btn":
                 if v in ("quit", "ok"):
                     return
-                if v in ("team", "pl"):
+                if v in ("team", "pl", "hf"):
                     tab, pg = v, 0
                 elif v == "nx":
                     pg = (pg + 1) % N
@@ -73,6 +73,8 @@ def _lgr_room(screen):
                 if c:
                     _lg_t(screen, "우승 %d" % c, (r.right - 14, r.y + 20), 24, (255, 226, 120), al="r")
             _lgr_team(screen, sel, now)
+        elif tab == "hf":
+            _lghf_draw(screen, pg)
         else:
             bx = pygame.Rect(64, 140, WIDTH - 128, 830)
             _lg_box(screen, bx)

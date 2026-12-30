@@ -46048,6 +46048,9 @@ def _draw_update_popup(screen, ui):
 
 
 PATCH_NOTES = [      # 최신이 맨 위. 새 빌드마다 맨 앞에 한 덩어리 추가
+    {"ver": 161, "date": "2026-12-31", "title": "AI 리그 명예의 전당", "items": [
+        ("추가", "기록실에 명예의 전당: 시즌마다 우승팀과 선수 셋 · 결승 상대 · 시즌 MVP · 킬 1위가 남아요 (이제부터 끝나는 시즌부터, 최근 60시즌)"),
+    ]},
     {"ver": 160, "date": "2026-12-31", "title": "AI 리그 깨끗한 화면", "items": [
         ("변경", "중계에서 겹친 장판 테두리가 분홍 · 파랑 원으로 화면을 뒤덮던 것을 정리: 팀 색 바깥선 하나로 합쳐서 그려요"),
         ("추가", "다시보기에 누가 누구를 왜 잡았는지 한 줄 설명"),
@@ -76283,18 +76286,18 @@ def _lgr_room(screen):
     tab, pg, sel = "team", 0, None
     TM, PL = _lgr_teams(), _lgr_players()
     sel = TM[0][0]
-    TB = [("team", "팀 도감"), ("pl", "선수 순위")]
+    TB = [("team", "팀 도감"), ("pl", "선수 순위"), ("hf", "명예의 전당")]
     while True:
         clk.tick(60)
         now = _bs_time.time()
-        N = max(1, (len(TM if tab == "team" else PL) + (9 if tab == "team" else 7)) // (10 if tab == "team" else 8))
+        N = max(1, (len(_lg_rec().get("hf") or []) + 4) // 5) if tab == "hf" else max(1, (len(TM if tab == "team" else PL) + (9 if tab == "team" else 7)) // (10 if tab == "team" else 8))
         pg = min(pg, N - 1)
         rows = [pygame.Rect(64, 176 + i * 80, 860, 74) for i in range(10)]
         for k, v in _lg_events(bt):
             if k == "btn":
                 if v in ("quit", "ok"):
                     return
-                if v in ("team", "pl"):
+                if v in ("team", "pl", "hf"):
                     tab, pg = v, 0
                 elif v == "nx":
                     pg = (pg + 1) % N
@@ -76325,6 +76328,8 @@ def _lgr_room(screen):
                 if c:
                     _lg_t(screen, "우승 %d" % c, (r.right - 14, r.y + 20), 24, (255, 226, 120), al="r")
             _lgr_team(screen, sel, now)
+        elif tab == "hf":
+            _lghf_draw(screen, pg)
         else:
             bx = pygame.Rect(64, 140, WIDTH - 128, 830)
             _lg_box(screen, bx)
@@ -78186,6 +78191,70 @@ def _lgrp_cap(m):
     if m.get("mode") == "default":
         return _lg_josa("%s가 %s 잡고 끝  ·  %s" % (a, pn(d["vi"]), _lgv_why(m, d, True)))
     return _lg_josa("마지막 킬: %s가 %s  ·  %s" % (a, pn(d["vi"]), _lgv_why(m, d, True)))
+
+
+# ================ V161: 명예의 전당 — 시즌마다 우승팀 · 결승 상대 · MVP · 킬 1위 ================
+_lghf_put, _lghf_clean = _lgs_put, _pg_clean
+
+
+def _lgs_put(d, i, a, b, s):
+    _lghf_put(d, i, a, b, s)
+    if d["rd"] != 10 or d["ch"] < 0:
+        return
+    A = {q[0]: q for q in _lgn_awards()}
+    o = lambda k: ["%s" % A[k][1], _LG_T[A[k][2]][1], A[k][3]] if k in A else None
+    c = d["ch"]
+    r = _lg_rec()
+    H = [q for q in (r.get("hf") or []) if q[0] != d["no"]]
+    H.append([d["no"], _LG_T[c][1], _LG_T[b if c == a else a][1], list(_LG_T[c][6]), "%d:%d" % (max(s), min(s)), o("시즌 MVP"), o("킬 1위")])
+    r["hf"] = H[-60:]
+
+
+def _lghf_draw(sc, pg):
+    """기록실 '명예의 전당' 한 쪽 (최근 시즌부터 5개씩)"""
+    H = (_lg_rec().get("hf") or [])[::-1]
+    ix = {q[1]: k for k, q in enumerate(_LG_T)}
+    if not H:
+        _lg_box(sc, pygame.Rect(64, 140, WIDTH - 128, 830))
+        _lg_t(sc, "아직 끝난 시즌이 없어요. 시즌 결승까지 보면 여기에 이름이 남습니다", (WIDTH // 2, 530), 36)
+        return
+    n = {}
+    for q in H:
+        n[q[1]] = n.get(q[1], 0) + 1
+    k = max(sorted(n), key=lambda x: n[x])
+    if n[k] >= 2 and k in ix and list(n.values()).count(n[k]) == 1:
+        _lg_t(sc, _lg_josa("최다 우승  %s %d번" % (_LG_T[ix[k]][0], n[k])), (WIDTH // 2, 106), 28, (255, 226, 120))
+    for i, (no, c, l, P, s, mv, kl) in enumerate(H[pg * 5:pg * 5 + 5]):
+        r = pygame.Rect(64, 150 + i * 166, WIDTH - 128, 154)
+        t = ix.get(c, 0)
+        pygame.draw.rect(sc, tuple(int(v * 0.26) for v in _LG_T[t][2]), r, border_radius=28)
+        pygame.draw.rect(sc, _LG_T[t][2], r, 3, border_radius=28)
+        _lg_t(sc, "시즌 %d" % no, (r.x + 110, r.y + 52), 40, (255, 232, 150))
+        g = _lg_logo(t, 130)
+        sc.blit(g, g.get_rect(center=(r.x + 300, r.centery)))
+        _lg_t(sc, _LG_T[t][0], (r.x + 390, r.y + 18), 48, al="l", mw=430)
+        _lg_t(sc, "   ".join(P), (r.x + 390, r.y + 78), 27, (226, 232, 250), al="l", mw=430)
+        _lg_t(sc, "결승 %s  %s" % (s, _LG_T[ix[l]][0] if l in ix else l), (r.x + 390, r.y + 114), 24, (180, 190, 220), al="l", sh=False)
+        for x, h, q in ((r.x + 1040, "시즌 MVP", mv), (r.x + 1500, "킬 1위", kl)):
+            _lg_t(sc, h, (x, r.y + 16), 24, (255, 226, 120))
+            _lg_t(sc, q[0] if q else "기록 없음", (x, r.y + 46), 42 if q else 30, (255, 255, 255) if q else (150, 158, 190), mw=360)
+            if q:
+                _lg_t(sc, "%s  ·  %s" % (_LG_T[ix[q[1]]][0] if q[1] in ix else q[1], q[2]), (x, r.y + 108), 24, (200, 210, 236), mw=420, sh=False)
+
+
+def _pg_clean(s):
+    out = _lghf_clean(s)
+    try:
+        TG, L = {q[1] for q in _LGT0}, []
+        W = lambda q: [str(q[0])[:12], str(q[1]), str(q[2])[:20]] if q and q[1] in TG else None
+        for q in list(s["lg"].get("hf") or [])[-60:]:
+            if q[1] in TG and q[2] in TG:
+                L.append([max(1, min(9999, int(q[0]))), q[1], q[2], [str(x)[:12] for x in q[3][:3]], str(q[4])[:6], W(q[5]), W(q[6])])
+        if L:
+            out["lg"]["hf"] = L
+    except Exception:
+        pass
+    return out
 
 
 if __name__ == "__main__":
