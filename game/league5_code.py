@@ -108,6 +108,11 @@ def _lgs_run(screen, font, kc, need, want):
                     _lgm_show(screen, d["no"])
                     t0 = now
                     break
+                if v == "star":
+                    _lgas_play(screen, font, kc, d, need, want)
+                    _bs_music("menu")
+                    t0 = _bs_time.time()
+                    break
                 if v == "meta":
                     _lgm_show(screen, d["no"])
                     break
@@ -194,6 +199,8 @@ def _lgs_run(screen, font, kc, need, want):
         else:
             B = [("quit", "나가기", False), ("next", "우승팀 보기" if d["rd"] == 10 else "다음: " + _lgs_name(d["rd"] + 1), True)]
         _lgn_draw(screen, d, now)
+        if _lgas_ready(d):
+            B.insert(1, ("star", "올스타전 보기", True))
         if d["no"] > 1:
             B.insert(1, ("meta", "밸런스 변화", False))
         bt.draw(screen, ui, B)

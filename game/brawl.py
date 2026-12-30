@@ -46048,6 +46048,11 @@ def _draw_update_popup(screen, ui):
 
 
 PATCH_NOTES = [      # 최신이 맨 위. 새 빌드마다 맨 앞에 한 덩어리 추가
+    {"ver": 156, "date": "2026-12-31", "title": "AI 리그 올스타전", "items": [
+        ("추가", "올스타전: 시즌이 끝나면 그 시즌 기록이 가장 좋은 선수 여섯이 두 팀으로 나뉘어 붙어요. 틀어 놓기에서도 저절로 나와요"),
+        ("변경", "중계 전용 캐릭터 힘을 모의 경기 1,300여 판의 결과로 다시 맞춤 (본게임 밸런스는 그대로)"),
+        ("변경", "중계 선수들이 조금 맞았다고 바로 숨지 않고, 정말 위험할 때만 빠져요"),
+    ]},
     {"ver": 155, "date": "2026-12-31", "title": "AI 리그 생생한 해설", "items": [
         ("변경", "중계 해설 박자를 다시 짬: 킬이 나면 바로 누가 왜 잡았는지 말하고, 지난 얘기는 버리고, 말이 비는 시간을 줄였어요"),
         ("추가", "미니맵: 화면이 확대돼 있을 때 양 팀 위치 · 점령 구역 · 공 · 독가스를 오른쪽 아래에 보여 줘요"),
@@ -75792,6 +75797,11 @@ def _lgs_run(screen, font, kc, need, want):
                     _lgm_show(screen, d["no"])
                     t0 = now
                     break
+                if v == "star":
+                    _lgas_play(screen, font, kc, d, need, want)
+                    _bs_music("menu")
+                    t0 = _bs_time.time()
+                    break
                 if v == "meta":
                     _lgm_show(screen, d["no"])
                     break
@@ -75878,6 +75888,8 @@ def _lgs_run(screen, font, kc, need, want):
         else:
             B = [("quit", "나가기", False), ("next", "우승팀 보기" if d["rd"] == 10 else "다음: " + _lgs_name(d["rd"] + 1), True)]
         _lgn_draw(screen, d, now)
+        if _lgas_ready(d):
+            B.insert(1, ("star", "올스타전 보기", True))
         if d["no"] > 1:
             B.insert(1, ("meta", "밸런스 변화", False))
         bt.draw(screen, ui, B)
@@ -76909,7 +76921,7 @@ def _lgb_adjust(m, win):
 
 
 # ================ V153: 프로의 리듬 — 간 보기 · 벽 뒤로 숨기 · 팀 재정비 · 옆으로 돌기 (중계 경기에서만) ================
-_LGF = {"hit": 0.14, "hide": 1.3, "gap": 1.6, "reset": 1.9, "rgap": 6.0, "flank": 1, "spent": 1}
+_LGF = {"hit": 0.22, "hide": 1.3, "gap": 1.6, "reset": 1.9, "rgap": 6.0, "flank": 1, "spent": 1}
 _lgf_tick_prev, _lgf_think_prev = _lgx_tick, _lgb_think
 
 
@@ -77041,7 +77053,7 @@ def _lgb_think(p, w):
 
 # ================ V153: 대회 밸런스 — 캐릭터 힘을 맞춰 픽보다 플레이로 갈리게 (중계 경기에서만) ================
 _LGP = {"c": 0.17, "cap": 1.2}
-_LGP_FIX = {"ranger": 0.142, "tank": -0.484, "assassin": 0.328, "toji": -0.19, "medic": -0.073, "grenadier": -0.289, "guardian": 0.144, "artillery": -0.156, "vanguard": 0.23, "trapper": 0.487, "storm": 0.286, "scout": 0.34, "bruiser": 0.505, "toxic": -0.7, "frost": -0.489, "warden": -0.7, "ember": -0.203, "zeropang": -0.326, "voltrix": -0.466, "spiderman": -0.292, "mocobomb": 0.296, "crashno": 0.339, "nebulloid": -0.131, "gojo": -0.152, "sukuna": -0.371, "reaper": 0.06, "leesin": 0.068, "psyker": 0.071, "higuruma": -0.013, "hakari": -0.416, "grabber": -0.017, "rewinder": -0.233, "bunnyhop": 0.141, "sacrifice": -0.7, "shockworld": 0.022, "reze": 0.286, "nytrom": 0.024, "magma": 0.048, "despair": -0.068, "chunram": 0.492, "mahoraga": 0.358, "jogo": -0.278, "makima": 0.13, "naoya": 0.484, "yuta": 0.317, "erceus": 0.496, "denji": 0.302, "reinhard": 0.388, "shadow": -0.268, "aizen": 0.386, "gundevil": 0.278, "yokai": -0.114, "reguard": 0.234, "okinawa": -0.004, "perfect_face": -0.264, "subaru": 0.261, "infinity_detector": 0.016, "mogger": -0.055, "oblivion": 0.057, "red_dragon_apocalypse": -0.04, "trickster": 0.345, "cheater": 0.151, "aizo": -0.437, "nebula": 0.102, "soul_master": 0.128, "warigari": -0.49, "alea": -0.24, "aoni": -0.126, "akani": 0.445, "midorini": -0.283, "shironi": 0.227, "marionettist": -0.147, "sheep_eat_human": 0.272, "baldwin_iv": -0.398, "corrupted_toxic": 0.543, "leesin_corrupted": -0.066, "gojo_shibuya": 0.088, "saitama": 0.438, "coco": 0.38, "inferno": -0.439, "charger": -0.074, "yoin": 0.283, "sans": -0.7, "full_rage": -0.7, "tokyo_madness": -0.244, "yoru": -0.098, "yoon_suk_yeol": 0.282, "villain": 0.035, "alphamale": -0.141, "shield_counter": 0.012, "death_creator": 0.041, "hitman": 0.577, "avantgarde": -0.064, "indominus": -0.282, "saber": 0.196, "claude": 0.041, "eclipse": 0.134, "slasher": 0.348, "ragdoller": -0.397, "nonbreath": 0.264, "bibimmyeon": -0.012, "rainbowking": -0.184, "memory_patcher": 0.238, "saptipus": 0.367, "marcus": -0.136, "excusemesir": -0.101, "void_worm": -0.175, "lane_devil": -0.348, "greek_gifter": -0.173, "obsidian": 0.173, "bad_idol": -0.517, "chaos_rand": 0.119, "death_deal": 0.048, "dragunov": 0.192, "kimoi": 0.065, "hunter": 0.109, "worms": 0.394, "owl": -0.056, "baduk": 0.387, "samul": -0.083, "kite": 0.286}                                                                    # 모의 경기에서 표와 다르게 나온 캐릭터 보정 (로그 단위)
+_LGP_FIX = {"ranger": 0.194, "tank": -0.766, "assassin": 0.309, "toji": 0.015, "medic": -0.122, "grenadier": -0.117, "guardian": 0.076, "artillery": -0.108, "vanguard": 0.075, "trapper": 0.449, "storm": 0.24, "scout": 0.218, "bruiser": 0.635, "toxic": -0.9, "frost": -0.816, "warden": -0.9, "ember": 0.016, "zeropang": -0.687, "voltrix": -0.569, "spiderman": -0.135, "mocobomb": 0.543, "crashno": 0.237, "nebulloid": 0.11, "gojo": -0.123, "sukuna": -0.608, "reaper": -0.276, "leesin": 0.093, "psyker": 0.312, "higuruma": 0.177, "hakari": -0.546, "grabber": 0.265, "rewinder": -0.504, "bunnyhop": 0.127, "sacrifice": -0.9, "shockworld": 0.023, "reze": 0.409, "nytrom": 0.145, "magma": 0.051, "despair": 0.2, "chunram": 0.402, "mahoraga": 0.391, "jogo": -0.021, "makima": 0.131, "naoya": 0.266, "yuta": 0.141, "erceus": 0.593, "denji": 0.106, "reinhard": 0.248, "shadow": -0.126, "aizen": 0.102, "gundevil": 0.069, "yokai": 0.048, "reguard": 0.352, "okinawa": 0.069, "perfect_face": -0.702, "subaru": 0.392, "infinity_detector": 0.215, "mogger": 0.296, "oblivion": 0.146, "red_dragon_apocalypse": 0.125, "trickster": 0.279, "cheater": 0.085, "aizo": -0.732, "nebula": 0.263, "soul_master": -0.183, "warigari": -0.192, "alea": -0.616, "aoni": 0.066, "akani": 0.442, "midorini": -0.522, "shironi": 0.425, "marionettist": -0.17, "sheep_eat_human": 0.429, "baldwin_iv": -0.424, "corrupted_toxic": 0.586, "leesin_corrupted": 0.202, "gojo_shibuya": 0.163, "saitama": 0.345, "coco": 0.2, "inferno": -0.232, "charger": -0.089, "yoin": 0.274, "sans": -0.458, "full_rage": -0.887, "tokyo_madness": -0.204, "yoru": 0.295, "yoon_suk_yeol": 0.029, "villain": 0.322, "alphamale": -0.026, "shield_counter": -0.047, "death_creator": 0.018, "hitman": 0.662, "avantgarde": -0.078, "indominus": -0.303, "saber": 0.066, "claude": -0.134, "eclipse": 0.165, "slasher": 0.206, "ragdoller": -0.39, "nonbreath": 0.017, "bibimmyeon": 0.184, "rainbowking": -0.339, "memory_patcher": 0.249, "saptipus": 0.128, "marcus": 0.214, "excusemesir": 0.18, "void_worm": -0.352, "lane_devil": -0.35, "greek_gifter": -0.142, "obsidian": -0.213, "bad_idol": -0.607, "chaos_rand": 0.118, "death_deal": 0.176, "dragunov": 0.177, "kimoi": 0.194, "hunter": 0.239, "worms": 0.268, "owl": -0.046, "baduk": 0.009, "samul": -0.03, "kite": 0.419}                                                                    # 모의 경기에서 표와 다르게 나온 캐릭터 보정 (로그 단위)
 _LGP_T = {}
 
 
@@ -77750,6 +77762,99 @@ def _lgmm_draw(self, sc, w, r, m):
 
 
 _LgText.draw = _lgmm_draw
+
+
+# ================ V156: 올스타전 — 시즌이 끝나면 그 시즌에 가장 잘한 여섯 선수가 두 팀으로 ================
+_LGA_N = len(_LG_T)                                                                # 진짜 팀 수. 올스타 두 팀은 경기하는 동안만 뒤에 붙음
+_LGA_FROM = {}                                                                     # (올스타 팀, 자리) → (원래 팀, 자리)
+_lga2_trait, _lga2_plan, _lga2_elo, _lga2_save, _lga2_job, _lga2_clean, _lga2_ndraw = _lgb_trait, _lgh_plan, _lg_elo, _lgc_save, _lga_job, _pg_clean, _lgn_draw
+
+
+def _lgb_trait(team, seat):
+    if team >= _LGA_N:
+        team, seat = _LGA_FROM.get((team, seat), (0, seat))
+    return _lga2_trait(team, seat)
+
+
+def _lgh_plan(t):
+    return "mix" if t >= _LGA_N else _lga2_plan(t)
+
+
+def _lg_elo(rec, a, b, win):
+    if max(a, b) >= _LGA_N:                                                        # 올스타전은 리그 점수·전적에 안 들어감
+        return None
+    return _lga2_elo(rec, a, b, win)
+
+
+def _lgc_save(rec, m, win):
+    if max(m["t"]) >= _LGA_N:
+        return None
+    return _lga2_save(rec, m, win)
+
+
+def _lgas_pick():
+    """올스타 여섯: 본 경기 2번 이상, MVP 횟수 → 킬 순 (시상과 같은 기준). 한 팀에서 최대 두 명"""
+    tg, n, out = {_LG_T[i][1]: i for i in range(_LGA_N)}, {}, []
+    P = sorted(((v[3], v[1], -v[2], k) for k, v in _lgn_rec()["sp"].items() if v[0] >= 2), reverse=True)
+    for q in P:
+        t = tg.get(q[3][:-1])
+        if t is None or n.get(t, 0) >= 2:
+            continue
+        n[t] = n.get(t, 0) + 1
+        out.append((t, int(q[3][-1])))
+        if len(out) == 6:
+            return out
+    return []
+
+
+def _lgas_ready(d):
+    return d["ch"] >= 0 and int(_lg_rec().get("as", 0) or 0) != d["no"] and len(_lgas_pick()) == 6
+
+
+def _lgas_play(screen, font, kc, d, need, want):
+    P = _lgas_pick()
+    if len(P) != 6:
+        return
+    S = ([P[0], P[3], P[4]], [P[1], P[2], P[5]])                                   # 1위 쪽과 2위 쪽이 공평하게
+    del _LG_T[_LGA_N:]
+    _LGA_FROM.clear()
+    for k in [k for k in _LG_ART if len(k) > 1 and isinstance(k[0], int) and k[0] >= _LGA_N]:
+        del _LG_ART[k]
+    try:
+        for i, L in enumerate(S):
+            c = _LG_T[L[0][0]]
+            fav = []
+            for t, j in L:
+                fav.append((_lg_sig(t, j) + _lg_ids()[:4])[:4])
+            sg = " ".join(fav[j][q] for q in range(4) for j in range(3))            # 각자 자기 장기 캐릭터를 그대로 가져옴
+            _LG_T.append(("팀 " + c[6][L[0][1]], "AS%d" % i, ((255, 190, 60), (120, 116, 255))[i], c[3], "올스타 %s" % ("1위" if i == 0 else "2위") + "가 이끄는 팀", sg, tuple(_LG_T[t][6][j] for t, j in L)))
+            for j, q in enumerate(L):
+                _LGA_FROM[(_LGA_N + i, j)] = q
+        _lg_rec()["as"] = d["no"]
+        m = _lg_new(_LGA_N, _LGA_N + 1, need, want, "시즌 %d 올스타전" % d["no"])
+        win = _lg_match(screen, font, kc, m)
+        d.setdefault("nw", []).append([10, _lg_josa("올스타전은 %s의 승리!" % _LG_T[m["t"][win]][0])])
+        _pg_save()
+    finally:
+        del _LG_T[_LGA_N:]
+        _LGA_FROM.clear()
+
+
+def _lga_job(bt):
+    if _LG_SET["auto"] and any(k == "star" for k, _ in bt.L):                       # 틀어 놓기: 다음 시즌 전에 올스타전부터
+        return "star", 12.0
+    return _lga2_job(bt)
+
+
+def _pg_clean(s):
+    out = _lga2_clean(s)
+    try:
+        v = int(s["lg"].get("as", 0) or 0)
+        if v > 0:
+            out["lg"]["as"] = min(9999, v)
+    except Exception:
+        pass
+    return out
 
 
 if __name__ == "__main__":

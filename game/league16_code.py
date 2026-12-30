@@ -1,5 +1,5 @@
 # ================ V153: 프로의 리듬 — 간 보기 · 벽 뒤로 숨기 · 팀 재정비 · 옆으로 돌기 (중계 경기에서만) ================
-_LGF = {"hit": 0.14, "hide": 1.3, "gap": 1.6, "reset": 1.9, "rgap": 6.0, "flank": 1, "spent": 1}
+_LGF = {"hit": 0.22, "hide": 1.3, "gap": 1.6, "reset": 1.9, "rgap": 6.0, "flank": 1, "spent": 1}
 _lgf_tick_prev, _lgf_think_prev = _lgx_tick, _lgb_think
 
 
