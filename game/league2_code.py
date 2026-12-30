@@ -364,7 +364,7 @@ def _lg_say_events(w, m, cast, pop, mem):
                 pop.put(_LGX_EV[v][0] + "!", _LGX_EV[v][2], None, _LGX_EV[v][1])
                 pop.slim = True
                 _sfx("vs", 0.9)
-                cast.talk([("w" + v, X["R"].choice(["변수가 옵니다! 이번에는 %s!", "잠깐만요, %s 예고가 떴습니다!", "2초 뒤 %s! 다들 준비해야 합니다!", "경기장이 심상치 않습니다. %s!", "%s! 이러면 계산이 다시 시작이에요"]) % _LGX_EV[v][0])], 4, 0)
+                pass                                                               # 예고는 화면 띠가 알려 줌. 말은 시작할 때 한 번만
             elif k == "go":
                 cast.talk([("g" + v, X["R"].choice(_LGX_SAY[v]))], 5, 0)
                 _sfx("cheer", 0.7)

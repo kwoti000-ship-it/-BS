@@ -41,15 +41,15 @@ def _lgv_why(m, d, short=False):
     if d["call"] == "pun":
         return "기술이 빠진 틈" if short else R.choice(("%s 기술이 빠진 걸 보고 들어갔어요. %s가 끝냅니다" % (V, A), "%s, 기술 없이 서 있다가 당했습니다. %s가 그 틈을 봤어요" % (V, A)))
     if d["call"]:
-        return "한 명 집중 공격" if short else R.choice(("%s 한 명만 노렸습니다. %s가 마무리합니다" % (V, A), "%s, 정한 대로 %s부터 잡아냅니다" % (S, V)))
+        return "한 명 집중 공격" if short else R.choice(("%s 한 명만 노렸습니다. %s가 마무리합니다" % (V, A), "%s, 정한 대로 %s부터 잡아냅니다" % (S, V), "%s에게 화력이 몰렸습니다! 버틸 수가 없죠" % V, "호흡이 딱 맞네요. %s, 피할 틈도 없었어요" % V, "%s가 신호를 주고 %s가 끝냅니다!" % (S, A) if d["at"] else "%s 아웃! %s의 합이 좋습니다" % (V, S)))
     if d["at"] and d["ast"] == "flank":
         return "옆으로 돌아간 한 명" if short else "%s가 옆으로 돌아갔습니다! %s는 뒤를 못 봤어요" % (A, V)
     if f >= 2 and a == 1:
         return "%d대1 상황" % f if short else R.choice(("%s, %d대1이었어요. 도와줄 동료가 멀었습니다" % (V, f), "%s 주변에 아무도 없었습니다. 이건 버틸 수가 없죠" % V))
     if d["at"] and d["ahp"] < 0.22:
-        return "종이 한 장 차이 맞대결" if short else "%s 체력 %d%% 남기고 이겼습니다! 정말 한 끗 차이예요" % (A, max(1, d["ahp"] * 100))
+        return "종이 한 장 차이 맞대결" if short else R.choice(("%s 체력 %d%% 남기고 이겼습니다! 정말 한 끗 차이예요", "%s, 체력 %d%%로 살아남았습니다! 이걸 이기네요")) % (A, max(1, d["ahp"] * 100))
     if d["st"] in ("save", "fall", "reset", "cover"):
-        return "빠지던 상대 추격" if short else "%s 빠지려고 했는데 늦었습니다. %s가 끝까지 따라갔어요" % (V, A)
+        return "빠지던 상대 추격" if short else R.choice(("%s 빠지려고 했는데 늦었습니다. %s가 끝까지 따라갔어요" % (V, A), "%s, 도망가다 잡혔습니다! %s의 추격이 매섭네요" % (V, A), "한 발만 빨랐어도 살았는데요. %s가 %s 놓치지 않습니다" % (A, V)))
     if d["at"] and f == 1 and a == 1:
         return "1대1 맞대결" if short else "%s와 %s의 1대1! %s가 이겨 냅니다" % (A, V, A)
     return "정면 싸움" if short else None

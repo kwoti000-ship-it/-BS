@@ -46048,6 +46048,11 @@ def _draw_update_popup(screen, ui):
 
 
 PATCH_NOTES = [      # 최신이 맨 위. 새 빌드마다 맨 앞에 한 덩어리 추가
+    {"ver": 155, "date": "2026-12-31", "title": "AI 리그 생생한 해설", "items": [
+        ("변경", "중계 해설 박자를 다시 짬: 킬이 나면 바로 누가 왜 잡았는지 말하고, 지난 얘기는 버리고, 말이 비는 시간을 줄였어요"),
+        ("추가", "미니맵: 화면이 확대돼 있을 때 양 팀 위치 · 점령 구역 · 공 · 독가스를 오른쪽 아래에 보여 줘요"),
+        ("수정", "변수 예고와 시작을 해설이 두 번 말하던 것"),
+    ]},
     {"ver": 154, "date": "2026-12-31", "title": "AI 리그 이야기", "items": [
         ("추가", "시즌 소식: 연승 · 연패 탈출 · 이변 · 선두 교체 같은 실제 결과가 시즌 화면에 기사 한 줄로 나와요"),
         ("추가", "경기 전 관전 포인트: 연승, 선수끼리 통산 맞대결, 시즌 MVP 횟수"),
@@ -72163,7 +72168,7 @@ class _LgCast:
             return
         who, s, pr, t0 = self.cur
         u = _bs_time.time() - t0
-        life = 2.6 + 0.075 * len(s)
+        life = _lgw_life(s)
         if u > life:
             if self.__dict__.get("nxt"):                                           # 뒷문장은 앞 자막이 끝난 뒤 따로
                 self.cur, self.nxt = (who, self.nxt, pr, _bs_time.time()), None
@@ -73563,12 +73568,13 @@ def _lg_say_events(w, m, cast, pop, mem):
         mem["p"], mem["t"] = p, w.time
     lp = m.setdefault("lowp", [0.5, 0.5])
     lp[0], lp[1] = min(lp[0], p), min(lp[1], 1 - p)
-    if w.time_in_round > 2.5 and w.time - mem.get("a", -9) > 1.2:                       # 말이 빌 때마다 상황 분석
+    if w.time_in_round > 2.5 and w.time - mem.get("a", -9) > 0.7:                       # 말이 빌 때마다 상황 분석
         mem["a"] = w.time
-        if (cast.cur is None or _bs_time.time() - cast.cur[3] > 5.5) and not cast.talk(_lg_read(w, m), 1, R_VIS.choice((1, 1, 0))):
+        if cast.free() and not cast.talk(_lg_read(w, m), 1, R_VIS.choice((1, 1, 0))):
             L = [q for q in w.players if q.alive and q.__dict__.get("_lg")]
             if L:
-                cast.say("quiet", 0, p=pn(R_VIS.choice(L)._lg))
+                if cast.cur is None or _bs_time.time() - cast.cur[3] > 6.5:
+                    cast.say("quiet", 0, p=pn(R_VIS.choice(L)._lg))
 
 
 def _lg_play(screen, font, kc, m, cast):
@@ -74846,7 +74852,7 @@ def _lg_say_events(w, m, cast, pop, mem):
                 pop.put(_LGX_EV[v][0] + "!", _LGX_EV[v][2], None, _LGX_EV[v][1])
                 pop.slim = True
                 _sfx("vs", 0.9)
-                cast.talk([("w" + v, X["R"].choice(["변수가 옵니다! 이번에는 %s!", "잠깐만요, %s 예고가 떴습니다!", "2초 뒤 %s! 다들 준비해야 합니다!", "경기장이 심상치 않습니다. %s!", "%s! 이러면 계산이 다시 시작이에요"]) % _LGX_EV[v][0])], 4, 0)
+                pass                                                               # 예고는 화면 띠가 알려 줌. 말은 시작할 때 한 번만
             elif k == "go":
                 cast.talk([("g" + v, X["R"].choice(_LGX_SAY[v]))], 5, 0)
                 _sfx("cheer", 0.7)
@@ -77141,15 +77147,15 @@ def _lgv_why(m, d, short=False):
     if d["call"] == "pun":
         return "기술이 빠진 틈" if short else R.choice(("%s 기술이 빠진 걸 보고 들어갔어요. %s가 끝냅니다" % (V, A), "%s, 기술 없이 서 있다가 당했습니다. %s가 그 틈을 봤어요" % (V, A)))
     if d["call"]:
-        return "한 명 집중 공격" if short else R.choice(("%s 한 명만 노렸습니다. %s가 마무리합니다" % (V, A), "%s, 정한 대로 %s부터 잡아냅니다" % (S, V)))
+        return "한 명 집중 공격" if short else R.choice(("%s 한 명만 노렸습니다. %s가 마무리합니다" % (V, A), "%s, 정한 대로 %s부터 잡아냅니다" % (S, V), "%s에게 화력이 몰렸습니다! 버틸 수가 없죠" % V, "호흡이 딱 맞네요. %s, 피할 틈도 없었어요" % V, "%s가 신호를 주고 %s가 끝냅니다!" % (S, A) if d["at"] else "%s 아웃! %s의 합이 좋습니다" % (V, S)))
     if d["at"] and d["ast"] == "flank":
         return "옆으로 돌아간 한 명" if short else "%s가 옆으로 돌아갔습니다! %s는 뒤를 못 봤어요" % (A, V)
     if f >= 2 and a == 1:
         return "%d대1 상황" % f if short else R.choice(("%s, %d대1이었어요. 도와줄 동료가 멀었습니다" % (V, f), "%s 주변에 아무도 없었습니다. 이건 버틸 수가 없죠" % V))
     if d["at"] and d["ahp"] < 0.22:
-        return "종이 한 장 차이 맞대결" if short else "%s 체력 %d%% 남기고 이겼습니다! 정말 한 끗 차이예요" % (A, max(1, d["ahp"] * 100))
+        return "종이 한 장 차이 맞대결" if short else R.choice(("%s 체력 %d%% 남기고 이겼습니다! 정말 한 끗 차이예요", "%s, 체력 %d%%로 살아남았습니다! 이걸 이기네요")) % (A, max(1, d["ahp"] * 100))
     if d["st"] in ("save", "fall", "reset", "cover"):
-        return "빠지던 상대 추격" if short else "%s 빠지려고 했는데 늦었습니다. %s가 끝까지 따라갔어요" % (V, A)
+        return "빠지던 상대 추격" if short else R.choice(("%s 빠지려고 했는데 늦었습니다. %s가 끝까지 따라갔어요" % (V, A), "%s, 도망가다 잡혔습니다! %s의 추격이 매섭네요" % (V, A), "한 발만 빨랐어도 살았는데요. %s가 %s 놓치지 않습니다" % (A, V)))
     if d["at"] and f == 1 and a == 1:
         return "1대1 맞대결" if short else "%s와 %s의 1대1! %s가 이겨 냅니다" % (A, V, A)
     return "정면 싸움" if short else None
@@ -77608,6 +77614,142 @@ def _pg_clean(s):
     except Exception:
         pass
     return out
+
+
+# ================ V155: 해설 박자 — 킬이 먼저, 지난 얘기는 버리고, 말이 비지 않게 ================
+def _lgw_life(s):
+    return 1.5 + 0.058 * len(s)
+
+
+def _lgw_free(self):
+    """지금 말하는 사람이 없고 숨도 돌렸나"""
+    if self.cur is None:
+        return True
+    return not self.__dict__.get("nxt") and _bs_time.time() - self.cur[3] > _lgw_life(self.cur[1]) + 0.55
+
+
+def _lgw_can(self, pr, now):
+    if self.cur is None or _lgw_free(self):
+        return True
+    u = now - self.cur[3]
+    c = self.cur[2]
+    return pr > c and u > 0.5 or pr == c and pr >= 5 and u > 1.3                    # 더 급하면 바로, 똑같이 급하면(연속 킬) 한마디는 듣고
+
+
+def _lgw_say(self, k, pr=1, **kw):
+    now = _bs_time.time()
+    if not _lgw_can(self, pr, now):
+        return
+    L = [s for s in _LG_SAY[k] if s not in self.used] or sorted(_LG_SAY[k], key=self.used.index)[:max(1, len(_LG_SAY[k]) // 2)]
+    s = self.R.choice(L)
+    _lg_said(s)
+    who = 0 if k in ("go", "first", "kill", "double", "triple", "goal", "gem", "win", "set", "match", "ban", "pick") else 1
+    self.nxt, self.cur = None, (who, _lg_josa(s.format(**kw)), pr, now)
+
+
+def _lgw_talk(self, L, pr=1, who=1):
+    now = _bs_time.time()
+    if not _lgw_can(self, pr, now):
+        return False
+    old = self.__dict__.setdefault("topic", [])
+    L = [q for q in L if q[0] not in old and q[1] not in self.used]
+    if not L:
+        return False
+    k, t = L[0] if self.R.random() < 0.6 else self.R.choice(L[:6])
+    old.append(k)
+    del old[:-9]
+    _lg_said(t)
+    t = _lg_josa(t)
+    q = re.split(r"(?<=[.!?]) ", t, maxsplit=1)
+    if len(q) > 1 and len(t) <= 30:                                                # 짧으면 한 자막에
+        q = [t]
+    self.cur, self.nxt = (who, q[0].rstrip("."), pr, now), (q[1].rstrip(".") if len(q) > 1 else None)
+    return True
+
+
+_LgCast.say, _LgCast.talk, _LgCast.free = _lgw_say, _lgw_talk, _lgw_free
+_lgw_ev_prev = _lg_say_events
+
+
+def _lg_say_events(w, m, cast, pop, mem):
+    E, V = w._lg["ev"], w.__dict__.get("_lgv")
+    if E and V:
+        e = E[-1]
+        if e[4] < 2:                                                               # 누가 왜 잡았는지: 변수 설명보다 먼저
+            s = _lgv_why(m, V[-1])
+            last = w.mode == "default" and not any(p.alive and p.team == e[3][0] and p.__dict__.get("_lg") for p in w.players)
+            pn = lambda q: _LG_T[m["t"][q[0]]][6][q[1]]
+            if s is None and e[2]:
+                s = R_VIS.choice(("%s가 %s 잡아냅니다!", "%s, %s 쓰러뜨렸습니다!", "%s의 마무리! %s 아웃!")) % (pn(e[2]), pn(e[3]))
+            if last and e[2]:
+                s = R_VIS.choice(("마지막 %s까지 잡아냅니다! %s가 끝냈어요", "끝났습니다! %s 쓰러지고, 마무리는 %s!", "%s까지 아웃! %s가 문을 닫습니다")) % (pn(e[3]), pn(e[2]))
+            if s:
+                if not w._lg["first"]:
+                    s = "첫 킬, " + s
+                cast.talk([("why%d%d%d" % (m["set"], m["game"], len(V)), s)], 6, 0)
+        else:
+            cast.nxt = None
+            cast.cur = None if cast.cur is not None and cast.cur[2] < 7 else cast.cur
+            cast.say("double" if e[4] == 2 else "triple", 7, p=_LG_T[m["t"][e[2][0]]][6][e[2][1]])
+    return _lgw_ev_prev(w, m, cast, pop, mem)
+
+
+# ================ V155: 미니맵 — 확대된 화면 밖에서 무슨 일이 벌어지는지 ================
+_LGMM = pygame.Rect(WIDTH - 292, HEIGHT - 300, 268, int(268 * HEIGHT / WIDTH))
+_lgmm_prev = _LgText.draw
+
+
+def _lgmm_bg(w):
+    b = w.__dict__.get("_lgmm")
+    if b is None:                                                                  # 벽 그림은 판마다 한 번만
+        k = _LGMM.w / float(WIDTH)
+        b = pygame.Surface(_LGMM.size, pygame.SRCALPHA)
+        pygame.draw.rect(b, (10, 13, 30, 205), b.get_rect(), border_radius=12)
+        for gx in range(int(WIDTH // TILE) + 1):
+            for gy in range(int(HEIGHT // TILE) + 1):
+                try:
+                    if w.grid.blocked(gx, gy):
+                        pygame.draw.rect(b, (84, 94, 138, 220), (gx * TILE * k, gy * TILE * k, TILE * k + 1, TILE * k + 1))
+                except Exception:
+                    pass
+        pygame.draw.rect(b, (110, 122, 176), b.get_rect(), 2, border_radius=12)
+        w._lgmm = b
+    return b
+
+
+def _lgmm_draw(self, sc, w, r, m):
+    _lgmm_prev(self, sc, w, r, m)
+    if r.w > WIDTH * 0.86 or _LG_SET["hud"] == 0:
+        return
+    k, ox, oy = _LGMM.w / float(WIDTH), _LGMM.x, _LGMM.y
+    sc.blit(_lgmm_bg(w), _LGMM)
+    P = lambda v: (int(ox + max(4, min(WIDTH - 4, v[0])) * k), int(oy + max(4, min(HEIGHT - 4, v[1])) * k))
+    if w.mode == "hotzone":
+        pygame.draw.circle(sc, (255, 214, 110), P((WIDTH / 2, HEIGHT / 2)), int(200 * k), 2)
+    if w.mode == "default" and w.time >= w.gas_start:
+        g = int(w.gas_radius * k)
+        if 6 < g < _LGMM.h // 2:
+            pygame.draw.circle(sc, (120, 230, 120), P((WIDTH / 2, HEIGHT / 2)), g, 2)
+    if w.mode == "yujunball" and w.yb is not None:
+        pygame.draw.circle(sc, (255, 255, 255), P(w.yb["pos"]), 5)
+    pygame.draw.rect(sc, (235, 240, 255), (ox + r.x * k, oy + r.y * k, r.w * k, r.h * k), 2)
+    for p in w.players:
+        g = p.__dict__.get("_lg")
+        if not g:
+            continue
+        x, y = P(p.pos)
+        c = _LG_T[m["t"][g[0]]][2]
+        if p.alive:
+            pygame.draw.circle(sc, (8, 10, 24), (x, y), 9)
+            pygame.draw.circle(sc, c, (x, y), 7)
+            if getattr(p, "gems_count", 0) and w.mode == "gemgrab":
+                pygame.draw.circle(sc, (236, 120, 255), (x, y), 10, 2)
+        elif w.mode == "default":
+            for a in (-1, 1):
+                pygame.draw.line(sc, tuple(int(v * 0.6) for v in c), (x - 5, y - 5 * a), (x + 5, y + 5 * a), 3)
+
+
+_LgText.draw = _lgmm_draw
 
 
 if __name__ == "__main__":

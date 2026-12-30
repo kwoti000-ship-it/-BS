@@ -427,7 +427,7 @@ class _LgCast:
             return
         who, s, pr, t0 = self.cur
         u = _bs_time.time() - t0
-        life = 2.6 + 0.075 * len(s)
+        life = _lgw_life(s)
         if u > life:
             if self.__dict__.get("nxt"):                                           # 뒷문장은 앞 자막이 끝난 뒤 따로
                 self.cur, self.nxt = (who, self.nxt, pr, _bs_time.time()), None
@@ -1827,12 +1827,13 @@ def _lg_say_events(w, m, cast, pop, mem):
         mem["p"], mem["t"] = p, w.time
     lp = m.setdefault("lowp", [0.5, 0.5])
     lp[0], lp[1] = min(lp[0], p), min(lp[1], 1 - p)
-    if w.time_in_round > 2.5 and w.time - mem.get("a", -9) > 1.2:                       # 말이 빌 때마다 상황 분석
+    if w.time_in_round > 2.5 and w.time - mem.get("a", -9) > 0.7:                       # 말이 빌 때마다 상황 분석
         mem["a"] = w.time
-        if (cast.cur is None or _bs_time.time() - cast.cur[3] > 5.5) and not cast.talk(_lg_read(w, m), 1, R_VIS.choice((1, 1, 0))):
+        if cast.free() and not cast.talk(_lg_read(w, m), 1, R_VIS.choice((1, 1, 0))):
             L = [q for q in w.players if q.alive and q.__dict__.get("_lg")]
             if L:
-                cast.say("quiet", 0, p=pn(R_VIS.choice(L)._lg))
+                if cast.cur is None or _bs_time.time() - cast.cur[3] > 6.5:
+                    cast.say("quiet", 0, p=pn(R_VIS.choice(L)._lg))
 
 
 def _lg_play(screen, font, kc, m, cast):
